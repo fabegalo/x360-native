@@ -1,6 +1,6 @@
 #!/bin/sh
 # Private Ubuntu 22.04 target sysroot for package-desktop.ps1 -Platform linux-x64/linux-arm64.
-# Downloads exactly the .deb files pinned in <lock> from the official archive into
+# Downloads exactly the .deb files pinned in <lock> from the official snapshot into
 # a private apt state, checks each SHA-256 and extracts them under <dest>/root.
 # Installs nothing on the host. Build tools (CMake, Ninja, pkg-config) are not
 # part of it: they stay in the validation toolchain and run on the host.
@@ -8,8 +8,10 @@
 set -eu
 dest=$1 lock=$2 arch=${3:-amd64}
 case "$arch" in
-amd64) archive=http://archive.ubuntu.com/ubuntu security=http://security.ubuntu.com/ubuntu ;;
-arm64) archive=http://ports.ubuntu.com/ubuntu-ports security=http://ports.ubuntu.com/ubuntu-ports ;;
+amd64|arm64)
+  # Keep superseded package versions available without changing the locked bytes.
+  archive=https://snapshot.ubuntu.com/ubuntu/20261115T000000Z
+  security=$archive ;;
 *) echo "unsupported sysroot architecture: $arch" >&2; exit 2 ;;
 esac
 [ ! -e "$dest" ] || { echo "sysroot already exists: $dest" >&2; exit 2; }
