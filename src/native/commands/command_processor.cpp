@@ -13,6 +13,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#if defined(_WIN32)
+#include <windows.h>
+#endif
 
 #include <rex/memory/stream.h>
 #include <rex/platform/sync.h>
@@ -36,6 +39,10 @@ namespace x360n::native {
   std::fprintf(stderr, "Native unsupported/failure: %s (exit 78, no fallback)\n", message);
   std::fflush(stderr);
   REX_LOGGER().Flush();
+#if defined(_WIN32)
+  // CRT _Exit still runs DLL detach, which can wait on this failing GPU worker.
+  TerminateProcess(GetCurrentProcess(), 78);
+#endif
   std::_Exit(78);
 }
 namespace { CommandProcessor* active_processor = nullptr; }
