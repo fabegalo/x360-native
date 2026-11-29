@@ -1,29 +1,18 @@
-diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
---- a/src/xam/xam_user.cpp
-+++ b/src/xam/xam_user.cpp
-@@ -509,6 +509,12 @@
-   u32 request[136 / 4]{};
-   request[0] = user; request[1] = mode;
-   return DispatchProfileUi(0x2100E, request, 34);
-+}
-+
-+u32 XamShowGuideUI_entry(u32 user) {
-+  if (user >= 4) return kernel::X_ERROR_INVALID_PARAMETER;
-+  const u32 request[] = {0, user, 0};
-+  return DispatchProfileUi(0x21015, request, 3);
- }
+diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
+index 4cce8837f2245bd9a43466808a139ef1ffc9b9d2..8cb1e32327141df4bd9f2b5cb725d996c42b2437 100644
+--- a/src/kernel/xam/xam_forwards.cpp
++++ b/src/kernel/xam/xam_forwards.cpp
+@@ -348,3 +348,5 @@ REX_XAM_FORWARD(__imp__XamInputGetKeystrokeHudEx)
+ REX_XAM_FORWARD(__imp__XamShowCreateProfileUI)
  
- u32 XamShowSigninUI_entry(u32 user_count, u32 flags) {
-@@ -907,3 +913,5 @@
- REX_XAM_BODY(__imp__XamShowCreateProfileUI, rex::xam::XamShowCreateProfileUI_entry)
- 
- REX_XAM_BODY(__imp__XamShowCreateProfileUIEx, rex::xam::XamShowCreateProfileUIEx_entry)
+ REX_XAM_FORWARD(__imp__XamShowCreateProfileUIEx)
 +
-+REX_XAM_BODY(__imp__XamShowGuideUI, rex::xam::XamShowGuideUI_entry)
++REX_XAM_FORWARD(__imp__XamShowGuideUI)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
+index baa9b36dcb00e7f194af50e177e943c3b70eb383..eb0388e40c1f6e6f1807ce7fabd8e52e626f0101 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1384,7 +1384,7 @@
+@@ -1384,7 +1384,7 @@ REX_EXPORT_STUB(__imp__XamShowGamesUI);
  REX_EXPORT_STUB(__imp__XamShowGenericOnlineAppUI);
  REX_EXPORT_STUB(__imp__XamShowGoldUpgradeUI);
  REX_EXPORT_STUB(__imp__XamShowGraduateUserUI);
@@ -32,19 +21,11 @@ diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
  REX_EXPORT_STUB(__imp__XamShowJoinPartyUI);
  REX_EXPORT_STUB(__imp__XamShowJoinSessionByIdInProgressUI);
  REX_EXPORT_STUB(__imp__XamShowJoinSessionInProgressUI);
-diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
---- a/src/kernel/xam/xam_forwards.cpp
-+++ b/src/kernel/xam/xam_forwards.cpp
-@@ -348,3 +348,5 @@
- REX_XAM_FORWARD(__imp__XamShowCreateProfileUI)
- 
- REX_XAM_FORWARD(__imp__XamShowCreateProfileUIEx)
-+
-+REX_XAM_FORWARD(__imp__XamShowGuideUI)
 diff --git a/src/xam/app/xam_app.cpp b/src/xam/app/xam_app.cpp
+index 011a29a4e31b2f47dd68e7fff8f298e5fbad14fb..ae58b916b56fcd1c011b093994340d759cbb965f 100644
 --- a/src/xam/app/xam_app.cpp
 +++ b/src/xam/app/xam_app.cpp
-@@ -40,6 +40,7 @@
+@@ -40,6 +40,7 @@ kernel::X_HRESULT XAMApp::DispatchMessageSync(u32 message, u32 buffer_ptr, u32 b
    auto buffer = membase_.TranslateVirtual(buffer_ptr);
    switch (message) {
      case 0x0002100E:
@@ -52,3 +33,26 @@ diff --git a/src/xam/app/xam_app.cpp b/src/xam/app/xam_app.cpp
      case 0x00021001:
      case 0x00021008: {
        auto& ui = CurrentXAM().GetSystemUI();
+diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
+index 7f27cb5945a6d277d62e00d596ad90fecdebbb46..7d00ca43b950a6962139119f36d36c5e96185480 100644
+--- a/src/xam/xam_user.cpp
++++ b/src/xam/xam_user.cpp
+@@ -511,6 +511,12 @@ u32 XamShowCreateProfileUI_entry(u32 user, u32 mode) {
+   return DispatchProfileUi(0x2100E, request, 34);
+ }
+ 
++u32 XamShowGuideUI_entry(u32 user) {
++  if (user >= 4) return kernel::X_ERROR_INVALID_PARAMETER;
++  const u32 request[] = {0, user, 0};
++  return DispatchProfileUi(0x21015, request, 3);
++}
++
+ u32 XamShowSigninUI_entry(u32 user_count, u32 flags) {
+   const u32 request[] = {0, 0xFF, user_count, flags, 0};
+   return DispatchProfileUi(0x21001, request, 5);
+@@ -907,3 +913,5 @@ REX_XAM_BODY(__imp__XamShowGamerCardUI, rex::xam::XamShowGamerCardUI_entry)
+ REX_XAM_BODY(__imp__XamShowCreateProfileUI, rex::xam::XamShowCreateProfileUI_entry)
+ 
+ REX_XAM_BODY(__imp__XamShowCreateProfileUIEx, rex::xam::XamShowCreateProfileUIEx_entry)
++
++REX_XAM_BODY(__imp__XamShowGuideUI, rex::xam::XamShowGuideUI_entry)

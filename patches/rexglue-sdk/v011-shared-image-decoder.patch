@@ -1,5 +1,6 @@
 diff --git a/include/rex/ui/image_decode.h b/include/rex/ui/image_decode.h
 new file mode 100644
+index 0000000000000000000000000000000000000000..4439408abe5c61820bdd16df76b0b7bad7d0a293
 --- /dev/null
 +++ b/include/rex/ui/image_decode.h
 @@ -0,0 +1,28 @@
@@ -31,7 +32,52 @@ new file mode 100644
 +REX_API std::vector<u8> DecodeImageRGBA(const u8* data, size_t size, int& out_width, int& out_height);
 +
 +}  // namespace rex::ui
+diff --git a/src/base/CMakeLists.txt b/src/base/CMakeLists.txt
+index 4018ba5f54c544aea1d6138c6739fb6c8450a122..79334165569a9c4ca68566e4df5aad30250f85cd 100644
+--- a/src/base/CMakeLists.txt
++++ b/src/base/CMakeLists.txt
+@@ -14,6 +14,7 @@ target_sources(
+           crash.cpp
+           exception_handler.cpp
+           hash.cpp
++          ${REXGLUE_ROOT}/src/ui/overlay/image_decode.cpp
+           init.cpp
+           input_source.cpp
+           host_alloc.cpp
+diff --git a/src/ui/CMakeLists.txt b/src/ui/CMakeLists.txt
+index 5185079ac6ee3e64eeb9791462b3da86d5983ed0..266b0cc9e308d92f8124da3957f3c9e5cd49b6e8 100644
+--- a/src/ui/CMakeLists.txt
++++ b/src/ui/CMakeLists.txt
+@@ -11,7 +11,6 @@ add_library(
+   overlay/console_host.cpp
+   overlay/console_overlay.cpp
+   overlay/debug_overlay.cpp
+-  overlay/image_decode.cpp
+   overlay/overlay_registry.cpp
+   overlay/settings_overlay.cpp
+   prompt.cpp
+diff --git a/src/ui/overlay/image_decode.cpp b/src/ui/overlay/image_decode.cpp
+index 2118345c864b30383788b564caf36c4d1dba5737..25962a02939f1c7d23364e1f50a730370c9acc9f 100644
+--- a/src/ui/overlay/image_decode.cpp
++++ b/src/ui/overlay/image_decode.cpp
+@@ -1,4 +1,5 @@
+-#include "ui/overlay/image_decode.h"
++#include <rex/ui/image_decode.h>
++#include <limits>
+ 
+ #define STB_IMAGE_IMPLEMENTATION
+ #define STBI_NO_STDIO
+@@ -11,7 +12,7 @@ namespace rex::ui {
+ std::vector<u8> DecodeImageRGBA(const u8* data, size_t size, int& out_width, int& out_height) {
+   out_width = 0;
+   out_height = 0;
+-  if (!data || size == 0) {
++  if (!data || size == 0 || size > static_cast<size_t>(std::numeric_limits<int>::max())) {
+     return {};
+   }
+   int channels = 0;
 diff --git a/src/ui/overlay/image_decode.h b/src/ui/overlay/image_decode.h
+index 96e52b0f894f5efc1abe55df44c228c013edee14..a3774f356cdd031fdcffb938e7bb1b2007181147 100644
 --- a/src/ui/overlay/image_decode.h
 +++ b/src/ui/overlay/image_decode.h
 @@ -1,28 +1,2 @@
@@ -64,48 +110,8 @@ diff --git a/src/ui/overlay/image_decode.h b/src/ui/overlay/image_decode.h
 -
 -}  // namespace rex::ui
 +#include <rex/ui/image_decode.h>
-diff --git a/src/ui/overlay/image_decode.cpp b/src/ui/overlay/image_decode.cpp
---- a/src/ui/overlay/image_decode.cpp
-+++ b/src/ui/overlay/image_decode.cpp
-@@ -1,4 +1,5 @@
--#include "ui/overlay/image_decode.h"
-+#include <rex/ui/image_decode.h>
-+#include <limits>
- 
- #define STB_IMAGE_IMPLEMENTATION
- #define STBI_NO_STDIO
-@@ -11,7 +12,7 @@
- std::vector<u8> DecodeImageRGBA(const u8* data, size_t size, int& out_width, int& out_height) {
-   out_width = 0;
-   out_height = 0;
--  if (!data || size == 0) {
-+  if (!data || size == 0 || size > static_cast<size_t>(std::numeric_limits<int>::max())) {
-     return {};
-   }
-   int channels = 0;
-diff --git a/src/ui/CMakeLists.txt b/src/ui/CMakeLists.txt
---- a/src/ui/CMakeLists.txt
-+++ b/src/ui/CMakeLists.txt
-@@ -11,7 +11,6 @@
-   overlay/console_host.cpp
-   overlay/console_overlay.cpp
-   overlay/debug_overlay.cpp
--  overlay/image_decode.cpp
-   overlay/overlay_registry.cpp
-   overlay/settings_overlay.cpp
-   prompt.cpp
-diff --git a/src/base/CMakeLists.txt b/src/base/CMakeLists.txt
---- a/src/base/CMakeLists.txt
-+++ b/src/base/CMakeLists.txt
-@@ -14,6 +14,7 @@
-           crash.cpp
-           exception_handler.cpp
-           hash.cpp
-+          ${REXGLUE_ROOT}/src/ui/overlay/image_decode.cpp
-           init.cpp
-           input_source.cpp
-           host_alloc.cpp
 diff --git a/tests/unit/gpu/imgui_overlay_test.cpp b/tests/unit/gpu/imgui_overlay_test.cpp
+index 17742e9f3a2a4596495d192afd8b28108cc035a9..1d10b5d8837939ecc96be8474a680c863300bd39 100644
 --- a/tests/unit/gpu/imgui_overlay_test.cpp
 +++ b/tests/unit/gpu/imgui_overlay_test.cpp
 @@ -15,6 +15,8 @@
@@ -117,7 +123,7 @@ diff --git a/tests/unit/gpu/imgui_overlay_test.cpp b/tests/unit/gpu/imgui_overla
  
  #include "gpu/xenos/host/imgui_overlay.h"
  
-@@ -180,3 +182,27 @@
+@@ -180,3 +182,27 @@ REX_TEST_CASE("a frame without lists draws nothing", "[gpu][imgui]") {
  
    CHECK(drawer.begins == 0);
  }

@@ -1,7 +1,8 @@
 diff --git a/src/xam/xam_nui.cpp b/src/xam/xam_nui.cpp
+index 357c3ac3705c0dd9dcd63b6c54f7d9d86c709efe..3ebf4b8ae0e50946f0b043e3b9b676ffe64057b5 100644
 --- a/src/xam/xam_nui.cpp
 +++ b/src/xam/xam_nui.cpp
-@@ -23,10 +23,9 @@
+@@ -23,10 +23,9 @@ struct X_NUI_DEVICE_STATUS {
    be_u32 unk1;
    be_u32 unk2;
    be_u32 status;

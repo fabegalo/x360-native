@@ -346,8 +346,10 @@ TEST_CASE("Session handoff preserves launch data exit reasons and first-event ow
   auto& settings = x360n::GetLaunchSettings();
   REQUIRE(x360n::RegisterLaunchSettings(registry));
   rex::ScopeGuard reset([&] {
-    (void)settings.handoff_in.SetText(rex::SettingLayer::kRuntime, "");
-    (void)settings.handoff_out.SetText(rex::SettingLayer::kRuntime, "");
+    CHECK(settings.handoff_in.Reset());
+    CHECK(settings.handoff_out.Reset());
+    CHECK(settings.handoff_in.GetLayer() == rex::SettingLayer::kDefault);
+    CHECK(settings.handoff_out.GetLayer() == rex::SettingLayer::kDefault);
     registry.Unregister(settings);
   });
   CHECK(registry.IsAlias("x360n_handoff_in"));

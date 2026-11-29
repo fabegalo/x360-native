@@ -1,7 +1,8 @@
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
+index 0068004b2ee3e66ce1d1ea30cb8329070391def0..e656505a26a5f7f016e5a4759ea9c5ee0cb59267 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-@@ -32,7 +32,7 @@
+@@ -32,7 +32,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
   public:
    union Modification {
      /** Pipeline storage version, incremented when the layout changes incompatibly. */
@@ -10,7 +11,7 @@ diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pi
  
      // NOLINTNEXTLINE(performance-enum-size): packed key bit field, MSVC packs per type
      enum class DepthStencilMode : u32 {
-@@ -192,7 +192,7 @@
+@@ -192,7 +192,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
     * System constants in the std140 layout, vec2 aligned to 8 bytes and vec3 and vec4 to 16.
     * SystemConstantIndex and the BeginTranslation members must match.
     */
@@ -19,7 +20,7 @@ diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pi
      u32 flags;
      u32 vertex_index_load_address;
      xenos::Endian vertex_index_endian;
-@@ -201,7 +201,7 @@
+@@ -201,7 +201,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
      i32 vertex_base_index;
      u32 vertex_index_reset;
      u32 compute_memexport_vertex_count;
@@ -28,7 +29,7 @@ diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pi
  
      f32 ndc_scale[3];
      f32 point_vertex_diameter_min;
-@@ -219,7 +219,7 @@
+@@ -219,7 +219,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
       * Post swizzle TextureSign per byte for each needed component of the 32 used texture
       * fetch constants.
       */

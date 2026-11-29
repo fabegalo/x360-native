@@ -1,15 +1,16 @@
 diff --git a/src/hid/sdl3/sdl3_input_driver.cpp b/src/hid/sdl3/sdl3_input_driver.cpp
+index 9b7a4517e163f53b880b392366303451b3d627bb..ca65bd44a23945aec7fa3e16bdeafd84a18e27c6 100644
 --- a/src/hid/sdl3/sdl3_input_driver.cpp
 +++ b/src/hid/sdl3/sdl3_input_driver.cpp
-@@ -159,6 +159,7 @@
+@@ -161,6 +161,7 @@ i32 GetXInputSlot([[maybe_unused]] SDL_Gamepad* gamepad) {
  struct SDL3InputDriver::State {
    struct Controller {
      SDL_Gamepad* sdl = nullptr;
 +    SDL_JoystickID instance = 0;
      PadDeviceID id = kInvalidPadDeviceID;
      PadState state;
-     i32 xinput_slot = -1;
-@@ -220,12 +221,13 @@
+     u16 presses = 0;
+@@ -222,12 +223,13 @@ void SDL3InputDriver::State::HandleEvent(const SDL_Event& event) {
  }
  
  std::unique_lock<std::mutex> SDL3InputDriver::State::DrainAndLock() {
@@ -25,7 +26,7 @@ diff --git a/src/hid/sdl3/sdl3_input_driver.cpp b/src/hid/sdl3/sdl3_input_driver
    for (const SDL_Event& event : events) {
      ProcessEventLocked(event);
    }
-@@ -271,6 +273,7 @@
+@@ -273,6 +275,7 @@ void SDL3InputDriver::State::OnJoystickAddedLocked(const SDL_Event& event) {
  }
  
  void SDL3InputDriver::State::OnGamepadAddedLocked(const SDL_Event& event) {
@@ -33,7 +34,7 @@ diff --git a/src/hid/sdl3/sdl3_input_driver.cpp b/src/hid/sdl3/sdl3_input_driver
    SDL_Gamepad* gamepad = SDL_OpenGamepad(event.gdevice.which);
    if (!gamepad) {
      REXHID_WARN("SDL: cannot open gamepad: {}", SDL_GetError());
-@@ -278,6 +281,7 @@
+@@ -280,6 +283,7 @@ void SDL3InputDriver::State::OnGamepadAddedLocked(const SDL_Event& event) {
    }
    Controller controller;
    controller.sdl = gamepad;
@@ -41,7 +42,7 @@ diff --git a/src/hid/sdl3/sdl3_input_driver.cpp b/src/hid/sdl3/sdl3_input_driver
    controller.id = PadDeviceID{next_id++};
    controller.xinput_slot = GetXInputSlot(gamepad);
    REXHID_DEBUG("SDL GamepadAdded: \"{}\", VendorID(0x{:04X}), ProductID(0x{:04X}), slot {}",
-@@ -377,7 +381,7 @@
+@@ -380,7 +384,7 @@ void SDL3InputDriver::State::OnButtonLocked(const SDL_Event& event) {
  SDL3InputDriver::State::Controller* SDL3InputDriver::State::FindByInstance(
      SDL_JoystickID instance) {
    for (Controller& controller : controllers) {
@@ -50,16 +51,18 @@ diff --git a/src/hid/sdl3/sdl3_input_driver.cpp b/src/hid/sdl3/sdl3_input_driver
        return &controller;
      }
    }
-@@ -398,7 +402,7 @@
+@@ -400,7 +404,9 @@ void SDL3InputDriver::State::Pump() const {
+   if (!running || !events_up) {
      return;
    }
-   context->PostToUIThread([self]() {
--    SDL_PumpEvents();
-+    if (self->running && self->events_up) SDL_PumpEvents();
-     self->pump_queued = false;
-   });
+-  std::ignore = context->RunOnUIThread([] { SDL_PumpEvents(); });
++  std::ignore = context->RunOnUIThread([this] {
++    if (running && events_up) SDL_PumpEvents();
++  });
  }
-@@ -472,19 +476,22 @@
+ 
+ SDL3InputDriver::SDL3InputDriver() : SettingOwner("hid.sdl") {}
+@@ -472,19 +478,22 @@ void SDL3InputDriver::Shutdown() {
    state_->context->GetSettingsRegistry().Unregister(*this);
    std::shared_ptr<State> state = std::move(state_);
    const Result<void> ran = state->context->RunOnUIThread([state]() {
@@ -83,7 +86,46 @@ diff --git a/src/hid/sdl3/sdl3_input_driver.cpp b/src/hid/sdl3/sdl3_input_driver
        SDL_QuitSubSystem(SDL_INIT_EVENTS);
        state->events_up = false;
      }
+diff --git a/tests/unit/app/app_test.cpp b/tests/unit/app/app_test.cpp
+index f91499ab9dc9326f56de81b4be41be324f928bc1..bf0343426104ea9e9208d7805d7055a575014555 100644
+--- a/tests/unit/app/app_test.cpp
++++ b/tests/unit/app/app_test.cpp
+@@ -511,6 +511,7 @@ REX_TEST_CASE_METHOD(Fixture,
+                      "[app][app][restart]") {
+   rex::log::LogCaptureSink sink;
+   auto sink_guard = REX_LOGGER().AddSink(sink);
++  const auto capture_begin = sink.GetLatestSequence(); // AddSink replays earlier sessions.
+   RestartApp app(RequestIn::kConfigure);
+   REQUIRE(app.Init(Args()));
+   CHECK(rex::app::IsShutdownRequested());
+@@ -518,7 +519,7 @@ REX_TEST_CASE_METHOD(Fixture,
+   REQUIRE(app.Shutdown() == 0);
+   sink_guard.Reset();
+   std::vector<rex::log::CapturedMessage> entries;
+-  sink.CopySince(0, entries);
++  sink.CopySince(capture_begin, entries);
+   CHECK(std::ranges::none_of(entries, [](const rex::log::CapturedMessage& entry) {
+     return entry.level >= rex::log::Level::kWarn;
+   }));
+@@ -534,6 +535,7 @@ REX_TEST_CASE_METHOD(Fixture,
+                      "[app][app][restart]") {
+   rex::log::LogCaptureSink sink;
+   auto sink_guard = REX_LOGGER().AddSink(sink);
++  const auto capture_begin = sink.GetLatestSequence(); // AddSink replays earlier sessions.
+   RestartApp app(RequestIn::kAction);
+   REQUIRE(app.Init(Args({"--repair"})));
+   CHECK(rex::app::IsShutdownRequested());
+@@ -541,7 +543,7 @@ REX_TEST_CASE_METHOD(Fixture,
+   REQUIRE(app.Shutdown() == 0);
+   sink_guard.Reset();
+   std::vector<rex::log::CapturedMessage> entries;
+-  sink.CopySince(0, entries);
++  sink.CopySince(capture_begin, entries);
+   CHECK(std::ranges::none_of(entries, [](const rex::log::CapturedMessage& entry) {
+     return entry.level >= rex::log::Level::kWarn;
+   }));
 diff --git a/tests/unit/hid/sdl3_input_test.cpp b/tests/unit/hid/sdl3_input_test.cpp
+index 3b44b1cd3c022f243c0ef778fe7efaa1537cf449..74cc9772e3e2784692f125a1e045c1f9404a8751 100644
 --- a/tests/unit/hid/sdl3_input_test.cpp
 +++ b/tests/unit/hid/sdl3_input_test.cpp
 @@ -11,6 +11,9 @@
@@ -94,11 +136,11 @@ diff --git a/tests/unit/hid/sdl3_input_test.cpp b/tests/unit/hid/sdl3_input_test
 +#include <thread>
 +#include <SDL3/SDL.h>
  
- #include <rex/driver.h>
- #include <rex/driver_context.h>
-@@ -103,3 +106,64 @@
- 
+ #include <SDL3/SDL_gamepad.h>
+ #include <SDL3/SDL_hints.h>
+@@ -197,3 +200,64 @@ REX_TEST_CASE_METHOD(Fixture, "sdl3 a press and release between two reads is a p
    driver->Shutdown();
+   context.RunPosted();
  }
 +
 +
@@ -148,12 +190,12 @@ diff --git a/tests/unit/hid/sdl3_input_test.cpp b/tests/unit/hid/sdl3_input_test
 +  CHECK_FALSE(driver->SetDeviceVibration(id, {}));
 +}
 +
-+REX_TEST_CASE_METHOD(Fixture, "SDL pending UI work is safe after driver destruction and shutdown is repeatable", "[hid][sdl3][sdl-lifetime]") {
++REX_TEST_CASE_METHOD(Fixture, "SDL synchronous polling leaves no queued work and shutdown is repeatable", "[hid][sdl3][sdl-lifetime]") {
 +  TrackingContext context;
 +  auto driver = Create();
 +  REQUIRE(driver->Initialize(context));
 +  CHECK(driver->GetDeviceRevision() != 0);
-+  REQUIRE_FALSE(context.posted.empty());
++  CHECK(context.posted.empty());
 +  driver->Shutdown(); driver->Shutdown();
 +  CHECK(driver->GetDeviceRevision() == 0);
 +  CHECK_FALSE(driver->GetDeviceState(rex::hid::PadDeviceID{1}));
@@ -161,40 +203,3 @@ diff --git a/tests/unit/hid/sdl3_input_test.cpp b/tests/unit/hid/sdl3_input_test
 +  context.RunPosted();
 +  CHECK(context.posted.empty());
 +}
-diff --git a/tests/unit/app/app_test.cpp b/tests/unit/app/app_test.cpp
---- a/tests/unit/app/app_test.cpp
-+++ b/tests/unit/app/app_test.cpp
-@@ -509,6 +509,7 @@
-                      "[app][app][restart]") {
-   rex::log::LogCaptureSink sink;
-   auto sink_guard = REX_LOGGER().AddSink(sink);
-+  const auto capture_begin = sink.GetLatestSequence(); // AddSink replays earlier sessions.
-   RestartApp app(RequestIn::kConfigure);
-   REQUIRE(app.Init(Args()));
-   CHECK(rex::app::IsShutdownRequested());
-@@ -516,7 +517,7 @@
-   REQUIRE(app.Shutdown() == 0);
-   sink_guard.Reset();
-   std::vector<rex::log::CapturedMessage> entries;
--  sink.CopySince(0, entries);
-+  sink.CopySince(capture_begin, entries);
-   CHECK(std::ranges::none_of(entries, [](const rex::log::CapturedMessage& entry) {
-     return entry.level >= rex::log::Level::kWarn;
-   }));
-@@ -532,6 +533,7 @@
-                      "[app][app][restart]") {
-   rex::log::LogCaptureSink sink;
-   auto sink_guard = REX_LOGGER().AddSink(sink);
-+  const auto capture_begin = sink.GetLatestSequence(); // AddSink replays earlier sessions.
-   RestartApp app(RequestIn::kAction);
-   REQUIRE(app.Init(Args({"--repair"})));
-   CHECK(rex::app::IsShutdownRequested());
-@@ -539,7 +541,7 @@
-   REQUIRE(app.Shutdown() == 0);
-   sink_guard.Reset();
-   std::vector<rex::log::CapturedMessage> entries;
--  sink.CopySince(0, entries);
-+  sink.CopySince(capture_begin, entries);
-   CHECK(std::ranges::none_of(entries, [](const rex::log::CapturedMessage& entry) {
-     return entry.level >= rex::log::Level::kWarn;
-   }));

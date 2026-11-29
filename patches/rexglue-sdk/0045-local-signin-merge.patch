@@ -1,7 +1,8 @@
 diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
+index e157ef91bae6db3a21b31649e018439a4964cef8..7807ef0796af73674abe01a972ed873e7005d1f0 100644
 --- a/src/xam/xam_user.cpp
 +++ b/src/xam/xam_user.cpp
-@@ -66,14 +66,17 @@
+@@ -66,14 +66,17 @@ i32 XamUserGetXUID_entry(u32 user_index, u32 type_mask, MappedU64 xuid_ptr) {
  // Retail LogonEx expands four XUIDs to 392-byte entries; unsupported modes never partially apply.
  static u32 LocalLogon(MappedVoid users, u32 flags, u32 overlapped, u32 stride) {
    if (!users) return static_cast<u32>(kernel::X_E_INVALIDARG);

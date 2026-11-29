@@ -1,7 +1,8 @@
 diff --git a/include/rex/xam/content_manager.h b/include/rex/xam/content_manager.h
+index a075c527d13d753617401090920677355ad5777f..9c998f51d71c93d4833216bc7b8c1692f7a19760 100644
 --- a/include/rex/xam/content_manager.h
 +++ b/include/rex/xam/content_manager.h
-@@ -77,6 +77,7 @@
+@@ -77,6 +77,7 @@ class IContentManager : public NonCopyable {
    virtual std::optional<ContentDeviceInfo> GetDevice(u32 id) const = 0;
    virtual std::vector<ContentDeviceInfo> GetDevices() const = 0;
    virtual std::filesystem::path DeviceRoot(u32 id) const = 0;
@@ -9,22 +10,57 @@ diff --git a/include/rex/xam/content_manager.h b/include/rex/xam/content_manager
  
    /**
     * Lists the content packages of a type.
-diff --git a/src/xam/content_manager.h b/src/xam/content_manager.h
---- a/src/xam/content_manager.h
-+++ b/src/xam/content_manager.h
-@@ -126,7 +126,7 @@
-                                                            u32 title_id = 0xFFFFFFFF) override;
-   std::vector<kernel::XCONTENT_AGGREGATE_DATA> ListContentAllTypes(
-       u32 device_id, u64 xuid, u32 title_filter = 0);
--  std::vector<u64> ListContentOwners(u32 device_id);
-+  std::vector<u64> ListContentOwners(u32 device_id) override;
-   u32 GetContentAttributes(const kernel::XCONTENT_AGGREGATE_DATA& data, u8* output);
-   u32 GetContentMetadata(const kernel::XCONTENT_AGGREGATE_DATA& data, u8* output);
-   bool HasContent(u64 xuid, const kernel::XCONTENT_AGGREGATE_DATA& data) override;
+diff --git a/include/rex/xam/offline_achievement_store.h b/include/rex/xam/offline_achievement_store.h
+index d6bd884b31b5b7862a70c1d70a45b1937d68ef74..90a3b1a7dc7a6f8c03618b10f3704e1f1b217359 100644
+--- a/include/rex/xam/offline_achievement_store.h
++++ b/include/rex/xam/offline_achievement_store.h
+@@ -4,6 +4,7 @@
+ 
+ #include <cstdint>
+ #include <filesystem>
++#include <functional>
+ #include <mutex>
+ #include <span>
+ #include <string>
+@@ -42,6 +43,11 @@ class REX_XAM_API OfflineAchievementStore {
+   // Empty roots disable persistence; no unlock may silently become volatile.
+   void Configure(const std::filesystem::path& user_root, uint32_t language = 0);
+ 
++  void SetProfileFileResolver(std::function<std::filesystem::path(uint64_t)> resolver) {
++    std::lock_guard lock(mutex_);
++    profile_file_resolver_ = std::move(resolver);
++  }
++
+   // Only the unmodified resource from the identified executable is imported.
+   // Conflicting metadata for a cached Title ID is an explicit error.
+   OfflineAchievementResult ImportTitle(uint32_t title_id, std::span<const uint8_t> xdbf);
+@@ -66,6 +72,8 @@ class REX_XAM_API OfflineAchievementStore {
+   std::mutex mutex_;
+   std::filesystem::path root_;
+   uint32_t language_ = 0;
++  std::function<std::filesystem::path(uint64_t)> profile_file_resolver_;
++  std::filesystem::path ProfileFile(uint64_t xuid) const;
+   // A rejected current resource must not silently use a previous cached copy.
+   std::unordered_map<uint32_t, OfflineAchievementResult> rejected_titles_;
+ };
+diff --git a/include/rex/xam/title_lifecycle.h b/include/rex/xam/title_lifecycle.h
+index 31734d86e96a75906515d84ff58c801e711cc9a2..b2799b84870bca512181d69830c7f94563c30402 100644
+--- a/include/rex/xam/title_lifecycle.h
++++ b/include/rex/xam/title_lifecycle.h
+@@ -98,7 +98,7 @@ REX_DECLARE_INTERFACE(IXAMTitleLifecycle, 4)
+   virtual void DetachTitle() = 0;
+ };
+ 
+-REX_DECLARE_INTERFACE(IXAMTitleServices, 8)
++REX_DECLARE_INTERFACE(IXAMTitleServices, 9)
+   virtual ~IXAMTitleServices() = default;
+ 
+   /**
 diff --git a/include/rex/xam/user_profile.h b/include/rex/xam/user_profile.h
+index b3fcc9135870a9f34a5fe66cefd5f0ffcd4aefbc..860407c3ec24ba089273e51861c2058387cc3585 100644
 --- a/include/rex/xam/user_profile.h
 +++ b/include/rex/xam/user_profile.h
-@@ -283,11 +283,13 @@
+@@ -283,11 +283,13 @@ class UserProfile {
    REX_XAM_API bool InitializeLocal(const std::filesystem::path& root);
    REX_XAM_API bool RecordTitlePlayed(u32 title_id);
    REX_XAM_API std::vector<u32> TitlesPlayed(u64 xuid) const;
@@ -40,7 +76,7 @@ diff --git a/include/rex/xam/user_profile.h b/include/rex/xam/user_profile.h
    REX_XAM_API u32 RemoveLocal(u64 xuid);
    REX_XAM_API u32 RenameLocal(u64 xuid, const std::string& name);
    void SetProfileChangedCallback(std::function<void()> callback) { profile_changed_ = std::move(callback); }
-@@ -314,7 +316,14 @@
+@@ -314,7 +316,14 @@ class UserProfile {
    std::vector<Identity> profiles_;
    std::filesystem::path profile_path_;
    bool storage_ready_ = false;
@@ -56,19 +92,117 @@ diff --git a/include/rex/xam/user_profile.h b/include/rex/xam/user_profile.h
    std::function<void()> session_changed_;
    std::function<void()> profile_changed_;
    std::recursive_mutex settings_mutex_;
-diff --git a/include/rex/xam/title_lifecycle.h b/include/rex/xam/title_lifecycle.h
---- a/include/rex/xam/title_lifecycle.h
-+++ b/include/rex/xam/title_lifecycle.h
-@@ -98,7 +98,7 @@
-   virtual void DetachTitle() = 0;
- };
+diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
+index a14f99361f621f25ad1ad811a4c45f0e247b6f69..0e485cdbc4fd3c3864e361cd9f0dc0d81fd24d1a 100644
+--- a/src/xam/content_manager.cpp
++++ b/src/xam/content_manager.cpp
+@@ -1015,7 +1015,7 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContentAllTypes
  
--REX_DECLARE_INTERFACE(IXAMTitleServices, 8)
-+REX_DECLARE_INTERFACE(IXAMTitleServices, 9)
-   virtual ~IXAMTitleServices() = default;
+ std::vector<u64> ContentManager::ListContentOwners(u32 device_id) {
+   std::vector<u64> owners;
+-  const auto device = GetContentDeviceInfo(device_id);
++  const auto device = GetDevice(device_id);
+   if (!device || device->device_type == DeviceType::kODD) return owners;
+   std::error_code error;
+   std::filesystem::directory_iterator entry(DeviceRoot(device_id), error), end;
+diff --git a/src/xam/content_manager.h b/src/xam/content_manager.h
+index 9ebc1e6f459047be1eb78cac7a438d1c7b895f58..28a3dab6c2d77d294c3935ef56ddda62b096d755 100644
+--- a/src/xam/content_manager.h
++++ b/src/xam/content_manager.h
+@@ -126,7 +126,7 @@ class ContentManager final : public rex::xam::IContentManager {
+                                                            u32 title_id = 0xFFFFFFFF) override;
+   std::vector<kernel::XCONTENT_AGGREGATE_DATA> ListContentAllTypes(
+       u32 device_id, u64 xuid, u32 title_filter = 0);
+-  std::vector<u64> ListContentOwners(u32 device_id);
++  std::vector<u64> ListContentOwners(u32 device_id) override;
+   u32 GetContentAttributes(const kernel::XCONTENT_AGGREGATE_DATA& data, u8* output);
+   u32 GetContentMetadata(const kernel::XCONTENT_AGGREGATE_DATA& data, u8* output);
+   bool HasContent(u64 xuid, const kernel::XCONTENT_AGGREGATE_DATA& data) override;
+diff --git a/src/xam/offline_achievement_store.cpp b/src/xam/offline_achievement_store.cpp
+index 08dc462f85cf0613ed6020e816f9ff28bc2e7736..75b7a87e52f045cba5a37c801e8277f8bbd76ecd 100644
+--- a/src/xam/offline_achievement_store.cpp
++++ b/src/xam/offline_achievement_store.cpp
+@@ -175,10 +175,11 @@ Result ReadMetadata(filesystem::IFileSystemFactory& factory, const std::filesyst
+   return reader && reader->IsValid() ? Result::kSuccess : Result::kCorruptData;
+ }
  
-   /**
+-Result ReadUnlocks(const std::filesystem::path& root, uint64_t xuid, Unlocks& unlocks) {
++Result ReadUnlocks(const std::filesystem::path& path, uint64_t xuid, Unlocks& unlocks) {
++  if (path.empty()) return Result::kStorageError;
+   unlocks.clear();
+   std::vector<uint8_t> data;
+-  auto result = ReadFile(UnlockPath(root, xuid), 28 + kMaxUnlocks * 16, data);
++  auto result = ReadFile(path, 28 + kMaxUnlocks * 16, data);
+   if (result == Result::kNotFound) return Result::kSuccess;
+   if (result != Result::kSuccess) return result;
+   if (data.size() < 28 || std::memcmp(data.data(), "X360AU01", 8) ||
+@@ -196,14 +197,15 @@ Result ReadUnlocks(const std::filesystem::path& root, uint64_t xuid, Unlocks& un
+   }
+   return Result::kSuccess;
+ }
+-Result WriteUnlocks(const std::filesystem::path& root, uint64_t xuid, const Unlocks& unlocks) {
++Result WriteUnlocks(const std::filesystem::path& path, uint64_t xuid, const Unlocks& unlocks) {
++  if (path.empty()) return Result::kStorageError;
+   std::vector<uint8_t> data{'X','3','6','0','A','U','0','1'};
+   Append64(data, xuid); Append32(data, uint32_t(unlocks.size()));
+   for (const auto& [key, time] : unlocks) {
+     Append32(data, key.first); Append32(data, key.second); Append64(data, time);
+   }
+   Append64(data, HashXXH3(std::span<const uint8_t>(data.data(), data.size())));
+-  return WriteFile(UnlockPath(root, xuid), data);
++  return WriteFile(path, data);
+ }
+ std::vector<Achievement> Catalog(const filesystem::IXDBFTitleData& db, uint32_t language) {
+   std::vector<Achievement> catalog;
+@@ -229,6 +231,10 @@ bool ValidCatalog(const filesystem::IXDBFTitleData& db) {
+ }
+ }  // namespace
+ 
++std::filesystem::path OfflineAchievementStore::ProfileFile(uint64_t xuid) const {
++  return profile_file_resolver_ ? profile_file_resolver_(xuid) : UnlockPath(root_, xuid);
++}
++
+ void OfflineAchievementStore::Configure(const std::filesystem::path& user_root, uint32_t language) {
+   std::lock_guard lock(mutex_);
+   root_ = user_root.empty() ? std::filesystem::path{} : platform::HostPath(user_root) / "offline-achievements-v1";
+@@ -289,7 +295,7 @@ OfflineAchievementResult OfflineAchievementStore::List(uint64_t xuid, uint32_t t
+   auto result = ReadMetadata(factory_, root_, title_id, raw);
+   if (result != Result::kSuccess) return result;
+   Unlocks unlocks;
+-  result = ReadUnlocks(root_, xuid, unlocks);
++  result = ReadUnlocks(ProfileFile(xuid), xuid, unlocks);
+   if (result != Result::kSuccess) return result;
+   const auto reader = factory_.OpenXDBF(raw.data(), raw.size());
+   if (!reader) return Result::kCorruptData;
+@@ -322,7 +328,7 @@ OfflineAchievementResult OfflineAchievementStore::UnlockBatch(uint64_t xuid, uin
+   const auto& db = *reader;
+   const auto catalog = Catalog(db, language_);
+   Unlocks unlocks;
+-  result = ReadUnlocks(root_, xuid, unlocks);
++  result = ReadUnlocks(ProfileFile(xuid), xuid, unlocks);
+   if (result != Result::kSuccess) return result;
+   std::vector<OfflineAchievementRecord> pending;
+   const auto time = CurrentFileTime();
+@@ -337,7 +343,7 @@ OfflineAchievementResult OfflineAchievementStore::UnlockBatch(uint64_t xuid, uin
+   }
+   if (unlocks.size() > kMaxUnlocks) return Result::kStorageError;
+   if (pending.empty()) return Result::kSuccess;
+-  result = WriteUnlocks(root_, xuid, unlocks);
++  result = WriteUnlocks(ProfileFile(xuid), xuid, unlocks);
+   if (result == Result::kSuccess) newly_unlocked = std::move(pending);
+   return result;
+ }
+@@ -355,7 +361,7 @@ OfflineAchievementResult OfflineAchievementStore::Totals(uint64_t xuid, OfflineA
+   StoreLock store_lock(root_);
+   if (!store_lock) return Result::kStorageError;
+   Unlocks unlocks;
+-  auto result = ReadUnlocks(root_, xuid, unlocks);
++  auto result = ReadUnlocks(ProfileFile(xuid), xuid, unlocks);
+   if (result != Result::kSuccess) return result;
+   uint64_t score = 0;
+   uint64_t title_score = 0;
 diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
+index 76b2d32c69f8c9c79ca3f39a346e58672deb3651..33c72ac00dfbd7f966fb4b3a7fb2e03f5939a5cf 100644
 --- a/src/xam/user_profile.cpp
 +++ b/src/xam/user_profile.cpp
 @@ -30,6 +30,8 @@
@@ -80,7 +214,7 @@ diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
  #include <rex/xam/user_profile.h>
  
  namespace rex::xam {
-@@ -227,7 +229,7 @@
+@@ -227,7 +229,7 @@ UserProfile::Identity UserProfile::FindLocal(u64 xuid) const {
    return {};
  }
  
@@ -89,7 +223,7 @@ diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
    std::lock_guard lock(identity_mutex_);
    identity_ = {};
    profiles_.clear();
-@@ -296,61 +298,286 @@
+@@ -296,61 +298,286 @@ bool UserProfile::InitializeLocal(const std::filesystem::path& root) {
    return true;
  }
  
@@ -153,7 +287,7 @@ diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
    if (!ok) std::filesystem::remove(temporary, error);
 -  if (ok) profile_path_ = destination;
    return ok;
-+}
+ }
 +std::optional<std::vector<uint8_t>> ReadSmall(const std::filesystem::path& path, size_t limit) {
 +  if (!IsUnlinkedStoragePath(path)) return std::nullopt;
 +  auto* file = rex::platform::OpenFile(path, "rb");
@@ -397,7 +531,7 @@ diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
 +  Put64(bytes.data() + 8, selected.xuid);
 +  bytes[16] = u8(selected.signin_state ? 1 : 0);
 +  return WriteAtomic(root_ / "profiles" / "session-v1.dat", bytes);
- }
++}
  
  namespace {
  constexpr size_t kMaxTitlesPlayed = 4096;
@@ -408,31 +542,29 @@ diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
  }
  }
  
-@@ -394,8 +621,9 @@
+@@ -394,8 +621,9 @@ std::vector<uint32_t> UserProfile::TitlesPlayed(uint64_t xuid) const {
    {
      std::lock_guard lock(identity_mutex_);
      if (!storage_ready_ || !ValidLocalXuid(xuid)) return {};
 -    store = profile_path_;
--  }
 +    for (const auto& profile : profiles_) if (profile.xuid == xuid) store = PackagePathLocked(profile);
-+  }
+   }
 +  if (store.empty()) return {};
    return ReadTitlesPlayed(store, xuid).value_or(std::vector<uint32_t>{});
  }
  
-@@ -407,8 +635,9 @@
+@@ -407,8 +635,9 @@ bool UserProfile::RecordTitlePlayed(uint32_t title_id) {
    {
      std::lock_guard lock(identity_mutex_);
      if (!storage_ready_) return false;
 -    store = profile_path_;
--  }
 +    for (const auto& profile : profiles_) if (profile.xuid == account.xuid) store = PackagePathLocked(profile);
-+  }
+   }
 +  if (store.empty()) return false;
    auto loaded = ReadTitlesPlayed(store, account.xuid);
    if (!loaded) return false;  // Preserve an unreadable or corrupt committed history.
    auto titles = std::move(*loaded);
-@@ -420,7 +649,7 @@
+@@ -420,7 +649,7 @@ bool UserProfile::RecordTitlePlayed(uint32_t title_id) {
    {
      std::lock_guard lock(identity_mutex_);
      if (!storage_ready_) return false;
@@ -441,7 +573,7 @@ diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
    }
    std::error_code error;
    std::filesystem::create_directories(destination.parent_path(), error);
-@@ -437,21 +666,22 @@
+@@ -437,21 +666,22 @@ bool UserProfile::RecordTitlePlayed(uint32_t title_id) {
    return ok;
  }
  
@@ -472,7 +604,7 @@ diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
            0x000FFFFFFFFFFFFFull) | 1);
      } while (std::any_of(profiles_.begin(), profiles_.end(),
          [&](const auto& p) { return p.xuid == xuid; }));
-@@ -459,68 +689,128 @@
+@@ -459,68 +689,128 @@ u32 UserProfile::CreateLocal(const std::string& name, u64* created_xuid) {
      REXSYS_ERROR("Local profile identity generation: {}", error.what());
      return X_ERROR_FUNCTION_FAILED;
    }
@@ -647,7 +779,7 @@ diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
    next.erase(target);
    auto selected = identity_;
    const bool removed_selection = selected.xuid == xuid;
-@@ -530,7 +820,7 @@
+@@ -530,7 +820,7 @@ u32 UserProfile::RemoveLocal(u64 xuid) {
      selected.signin_state = 0;
      for (auto& profile : next) profile.signin_state = 0;
    }
@@ -656,7 +788,7 @@ diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
    profiles_ = std::move(next);
    identity_ = std::move(selected);
    if (removed_selection) {
-@@ -543,10 +833,13 @@
+@@ -543,10 +833,13 @@ u32 UserProfile::RemoveLocal(u64 xuid) {
        }
      }
    }
@@ -671,7 +803,7 @@ diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
  }
  
  u32 UserProfile::SetLocalSession(u64 xuid) {
-@@ -562,7 +855,7 @@
+@@ -562,7 +855,7 @@ u32 UserProfile::SetLocalSession(u64 xuid) {
    for (auto& p : next) p.signin_state = 0;
    it->signin_state = state;
    const auto selected = *it;
@@ -680,7 +812,7 @@ diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
    storage_epoch_.fetch_add(1, std::memory_order_acq_rel);
    const bool changed_identity = identity_.xuid != selected.xuid;
    profiles_ = std::move(next);
-@@ -635,7 +928,7 @@
+@@ -635,7 +928,7 @@ UserProfile::Setting* UserProfile::GetSetting(uint32_t setting_id) {
    if (setting_id == 0x10040012 && setting->type == Setting::Type::kInt32) {
      const auto account = identity();
      std::filesystem::path store;
@@ -689,7 +821,7 @@ diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
      const auto titles = account.signin_state && !store.empty()
          ? ReadTitlesPlayed(store, account.xuid) : std::optional<std::vector<uint32_t>>(std::vector<uint32_t>{});
      setting->load_failed = !titles;
-@@ -650,9 +943,9 @@
+@@ -650,9 +943,9 @@ std::filesystem::path UserProfile::SettingPath(const Setting* setting) {
      if (!content_ || !title_id_ || !title_id_()) return {};
      return content_->ResolveGameUserContentPath() / std::format("{:08X}", setting->setting_id);
    }
@@ -702,164 +834,11 @@ diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
  }
  
  void UserProfile::LoadSetting(Setting* setting) {
-diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
---- a/src/xam/content_manager.cpp
-+++ b/src/xam/content_manager.cpp
-@@ -1015,7 +1015,7 @@
- 
- std::vector<u64> ContentManager::ListContentOwners(u32 device_id) {
-   std::vector<u64> owners;
--  const auto device = GetContentDeviceInfo(device_id);
-+  const auto device = GetDevice(device_id);
-   if (!device || device->device_type == DeviceType::kODD) return owners;
-   std::error_code error;
-   std::filesystem::directory_iterator entry(DeviceRoot(device_id), error), end;
-diff --git a/include/rex/xam/offline_achievement_store.h b/include/rex/xam/offline_achievement_store.h
---- a/include/rex/xam/offline_achievement_store.h
-+++ b/include/rex/xam/offline_achievement_store.h
-@@ -4,6 +4,7 @@
- 
- #include <cstdint>
- #include <filesystem>
-+#include <functional>
- #include <mutex>
- #include <span>
- #include <string>
-@@ -42,6 +43,11 @@
-   // Empty roots disable persistence; no unlock may silently become volatile.
-   void Configure(const std::filesystem::path& user_root, uint32_t language = 0);
- 
-+  void SetProfileFileResolver(std::function<std::filesystem::path(uint64_t)> resolver) {
-+    std::lock_guard lock(mutex_);
-+    profile_file_resolver_ = std::move(resolver);
-+  }
-+
-   // Only the unmodified resource from the identified executable is imported.
-   // Conflicting metadata for a cached Title ID is an explicit error.
-   OfflineAchievementResult ImportTitle(uint32_t title_id, std::span<const uint8_t> xdbf);
-@@ -66,6 +72,8 @@
-   std::mutex mutex_;
-   std::filesystem::path root_;
-   uint32_t language_ = 0;
-+  std::function<std::filesystem::path(uint64_t)> profile_file_resolver_;
-+  std::filesystem::path ProfileFile(uint64_t xuid) const;
-   // A rejected current resource must not silently use a previous cached copy.
-   std::unordered_map<uint32_t, OfflineAchievementResult> rejected_titles_;
- };
-diff --git a/src/xam/offline_achievement_store.cpp b/src/xam/offline_achievement_store.cpp
---- a/src/xam/offline_achievement_store.cpp
-+++ b/src/xam/offline_achievement_store.cpp
-@@ -175,10 +175,11 @@
-   return reader && reader->IsValid() ? Result::kSuccess : Result::kCorruptData;
- }
- 
--Result ReadUnlocks(const std::filesystem::path& root, uint64_t xuid, Unlocks& unlocks) {
-+Result ReadUnlocks(const std::filesystem::path& path, uint64_t xuid, Unlocks& unlocks) {
-+  if (path.empty()) return Result::kStorageError;
-   unlocks.clear();
-   std::vector<uint8_t> data;
--  auto result = ReadFile(UnlockPath(root, xuid), 28 + kMaxUnlocks * 16, data);
-+  auto result = ReadFile(path, 28 + kMaxUnlocks * 16, data);
-   if (result == Result::kNotFound) return Result::kSuccess;
-   if (result != Result::kSuccess) return result;
-   if (data.size() < 28 || std::memcmp(data.data(), "X360AU01", 8) ||
-@@ -196,14 +197,15 @@
-   }
-   return Result::kSuccess;
- }
--Result WriteUnlocks(const std::filesystem::path& root, uint64_t xuid, const Unlocks& unlocks) {
-+Result WriteUnlocks(const std::filesystem::path& path, uint64_t xuid, const Unlocks& unlocks) {
-+  if (path.empty()) return Result::kStorageError;
-   std::vector<uint8_t> data{'X','3','6','0','A','U','0','1'};
-   Append64(data, xuid); Append32(data, uint32_t(unlocks.size()));
-   for (const auto& [key, time] : unlocks) {
-     Append32(data, key.first); Append32(data, key.second); Append64(data, time);
-   }
-   Append64(data, HashXXH3(std::span<const uint8_t>(data.data(), data.size())));
--  return WriteFile(UnlockPath(root, xuid), data);
-+  return WriteFile(path, data);
- }
- std::vector<Achievement> Catalog(const filesystem::IXDBFTitleData& db, uint32_t language) {
-   std::vector<Achievement> catalog;
-@@ -228,6 +230,10 @@
-   return true;
- }
- }  // namespace
-+
-+std::filesystem::path OfflineAchievementStore::ProfileFile(uint64_t xuid) const {
-+  return profile_file_resolver_ ? profile_file_resolver_(xuid) : UnlockPath(root_, xuid);
-+}
- 
- void OfflineAchievementStore::Configure(const std::filesystem::path& user_root, uint32_t language) {
-   std::lock_guard lock(mutex_);
-@@ -289,7 +295,7 @@
-   auto result = ReadMetadata(factory_, root_, title_id, raw);
-   if (result != Result::kSuccess) return result;
-   Unlocks unlocks;
--  result = ReadUnlocks(root_, xuid, unlocks);
-+  result = ReadUnlocks(ProfileFile(xuid), xuid, unlocks);
-   if (result != Result::kSuccess) return result;
-   const auto reader = factory_.OpenXDBF(raw.data(), raw.size());
-   if (!reader) return Result::kCorruptData;
-@@ -322,7 +328,7 @@
-   const auto& db = *reader;
-   const auto catalog = Catalog(db, language_);
-   Unlocks unlocks;
--  result = ReadUnlocks(root_, xuid, unlocks);
-+  result = ReadUnlocks(ProfileFile(xuid), xuid, unlocks);
-   if (result != Result::kSuccess) return result;
-   std::vector<OfflineAchievementRecord> pending;
-   const auto time = CurrentFileTime();
-@@ -337,7 +343,7 @@
-   }
-   if (unlocks.size() > kMaxUnlocks) return Result::kStorageError;
-   if (pending.empty()) return Result::kSuccess;
--  result = WriteUnlocks(root_, xuid, unlocks);
-+  result = WriteUnlocks(ProfileFile(xuid), xuid, unlocks);
-   if (result == Result::kSuccess) newly_unlocked = std::move(pending);
-   return result;
- }
-@@ -355,7 +361,7 @@
-   StoreLock store_lock(root_);
-   if (!store_lock) return Result::kStorageError;
-   Unlocks unlocks;
--  auto result = ReadUnlocks(root_, xuid, unlocks);
-+  auto result = ReadUnlocks(ProfileFile(xuid), xuid, unlocks);
-   if (result != Result::kSuccess) return result;
-   uint64_t score = 0;
-   uint64_t title_score = 0;
-diff --git a/src/xam/xam_state.h b/src/xam/xam_state.h
---- a/src/xam/xam_state.h
-+++ b/src/xam/xam_state.h
-@@ -184,6 +184,7 @@
-   std::unique_ptr<rex::xam::AppManager> app_manager_;
-   std::unique_ptr<rex::xam::UserProfile> user_profile_;
-   std::unique_ptr<ContentManager> content_manager_;
-+  rex::ScopeGuard profile_catalog_watch_;
-   std::unique_ptr<AchievementManager> achievement_manager_;
-   std::mutex mic_array_idle_mutex_;
-   u32 mic_array_idle_users_ = 0;
-diff --git a/src/xam/xam_state.cpp b/src/xam/xam_state.cpp
---- a/src/xam/xam_state.cpp
-+++ b/src/xam/xam_state.cpp
-@@ -64,6 +64,13 @@
-   if (!user_profile_->InitializeLocal(title_.user_data_root)) {
-     REXSYS_ERROR("Local profile store unavailable or invalid; keeping user signed out");
-   }
-+  offline_achievement_store_.SetProfileFileResolver([this](u64 xuid) {
-+    const auto package = user_profile_->PackagePath(xuid);
-+    return package.empty() ? package : package / "achievements.dat";
-+  });
-+  profile_catalog_watch_ = content_manager_->OnContentChanged([this] {
-+    if (!user_profile_->RescanLocal()) REXSYS_ERROR("Profile device catalog rescan failed");
-+  });
-   user_profile_->SetSessionChangedCallback([this] {
-     content_manager_->RetireStaleSaves();
-     title_.notifier.BroadcastNotification(0xA, 1);
 diff --git a/src/xam/xam_enum.cpp b/src/xam/xam_enum.cpp
+index dedff0da9fa8f2e6871cbcf183eeccc4a978f570..4d753f69cd02c52b22cb93ac9ab88db88ff4b952 100644
 --- a/src/xam/xam_enum.cpp
 +++ b/src/xam/xam_enum.cpp
-@@ -56,6 +56,12 @@
+@@ -56,6 +56,12 @@ struct LocalProfileRecord {
  static_assert(sizeof(LocalProfileRecord) == 392);
  #pragma pack(pop)
  
@@ -872,7 +851,7 @@ diff --git a/src/xam/xam_enum.cpp b/src/xam/xam_enum.cpp
  static LocalAccount AccountFor(const UserProfile::Identity& identity) {
    LocalAccount account{};
    for (size_t i = 0; i < identity.name.size() && i < 15; ++i)
-@@ -67,13 +73,15 @@
+@@ -67,13 +73,15 @@ u32 XamProfileCreateEnumerator_entry(u32 filter, MappedU32 handle) {
    if (!handle) return kernel::X_ERROR_INVALID_PARAMETER;
    *handle = 0;
    // Original Sign-in enumerates all devices (0); CreateProfile selects local device 1.
@@ -889,7 +868,7 @@ diff --git a/src/xam/xam_enum.cpp b/src/xam/xam_enum.cpp
    }
    kernel::X_HANDLE value = 0;
    const auto status = CreateEnumerator(&value, EnumeratorInit{0xFF, 0xFE, 0x23001, 0x23003, 0},
-@@ -109,15 +117,16 @@
+@@ -109,15 +117,16 @@ u32 XamProfileFindAccount_entry(u64 xuid, GuestPtrT<LocalAccount> account, Mappe
    const auto identity = CurrentXAM().GetUserProfile().FindLocal(xuid);
    if (!identity.xuid || xuid != identity.xuid) return kernel::X_ERROR_NO_SUCH_USER;
    *account = AccountFor(identity);
@@ -908,7 +887,7 @@ diff --git a/src/xam/xam_enum.cpp b/src/xam/xam_enum.cpp
    *account = AccountFor(identity);
    return kernel::X_ERROR_SUCCESS;
  }
-@@ -138,7 +147,8 @@
+@@ -138,7 +147,8 @@ u32 XamProfileCreate_entry(u32 flags, MappedU32 device, u64 input_xuid,
    if (!device || !account || !handle) return kernel::X_E_INVALIDARG;
    *handle = 0;
    if (flags != 1 || input_xuid || account->online_xuid) return 0x80004001u;
@@ -918,7 +897,7 @@ diff --git a/src/xam/xam_enum.cpp b/src/xam/xam_enum.cpp
    std::string name;
    for (unsigned i = 0; i < 16; ++i) {
      const u16 ch = account->name[i];
-@@ -150,7 +160,7 @@
+@@ -150,7 +160,7 @@ u32 XamProfileCreate_entry(u32 flags, MappedU32 device, u64 input_xuid,
    auto added = objects.AddXAMObject(std::make_unique<ProfileCreation>(), {});
    if (!added) return kernel::X_E_FAIL;
    auto operation = objects.Get<ProfileCreation>(*added);
@@ -927,3 +906,33 @@ diff --git a/src/xam/xam_enum.cpp b/src/xam/xam_enum.cpp
    *handle = *added;
    REXXAM_INFO("Local profile created name={} xuid={:016X} result={}", name, operation->xuid, operation->result);
    return 0;
+diff --git a/src/xam/xam_state.cpp b/src/xam/xam_state.cpp
+index 6db6cac20c29243dab66fb434b944d988c9e1449..0e38148f0962c308216c6bc42c52f8d1f964e020 100644
+--- a/src/xam/xam_state.cpp
++++ b/src/xam/xam_state.cpp
+@@ -64,6 +64,13 @@ XAMState::XAMState(const XAMKernelInterfaces& title) : title_(title), offline_ac
+   if (!user_profile_->InitializeLocal(title_.user_data_root)) {
+     REXSYS_ERROR("Local profile store unavailable or invalid; keeping user signed out");
+   }
++  offline_achievement_store_.SetProfileFileResolver([this](u64 xuid) {
++    const auto package = user_profile_->PackagePath(xuid);
++    return package.empty() ? package : package / "achievements.dat";
++  });
++  profile_catalog_watch_ = content_manager_->OnContentChanged([this] {
++    if (!user_profile_->RescanLocal()) REXSYS_ERROR("Profile device catalog rescan failed");
++  });
+   user_profile_->SetSessionChangedCallback([this] {
+     content_manager_->RetireStaleSaves();
+     title_.notifier.BroadcastNotification(0xA, 1);
+diff --git a/src/xam/xam_state.h b/src/xam/xam_state.h
+index d5a1e762f9673c72b961942d8c8b58bf4e3e19fe..cc003caaefe113a5a3de57b15ff015abe294b934 100644
+--- a/src/xam/xam_state.h
++++ b/src/xam/xam_state.h
+@@ -184,6 +184,7 @@ class XAMState : public rex::NonCopyable {
+   std::unique_ptr<rex::xam::AppManager> app_manager_;
+   std::unique_ptr<rex::xam::UserProfile> user_profile_;
+   std::unique_ptr<ContentManager> content_manager_;
++  rex::ScopeGuard profile_catalog_watch_;
+   std::unique_ptr<AchievementManager> achievement_manager_;
+   std::mutex mic_array_idle_mutex_;
+   u32 mic_array_idle_users_ = 0;

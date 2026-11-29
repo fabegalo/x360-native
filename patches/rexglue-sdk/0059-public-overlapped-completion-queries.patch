@@ -1,4 +1,32 @@
+diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
+index 5ed4b1a027669d53f0cd0f1045fcd724d4c402e1..e230b9d06f8f7e69c2b25b8a91fb25389afc3b7a 100644
+--- a/src/kernel/xam/xam_forwards.cpp
++++ b/src/kernel/xam/xam_forwards.cpp
+@@ -314,3 +314,7 @@ REX_XAM_FORWARD(__imp__XamGetUserNeedTFA)
+ REX_XAM_FORWARD(__imp__XamUserGetUserFlags)
+ 
+ REX_XAM_FORWARD(__imp__XamGetCurrentDemand)
++
++REX_XAM_FORWARD(__imp__XGetOverlappedExtendedError)
++
++REX_XAM_FORWARD(__imp__XGetOverlappedResult)
+diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
+index 1040d52a420ccd46961e0bbe7ca14b9f081ab6e9..e0d79b6973e8ae7668ecb599bd91c56b40d14c07 100644
+--- a/src/kernel/xam/xam_stub.cpp
++++ b/src/kernel/xam/xam_stub.cpp
+@@ -219,8 +219,8 @@ REX_EXPORT_STUB(__imp__XGSetTextureHeader);
+ REX_EXPORT_STUB(__imp__XGSetTextureHeaderEx);
+ REX_EXPORT_STUB(__imp__XGetAudioFlags);
+ REX_EXPORT_STUB(__imp__XGetDisplaySize);
+-REX_EXPORT_STUB(__imp__XGetOverlappedExtendedError);
+-REX_EXPORT_STUB(__imp__XGetOverlappedResult);
++
++
+ REX_EXPORT_STUB(__imp__XGetSSLCertBypassEnabled);
+ REX_EXPORT_STUB(__imp__XMPRegisterCodec);
+ 
 diff --git a/src/xam/xam_msg.cpp b/src/xam/xam_msg.cpp
+index b80075b9e26f4a5c5a3ac685d8c428f0abfca4cf..100236196507a62941bb99bdb2646cedd134f526 100644
 --- a/src/xam/xam_msg.cpp
 +++ b/src/xam/xam_msg.cpp
 @@ -23,6 +23,8 @@
@@ -10,7 +38,7 @@ diff --git a/src/xam/xam_msg.cpp b/src/xam/xam_msg.cpp
  #include <rex/kernel/types/status.h>
  #include "xam/xam_bodies.h"
  
-@@ -132,6 +134,34 @@
+@@ -132,6 +134,34 @@ u32 XamGetCurrentDemand_entry(MappedU32 user, MappedU32 type) {
    return 0;
  }
  
@@ -45,7 +73,7 @@ diff --git a/src/xam/xam_msg.cpp b/src/xam/xam_msg.cpp
  }  // namespace xam
  }  // namespace rex
  
-@@ -144,3 +174,7 @@
+@@ -144,3 +174,7 @@ REX_XAM_BODY(__imp__XMsgCompleteIORequest, rex::xam::XMsgCompleteIORequest_entry
  REX_XAM_BODY(__imp__XamGetOverlappedResult, rex::xam::XamGetOverlappedResult_entry)
  
  REX_XAM_BODY(__imp__XamGetCurrentDemand, rex::xam::XamGetCurrentDemand_entry)
@@ -53,35 +81,11 @@ diff --git a/src/xam/xam_msg.cpp b/src/xam/xam_msg.cpp
 +REX_XAM_BODY(__imp__XGetOverlappedExtendedError, rex::xam::XGetOverlappedExtendedError_entry)
 +
 +REX_XAM_BODY(__imp__XGetOverlappedResult, rex::xam::XGetOverlappedResult_entry)
-diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
---- a/src/kernel/xam/xam_stub.cpp
-+++ b/src/kernel/xam/xam_stub.cpp
-@@ -219,8 +219,8 @@
- REX_EXPORT_STUB(__imp__XGSetTextureHeaderEx);
- REX_EXPORT_STUB(__imp__XGetAudioFlags);
- REX_EXPORT_STUB(__imp__XGetDisplaySize);
--REX_EXPORT_STUB(__imp__XGetOverlappedExtendedError);
--REX_EXPORT_STUB(__imp__XGetOverlappedResult);
-+
-+
- REX_EXPORT_STUB(__imp__XGetSSLCertBypassEnabled);
- REX_EXPORT_STUB(__imp__XMPRegisterCodec);
- 
-diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
---- a/src/kernel/xam/xam_forwards.cpp
-+++ b/src/kernel/xam/xam_forwards.cpp
-@@ -314,3 +314,7 @@
- REX_XAM_FORWARD(__imp__XamUserGetUserFlags)
- 
- REX_XAM_FORWARD(__imp__XamGetCurrentDemand)
-+
-+REX_XAM_FORWARD(__imp__XGetOverlappedExtendedError)
-+
-+REX_XAM_FORWARD(__imp__XGetOverlappedResult)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
+index 06408a9afe168fc586631d2d385b1b3b364ccf08..98b7a6489e25f027a0c62506f8a24f0c76d6da0e 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -649,3 +649,46 @@
+@@ -710,3 +710,46 @@ REX_TEST_CASE("local logon modes preserve transactional selection and reject pee
      CHECK(profile.FindLocal(first).signin_state == 0);
    });
  }

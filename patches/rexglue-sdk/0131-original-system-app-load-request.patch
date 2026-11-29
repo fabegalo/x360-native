@@ -1,17 +1,18 @@
 diff --git a/include/rex/kernel/heap.h b/include/rex/kernel/heap.h
+index daf52969087eb1f0818d4379f98295c1b08d8723..ef09f55029412eede88ff17c58af5b760cbf4b34 100644
 --- a/include/rex/kernel/heap.h
 +++ b/include/rex/kernel/heap.h
-@@ -97,6 +97,9 @@
-   virtual void SystemHeapFree(u32 address, u32* out_region_size = nullptr) = 0;
+@@ -101,6 +101,9 @@ class ISystemHeap {
  
    [[nodiscard]] virtual bool IsAddressMapped(u32 address) const = 0;
-+
+ 
 +  /** Checks every page of a nonempty guest span against the guest protection bits. */
 +  [[nodiscard]] virtual bool IsGuestRangeAccessible(u32 address, u32 size, u32 required) const = 0;
- 
++
    /** Returns committed allocation bytes, 0 for an interior, freed or invalid address. */
    [[nodiscard]] virtual u32 QueryAllocationSize(u32 address) = 0;
-@@ -744,6 +747,14 @@
+ 
+@@ -751,6 +754,14 @@ class REX_KERNEL_API GuestAddressSpace : public ISystemHeap {
  
    bool IsAddressMapped(u32 address) const override { return LookupHeap(address) != nullptr; }
  
@@ -26,19 +27,8 @@ diff --git a/include/rex/kernel/heap.h b/include/rex/kernel/heap.h
    const BaseHeap* LookupHeap(u32 address) const;
  
    BaseHeap* LookupHeap(u32 address) {
-diff --git a/include/rex/xam/title_lifecycle.h b/include/rex/xam/title_lifecycle.h
---- a/include/rex/xam/title_lifecycle.h
-+++ b/include/rex/xam/title_lifecycle.h
-@@ -62,7 +62,7 @@
- };
- 
- /** Title load and unload calls from the kernel to XAM. */
--REX_DECLARE_INTERFACE(IXAMTitleLifecycle, 2)
-+REX_DECLARE_INTERFACE(IXAMTitleLifecycle, 3)
-   virtual ~IXAMTitleLifecycle() = default;
- 
-   /**
 diff --git a/include/rex/xam/system_ui.h b/include/rex/xam/system_ui.h
+index 7bcfee07f2defca010f329ceecd93dd3e5c93664..959c7b115761322217eb530ac791f3b8a2cb15ee 100644
 --- a/include/rex/xam/system_ui.h
 +++ b/include/rex/xam/system_ui.h
 @@ -14,6 +14,7 @@
@@ -49,7 +39,7 @@ diff --git a/include/rex/xam/system_ui.h b/include/rex/xam/system_ui.h
  #include <unordered_map>
  #include <rex/types.h>
  
-@@ -22,6 +23,8 @@
+@@ -22,6 +23,8 @@ class SystemUIState {
   public:
    // The original-system host selects and renders the original module.
    std::function<u32(u32, u32, u32)> system_ui_request;
@@ -58,10 +48,40 @@ diff --git a/include/rex/xam/system_ui.h b/include/rex/xam/system_ui.h
    struct SystemUiSession {
      u32 module = 0, user = 0;
      bool visible = false, input_enabled = false, close_requested = false, resume_requested = false;
+diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
+index 9522ba65b28fc49ddfccd48ba8d1c9962e0609f1..971acb20aee11859fe67e3454313065fcf95e1eb 100644
+--- a/src/kernel/xam/xam_forwards.cpp
++++ b/src/kernel/xam/xam_forwards.cpp
+@@ -373,3 +373,6 @@ REX_XAM_FORWARD(__imp__XamNetworkStorageUserHasPrivilege)
+ REX_XAM_FORWARD(__imp__XamNetworkStorageShouldHideFromTitle)
+ 
+ REX_XAM_FORWARD(__imp__XamShowOptionsUI)
++
++REX_XAM_FORWARD(__imp__XamAppLoad)
++REX_XAM_FORWARD(__imp__XamAppRequestLoad)
+diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
+index 37b0813ef9d71435b6d5702cd6af05ec5d6a467b..ddd6a7a8328a3cd36dce00a1992f9bca2f8c8c2e 100644
+--- a/src/kernel/xam/xam_stub.cpp
++++ b/src/kernel/xam/xam_stub.cpp
+@@ -283,11 +283,11 @@ REX_EXPORT_STUB(__imp__XamAppAllocateInterappWorkspaceEx);
+ REX_EXPORT_STUB(__imp__XamAppFreeInterappWorkspace);
+ REX_EXPORT_STUB(__imp__XamAppGetInterappWorkspace);
+ REX_EXPORT_STUB(__imp__XamAppGetSessionId);
+-REX_EXPORT_STUB(__imp__XamAppLoad);
++
+ REX_EXPORT_STUB(__imp__XamAppLoadPass2SysApps);
+ REX_EXPORT_STUB(__imp__XamAppReinitialize);
+ REX_EXPORT_STUB(__imp__XamAppReportError);
+-REX_EXPORT_STUB(__imp__XamAppRequestLoad);
++
+ REX_EXPORT_STUB(__imp__XamAppRequestLoadEx);
+ REX_EXPORT_STUB(__imp__XamAppSetTestOption);
+ 
 diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
+index 875503e66671e5fd000fbd7f6f44364897ec8bc0..3904af34d17708e1695b7f2d38ad3eb00c4d9d8c 100644
 --- a/src/xam/xam_info.cpp
 +++ b/src/xam/xam_info.cpp
-@@ -486,6 +486,37 @@
+@@ -486,6 +486,37 @@ u32 XamUnregisterSysApp_entry(u32 module, u32 slot, [[maybe_unused]] u32 resourc
  }
  
  u32 GetTickCount_entry() { return rex::Clock::GetGuestUptimeMillis(); }
@@ -99,44 +119,48 @@ diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
  u32 XamAppUnloadSelf_entry() { return CurrentXAM().GetSystemUI().RequestSystemUiClose() ? 0 : 1627; }
  u32 XamAppUnloadStack_entry(u32 flags) {
    if (flags) return 87;
-@@ -556,3 +587,6 @@
+@@ -556,3 +587,6 @@ REX_XAM_BODY(__imp__XamAppUnloadSelf, rex::xam::XamAppUnloadSelf_entry)
  REX_XAM_BODY(__imp__XamAppUnloadStack, rex::xam::XamAppUnloadStack_entry)
  
  REX_XAM_BODY(__imp__XamEnableSystemAppInput, rex::xam::XamEnableSystemAppInput_entry)
 +
 +REX_XAM_BODY(__imp__XamAppLoad, rex::xam::XamAppLoad_entry)
 +REX_XAM_BODY(__imp__XamAppRequestLoad, rex::xam::XamAppRequestLoad_entry)
-diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
---- a/src/kernel/xam/xam_stub.cpp
-+++ b/src/kernel/xam/xam_stub.cpp
-@@ -283,11 +283,11 @@
- REX_EXPORT_STUB(__imp__XamAppFreeInterappWorkspace);
- REX_EXPORT_STUB(__imp__XamAppGetInterappWorkspace);
- REX_EXPORT_STUB(__imp__XamAppGetSessionId);
--REX_EXPORT_STUB(__imp__XamAppLoad);
+diff --git a/tests/unit/kernel/guest_memory_test.cpp b/tests/unit/kernel/guest_memory_test.cpp
+index 9b88064a317fbc83ebea22dcbe426df6ef1ad778..6a8a7193c8d0dd23ba3cb94b0edbeaa81290a8bb 100644
+--- a/tests/unit/kernel/guest_memory_test.cpp
++++ b/tests/unit/kernel/guest_memory_test.cpp
+@@ -225,3 +225,25 @@ REX_TEST_CASE("GuestMemory allocates physical memory in 64K pages and frees it",
+   CHECK(raw->GetTitlePages() == before);
+   CHECK_FALSE(memory.GetReadOnlySpan(*address, 4).has_value());
+ }
 +
- REX_EXPORT_STUB(__imp__XamAppLoadPass2SysApps);
- REX_EXPORT_STUB(__imp__XamAppReinitialize);
- REX_EXPORT_STUB(__imp__XamAppReportError);
--REX_EXPORT_STUB(__imp__XamAppRequestLoad);
 +
- REX_EXPORT_STUB(__imp__XamAppRequestLoadEx);
- REX_EXPORT_STUB(__imp__XamAppSetTestOption);
- 
-diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
---- a/src/kernel/xam/xam_forwards.cpp
-+++ b/src/kernel/xam/xam_forwards.cpp
-@@ -373,3 +373,6 @@
- REX_XAM_FORWARD(__imp__XamNetworkStorageShouldHideFromTitle)
- 
- REX_XAM_FORWARD(__imp__XamShowOptionsUI)
-+
-+REX_XAM_FORWARD(__imp__XamAppLoad)
-+REX_XAM_FORWARD(__imp__XamAppRequestLoad)
++REX_TEST_CASE("the shared XAM heap range contract checks every guest page and access bit", "[kernel][guest_memory][xam]") {
++  KernelFixture fixture;
++  auto& memory = fixture.GetRuntime().GetGuestMemory();
++  auto& heap = fixture.GetRuntime().GetGuestHeap();
++  auto allocation = memory.Allocate(0x30000, 0x10000, rex::kernel::GuestProtect::kReadWrite);
++  REQUIRE(allocation.has_value());
++  const auto address = *allocation;
++  rex::ScopeGuard release([&] { CHECK(memory.Free(address).has_value()); });
++  const u32 read = rex::kernel::kMemoryProtectRead, write = read | rex::kernel::kMemoryProtectWrite;
++  CHECK(heap.IsGuestRangeAccessible(address, 0x30000, write));
++  auto* pages = StateOf(fixture.GetRuntime()).GetAddressSpace()->LookupHeap(address);
++  REQUIRE(pages->Protect(address + 0x10000, 0x10000, rex::kernel::kMemoryProtectRead));
++  CHECK(heap.IsGuestRangeAccessible(address, 0x30000, read));
++  CHECK_FALSE(heap.IsGuestRangeAccessible(address, 0x30000, write));
++  CHECK_FALSE(heap.IsGuestRangeAccessible(address, 0, read));
++  CHECK_FALSE(heap.IsGuestRangeAccessible(0, 4, read));
++  CHECK_FALSE(heap.IsGuestRangeAccessible(0xFFFFFFF0, 32, read));
++  REQUIRE(pages->Protect(address + 0x10000, 0x10000, rex::kernel::kMemoryProtectNoAccess));
++  CHECK_FALSE(heap.IsGuestRangeAccessible(address, 0x30000, read));
++}
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
+index 470a38801485c99cade3fd4292d4fd457c688528..f2c94a4f9cf18bede911bb0e91a5f37811d192f8 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1370,3 +1370,35 @@
+@@ -1431,3 +1431,35 @@ REX_TEST_CASE("original app stack close remains distinct from self close until t
      REQUIRE(ui.EndSystemUi(5));
    });
  }
@@ -171,33 +195,4 @@ diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
 +    CHECK(calls == 1);
 +    CHECK_FALSE(ui.GetSystemUiSession().visible);
 +  });
-+}
-diff --git a/tests/unit/kernel/guest_memory_test.cpp b/tests/unit/kernel/guest_memory_test.cpp
---- a/tests/unit/kernel/guest_memory_test.cpp
-+++ b/tests/unit/kernel/guest_memory_test.cpp
-@@ -225,3 +225,25 @@
-   CHECK(raw->GetTitlePages() == before);
-   CHECK_FALSE(memory.GetReadOnlySpan(*address, 4).has_value());
- }
-+
-+
-+REX_TEST_CASE("the shared XAM heap range contract checks every guest page and access bit", "[kernel][guest_memory][xam]") {
-+  KernelFixture fixture;
-+  auto& memory = fixture.GetRuntime().GetGuestMemory();
-+  auto& heap = fixture.GetRuntime().GetGuestHeap();
-+  auto allocation = memory.Allocate(0x30000, 0x10000, rex::kernel::GuestProtect::kReadWrite);
-+  REQUIRE(allocation.has_value());
-+  const auto address = *allocation;
-+  rex::ScopeGuard release([&] { CHECK(memory.Free(address).has_value()); });
-+  const u32 read = rex::kernel::kMemoryProtectRead, write = read | rex::kernel::kMemoryProtectWrite;
-+  CHECK(heap.IsGuestRangeAccessible(address, 0x30000, write));
-+  auto* pages = StateOf(fixture.GetRuntime()).GetAddressSpace()->LookupHeap(address);
-+  REQUIRE(pages->Protect(address + 0x10000, 0x10000, rex::kernel::kMemoryProtectRead));
-+  CHECK(heap.IsGuestRangeAccessible(address, 0x30000, read));
-+  CHECK_FALSE(heap.IsGuestRangeAccessible(address, 0x30000, write));
-+  CHECK_FALSE(heap.IsGuestRangeAccessible(address, 0, read));
-+  CHECK_FALSE(heap.IsGuestRangeAccessible(0, 4, read));
-+  CHECK_FALSE(heap.IsGuestRangeAccessible(0xFFFFFFF0, 32, read));
-+  REQUIRE(pages->Protect(address + 0x10000, 0x10000, rex::kernel::kMemoryProtectNoAccess));
-+  CHECK_FALSE(heap.IsGuestRangeAccessible(address, 0x30000, read));
 +}

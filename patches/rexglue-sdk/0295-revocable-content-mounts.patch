@@ -1,31 +1,22 @@
-diff --git a/include/rex/filesystem/mount.h b/include/rex/filesystem/mount.h
---- a/include/rex/filesystem/mount.h
-+++ b/include/rex/filesystem/mount.h
-@@ -38,6 +38,7 @@
- enum class MountFlags : u8 {
-   kNone = 0,     /**< Read only. */
-   kWritable = 1, /**< Writes, creation and deletion are allowed. */
-+  kRevokeOnUnmount = 2, /**< Outstanding files become inaccessible when the mount is removed. */
- };
- 
- struct MountEntry {
 diff --git a/include/rex/filesystem/file.h b/include/rex/filesystem/file.h
+index 21bf0ad79207a254c3d32c3e7e26a3e95a6aba3b..76494f03a770eb63a5f5cb31b7f2a46e980cb35e 100644
 --- a/include/rex/filesystem/file.h
 +++ b/include/rex/filesystem/file.h
-@@ -27,6 +27,9 @@
- class IFile : public NonCopyable {
+@@ -28,6 +28,9 @@ class IFile : public NonCopyable {
   public:
    virtual ~IFile() = default;
-+
+ 
 +  /** False for an outstanding file whose revocable mount has been removed. */
 +  [[nodiscard]] virtual bool IsAccessible() const { return true; }
- 
++
    [[nodiscard]] virtual FileStat GetInfo() const = 0;
  
+   /** Reads the node size again from its provider. */
 diff --git a/include/rex/filesystem/file_system_factory.h b/include/rex/filesystem/file_system_factory.h
+index 97a385be1a9f5442eee4f49bc4cc7351564c46d6..5b2528f678abe26e07faca1dc13e37de629577d6 100644
 --- a/include/rex/filesystem/file_system_factory.h
 +++ b/include/rex/filesystem/file_system_factory.h
-@@ -28,7 +28,7 @@
+@@ -28,7 +28,7 @@ class IContainerImage;
  struct XContentPackageHeader;
  
  /** Creates file systems and parsers. Its objects must be destroyed before the module unloads. */
@@ -34,42 +25,23 @@ diff --git a/include/rex/filesystem/file_system_factory.h b/include/rex/filesyst
  /**
   * Creates an empty mount table.
   *
-diff --git a/src/filesystem/provider.h b/src/filesystem/provider.h
---- a/src/filesystem/provider.h
-+++ b/src/filesystem/provider.h
-@@ -14,6 +14,7 @@
- #pragma once
- 
- #include <memory>
-+#include <atomic>
- #include <mutex>
- #include <string>
- #include <string_view>
-@@ -38,6 +39,12 @@
-   virtual ~Provider();
- 
-   [[nodiscard]] const MountEntry& GetEntry() const { return entry_; }
-+  [[nodiscard]] bool IsAccessible() const { return !revoked_.load(std::memory_order_acquire); }
-+  void Revoke() { revoked_.store(true, std::memory_order_release); }
-+  [[nodiscard]] std::unique_lock<std::recursive_mutex> LockAccess() const {
-+    if (HasFlags(entry_.flags, MountFlags::kRevokeOnUnmount)) return std::unique_lock(mutex_);
-+    return {};
-+  }
- 
-   [[nodiscard]] const std::string& GetMountPath() const { return entry_.path; }
- 
-@@ -76,6 +83,7 @@
- 
-  private:
-   MountEntry entry_;
-+  std::atomic<bool> revoked_{false};
-   mutable std::recursive_mutex mutex_;
-   std::vector<std::unique_ptr<Node>> detached_;
+diff --git a/include/rex/filesystem/mount.h b/include/rex/filesystem/mount.h
+index 9b4c7f059b9f4d8ef6d385dfb677cc5d523a87bd..402a8ff55249f7fc30d0d2c7ca19ed64f19445f3 100644
+--- a/include/rex/filesystem/mount.h
++++ b/include/rex/filesystem/mount.h
+@@ -38,6 +38,7 @@ enum class ProviderType : u8 {
+ enum class MountFlags : u8 {
+   kNone = 0,     /**< Read only. */
+   kWritable = 1, /**< Writes, creation and deletion are allowed. */
++  kRevokeOnUnmount = 2, /**< Outstanding files become inaccessible when the mount is removed. */
  };
+ 
+ struct MountEntry {
 diff --git a/src/filesystem/file_system.cpp b/src/filesystem/file_system.cpp
+index 01e2b072f03b257ebed8c7d10502a4faa50ac06f..c74202ecc9fdfe0d3f14fde4ae2815cf417e23fd 100644
 --- a/src/filesystem/file_system.cpp
 +++ b/src/filesystem/file_system.cpp
-@@ -136,6 +136,8 @@
+@@ -136,6 +136,8 @@ Result<Opened> FileSystem::OpenFrom(Node* root, std::string_view requested,
    const std::string canonical = string::utf8_canonicalize_guest_path(requested);
    const std::string_view path = canonical;
    const auto mount_lock = root ? std::unique_lock(root->GetProvider().GetMutex()) : LockMount(path);
@@ -78,7 +50,7 @@ diff --git a/src/filesystem/file_system.cpp b/src/filesystem/file_system.cpp
    Access access = ExpandAccess(options.access);
    auto not_found = [&] {
      return Err<Opened>(
-@@ -282,6 +284,9 @@
+@@ -282,6 +284,9 @@ Result<void> FileSystem::Unmount(std::string_view path) {
      return Err(BuildError(FileSystemError::kNoMount, std::format("'{}' is not mounted", path)));
    }
    REXFS_DEBUG("unmounted '{}'", path);
@@ -88,7 +60,7 @@ diff --git a/src/filesystem/file_system.cpp b/src/filesystem/file_system.cpp
    providers_.erase(it);
    return Ok();
  }
-@@ -444,6 +449,8 @@
+@@ -444,6 +449,8 @@ Result<void> FileSystem::Rename(IFile& file, std::string_view to, bool replace_e
  }
  
  Result<void> FileSystem::Move(Node& node, std::string_view to, bool replace_existing, Node* root) {
@@ -97,21 +69,24 @@ diff --git a/src/filesystem/file_system.cpp b/src/filesystem/file_system.cpp
    const std::string target = string::utf8_canonicalize_guest_path(to);
    const std::string base = string::utf8_find_base_guest_path(target);
    const std::string name(string::utf8_find_name_from_guest_path(target));
-diff --git a/src/filesystem/node_file.h b/src/filesystem/node_file.h
---- a/src/filesystem/node_file.h
-+++ b/src/filesystem/node_file.h
-@@ -42,6 +42,7 @@
-   ~NodeFile() override;
- 
-   [[nodiscard]] Node& GetNode() const { return *node_; }
-+  [[nodiscard]] bool IsAccessible() const override;
- 
-   [[nodiscard]] FileStat GetInfo() const override;
-   void Refresh() override;
+diff --git a/src/filesystem/node.cpp b/src/filesystem/node.cpp
+index 3d9969d7c0ea04da8f74cc50fcc7bc6aa76d55b3..746c48d0e6ea0c4ad6e45b2db3a56a43f5b0719b 100644
+--- a/src/filesystem/node.cpp
++++ b/src/filesystem/node.cpp
+@@ -143,7 +143,7 @@ void Node::ReleaseOpen() {
+   for (Node* node = this; node; node = node->parent_) {
+     --node->open_count_;
+   }
+-  if (open_count_ == 0 && delete_on_close_ && parent_) {
++  if (open_count_ == 0 && delete_on_close_ && parent_ && provider.IsAccessible()) {
+     if (auto deleted = parent_->DeleteChild(*this); !deleted) {
+       REXFS_WARN("delete on close of '{}' failed, {}", info_.absolute_path,
+                  deleted.error().message);
 diff --git a/src/filesystem/node_file.cpp b/src/filesystem/node_file.cpp
+index 743c16a74de8f69b8a76ee6a503e44451e3f24c6..c28de89721eff9a9b7ae1029e2d6d9c93a62a597 100644
 --- a/src/filesystem/node_file.cpp
 +++ b/src/filesystem/node_file.cpp
-@@ -24,12 +24,15 @@
+@@ -24,12 +24,15 @@ NodeFile::~NodeFile() {
    node_->ReleaseOpen();
  }
  
@@ -128,7 +103,7 @@ diff --git a/src/filesystem/node_file.cpp b/src/filesystem/node_file.cpp
  }
  
  VolumeStat NodeFile::GetVolume() const {
-@@ -37,34 +40,49 @@
+@@ -37,34 +40,49 @@ VolumeStat NodeFile::GetVolume() const {
  }
  
  Result<size_t> NodeFile::Read(std::span<u8> buffer, u64 offset) {
@@ -179,7 +154,7 @@ diff --git a/src/filesystem/node_file.cpp b/src/filesystem/node_file.cpp
    if (!node_->IsDirectory()) {
      return Err<std::unique_ptr<IDirectory>>(
          BuildError(FileSystemError::kNotDirectory,
-@@ -74,6 +92,8 @@
+@@ -74,6 +92,8 @@ Result<std::unique_ptr<IDirectory>> NodeFile::List(std::string_view pattern) {
  }
  
  Result<std::span<const u8>> NodeFile::View() {
@@ -188,7 +163,7 @@ diff --git a/src/filesystem/node_file.cpp b/src/filesystem/node_file.cpp
    return stream_->View();
  }
  
-@@ -87,6 +107,8 @@
+@@ -87,6 +107,8 @@ NodeDirectory::~NodeDirectory() {
  }
  
  std::optional<FileStat> NodeDirectory::Next() {
@@ -197,70 +172,56 @@ diff --git a/src/filesystem/node_file.cpp b/src/filesystem/node_file.cpp
    Node* child = node_->IterateChildren(matcher_, &index_);
    if (!child) {
      return std::nullopt;
-diff --git a/src/filesystem/node.cpp b/src/filesystem/node.cpp
---- a/src/filesystem/node.cpp
-+++ b/src/filesystem/node.cpp
-@@ -143,7 +143,7 @@
-   for (Node* node = this; node; node = node->parent_) {
-     --node->open_count_;
-   }
--  if (open_count_ == 0 && delete_on_close_ && parent_) {
-+  if (open_count_ == 0 && delete_on_close_ && parent_ && provider.IsAccessible()) {
-     if (auto deleted = parent_->DeleteChild(*this); !deleted) {
-       REXFS_WARN("delete on close of '{}' failed, {}", info_.absolute_path,
-                  deleted.error().message);
-diff --git a/src/kernel/xboxkrnl/xboxkrnl_io_info.cpp b/src/kernel/xboxkrnl/xboxkrnl_io_info.cpp
---- a/src/kernel/xboxkrnl/xboxkrnl_io_info.cpp
-+++ b/src/kernel/xboxkrnl/xboxkrnl_io_info.cpp
-@@ -72,6 +72,7 @@
-   }
+diff --git a/src/filesystem/node_file.h b/src/filesystem/node_file.h
+index 57fbdc1417f39769d681f86f8d9f2a5957a8a5ad..fc08e6b7a38cd2a046865cd4fa648a4e91b5e666 100644
+--- a/src/filesystem/node_file.h
++++ b/src/filesystem/node_file.h
+@@ -42,6 +42,7 @@ class NodeFile final : public IFile {
+   ~NodeFile() override;
  
-   REX_KERNEL_LOOKUP(file, FileObject, file_handle);
-+  if (!file->file->IsAccessible()) return X_STATUS_INVALID_HANDLE;
+   [[nodiscard]] Node& GetNode() const { return *node_; }
++  [[nodiscard]] bool IsAccessible() const override;
  
-   info_ptr.Zero(info_length);
+   [[nodiscard]] FileStat GetInfo() const override;
+   void Refresh() override;
+diff --git a/src/filesystem/provider.h b/src/filesystem/provider.h
+index 847ebaf672d29ac14c8addfdae5c61d43862770c..972321bf8c7737a36d7d505b464de5842e54fe7a 100644
+--- a/src/filesystem/provider.h
++++ b/src/filesystem/provider.h
+@@ -14,6 +14,7 @@
+ #pragma once
  
-@@ -196,6 +197,7 @@
-   }
+ #include <memory>
++#include <atomic>
+ #include <mutex>
+ #include <string>
+ #include <string_view>
+@@ -38,6 +39,12 @@ class Provider : public NonCopyable, public std::enable_shared_from_this<Provide
+   virtual ~Provider();
  
-   REX_KERNEL_LOOKUP(file, FileObject, file_handle);
-+  if (!file->file->IsAccessible()) return X_STATUS_INVALID_HANDLE;
+   [[nodiscard]] const MountEntry& GetEntry() const { return entry_; }
++  [[nodiscard]] bool IsAccessible() const { return !revoked_.load(std::memory_order_acquire); }
++  void Revoke() { revoked_.store(true, std::memory_order_release); }
++  [[nodiscard]] std::unique_lock<std::recursive_mutex> LockAccess() const {
++    if (HasFlags(entry_.flags, MountFlags::kRevokeOnUnmount)) return std::unique_lock(mutex_);
++    return {};
++  }
  
-   X_STATUS result = X_STATUS_SUCCESS;
-   u32 out_length;
-@@ -342,6 +344,7 @@
-   }
+   [[nodiscard]] const std::string& GetMountPath() const { return entry_.path; }
  
-   REX_KERNEL_LOOKUP(file, FileObject, file_handle);
-+  if (!file->file->IsAccessible()) return X_STATUS_INVALID_HANDLE;
+@@ -76,6 +83,7 @@ class Provider : public NonCopyable, public std::enable_shared_from_this<Provide
  
-   info_ptr.Zero(info_length);
- 
-diff --git a/src/kernel/xboxkrnl/xboxkrnl_io.cpp b/src/kernel/xboxkrnl/xboxkrnl_io.cpp
---- a/src/kernel/xboxkrnl/xboxkrnl_io.cpp
-+++ b/src/kernel/xboxkrnl/xboxkrnl_io.cpp
-@@ -132,7 +132,7 @@
-   // 0xFFFFFFFD is ObDosDevices.
-   if (object_attrs->root_directory != 0xFFFFFFFD && object_attrs->root_directory != 0) {
-     root_file = kernel::GetCurrent().GetObjectTable().Get<FileObject>(object_attrs->root_directory);
--    if (!root_file) {
-+    if (!root_file || !root_file->file->IsAccessible()) {
-       return X_STATUS_INVALID_HANDLE;
-     }
-   }
-@@ -463,7 +463,7 @@
-   // 0xFFFFFFFD is ObDosDevices.
-   if (object_attrs->root_directory != 0xFFFFFFFD && object_attrs->root_directory != 0) {
-     root_file = kernel::GetCurrent().GetObjectTable().Get<FileObject>(object_attrs->root_directory);
--    if (!root_file) {
-+    if (!root_file || !root_file->file->IsAccessible()) {
-       return X_STATUS_INVALID_HANDLE;
-     }
-   }
+  private:
+   MountEntry entry_;
++  std::atomic<bool> revoked_{false};
+   mutable std::recursive_mutex mutex_;
+   std::vector<std::unique_ptr<Node>> detached_;
+ };
 diff --git a/src/kernel/object/file_object.cpp b/src/kernel/object/file_object.cpp
+index 337f68e52248746072d2fc87d8e14efe0e0e882d..6a22a56f295f1f60a69056f579a31f2cfa65e44b 100644
 --- a/src/kernel/object/file_object.cpp
 +++ b/src/kernel/object/file_object.cpp
-@@ -145,6 +145,7 @@
+@@ -146,6 +146,7 @@ FileObject::~FileObject() {
  
  X_STATUS FileObject::QueryDirectory(TitleRuntime&, X_FILE_DIRECTORY_INFORMATION* out_info,
                                      size_t length, std::string_view file_name, bool restart) {
@@ -268,10 +229,61 @@ diff --git a/src/kernel/object/file_object.cpp b/src/kernel/object/file_object.c
    std::lock_guard<std::mutex> lock(file_lock);
    REX_ASSERT(out_info != nullptr);
  
+diff --git a/src/kernel/xboxkrnl/xboxkrnl_io.cpp b/src/kernel/xboxkrnl/xboxkrnl_io.cpp
+index 5ad7dd6a259a77409413c1aa72dbb69a101fdf7a..be68c0bf4f0ad0e26333cb19be2c6f36332ca3b4 100644
+--- a/src/kernel/xboxkrnl/xboxkrnl_io.cpp
++++ b/src/kernel/xboxkrnl/xboxkrnl_io.cpp
+@@ -132,7 +132,7 @@ u32 NtCreateFile_entry(MappedU32 handle_out, u32 desired_access,
+   // 0xFFFFFFFD is ObDosDevices.
+   if (object_attrs->root_directory != 0xFFFFFFFD && object_attrs->root_directory != 0) {
+     root_file = kernel::GetCurrent().GetObjectTable().Get<FileObject>(object_attrs->root_directory);
+-    if (!root_file) {
++    if (!root_file || !root_file->file->IsAccessible()) {
+       return X_STATUS_INVALID_HANDLE;
+     }
+   }
+@@ -475,7 +475,7 @@ u32 NtQueryFullAttributesFile_entry(GuestPtrT<X_OBJECT_ATTRIBUTES> object_attrs,
+   // 0xFFFFFFFD is ObDosDevices.
+   if (object_attrs->root_directory != 0xFFFFFFFD && object_attrs->root_directory != 0) {
+     root_file = kernel::GetCurrent().GetObjectTable().Get<FileObject>(object_attrs->root_directory);
+-    if (!root_file) {
++    if (!root_file || !root_file->file->IsAccessible()) {
+       return X_STATUS_INVALID_HANDLE;
+     }
+   }
+diff --git a/src/kernel/xboxkrnl/xboxkrnl_io_info.cpp b/src/kernel/xboxkrnl/xboxkrnl_io_info.cpp
+index 7932cf17ecfe7489e48256e2ac69131b96dffdca..88c685188b849c07e1b0e2c4739da76a4945437f 100644
+--- a/src/kernel/xboxkrnl/xboxkrnl_io_info.cpp
++++ b/src/kernel/xboxkrnl/xboxkrnl_io_info.cpp
+@@ -72,6 +72,7 @@ u32 NtQueryInformationFile_entry(u32 file_handle, GuestPtrT<X_IO_STATUS_BLOCK> i
+   }
+ 
+   REX_KERNEL_LOOKUP(file, FileObject, file_handle);
++  if (!file->file->IsAccessible()) return X_STATUS_INVALID_HANDLE;
+ 
+   info_ptr.Zero(info_length);
+ 
+@@ -196,6 +197,7 @@ u32 NtSetInformationFile_entry(u32 file_handle, GuestPtrT<X_IO_STATUS_BLOCK> io_
+   }
+ 
+   REX_KERNEL_LOOKUP(file, FileObject, file_handle);
++  if (!file->file->IsAccessible()) return X_STATUS_INVALID_HANDLE;
+ 
+   X_STATUS result = X_STATUS_SUCCESS;
+   u32 out_length;
+@@ -342,6 +344,7 @@ u32 NtQueryVolumeInformationFile_entry(u32 file_handle,
+   }
+ 
+   REX_KERNEL_LOOKUP(file, FileObject, file_handle);
++  if (!file->file->IsAccessible()) return X_STATUS_INVALID_HANDLE;
+ 
+   info_ptr.Zero(info_length);
+ 
 diff --git a/tests/unit/filesystem/file_system_test.cpp b/tests/unit/filesystem/file_system_test.cpp
+index f30986cf81668ad74b226834b307aaecd9a44068..d9f7b790ec52dfa14d6c6d3136b0581133e841e9 100644
 --- a/tests/unit/filesystem/file_system_test.cpp
 +++ b/tests/unit/filesystem/file_system_test.cpp
-@@ -382,3 +382,35 @@
+@@ -382,3 +382,35 @@ REX_TEST_CASE("the game partition is read only", "[filesystem][mounts]") {
    CHECK_FALSE(created);
    CHECK_FALSE(std::filesystem::exists(fixture.GetTemp() / "game" / "new.txt"));
  }
@@ -308,9 +320,10 @@ diff --git a/tests/unit/filesystem/file_system_test.cpp b/tests/unit/filesystem/
 +  CHECK(fresh.file->IsAccessible()); CHECK(ReadText(*fresh.file) == "original");
 +}
 diff --git a/tests/unit/kernel/files_test.cpp b/tests/unit/kernel/files_test.cpp
+index bcb205d68efce1208613485cdca58384ee876d66..4013a2d825937e90d43779d1cc8e865070d2ff99 100644
 --- a/tests/unit/kernel/files_test.cpp
 +++ b/tests/unit/kernel/files_test.cpp
-@@ -69,14 +69,14 @@
+@@ -69,14 +69,14 @@ bool ObjectAlive(Caller& c, u32 address) {
    return static_cast<bool>(c.GetRuntime().GetObjectTable().GetByAddress(address));
  }
  
@@ -327,7 +340,7 @@ diff --git a/tests/unit/kernel/files_test.cpp b/tests/unit/kernel/files_test.cpp
                                {}}));
    REQUIRE(file_system->Link("scratch:", "\\Device\\Scratch"));
  }
-@@ -1266,3 +1266,44 @@
+@@ -1394,3 +1394,44 @@ REX_TEST_CASE("files: GetFileAttributesExA on a missing file sets the last error
      CHECK(CallingThread(c).GetLastError() == NtToDos(rex::kernel::X_STATUS_OBJECT_NAME_NOT_FOUND));
    });
  }

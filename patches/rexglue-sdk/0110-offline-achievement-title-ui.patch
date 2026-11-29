@@ -1,5 +1,33 @@
+diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
+index cb5a47e1ec2614a3d672f3f4951c631142305199..1c71884550a41d84bfc307e0561182ee1df4c2dc 100644
+--- a/src/kernel/xam/xam_forwards.cpp
++++ b/src/kernel/xam/xam_forwards.cpp
+@@ -410,3 +410,7 @@ REX_XAM_FORWARD(__imp__XamShowAvatarMiniCreatorUI)
+ REX_XAM_FORWARD(__imp__XNotifyQueueUI)
+ 
+ REX_XAM_FORWARD(__imp__XNotifyQueueUIEx)
++
++REX_XAM_FORWARD(__imp__XamGetCachedTitleName)
++
++REX_XAM_FORWARD(__imp__XamGetCachedTitleNameEx)
+diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
+index 28985c0af8a33f29ed7109dfadbf199bb5dce5bd..26b04436e4711a5af25c2648f0e09dbd79f64e72 100644
+--- a/src/kernel/xam/xam_stub.cpp
++++ b/src/kernel/xam/xam_stub.cpp
+@@ -431,8 +431,8 @@ REX_EXPORT_STUB(__imp__XamGetAdaptersCollection);
+ REX_EXPORT_STUB(__imp__XamGetAppliesTo);
+ REX_EXPORT_STUB(__imp__XamGetCachedGamerTag);
+ REX_EXPORT_STUB(__imp__XamGetCachedGamerTagW);
+-REX_EXPORT_STUB(__imp__XamGetCachedTitleName);
+-REX_EXPORT_STUB(__imp__XamGetCachedTitleNameEx);
++
++
+ REX_EXPORT_STUB(__imp__XamGetClosedCaptioningSettings);
+ REX_EXPORT_STUB(__imp__XamGetClosedCaptioningState);
+ REX_EXPORT_STUB(__imp__XamGetConsoleFriendlyName);
 diff --git a/src/xam/offline_achievement_helpers.h b/src/xam/offline_achievement_helpers.h
 new file mode 100644
+index 0000000000000000000000000000000000000000..6440a1be821dddcab7f675568eb182cbff9e04b5
 --- /dev/null
 +++ b/src/xam/offline_achievement_helpers.h
 @@ -0,0 +1,24 @@
@@ -27,7 +55,32 @@ new file mode 100644
 +      CurrentTitle().heap.IsGuestRangeAccessible(address, static_cast<u32>(size), access);
 +}
 +}  // namespace rex::xam
+diff --git a/src/xam/xam_enum.cpp b/src/xam/xam_enum.cpp
+index c2e2632a1f5e077a552754fdcd2207af2f914de7..f9d070cb4cfa9afa9b1c83d1afa319aac7808da1 100644
+--- a/src/xam/xam_enum.cpp
++++ b/src/xam/xam_enum.cpp
+@@ -254,6 +254,19 @@ u32 EnumerateItems(u32 handle, u32 flags, MappedVoid buffer_ptr, u32* items_retu
+ 
+ u32 XamEnumerate_entry(u32 handle, u32 flags, MappedVoid buffer, [[maybe_unused]] u32 buffer_length,
+                        MappedU32 items_returned, GuestPtrT<kernel::XOVERLAPPED> overlapped) {
++  auto enumerator = CurrentTitle().objects.Get<EnumeratorObject>(handle);
++  if (!enumerator) {
++    // Preserve upstream's zero count for a valid output without probing invalid guest memory.
++    if (!overlapped && items_returned && CurrentTitle().heap.IsGuestRangeAccessible(
++        items_returned.GetGuestAddress(), 4, kernel::kMemoryProtectWrite)) *items_returned = 0;
++    return kernel::X_ERROR_INVALID_HANDLE;
++  }
++  if (!overlapped && items_returned) {
++    const auto* header = CurrentTitle().membase.TranslateVirtual<const X_KENUMERATOR*>(enumerator.GetGuestAddress());
++    if (header->app_id == 0xFB && (header->open_message == 0xB000A || header->open_message == 0xB0050) &&
++        !CurrentTitle().heap.IsGuestRangeAccessible(items_returned.GetGuestAddress(), 4, kernel::kMemoryProtectWrite))
++      return kernel::X_ERROR_INVALID_PARAMETER;
++  }
+   u32 item_count = 0;
+   auto result =
+       EnumerateItems(handle, flags, buffer, !overlapped.GetGuestAddress() ? &item_count : nullptr,
 diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
+index 00a428eaa859d9149760655e2df0ff1b08978a4e..2cc0666a2fb2ac3f88078a55342d894b101cf645 100644
 --- a/src/xam/xam_user.cpp
 +++ b/src/xam/xam_user.cpp
 @@ -10,6 +10,7 @@
@@ -38,7 +91,7 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
  #include <cstring>
  #include <array>
  
-@@ -641,6 +642,33 @@
+@@ -641,6 +642,33 @@ u32 XamShowOptionsUI_entry(u32 user) {
    return DispatchProfileUi(0x21015, request, 3);
  }
  
@@ -72,7 +125,7 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
  u32 XamShowAvatarMiniCreatorUI_entry(u32 user, u32 flags) {
    const u32 request[] = {user, flags};
    return DispatchProfileUi(0x21018, request, 2);
-@@ -1150,3 +1178,7 @@
+@@ -1150,3 +1178,7 @@ REX_XAM_BODY(__imp__XamShowAvatarAwardGamesUI, rex::xam::XamShowAvatarAwardGames
  REX_XAM_BODY(__imp__XamShowEditProfileUI, rex::xam::XamShowEditProfileUI_entry)
  
  REX_XAM_BODY(__imp__XamShowAvatarMiniCreatorUI, rex::xam::XamShowAvatarMiniCreatorUI_entry)
@@ -80,58 +133,11 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
 +REX_XAM_BODY(__imp__XamGetCachedTitleName, rex::xam::XamGetCachedTitleName_entry)
 +
 +REX_XAM_BODY(__imp__XamGetCachedTitleNameEx, rex::xam::XamGetCachedTitleNameEx_entry)
-diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
---- a/src/kernel/xam/xam_stub.cpp
-+++ b/src/kernel/xam/xam_stub.cpp
-@@ -431,8 +431,8 @@
- REX_EXPORT_STUB(__imp__XamGetAppliesTo);
- REX_EXPORT_STUB(__imp__XamGetCachedGamerTag);
- REX_EXPORT_STUB(__imp__XamGetCachedGamerTagW);
--REX_EXPORT_STUB(__imp__XamGetCachedTitleName);
--REX_EXPORT_STUB(__imp__XamGetCachedTitleNameEx);
-+
-+
- REX_EXPORT_STUB(__imp__XamGetClosedCaptioningSettings);
- REX_EXPORT_STUB(__imp__XamGetClosedCaptioningState);
- REX_EXPORT_STUB(__imp__XamGetConsoleFriendlyName);
-diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
---- a/src/kernel/xam/xam_forwards.cpp
-+++ b/src/kernel/xam/xam_forwards.cpp
-@@ -410,3 +410,7 @@
- REX_XAM_FORWARD(__imp__XNotifyQueueUI)
- 
- REX_XAM_FORWARD(__imp__XNotifyQueueUIEx)
-+
-+REX_XAM_FORWARD(__imp__XamGetCachedTitleName)
-+
-+REX_XAM_FORWARD(__imp__XamGetCachedTitleNameEx)
-diff --git a/src/xam/xam_enum.cpp b/src/xam/xam_enum.cpp
---- a/src/xam/xam_enum.cpp
-+++ b/src/xam/xam_enum.cpp
-@@ -254,6 +254,19 @@
- 
- u32 XamEnumerate_entry(u32 handle, u32 flags, MappedVoid buffer, [[maybe_unused]] u32 buffer_length,
-                        MappedU32 items_returned, GuestPtrT<kernel::XOVERLAPPED> overlapped) {
-+  auto enumerator = CurrentTitle().objects.Get<EnumeratorObject>(handle);
-+  if (!enumerator) {
-+    // Preserve upstream's zero count for a valid output without probing invalid guest memory.
-+    if (!overlapped && items_returned && CurrentTitle().heap.IsGuestRangeAccessible(
-+        items_returned.GetGuestAddress(), 4, kernel::kMemoryProtectWrite)) *items_returned = 0;
-+    return kernel::X_ERROR_INVALID_HANDLE;
-+  }
-+  if (!overlapped && items_returned) {
-+    const auto* header = CurrentTitle().membase.TranslateVirtual<const X_KENUMERATOR*>(enumerator.GetGuestAddress());
-+    if (header->app_id == 0xFB && (header->open_message == 0xB000A || header->open_message == 0xB0050) &&
-+        !CurrentTitle().heap.IsGuestRangeAccessible(items_returned.GetGuestAddress(), 4, kernel::kMemoryProtectWrite))
-+      return kernel::X_ERROR_INVALID_PARAMETER;
-+  }
-   u32 item_count = 0;
-   auto result =
-       EnumerateItems(handle, flags, buffer, !overlapped.GetGuestAddress() ? &item_count : nullptr,
 diff --git a/tests/unit/kernel/enumerate_test.cpp b/tests/unit/kernel/enumerate_test.cpp
+index 8e9ed736c8839569dcadcf6bb0ba194c8e991354..c014344e7cbd3d77252f3fc1814644ad62d2d308 100644
 --- a/tests/unit/kernel/enumerate_test.cpp
 +++ b/tests/unit/kernel/enumerate_test.cpp
-@@ -324,3 +324,24 @@
+@@ -324,3 +324,24 @@ REX_TEST_CASE("enumerate: direct mode completes on the caller and preserves orig
      CHECK(c.Kernel("NtClose", {handle}) == 0);
    });
  }

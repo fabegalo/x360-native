@@ -37,6 +37,7 @@ class VulkanCommandProcessor {
   void CloseQuerySegment() {}  // Query allocation is outside this command-stream probe.
   void RecordVIZPredicateCopies() {}
   VkRenderPass current_render_pass_ = VK_NULL_HANDLE;
+  VkImageView current_transfer_dest_view_ = VK_NULL_HANDLE;
   void* current_framebuffer_ = nullptr;
   std::vector<VkBufferMemoryBarrier> pending_barriers_buffer_memory_barriers_;
   std::vector<VkImageMemoryBarrier> pending_barriers_image_memory_barriers_;
@@ -225,11 +226,17 @@ int main() {
   check(captured_pass_locations, "render pass owns initial/post-subpass depth sample locations");
   cp.in_render_pass_ = true;
   cp.current_render_pass_ = reinterpret_cast<VkRenderPass>(uintptr_t(1));
+  cp.current_transfer_dest_view_ = reinterpret_cast<VkImageView>(uintptr_t(2));
   cp.EndActiveForPass(true);  // New draw uses dynamic rendering, old one did not.
+  check(cp.current_transfer_dest_view_ == VK_NULL_HANDLE,
+        "ending a legacy pass invalidates the transfer destination view");
   replay();
   cp.in_render_pass_ = true;
   cp.current_render_pass_ = VK_NULL_HANDLE;
+  cp.current_transfer_dest_view_ = reinterpret_cast<VkImageView>(uintptr_t(3));
   cp.EndActiveForPass(false);  // New draw needs a sample-locations render pass.
+  check(cp.current_transfer_dest_view_ == VK_NULL_HANDLE,
+        "ending a dynamic pass invalidates the transfer destination view");
   replay();
   check(ended_render_passes == 1 && ended_dynamic_rendering == 1,
         "MSAA sample-pattern changes close the previous pass using its own API");

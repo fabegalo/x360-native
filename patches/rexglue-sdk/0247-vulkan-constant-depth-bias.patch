@@ -1,5 +1,279 @@
+diff --git a/src/base/settings/aliases.cpp b/src/base/settings/aliases.cpp
+index 24defd67e8ef2a3fbba1c78abdcf734fed50dc2d..3501c11b64d7a658c743f9bbd3c3435f04757359 100644
+--- a/src/base/settings/aliases.cpp
++++ b/src/base/settings/aliases.cpp
+@@ -138,6 +138,8 @@ constexpr std::pair<const char*, const char*> kAliases[] = {
+     {"vulkan.prefer_fill_mode_non_solid", "gpu.vulkan.prefer_fill_mode_non_solid"},
+     {"xenos.vulkan_readback_resolve", "gpu.vulkan.readback_resolve"},
+     {"xenos.vulkan_readback_memexport", "gpu.vulkan.readback_memexport"},
++    {"vulkan_depth_bias_force_unorm", "gpu.vulkan.depth_bias_force_unorm"},
++    {"vulkan.vulkan_depth_bias_force_unorm", "gpu.vulkan.depth_bias_force_unorm"},
+     {"xenos.vulkan_async_skip_incomplete_frames", "gpu.vulkan.async_skip_incomplete_frames"},
+     {"xenos.vulkan_submit_on_primary_buffer_end", "gpu.vulkan.submit_on_primary_buffer_end"},
+     {"xenos.vulkan_dynamic_rendering", "gpu.vulkan.dynamic_rendering"},
+diff --git a/src/gpu/xenos/host/vulkan/functions/device_ext_depth_bias_control.inc b/src/gpu/xenos/host/vulkan/functions/device_ext_depth_bias_control.inc
+new file mode 100644
+index 0000000000000000000000000000000000000000..5ae95be73fe19b9b1824653ac18064ec2308c633
+--- /dev/null
++++ b/src/gpu/xenos/host/vulkan/functions/device_ext_depth_bias_control.inc
+@@ -0,0 +1,2 @@
++// VK_EXT_depth_bias_control: constant units for floating-point depth bias.
++REX_VK_FUNCTION(vkCmdSetDepthBias2EXT)
+diff --git a/src/gpu/xenos/host/vulkan/vulkan_device.cpp b/src/gpu/xenos/host/vulkan/vulkan_device.cpp
+index a6ebc98c00ebba80f297e381ab07afd31f279068..d6e44afc5282abc86e1eeeacceab1c9e1cec5ee2 100644
+--- a/src/gpu/xenos/host/vulkan/vulkan_device.cpp
++++ b/src/gpu/xenos/host/vulkan/vulkan_device.cpp
+@@ -187,8 +187,11 @@ std::unique_ptr<VulkanDevice> VulkanDevice::CreateIfSupported(
+       REX_VK_STRUCT_EXTENSION(EXT_custom_border_color)
+       // Required for true null descriptors in bindless texture bindings.
+       REX_VK_STRUCT_EXTENSION(EXT_robustness2)
++      // #284. Optional; devices without it retain the legacy depth-bias path.
++      REX_VK_STRUCT_EXTENSION(EXT_depth_bias_control)
+     }
+     if (properties.apiVersion >= VK_MAKE_API_VERSION(0, 1, 1, 0)) {
++      // #237.
+       REX_VK_STRUCT_PROMOTED_EXTENSION(KHR_spirv_1_4, 1, 2)
+     }
+   }
+@@ -295,6 +298,9 @@ std::unique_ptr<VulkanDevice> VulkanDevice::CreateIfSupported(
+   VulkanFeatures<VkPhysicalDeviceRobustness2FeaturesEXT,
+                  VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ROBUSTNESS_2_FEATURES_EXT>
+       features_ext_robustness2;
++  VulkanFeatures<VkPhysicalDeviceDepthBiasControlFeaturesEXT,
++                 VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DEPTH_BIAS_CONTROL_FEATURES_EXT>
++      features_EXT_depth_bias_control;
+ 
+   if (get_physical_device_properties2_supported) {
+     if (properties.apiVersion >= VK_MAKE_API_VERSION(0, 1, 2, 0)) {
+@@ -341,6 +347,9 @@ std::unique_ptr<VulkanDevice> VulkanDevice::CreateIfSupported(
+     if (device->extensions_.ext_EXT_robustness2) {
+       features_ext_robustness2.Link(supported_features_2, device_create_info);
+     }
++    if (device->extensions_.ext_EXT_depth_bias_control) {
++      features_EXT_depth_bias_control.Link(supported_features_2, device_create_info);
++    }
+     ifn.vkGetPhysicalDeviceProperties2(physical_device, &properties_2);
+     ifn.vkGetPhysicalDeviceFeatures2(physical_device, &supported_features_2);
+   }
+@@ -686,6 +695,13 @@ std::unique_ptr<VulkanDevice> VulkanDevice::CreateIfSupported(
+     }
+   }
+ 
++  if (device->extensions_.ext_EXT_depth_bias_control && with_gpu_emulation) {
++    REX_VK_FEATURE_2(features_EXT_depth_bias_control, depthBiasControl)
++    REX_VK_FEATURE_2(features_EXT_depth_bias_control,
++                          leastRepresentableValueForceUnormRepresentation)
++    REX_VK_FEATURE_2(features_EXT_depth_bias_control, depthBiasExact)
++  }
++
+ #undef REX_VK_LIMIT
+ #undef REX_VK_ENUM_LIMIT
+ #undef REX_VK_FEATURE
+@@ -752,6 +768,9 @@ std::unique_ptr<VulkanDevice> VulkanDevice::CreateIfSupported(
+   }
+ #undef REX_VK_FUNCTION_PROMOTED
+ 
++  if (device->extensions_.ext_EXT_depth_bias_control) {
++#include "gpu/xenos/host/vulkan/functions/device_ext_depth_bias_control.inc"
++  }
+ #undef REX_VK_FUNCTION
+ 
+   if (!functions_loaded) {
+diff --git a/src/gpu/xenos/host/vulkan/vulkan_device.h b/src/gpu/xenos/host/vulkan/vulkan_device.h
+index 544eda6c01efe745ea6b8455481b17382ff2f734..bfd6878ddb40743202db7d496677613f65452efd 100644
+--- a/src/gpu/xenos/host/vulkan/vulkan_device.h
++++ b/src/gpu/xenos/host/vulkan/vulkan_device.h
+@@ -180,9 +180,18 @@ class VulkanDevice : public rex::NonCopyable {
+ 
+     // VK_EXT_robustness2
+ 
++    // VK_EXT_robustness2
++
+     bool nullDescriptor = false;
++
++    // VK_EXT_depth_bias_control (#284), optional for host render targets.
++    bool depthBiasControl = false;
++    bool leastRepresentableValueForceUnormRepresentation = false;
++    bool depthBiasExact = false;
+   };
+ 
++  // Properties of the core API and enabled extensions, and enabled features.
++
+   /**
+    * Returns the properties of the core API, enabled extensions and enabled features.
+    *
+@@ -214,8 +223,12 @@ class VulkanDevice : public rex::NonCopyable {
+     bool ext_1_2_KHR_spirv_1_4 = false;
+     bool ext_EXT_memory_budget = false;
+     bool ext_EXT_custom_border_color = false;
++    // Has optional features not implied by this being true.
+     bool ext_EXT_robustness2 = false;
+-    bool ext_1_3_KHR_maintenance4 = false;
++    bool ext_EXT_depth_bias_control = false;  // #284, optional features.
++    // Has optional features not implied by this being true.
++    bool ext_1_3_KHR_maintenance4 = false;  // #414
++    // Has optional features not implied by this being true.
+     bool ext_1_3_KHR_dynamic_rendering = false;
+   };
+ 
+@@ -242,6 +255,8 @@ class VulkanDevice : public rex::NonCopyable {
+ #include "gpu/xenos/host/vulkan/functions/device_1_1_khr_bind_memory2.inc"
+ #include "gpu/xenos/host/vulkan/functions/device_1_3_khr_maintenance4.inc"
+ #include "gpu/xenos/host/vulkan/functions/device_1_3_khr_dynamic_rendering.inc"
++// VK_EXT_depth_bias_control (#284)
++#include "gpu/xenos/host/vulkan/functions/device_ext_depth_bias_control.inc"
+ #undef REX_VK_FUNCTION_PROMOTED
+ #undef REX_VK_FUNCTION
+   };
+diff --git a/src/gpu/xenos/host/vulkan/vulkan_settings.h b/src/gpu/xenos/host/vulkan/vulkan_settings.h
+index d4ef9a5ece191feaa55adf38b1b1022c8b741b9d..1e8ff4fe3c0fb8194c5fb8b25432ea3dcdb43e3f 100644
+--- a/src/gpu/xenos/host/vulkan/vulkan_settings.h
++++ b/src/gpu/xenos/host/vulkan/vulkan_settings.h
+@@ -26,6 +26,7 @@ class VulkanSettings : public SettingOwner {
+ 
+   REX_SETTING(i32, device, -1, "Physical device index, -1 selects automatically", Range{-1, 15},
+               kInitOnly);
++  REX_SETTING(bool, depth_bias_force_unorm, true, "Use exact constant depth bias units when supported");
+   REX_SETTING(bool, readback_resolve, false, "Read render to texture results on the CPU");
+   REX_SETTING(bool, readback_memexport, false,
+               "Read data written by memory export in shaders on the CPU");
+diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
+index 4d739981e169d68cb786823423f4eb031fb9463d..fc512b99d184e1ef69fc891a43499c5ae31cb4f5 100644
+--- a/src/gpu/xenos/vulkan/command_processor.cpp
++++ b/src/gpu/xenos/vulkan/command_processor.cpp
+@@ -9,6 +9,7 @@
+  * @modified    Tom Clay, 2026 - Adapted for ReXGlue runtime
+  */
+ 
++#include "gpu/xenos/vulkan/depth_bias.h"
+ #include "gpu/xenos/pipeline/shader/inactive_vertex_fetch.h"
+ #include <algorithm>
+ #include "gpu/xenos/zpd_report.h"
+@@ -5438,18 +5439,15 @@ void VulkanCommandProcessor::UpdateDynamicState(
+   SetScissor(scissor_rect);
+ 
+   if (render_target_cache_->GetPath() == RenderTargetCache::Path::kHostRenderTargets) {
+-    f32 depth_bias_constant_factor, depth_bias_slope_factor;
+-    draw_state::GetPreferredFacePolygonOffset(regs, primitive_polygonal, depth_bias_slope_factor,
+-                                              depth_bias_constant_factor);
+-    depth_bias_constant_factor *=
+-        regs.Get<xenos::reg::RB_DEPTH_INFO>().depth_format == xenos::DepthRenderTargetFormat::kD24S8
+-            ? draw_state::kD3D10PolygonOffsetFactorUnorm24
+-            : draw_state::kD3D10PolygonOffsetFactorFloat24;
+-    // Non square resolution scaling takes the max scale, as extra bias beats Z fighting.
+-    depth_bias_slope_factor *=
+-        xenos::kPolygonOffsetScaleSubpixelUnit *
+-        static_cast<f32>(std::max(draw_resolution_scale_x, draw_resolution_scale_y));
+-    // Compares the bit patterns so NaN does not invalidate on every draw.
++    // Absolute guest bias must not shrink with the host float depth exponent.
++    const auto bias = GetHostDepthBias(regs, primitive_polygonal,
++        draw_resolution_scale_x, draw_resolution_scale_y, GetVulkanDevice()->GetProperties(),
++        GetVulkanSettings().depth_bias_force_unorm.Get());
++    const f32 depth_bias_constant_factor = bias.constant_factor;
++    const f32 depth_bias_slope_factor = bias.slope_factor;
++    dynamic_depth_bias_update_needed_ |= dynamic_depth_bias_force_unorm_ != bias.force_unorm;
++    // std::memcmp instead of != so in case of NaN, every draw won't be
++    // invalidating it.
+     dynamic_depth_bias_update_needed_ |= std::bit_cast<u32>(dynamic_depth_bias_constant_factor_) !=
+                                          std::bit_cast<u32>(depth_bias_constant_factor);
+     dynamic_depth_bias_update_needed_ |= std::bit_cast<u32>(dynamic_depth_bias_slope_factor_) !=
+@@ -5457,8 +5455,8 @@ void VulkanCommandProcessor::UpdateDynamicState(
+     if (dynamic_depth_bias_update_needed_) {
+       dynamic_depth_bias_constant_factor_ = depth_bias_constant_factor;
+       dynamic_depth_bias_slope_factor_ = depth_bias_slope_factor;
+-      deferred_command_buffer_.CmdVkSetDepthBias(dynamic_depth_bias_constant_factor_, 0.0f,
+-                                                 dynamic_depth_bias_slope_factor_);
++      dynamic_depth_bias_force_unorm_ = bias.force_unorm;
++      RecordHostDepthBias(deferred_command_buffer_, bias);
+       dynamic_depth_bias_update_needed_ = false;
+     }
+ 
+diff --git a/src/gpu/xenos/vulkan/command_processor.h b/src/gpu/xenos/vulkan/command_processor.h
+index c83a0eb286a7e13ba22d01d564bfcf077ba6c5af..89f4c9d903ea1b79bffcac260b46abbfad826235 100644
+--- a/src/gpu/xenos/vulkan/command_processor.h
++++ b/src/gpu/xenos/vulkan/command_processor.h
+@@ -734,6 +734,7 @@ class VulkanCommandProcessor : public CommandProcessor {
+   bool dynamic_viewport_update_needed_;
+   bool dynamic_scissor_update_needed_;
+   bool dynamic_depth_bias_update_needed_;
++  bool dynamic_depth_bias_force_unorm_ = false;
+   bool dynamic_blend_constants_update_needed_;
+   bool dynamic_stencil_compare_mask_front_update_needed_;
+   bool dynamic_stencil_compare_mask_back_update_needed_;
+diff --git a/src/gpu/xenos/vulkan/deferred_command_buffer.cpp b/src/gpu/xenos/vulkan/deferred_command_buffer.cpp
+index 992aa66cfcb271416873e8ee7b2941d4652a5abb..240829f5f008d0b128a1a094339c4e86595aaed8 100644
+--- a/src/gpu/xenos/vulkan/deferred_command_buffer.cpp
++++ b/src/gpu/xenos/vulkan/deferred_command_buffer.cpp
+@@ -9,6 +9,7 @@
+  * @modified    Tom Clay, 2026 - Adapted for ReXGlue runtime
+  */
+ 
++#include "gpu/xenos/vulkan/depth_bias.h"
+ #include <cstddef>
+ #include <cstdint>
+ #include <cstring>
+@@ -347,6 +348,12 @@ void DeferredCommandBuffer::Execute(VkCommandBuffer command_buffer) {
+                               args.depth_bias_clamp, args.depth_bias_slope_factor);
+       } break;
+ 
++      case Command::kVkSetDepthBias2EXT: {
++        const auto& args = *reinterpret_cast<const ArgsVkSetDepthBias2EXT*>(stream);
++        ExecuteDepthBias2(dfn, command_buffer, args.constant_factor, args.clamp,
++                          args.slope_factor, args.representation, args.exact);
++      } break;
++
+       case Command::kVkSetScissor: {
+         auto& args = *reinterpret_cast<const ArgsVkSetScissor*>(stream);
+         dfn.vkCmdSetScissor(command_buffer, args.first_scissor, args.scissor_count,
+diff --git a/src/gpu/xenos/vulkan/deferred_command_buffer.h b/src/gpu/xenos/vulkan/deferred_command_buffer.h
+index 6f27e0a1ac564e02699192ea6213dbb3f9943a78..6e5b347c01ef5b63846e8cc12dca44bf0173aaf5 100644
+--- a/src/gpu/xenos/vulkan/deferred_command_buffer.h
++++ b/src/gpu/xenos/vulkan/deferred_command_buffer.h
+@@ -338,6 +338,18 @@ class DeferredCommandBuffer {
+     args.depth_bias_slope_factor = depth_bias_slope_factor;
+   }
+ 
++  // VK_EXT_depth_bias_control. All arguments are copied into the stream.
++  void CmdVkSetDepthBias2EXT(f32 constant_factor, f32 clamp, f32 slope_factor,
++                           VkDepthBiasRepresentationEXT representation, bool exact) {
++    auto& args = *reinterpret_cast<ArgsVkSetDepthBias2EXT*>(WriteCommand(
++        Command::kVkSetDepthBias2EXT, sizeof(ArgsVkSetDepthBias2EXT)));
++    args.constant_factor = constant_factor;
++    args.clamp = clamp;
++    args.slope_factor = slope_factor;
++    args.representation = representation;
++    args.exact = exact ? VK_TRUE : VK_FALSE;
++  }
++
+   void CmdVkSetScissor(u32 first_scissor, u32 scissor_count, const VkRect2D* scissors) {
+     const size_t header_size = rex::RoundUpPow2(sizeof(ArgsVkSetScissor), alignof(VkRect2D));
+     u8* args_ptr = reinterpret_cast<u8*>(
+@@ -404,6 +416,7 @@ class DeferredCommandBuffer {
+     kVkResetQueryPool,
+     kVkSetBlendConstants,
+     kVkSetDepthBias,
++    kVkSetDepthBias2EXT,
+     kVkSetScissor,
+     kVkSetStencilCompareMask,
+     kVkSetStencilReference,
+@@ -598,6 +611,14 @@ class DeferredCommandBuffer {
+     f32 depth_bias_slope_factor;
+   };
+ 
++  struct ArgsVkSetDepthBias2EXT {
++    f32 constant_factor;
++    f32 clamp;
++    f32 slope_factor;
++    VkDepthBiasRepresentationEXT representation;
++    VkBool32 exact;
++  };
++
+   struct ArgsVkSetScissor {
+     u32 first_scissor;
+     u32 scissor_count;
 diff --git a/src/gpu/xenos/vulkan/depth_bias.h b/src/gpu/xenos/vulkan/depth_bias.h
 new file mode 100644
+index 0000000000000000000000000000000000000000..a60da955b97771e441dafa739ae7ab45a7a9694b
 --- /dev/null
 +++ b/src/gpu/xenos/vulkan/depth_bias.h
 @@ -0,0 +1,79 @@
@@ -82,267 +356,3 @@ new file mode 100644
 +}
 +
 +}  // namespace rex::gpu::vulkan
-diff --git a/src/gpu/xenos/host/vulkan/vulkan_device.h b/src/gpu/xenos/host/vulkan/vulkan_device.h
---- a/src/gpu/xenos/host/vulkan/vulkan_device.h
-+++ b/src/gpu/xenos/host/vulkan/vulkan_device.h
-@@ -180,8 +180,17 @@
- 
-     // VK_EXT_robustness2
- 
-+    // VK_EXT_robustness2
-+
-     bool nullDescriptor = false;
--  };
-+
-+    // VK_EXT_depth_bias_control (#284), optional for host render targets.
-+    bool depthBiasControl = false;
-+    bool leastRepresentableValueForceUnormRepresentation = false;
-+    bool depthBiasExact = false;
-+  };
-+
-+  // Properties of the core API and enabled extensions, and enabled features.
- 
-   /**
-    * Returns the properties of the core API, enabled extensions and enabled features.
-@@ -214,8 +223,12 @@
-     bool ext_1_2_KHR_spirv_1_4 = false;
-     bool ext_EXT_memory_budget = false;
-     bool ext_EXT_custom_border_color = false;
-+    // Has optional features not implied by this being true.
-     bool ext_EXT_robustness2 = false;
--    bool ext_1_3_KHR_maintenance4 = false;
-+    bool ext_EXT_depth_bias_control = false;  // #284, optional features.
-+    // Has optional features not implied by this being true.
-+    bool ext_1_3_KHR_maintenance4 = false;  // #414
-+    // Has optional features not implied by this being true.
-     bool ext_1_3_KHR_dynamic_rendering = false;
-   };
- 
-@@ -242,6 +255,8 @@
- #include "gpu/xenos/host/vulkan/functions/device_1_1_khr_bind_memory2.inc"
- #include "gpu/xenos/host/vulkan/functions/device_1_3_khr_maintenance4.inc"
- #include "gpu/xenos/host/vulkan/functions/device_1_3_khr_dynamic_rendering.inc"
-+// VK_EXT_depth_bias_control (#284)
-+#include "gpu/xenos/host/vulkan/functions/device_ext_depth_bias_control.inc"
- #undef REX_VK_FUNCTION_PROMOTED
- #undef REX_VK_FUNCTION
-   };
-diff --git a/src/gpu/xenos/host/vulkan/functions/device_ext_depth_bias_control.inc b/src/gpu/xenos/host/vulkan/functions/device_ext_depth_bias_control.inc
-new file mode 100644
---- /dev/null
-+++ b/src/gpu/xenos/host/vulkan/functions/device_ext_depth_bias_control.inc
-@@ -0,0 +1,2 @@
-+// VK_EXT_depth_bias_control: constant units for floating-point depth bias.
-+REX_VK_FUNCTION(vkCmdSetDepthBias2EXT)
-diff --git a/src/gpu/xenos/host/vulkan/vulkan_device.cpp b/src/gpu/xenos/host/vulkan/vulkan_device.cpp
---- a/src/gpu/xenos/host/vulkan/vulkan_device.cpp
-+++ b/src/gpu/xenos/host/vulkan/vulkan_device.cpp
-@@ -187,8 +187,11 @@
-       REX_VK_STRUCT_EXTENSION(EXT_custom_border_color)
-       // Required for true null descriptors in bindless texture bindings.
-       REX_VK_STRUCT_EXTENSION(EXT_robustness2)
-+      // #284. Optional; devices without it retain the legacy depth-bias path.
-+      REX_VK_STRUCT_EXTENSION(EXT_depth_bias_control)
-     }
-     if (properties.apiVersion >= VK_MAKE_API_VERSION(0, 1, 1, 0)) {
-+      // #237.
-       REX_VK_STRUCT_PROMOTED_EXTENSION(KHR_spirv_1_4, 1, 2)
-     }
-   }
-@@ -295,6 +298,9 @@
-   VulkanFeatures<VkPhysicalDeviceRobustness2FeaturesEXT,
-                  VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ROBUSTNESS_2_FEATURES_EXT>
-       features_ext_robustness2;
-+  VulkanFeatures<VkPhysicalDeviceDepthBiasControlFeaturesEXT,
-+                 VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DEPTH_BIAS_CONTROL_FEATURES_EXT>
-+      features_EXT_depth_bias_control;
- 
-   if (get_physical_device_properties2_supported) {
-     if (properties.apiVersion >= VK_MAKE_API_VERSION(0, 1, 2, 0)) {
-@@ -340,6 +346,9 @@
-     }
-     if (device->extensions_.ext_EXT_robustness2) {
-       features_ext_robustness2.Link(supported_features_2, device_create_info);
-+    }
-+    if (device->extensions_.ext_EXT_depth_bias_control) {
-+      features_EXT_depth_bias_control.Link(supported_features_2, device_create_info);
-     }
-     ifn.vkGetPhysicalDeviceProperties2(physical_device, &properties_2);
-     ifn.vkGetPhysicalDeviceFeatures2(physical_device, &supported_features_2);
-@@ -686,6 +695,13 @@
-     }
-   }
- 
-+  if (device->extensions_.ext_EXT_depth_bias_control && with_gpu_emulation) {
-+    REX_VK_FEATURE_2(features_EXT_depth_bias_control, depthBiasControl)
-+    REX_VK_FEATURE_2(features_EXT_depth_bias_control,
-+                          leastRepresentableValueForceUnormRepresentation)
-+    REX_VK_FEATURE_2(features_EXT_depth_bias_control, depthBiasExact)
-+  }
-+
- #undef REX_VK_LIMIT
- #undef REX_VK_ENUM_LIMIT
- #undef REX_VK_FEATURE
-@@ -752,6 +768,9 @@
-   }
- #undef REX_VK_FUNCTION_PROMOTED
- 
-+  if (device->extensions_.ext_EXT_depth_bias_control) {
-+#include "gpu/xenos/host/vulkan/functions/device_ext_depth_bias_control.inc"
-+  }
- #undef REX_VK_FUNCTION
- 
-   if (!functions_loaded) {
-diff --git a/src/gpu/xenos/vulkan/deferred_command_buffer.h b/src/gpu/xenos/vulkan/deferred_command_buffer.h
---- a/src/gpu/xenos/vulkan/deferred_command_buffer.h
-+++ b/src/gpu/xenos/vulkan/deferred_command_buffer.h
-@@ -338,6 +338,18 @@
-     args.depth_bias_slope_factor = depth_bias_slope_factor;
-   }
- 
-+  // VK_EXT_depth_bias_control. All arguments are copied into the stream.
-+  void CmdVkSetDepthBias2EXT(f32 constant_factor, f32 clamp, f32 slope_factor,
-+                           VkDepthBiasRepresentationEXT representation, bool exact) {
-+    auto& args = *reinterpret_cast<ArgsVkSetDepthBias2EXT*>(WriteCommand(
-+        Command::kVkSetDepthBias2EXT, sizeof(ArgsVkSetDepthBias2EXT)));
-+    args.constant_factor = constant_factor;
-+    args.clamp = clamp;
-+    args.slope_factor = slope_factor;
-+    args.representation = representation;
-+    args.exact = exact ? VK_TRUE : VK_FALSE;
-+  }
-+
-   void CmdVkSetScissor(u32 first_scissor, u32 scissor_count, const VkRect2D* scissors) {
-     const size_t header_size = rex::RoundUpPow2(sizeof(ArgsVkSetScissor), alignof(VkRect2D));
-     u8* args_ptr = reinterpret_cast<u8*>(
-@@ -404,6 +416,7 @@
-     kVkResetQueryPool,
-     kVkSetBlendConstants,
-     kVkSetDepthBias,
-+    kVkSetDepthBias2EXT,
-     kVkSetScissor,
-     kVkSetStencilCompareMask,
-     kVkSetStencilReference,
-@@ -598,6 +611,14 @@
-     f32 depth_bias_slope_factor;
-   };
- 
-+  struct ArgsVkSetDepthBias2EXT {
-+    f32 constant_factor;
-+    f32 clamp;
-+    f32 slope_factor;
-+    VkDepthBiasRepresentationEXT representation;
-+    VkBool32 exact;
-+  };
-+
-   struct ArgsVkSetScissor {
-     u32 first_scissor;
-     u32 scissor_count;
-diff --git a/src/gpu/xenos/vulkan/deferred_command_buffer.cpp b/src/gpu/xenos/vulkan/deferred_command_buffer.cpp
---- a/src/gpu/xenos/vulkan/deferred_command_buffer.cpp
-+++ b/src/gpu/xenos/vulkan/deferred_command_buffer.cpp
-@@ -9,6 +9,7 @@
-  * @modified    Tom Clay, 2026 - Adapted for ReXGlue runtime
-  */
- 
-+#include "gpu/xenos/vulkan/depth_bias.h"
- #include <cstddef>
- #include <cstdint>
- #include <cstring>
-@@ -347,6 +348,12 @@
-                               args.depth_bias_clamp, args.depth_bias_slope_factor);
-       } break;
- 
-+      case Command::kVkSetDepthBias2EXT: {
-+        const auto& args = *reinterpret_cast<const ArgsVkSetDepthBias2EXT*>(stream);
-+        ExecuteDepthBias2(dfn, command_buffer, args.constant_factor, args.clamp,
-+                          args.slope_factor, args.representation, args.exact);
-+      } break;
-+
-       case Command::kVkSetScissor: {
-         auto& args = *reinterpret_cast<const ArgsVkSetScissor*>(stream);
-         dfn.vkCmdSetScissor(command_buffer, args.first_scissor, args.scissor_count,
-diff --git a/src/gpu/xenos/vulkan/command_processor.h b/src/gpu/xenos/vulkan/command_processor.h
---- a/src/gpu/xenos/vulkan/command_processor.h
-+++ b/src/gpu/xenos/vulkan/command_processor.h
-@@ -734,6 +734,7 @@
-   bool dynamic_viewport_update_needed_;
-   bool dynamic_scissor_update_needed_;
-   bool dynamic_depth_bias_update_needed_;
-+  bool dynamic_depth_bias_force_unorm_ = false;
-   bool dynamic_blend_constants_update_needed_;
-   bool dynamic_stencil_compare_mask_front_update_needed_;
-   bool dynamic_stencil_compare_mask_back_update_needed_;
-diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
---- a/src/gpu/xenos/vulkan/command_processor.cpp
-+++ b/src/gpu/xenos/vulkan/command_processor.cpp
-@@ -9,6 +9,7 @@
-  * @modified    Tom Clay, 2026 - Adapted for ReXGlue runtime
-  */
- 
-+#include "gpu/xenos/vulkan/depth_bias.h"
- #include "gpu/xenos/pipeline/shader/inactive_vertex_fetch.h"
- #include <algorithm>
- #include "gpu/xenos/zpd_report.h"
-@@ -5424,18 +5425,15 @@
-   SetScissor(scissor_rect);
- 
-   if (render_target_cache_->GetPath() == RenderTargetCache::Path::kHostRenderTargets) {
--    f32 depth_bias_constant_factor, depth_bias_slope_factor;
--    draw_state::GetPreferredFacePolygonOffset(regs, primitive_polygonal, depth_bias_slope_factor,
--                                              depth_bias_constant_factor);
--    depth_bias_constant_factor *=
--        regs.Get<xenos::reg::RB_DEPTH_INFO>().depth_format == xenos::DepthRenderTargetFormat::kD24S8
--            ? draw_state::kD3D10PolygonOffsetFactorUnorm24
--            : draw_state::kD3D10PolygonOffsetFactorFloat24;
--    // Non square resolution scaling takes the max scale, as extra bias beats Z fighting.
--    depth_bias_slope_factor *=
--        xenos::kPolygonOffsetScaleSubpixelUnit *
--        static_cast<f32>(std::max(draw_resolution_scale_x, draw_resolution_scale_y));
--    // Compares the bit patterns so NaN does not invalidate on every draw.
-+    // Absolute guest bias must not shrink with the host float depth exponent.
-+    const auto bias = GetHostDepthBias(regs, primitive_polygonal,
-+        draw_resolution_scale_x, draw_resolution_scale_y, GetVulkanDevice()->GetProperties(),
-+        GetVulkanSettings().depth_bias_force_unorm.Get());
-+    const f32 depth_bias_constant_factor = bias.constant_factor;
-+    const f32 depth_bias_slope_factor = bias.slope_factor;
-+    dynamic_depth_bias_update_needed_ |= dynamic_depth_bias_force_unorm_ != bias.force_unorm;
-+    // std::memcmp instead of != so in case of NaN, every draw won't be
-+    // invalidating it.
-     dynamic_depth_bias_update_needed_ |= std::bit_cast<u32>(dynamic_depth_bias_constant_factor_) !=
-                                          std::bit_cast<u32>(depth_bias_constant_factor);
-     dynamic_depth_bias_update_needed_ |= std::bit_cast<u32>(dynamic_depth_bias_slope_factor_) !=
-@@ -5443,8 +5441,8 @@
-     if (dynamic_depth_bias_update_needed_) {
-       dynamic_depth_bias_constant_factor_ = depth_bias_constant_factor;
-       dynamic_depth_bias_slope_factor_ = depth_bias_slope_factor;
--      deferred_command_buffer_.CmdVkSetDepthBias(dynamic_depth_bias_constant_factor_, 0.0f,
--                                                 dynamic_depth_bias_slope_factor_);
-+      dynamic_depth_bias_force_unorm_ = bias.force_unorm;
-+      RecordHostDepthBias(deferred_command_buffer_, bias);
-       dynamic_depth_bias_update_needed_ = false;
-     }
- 
-diff --git a/src/gpu/xenos/host/vulkan/vulkan_settings.h b/src/gpu/xenos/host/vulkan/vulkan_settings.h
---- a/src/gpu/xenos/host/vulkan/vulkan_settings.h
-+++ b/src/gpu/xenos/host/vulkan/vulkan_settings.h
-@@ -26,6 +26,7 @@
- 
-   REX_SETTING(i32, device, -1, "Physical device index, -1 selects automatically", Range{-1, 15},
-               kStartupOnly);
-+  REX_SETTING(bool, depth_bias_force_unorm, true, "Use exact constant depth bias units when supported");
-   REX_SETTING(bool, readback_resolve, false, "Read render to texture results on the CPU");
-   REX_SETTING(bool, readback_memexport, false,
-               "Read data written by memory export in shaders on the CPU");
-diff --git a/src/base/settings/aliases.cpp b/src/base/settings/aliases.cpp
---- a/src/base/settings/aliases.cpp
-+++ b/src/base/settings/aliases.cpp
-@@ -138,6 +138,8 @@
-     {"vulkan.prefer_fill_mode_non_solid", "gpu.vulkan.prefer_fill_mode_non_solid"},
-     {"xenos.vulkan_readback_resolve", "gpu.vulkan.readback_resolve"},
-     {"xenos.vulkan_readback_memexport", "gpu.vulkan.readback_memexport"},
-+    {"vulkan_depth_bias_force_unorm", "gpu.vulkan.depth_bias_force_unorm"},
-+    {"vulkan.vulkan_depth_bias_force_unorm", "gpu.vulkan.depth_bias_force_unorm"},
-     {"xenos.vulkan_async_skip_incomplete_frames", "gpu.vulkan.async_skip_incomplete_frames"},
-     {"xenos.vulkan_submit_on_primary_buffer_end", "gpu.vulkan.submit_on_primary_buffer_end"},
-     {"xenos.vulkan_dynamic_rendering", "gpu.vulkan.dynamic_rendering"},

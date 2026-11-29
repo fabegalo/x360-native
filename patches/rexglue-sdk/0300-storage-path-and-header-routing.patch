@@ -1,19 +1,8 @@
-diff --git a/src/xam/content_manager.h b/src/xam/content_manager.h
---- a/src/xam/content_manager.h
-+++ b/src/xam/content_manager.h
-@@ -148,6 +148,8 @@
-     bool enabled = true;
-   };
- 
-+  void CheckStoragePath(const std::filesystem::path& path) const;
-+
-   std::unique_ptr<ContentPackage> ResolvePackage(const std::string_view root_name, u64 xuid,
-                                                  const kernel::XCONTENT_AGGREGATE_DATA& data);
-   std::unique_ptr<rex::filesystem::IXDBFTitleData> GetModuleXDBF(
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
+index 0fa99d8c166dd2335cdce950568629f9f26a9fa1..82f98ba3fe0574734202b5b2c76adb08a89750c8 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
-@@ -123,6 +123,19 @@
+@@ -123,6 +123,19 @@ bool ContentManager::ValidName(std::string_view name) {
    });
  }
  
@@ -33,7 +22,7 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
  u32 ContentManager::FlushContent(std::string_view root_name) {
    auto session_lock = user_profile_.LockSettings();
    std::lock_guard lock(mutex_);
-@@ -174,8 +187,12 @@
+@@ -174,8 +187,12 @@ std::filesystem::path ContentManager::ResolvePackagePath(
      used_xuid = 0;
    }
  
@@ -47,7 +36,7 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
  }
  
  std::filesystem::path ContentManager::ResolvePackageHeaderPath(
-@@ -194,9 +211,12 @@
+@@ -194,9 +211,12 @@ std::filesystem::path ContentManager::ResolvePackageHeaderPath(
    auto content_type_str = std::format("{:08X}", static_cast<u32>(content_type));
    std::string final_name = std::string(file_name) + ".header";
  
@@ -63,7 +52,7 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
  }
  
  std::filesystem::path ContentManager::ResolveHeaderPathFor(
-@@ -215,9 +235,10 @@
+@@ -215,9 +235,10 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContent(
    }
  
    auto package_root = ResolvePackageRoot(xuid, content_type, title_id);
@@ -77,7 +66,7 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
        continue;
      }
      const std::filesystem::path name = child.path().filename();
-@@ -228,7 +249,7 @@
+@@ -228,7 +249,7 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContent(
      kernel::XCONTENT_AGGREGATE_DATA content_data{};
      if (auto header =
              ReadContentHeaderFile(rex::string::PathToUTF8(name), xuid, title_id, content_type)) {
@@ -86,13 +75,12 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
      } else {
        content_data.device_id = device_id;
        content_data.content_type = content_type;
-@@ -236,8 +257,11 @@
+@@ -236,8 +257,11 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContent(
        content_data.SetFileName(rex::string::PathToUTF8(name));
        content_data.title_id = title_id;
        content_data.xuid = xuid;
 -      result.emplace_back(content_data);
--    }
-+    }
+     }
 +    // Routing belongs to the directory that was enumerated, never stale header fields.
 +    content_data.device_id = device_id; content_data.xuid = xuid; content_data.title_id = title_id;
 +    content_data.content_type = content_type; content_data.SetFileName(rex::string::PathToUTF8(name));
@@ -100,7 +88,7 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
    }
  
    return result;
-@@ -301,7 +325,7 @@
+@@ -301,7 +325,7 @@ std::unique_ptr<ContentPackage> ContentManager::ResolvePackage(
    return package;
  }
  
@@ -109,7 +97,7 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
    if (!output) return kernel::X_ERROR_INVALID_PARAMETER;
    const std::string name(data.file_name_raw, std::find(data.file_name_raw, data.file_name_raw + 42, '\0'));
    if (name.empty() || name == "." || name == ".." || name.find_first_of("/\\:") != std::string::npos)
-@@ -336,6 +360,8 @@
+@@ -336,6 +360,8 @@ u32 ContentManager::GetContentAttributes(const kernel::XCONTENT_AGGREGATE_DATA&
    memory::store_and_swap<u64>(output + 20, info->write_time);
    memory::store_and_swap<u64>(output + 28, size);
    return kernel::X_ERROR_SUCCESS;
@@ -118,7 +106,7 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
  }
  
  bool ContentManager::HasContent(u64 xuid, const kernel::XCONTENT_AGGREGATE_DATA& data) {
-@@ -349,11 +375,11 @@
+@@ -349,11 +375,11 @@ bool ContentManager::HasContent(u64 xuid, const kernel::XCONTENT_AGGREGATE_DATA&
  }
  
  Result<void> ContentManager::WriteContentHeaderFile(u64 xuid, kernel::XCONTENT_AGGREGATE_DATA data,
@@ -132,7 +120,7 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
      data.xuid = xuid;
    }
    auto header_path = ResolveHeaderPathFor(xuid, data);
-@@ -373,14 +399,16 @@
+@@ -373,14 +399,16 @@ Result<void> ContentManager::WriteContentHeaderFile(u64 xuid, kernel::XCONTENT_A
                  sizeof(license_mask));
    }
    if (!platform::WriteHostFile(header_path, header, true)) {
@@ -151,7 +139,7 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
    auto header_file_path = ResolvePackageHeaderPath(file_name, xuid, title_id, content_type);
    constexpr u32 kHeaderSize = sizeof(kernel::XCONTENT_AGGREGATE_DATA);
  
-@@ -404,10 +432,12 @@
+@@ -404,10 +432,12 @@ Result<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ReadContentHeaderFile(
    kernel::XCONTENT_AGGREGATE_DATA data;
    std::memcpy(&data, buffer.data(), buffer.size());
    return data;
@@ -165,7 +153,7 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
    auto session_lock = user_profile_.LockSettings();
    {
      std::lock_guard lock(mutex_);
-@@ -434,10 +464,12 @@
+@@ -434,10 +464,12 @@ Result<void> ContentManager::CreateContent(const std::string_view root_name, u64
      open_packages_.emplace(string::StringKeyIgnoreCase::Create(root_name), std::move(package));
    }
    return Ok();
@@ -179,7 +167,7 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
    auto session_lock = user_profile_.LockSettings();
    {
      std::lock_guard lock(mutex_);
-@@ -468,6 +500,8 @@
+@@ -468,6 +500,8 @@ Result<u32> ContentManager::OpenContent(const std::string_view root_name, u64 xu
      open_packages_.emplace(string::StringKeyIgnoreCase::Create(root_name), std::move(package));
    }
    return license;
@@ -188,7 +176,7 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
  }
  
  Result<void> ContentManager::CloseContent(const std::string_view root_name) {
-@@ -490,7 +524,7 @@
+@@ -490,7 +524,7 @@ Result<void> ContentManager::CloseContent(const std::string_view root_name) {
  }
  
  Result<std::vector<u8>> ContentManager::GetContentThumbnail(
@@ -197,7 +185,7 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
    auto package_path = ResolvePackagePath(xuid, data);
    auto thumb_path = package_path / detail::kThumbnailFileName;
    std::lock_guard lock(mutex_);
-@@ -499,11 +533,13 @@
+@@ -499,11 +533,13 @@ Result<std::vector<u8>> ContentManager::GetContentThumbnail(
    } else {
      return Err<std::vector<u8>>(kernel::XResultError(kernel::X_ERROR_FILE_NOT_FOUND));
    }
@@ -212,22 +200,20 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
    auto package_path = ResolvePackagePath(xuid, data);
    std::lock_guard lock(mutex_);
    std::filesystem::create_directories(package_path);
-@@ -516,9 +552,11 @@
+@@ -516,9 +552,11 @@ Result<void> ContentManager::SetContentThumbnail(u64 xuid,
    } else {
      return Err(kernel::XResultError(kernel::X_ERROR_FILE_NOT_FOUND));
    }
--}
--
--Result<void> ContentManager::DeleteContent(u64 xuid, const kernel::XCONTENT_AGGREGATE_DATA& data) {
 +} catch (const std::filesystem::filesystem_error&) {
 +  return Err<void>(kernel::XResultError(kernel::X_ERROR_ACCESS_DENIED));
-+}
-+
+ }
+ 
+-Result<void> ContentManager::DeleteContent(u64 xuid, const kernel::XCONTENT_AGGREGATE_DATA& data) {
 +Result<void> ContentManager::DeleteContent(u64 xuid, const kernel::XCONTENT_AGGREGATE_DATA& data) try {
    auto package_path = ResolvePackagePath(xuid, data);
    u64 used_xuid =
        (data.xuid != static_cast<u64>(-1) && data.xuid != 0) ? static_cast<u64>(data.xuid) : xuid;
-@@ -561,6 +599,8 @@
+@@ -561,6 +599,8 @@ Result<void> ContentManager::DeleteContent(u64 xuid, const kernel::XCONTENT_AGGR
    }
    NotifyContentChanged();
    return Ok();
@@ -236,10 +222,24 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
  }
  
  std::filesystem::path ContentManager::ResolveGameUserContentPath() {
+diff --git a/src/xam/content_manager.h b/src/xam/content_manager.h
+index 7347b0cdfef0762025f923114e5ddf8d8ec1b426..e9fef758a58e52fb6b4809cbf418a5bca2c9d115 100644
+--- a/src/xam/content_manager.h
++++ b/src/xam/content_manager.h
+@@ -148,6 +148,8 @@ class ContentManager final : public rex::xam::IContentManager {
+     bool enabled = true;
+   };
+ 
++  void CheckStoragePath(const std::filesystem::path& path) const;
++
+   std::unique_ptr<ContentPackage> ResolvePackage(const std::string_view root_name, u64 xuid,
+                                                  const kernel::XCONTENT_AGGREGATE_DATA& data);
+   std::unique_ptr<rex::filesystem::IXDBFTitleData> GetModuleXDBF(
 diff --git a/src/xam/content_package.cpp b/src/xam/content_package.cpp
+index cffbc64d0e54e6071c7c23ef4ed483af75b69f9c..bd17d995c9df332eb6e43d89df2b445918dfae37 100644
 --- a/src/xam/content_package.cpp
 +++ b/src/xam/content_package.cpp
-@@ -164,7 +164,7 @@
+@@ -164,7 +164,7 @@ Result<PackageInfo> ContentManager::InspectPackage(
  }
  
  Result<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::InstallContent(
@@ -248,7 +248,7 @@ diff --git a/src/xam/content_package.cpp b/src/xam/content_package.cpp
    REX_TRY(filesystem::XContentPackageHeader header,
            title_.file_system_factory.ReadPackageHeader(package_path));
    const PackageInfo info = BuildPackageInfo(header);
-@@ -264,10 +264,12 @@
+@@ -264,10 +264,12 @@ Result<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::InstallContent(
    }
    NotifyContentChanged();
    return content_data;
@@ -262,7 +262,7 @@ diff --git a/src/xam/content_package.cpp b/src/xam/content_package.cpp
    kernel::XCONTENT_AGGREGATE_DATA resolved = data;
    if (resolved.title_id == kernel::kRunningTitleID) {
      const std::optional<u32> running = FindRunningTitleID();
-@@ -300,6 +302,8 @@
+@@ -300,6 +302,8 @@ Result<void> ContentManager::SetContentEnabled(const kernel::XCONTENT_AGGREGATE_
    }
    NotifyContentChanged();
    return Ok();
@@ -272,9 +272,10 @@ diff --git a/src/xam/content_package.cpp b/src/xam/content_package.cpp
  
  std::vector<InstalledPackage> ContentManager::ListInstalledPackages(u32 title_id) const {
 diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
+index 14ecd25c2ab857c4605d9e8de32b8bd00badf2da..89ae42d1967d78760cba728b00affbbdc4c38595 100644
 --- a/src/xam/xam_content.cpp
 +++ b/src/xam/xam_content.cpp
-@@ -79,7 +79,7 @@
+@@ -79,7 +79,7 @@ u32 XamContentResolve_entry([[maybe_unused]] u32 user_index,
  u32 XamContentCreateEnumerator_entry(u32 user_index, u32 device_id,
                                       u32 content_type, [[maybe_unused]] u32 content_flags,
                                       u32 items_per_enumerate, MappedU32 buffer_size_ptr,
@@ -283,7 +284,7 @@ diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
    auto& profile = CurrentXAM().GetUserProfile();
    auto session_lock = profile.LockSettings();
    if (!handle_out || !items_per_enumerate || items_per_enumerate > UINT32_MAX / sizeof(kernel::XCONTENT_DATA))
-@@ -155,6 +155,8 @@
+@@ -155,6 +155,8 @@ u32 XamContentCreateEnumerator_entry(u32 user_index, u32 device_id,
  
    *handle_out = handle;
    return kernel::X_ERROR_SUCCESS;
@@ -292,7 +293,7 @@ diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
  }
  
  enum class DispositionState : u8 { kUnknown = 0, kCreate = 1, kOpen = 2 };
-@@ -194,6 +196,7 @@
+@@ -194,6 +196,7 @@ u32 CreateAndMountContent(u32 user_index, MappedString root_name, MappedVoid con
    auto run = [content_manager, xuid, root_name = root_name.GetValue(), flags, content_data,
                disposition_ptr, user_index, epoch,
                license_mask_ptr](u32& extended_error, u32& length) mutable -> kernel::X_RESULT {
@@ -300,7 +301,7 @@ diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
      auto& profile = CurrentXAM().GetUserProfile();
      auto session_lock = profile.LockSettings();
      const auto fail = [&](u32 error) {
-@@ -306,6 +309,11 @@
+@@ -306,6 +309,11 @@ u32 CreateAndMountContent(u32 user_index, MappedString root_name, MappedVoid con
      extended_error = kernel::XHRESULTFromWin32(result);
      length = static_cast<u32>(disposition);
      return result;
@@ -312,7 +313,7 @@ diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
    };
  
    if (!overlapped_ptr) {
-@@ -383,7 +391,7 @@
+@@ -383,7 +391,7 @@ u32 XamContentClose_entry(MappedString root_name, MappedVoid overlapped_ptr) {
  
  u32 XamContentGetCreator_entry([[maybe_unused]] u32 user_index, MappedVoid content_data_ptr,
                                 MappedU32 is_creator_ptr, MappedU64 creator_xuid_ptr,
@@ -321,7 +322,7 @@ diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
    auto result = kernel::X_ERROR_SUCCESS;
  
    u64 xuid = CurrentXAM().GetUserProfile().GetXUID();
-@@ -414,6 +422,12 @@
+@@ -414,6 +422,12 @@ u32 XamContentGetCreator_entry([[maybe_unused]] u32 user_index, MappedVoid conte
    } else {
      return result;
    }
@@ -335,9 +336,10 @@ diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
  
  u32 XamContentGetThumbnail_entry([[maybe_unused]] u32 user_index, MappedVoid content_data_ptr,
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
+index e920d91dd26c86ffe580b122360faaabebf83645..420c6771952528932b2efd4e580d95a6865ded7e 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1547,3 +1547,38 @@
+@@ -1608,3 +1608,38 @@ REX_TEST_CASE("generic save creation requires the connected identity and its enu
      CHECK(std::filesystem::is_directory(fixture.GetRoot() / "0000000000000000" / "00000000" / "00000001" / "legacy"));
    });
  }

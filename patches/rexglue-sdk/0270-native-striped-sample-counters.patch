@@ -1,7 +1,29 @@
+diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
+index 6bc502e3b5263daf1f4b561f9884ed924c802972..bfde502003f88bf722c716959f5e22d97dcb7fbe 100644
+--- a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
++++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
+@@ -60,7 +60,7 @@ DXBCShaderTranslator::DXBCShaderTranslator(const XenosSettings& settings,
+ DXBCShaderTranslator::~DXBCShaderTranslator() = default;
+ 
+ std::vector<u8> DXBCShaderTranslator::CreateDepthOnlyPixelShader(
+-    bool rov_sample_counts, bool visibility_only) {
++    bool rov_sample_counts, bool visibility_only, bool striped_sample_counts) {
+   is_depth_only_pixel_shader_ = true;
+   // TODO(Triang3l): Handle in a nicer way (is_depth_only_pixel_shader_ is a
+   // leftover from when a Shader object wasn't used during translation).
+@@ -69,6 +69,7 @@ std::vector<u8> DXBCShaderTranslator::CreateDepthOnlyPixelShader(
+   Modification modification;
+   modification.pixel.rov_sample_counts = rov_sample_counts;
+   if (visibility_only) modification.value |= Modification::kNativeVisibilityQuery;
++  else if (striped_sample_counts) modification.value |= Modification::kNativeStripedSampleCounts;
+   Shader::Translation& translation = *shader.GetOrCreateTranslation(modification.value);
+   TranslateAnalyzedShader(translation);
+   is_depth_only_pixel_shader_ = false;
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
+index 40244638c36439c742b9a65a96800d771ccf00a1..498dcabefb8a22dc98c73d92c948adb0e8ce2611 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-@@ -84,6 +84,8 @@
+@@ -84,6 +84,8 @@ class DXBCShaderTranslator : public ShaderTranslator {
      // Native hybrid: retain ROV depth/stencil and export quantized color 0
      // and surviving sample coverage to a host render target (opaque only).
      static constexpr u64 kNativeHardwareColor = static_cast<u64>(1) << 59;
@@ -10,7 +32,7 @@ diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pip
      // Native opt-in for PA_SU_SC_MODE_CNTL.persp_corr_dis.
      static constexpr u64 kInterpolatorNoPerspective = static_cast<u64>(1) << 62;
  
-@@ -477,7 +479,8 @@
+@@ -477,7 +479,8 @@ class DXBCShaderTranslator : public ShaderTranslator {
    // Creates a special pixel shader without color outputs - this resets the
    // state of the translator.
    std::vector<u8> CreateDepthOnlyPixelShader(bool rov_sample_counts = false,
@@ -20,30 +42,11 @@ diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pip
  
    // Common functions useful not only for the translator, but also for render
    // target reinterpretation.
-diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
---- a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
-+++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
-@@ -60,7 +60,7 @@
- DXBCShaderTranslator::~DXBCShaderTranslator() = default;
- 
- std::vector<u8> DXBCShaderTranslator::CreateDepthOnlyPixelShader(
--    bool rov_sample_counts, bool visibility_only) {
-+    bool rov_sample_counts, bool visibility_only, bool striped_sample_counts) {
-   is_depth_only_pixel_shader_ = true;
-   // TODO(Triang3l): Handle in a nicer way (is_depth_only_pixel_shader_ is a
-   // leftover from when a Shader object wasn't used during translation).
-@@ -69,6 +69,7 @@
-   Modification modification;
-   modification.pixel.rov_sample_counts = rov_sample_counts;
-   if (visibility_only) modification.value |= Modification::kNativeVisibilityQuery;
-+  else if (striped_sample_counts) modification.value |= Modification::kNativeStripedSampleCounts;
-   Shader::Translation& translation = *shader.GetOrCreateTranslation(modification.value);
-   TranslateAnalyzedShader(translation);
-   is_depth_only_pixel_shader_ = false;
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
+index 35b4968e43540fe4d54fff4e7eb193c816763402..33749b40f20e38ef1aa0a3728d34a689d1c6f3f1 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
-@@ -608,11 +608,25 @@
+@@ -608,11 +608,25 @@ void DXBCShaderTranslator::ROVDepthStencilTest() {
        const bool scale_guard = ROV_BeginSampleCountScaleGuard();
        const auto counter = dxbc::Dest::U(uav_index_edram_, static_cast<u32>(UAVRegister::kEDRAM));
        a_.OpIf(true, dxbc::Src::R(count_temp, dxbc::Src::kXXXX));
@@ -70,7 +73,7 @@ diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp b/src/gpu/xeno
            (xenos::kEDRAMSizeBytes / 4) * draw_resolution_scale_x_ * draw_resolution_scale_y_),
            1, dxbc::Src::LU(1));
        a_.OpEndIf();
-@@ -1246,6 +1260,18 @@
+@@ -1246,6 +1260,18 @@ void DXBCShaderTranslator::CompletePixelShaderWriteToROV() {
      // coverage and depth/stencil. Host occlusion queries cannot see ROV depth.
      if (uav_index_edram_ == kBindingIndexUnallocated) uav_index_edram_ = uav_count_++;
      const auto counter = dxbc::Dest::U(uav_index_edram_, static_cast<u32>(UAVRegister::kEDRAM));
@@ -89,7 +92,7 @@ diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp b/src/gpu/xeno
      for (u32 i = 0; i < 4; ++i) {
        a_.OpAnd(temp_x_dest, dxbc::Src::R(system_temp_rov_params_, dxbc::Src::kXXXX), dxbc::Src::LU(1u << i));
        a_.OpIf(true, temp_x_src);
-@@ -1254,11 +1280,12 @@
+@@ -1254,11 +1280,12 @@ void DXBCShaderTranslator::CompletePixelShaderWriteToROV() {
        if (GetDXBCShaderModification().value & Modification::kNativeVisibilityQuery) {
          a_.OpAtomicOr(counter, dxbc::Src::LU(counter_base + 4), 1, dxbc::Src::LU(1));
        } else {

@@ -1,7 +1,8 @@
 diff --git a/include/rex/xam/system_ui.h b/include/rex/xam/system_ui.h
+index b5f6aa2c8c7d1debbe58a01ea9dc81aac3b52c22..7bcfee07f2defca010f329ceecd93dd3e5c93664 100644
 --- a/include/rex/xam/system_ui.h
 +++ b/include/rex/xam/system_ui.h
-@@ -25,6 +25,7 @@
+@@ -25,6 +25,7 @@ class SystemUIState {
    struct SystemUiSession {
      u32 module = 0, user = 0;
      bool visible = false, input_enabled = false, close_requested = false, resume_requested = false;
@@ -9,7 +10,7 @@ diff --git a/include/rex/xam/system_ui.h b/include/rex/xam/system_ui.h
    };
    // One foreground system application. Rendering and guest destruction belong
    // to the selected original UI host, outside these locks and export calls.
-@@ -53,10 +54,11 @@
+@@ -53,10 +54,11 @@ class SystemUIState {
      system_ui_.input_enabled = enable;
      return true;
    }
@@ -23,9 +24,10 @@ diff --git a/include/rex/xam/system_ui.h b/include/rex/xam/system_ui.h
    }
    bool RequestSystemUiResume(u32 module) {
 diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
+index 62b01fe384596cc66e8679b75d8533394cbc23dc..875503e66671e5fd000fbd7f6f44364897ec8bc0 100644
 --- a/src/xam/xam_info.cpp
 +++ b/src/xam/xam_info.cpp
-@@ -489,7 +489,7 @@
+@@ -489,7 +489,7 @@ u32 GetTickCount_entry() { return rex::Clock::GetGuestUptimeMillis(); }
  u32 XamAppUnloadSelf_entry() { return CurrentXAM().GetSystemUI().RequestSystemUiClose() ? 0 : 1627; }
  u32 XamAppUnloadStack_entry(u32 flags) {
    if (flags) return 87;
@@ -35,9 +37,10 @@ diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
  u32 XamEnableSystemAppInput_entry(u32 user, u32 enable) {
    return CurrentXAM().GetSystemUI().EnableSystemUiInput(user, enable != 0) ? 0 : 1627;
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
+index 0f0a4eb6f5fcd1f1a1877eca04e64e879fb066c7..470a38801485c99cade3fd4292d4fd457c688528 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1341,3 +1341,32 @@
+@@ -1402,3 +1402,32 @@ REX_TEST_CASE("Guide background power down uses the existing firmware shutdown l
    CHECK(loader.exit_request == rex::xam::XAMLoaderState::ExitRequest::Firmware);
    CHECK(loader.firmware_routine == 5);
  }

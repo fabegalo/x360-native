@@ -1,4 +1,5 @@
 diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
+index a836245cc55a47976b667455f4f17c939d0ffa38..833842091eea1d14bae8178793fa38201fde8c45 100644
 --- a/src/xam/xam_content.cpp
 +++ b/src/xam/xam_content.cpp
 @@ -12,6 +12,7 @@
@@ -9,7 +10,7 @@ diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
  
  #include <rex/kernel/types/content.h>
  #include <rex/memory/mapped_ptr.h>
-@@ -152,6 +153,8 @@
+@@ -152,6 +153,8 @@ u32 CreateAndMountContent(MappedString root_name, MappedVoid content_data_ptr,
      content_data = *content_data_ptr.As<kernel::XCONTENT_DATA*>();
    } else if (content_data_size == sizeof(kernel::XCONTENT_AGGREGATE_DATA)) {
      content_data = *content_data_ptr.As<kernel::XCONTENT_AGGREGATE_DATA*>();
@@ -19,9 +20,10 @@ diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
      REX_ASSERT_ALWAYS();
      return kernel::X_ERROR_INVALID_PARAMETER;
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
+index 9a35e14256dd4afb3a77d0a019725b1ba5c74209..6fb3a9e9d3154f3f163d5474ff795b140c9e0d64 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1064,3 +1064,40 @@
+@@ -1125,3 +1125,40 @@ REX_TEST_CASE("content attributes retain packed BE timestamps, recursive byte si
      CHECK(caller.XAM("XamContentGetAttributesInternal", {0, output, 0}) == rex::kernel::X_ERROR_INVALID_PARAMETER);
    });
  }

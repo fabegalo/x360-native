@@ -1,5 +1,6 @@
 diff --git a/include/rex/xam/offline_achievement_store.h b/include/rex/xam/offline_achievement_store.h
 new file mode 100644
+index 0000000000000000000000000000000000000000..d6bd884b31b5b7862a70c1d70a45b1937d68ef74
 --- /dev/null
 +++ b/include/rex/xam/offline_achievement_store.h
 @@ -0,0 +1,73 @@
@@ -76,8 +77,59 @@ new file mode 100644
 +};
 +
 +}  // namespace rex::xam
+diff --git a/include/rex/xam/title_lifecycle.h b/include/rex/xam/title_lifecycle.h
+index 8a3646aef559c70976942a544a7a9b3131df2bf2..926a24e3c5b47df7986db1cf96d69e9604564707 100644
+--- a/include/rex/xam/title_lifecycle.h
++++ b/include/rex/xam/title_lifecycle.h
+@@ -98,7 +98,7 @@ REX_DECLARE_INTERFACE(IXAMTitleLifecycle, 4)
+   virtual void DetachTitle() = 0;
+ };
+ 
+-REX_DECLARE_INTERFACE(IXAMTitleServices, 4)
++REX_DECLARE_INTERFACE(IXAMTitleServices, 5)
+   virtual ~IXAMTitleServices() = default;
+ 
+   /**
+@@ -115,6 +115,8 @@ REX_DECLARE_INTERFACE(IXAMTitleServices, 4)
+    * @return The manager, valid between AttachTitle and DetachTitle.
+    */
+   [[nodiscard]] virtual IAchievementManager& GetAchievementManager() = 0;
++  /** Imports only the original executable resource into the per-XUID ledger catalog. */
++  [[nodiscard]] virtual Result<void> ImportOriginalAchievements() = 0;
+ 
+   /** Returns the title ID of the executable, 0 when the executable has no execution info. */
+   [[nodiscard]] virtual u32 GetTitleID() const = 0;
+diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
+index f674d549e9322e388b26f7aa7823abdb5d01dd39..744ad202ede539b27d7cee07cde8e3a1ac2ef976 100644
+--- a/src/kernel/title_state.cpp
++++ b/src/kernel/title_state.cpp
+@@ -802,6 +802,11 @@ void TitleState::LoadAchievements() {
+   }
+ 
+   xam_managers_->GetAchievementManager().ReplaceAchievements(std::move(achievements));
++  // Tool defaults may point user data at original input; never publish metadata there.
++  if (!(tool_mode_ && user_data_root_ == game_data_root_)) {
++    if (auto imported = xam_managers_->ImportOriginalAchievements(); !imported)
++      REXSYS_WARN("{}", imported.error().message);
++  }
+   if (auto metadata_path = FindMetadataPath("achievements.toml")) {
+     if (auto loaded = xam_managers_->GetAchievementManager().LoadMetadataFile(*metadata_path);
+         !loaded) {
+diff --git a/src/xam/CMakeLists.txt b/src/xam/CMakeLists.txt
+index 87ea8f45b0fcd41aeaf4c0066b3d579d60189c63..d996a536d3346276c3f4cd7adcf3d88c67296c45 100644
+--- a/src/xam/CMakeLists.txt
++++ b/src/xam/CMakeLists.txt
+@@ -4,6 +4,7 @@ set(REXXAM_SOURCES
+     xam_bodies.cpp
+     language.cpp
+     achievement_manager.cpp
++    offline_achievement_store.cpp
+     app_manager.cpp
+     enumerator_object.cpp
+     socket_object.cpp
 diff --git a/src/xam/offline_achievement_store.cpp b/src/xam/offline_achievement_store.cpp
 new file mode 100644
+index 0000000000000000000000000000000000000000..08dc462f85cf0613ed6020e816f9ff28bc2e7736
 --- /dev/null
 +++ b/src/xam/offline_achievement_store.cpp
 @@ -0,0 +1,433 @@
@@ -514,58 +566,8 @@ new file mode 100644
 +  return name.empty() ? Result::kNotFound : Result::kSuccess;
 +}
 +}  // namespace rex::xam
-diff --git a/src/xam/CMakeLists.txt b/src/xam/CMakeLists.txt
---- a/src/xam/CMakeLists.txt
-+++ b/src/xam/CMakeLists.txt
-@@ -4,6 +4,7 @@
-     xam_bodies.cpp
-     language.cpp
-     achievement_manager.cpp
-+    offline_achievement_store.cpp
-     app_manager.cpp
-     enumerator_object.cpp
-     socket_object.cpp
-diff --git a/src/xam/xam_state.h b/src/xam/xam_state.h
---- a/src/xam/xam_state.h
-+++ b/src/xam/xam_state.h
-@@ -35,6 +35,7 @@
- #include <rex/utility.h>
- 
- #include "xam/achievement_manager.h"
-+#include <rex/xam/offline_achievement_store.h>
- #include "xam/content_manager.h"
- 
- namespace rex::ui {
-@@ -74,6 +75,8 @@
-   ContentManager& GetContentManager() { return *content_manager_; }
- 
-   AchievementManager& GetAchievementManager() { return *achievement_manager_; }
-+  OfflineAchievementStore& GetOfflineAchievements() { return offline_achievement_store_; }
-+  Result<void> ImportOriginalAchievements();
- 
-   rex::xam::UserProfile& GetUserProfile() { return *user_profile_; }
- 
-@@ -138,7 +141,10 @@
- 
-   const VideoMode& GetVideoMode() const { return video_mode_; }
- 
--  void SetUserLanguage(rex::kernel::XLanguage language) { user_language_ = language; }
-+  void SetUserLanguage(rex::kernel::XLanguage language) {
-+    user_language_ = language;
-+    offline_achievement_store_.Configure(title_.user_data_root, static_cast<u32>(language));
-+  }
- 
-   rex::kernel::XLanguage GetUserLanguage() const { return user_language_; }
- 
-@@ -174,6 +180,7 @@
- 
-  private:
-   XAMTitle title_;
-+  OfflineAchievementStore offline_achievement_store_;
-   std::unique_ptr<rex::xam::AppManager> app_manager_;
-   std::unique_ptr<rex::xam::UserProfile> user_profile_;
-   std::unique_ptr<ContentManager> content_manager_;
 diff --git a/src/xam/xam_state.cpp b/src/xam/xam_state.cpp
+index 47d3213b4f0194d2efa1b04fb0963862ce7b5226..72124762de9f2ecb4d13f7329f434ae6cdb6c3cc 100644
 --- a/src/xam/xam_state.cpp
 +++ b/src/xam/xam_state.cpp
 @@ -2,6 +2,8 @@
@@ -577,7 +579,7 @@ diff --git a/src/xam/xam_state.cpp b/src/xam/xam_state.cpp
  #include <rex/memory/endian.h>
  
  #include <rex/assert.h>
-@@ -51,7 +53,7 @@
+@@ -51,7 +53,7 @@ XAMTitle::XAMTitle(const XAMKernelInterfaces& title)
        notifier(Require<kernel::INotificationBroadcaster>()),
        overlapped_dispatcher(Require<kernel::IOverlappedDispatcher>()) {}
  
@@ -586,12 +588,10 @@ diff --git a/src/xam/xam_state.cpp b/src/xam/xam_state.cpp
    app_manager_ = std::make_unique<rex::xam::AppManager>();
    user_profile_ = std::make_unique<rex::xam::UserProfile>();
    content_manager_ = std::make_unique<ContentManager>(title_, *user_profile_);
-@@ -93,6 +95,20 @@
- 
- void XAMState::ReleaseApps() {
+@@ -95,6 +97,20 @@ void XAMState::ReleaseApps() {
    app_manager_.reset();
-+}
-+
+ }
+ 
 +Result<void> XAMState::ImportOriginalAchievements() {
 +  const auto module = title_.objects.Get<kernel::ILoadedModule>(title_.modules.GetExecutable().value_or(0));
 +  if (!module) return Ok();
@@ -604,45 +604,57 @@ diff --git a/src/xam/xam_state.cpp b/src/xam/xam_state.cpp
 +  if (result != OfflineAchievementResult::kSuccess)
 +    return Err(ErrorCategory::kFormat, std::format("original achievement metadata rejected ({})", static_cast<int>(result)));
 +  return Ok();
- }
- 
++}
++
  u32 XAMState::GetLanguageLocaleFallback(u32 language) {
-diff --git a/include/rex/xam/title_lifecycle.h b/include/rex/xam/title_lifecycle.h
---- a/include/rex/xam/title_lifecycle.h
-+++ b/include/rex/xam/title_lifecycle.h
-@@ -98,7 +98,7 @@
-   virtual void DetachTitle() = 0;
- };
+   // Xenia Canary 2372a54105d9: English is an owned empty string, not a null pointer.
+   static constexpr char16_t strings[18][8] = {
+diff --git a/src/xam/xam_state.h b/src/xam/xam_state.h
+index b804dd923a82e95a0fcd11aa10abf8be7e97a5ad..d5a1e762f9673c72b961942d8c8b58bf4e3e19fe 100644
+--- a/src/xam/xam_state.h
++++ b/src/xam/xam_state.h
+@@ -35,6 +35,7 @@
+ #include <rex/utility.h>
  
--REX_DECLARE_INTERFACE(IXAMTitleServices, 4)
-+REX_DECLARE_INTERFACE(IXAMTitleServices, 5)
-   virtual ~IXAMTitleServices() = default;
+ #include "xam/achievement_manager.h"
++#include <rex/xam/offline_achievement_store.h>
+ #include "xam/content_manager.h"
  
-   /**
-@@ -115,6 +115,8 @@
-    * @return The manager, valid between AttachTitle and DetachTitle.
-    */
-   [[nodiscard]] virtual IAchievementManager& GetAchievementManager() = 0;
-+  /** Imports only the original executable resource into the per-XUID ledger catalog. */
-+  [[nodiscard]] virtual Result<void> ImportOriginalAchievements() = 0;
+ namespace rex::ui {
+@@ -74,6 +75,8 @@ class XAMState : public rex::NonCopyable {
+   ContentManager& GetContentManager() { return *content_manager_; }
  
-   /** Returns the title ID of the executable, 0 when the executable has no execution info. */
-   [[nodiscard]] virtual u32 GetTitleID() const = 0;
-diff --git a/src/xam/xam_title_lifecycle.h b/src/xam/xam_title_lifecycle.h
---- a/src/xam/xam_title_lifecycle.h
-+++ b/src/xam/xam_title_lifecycle.h
-@@ -37,6 +37,7 @@
-   [[nodiscard]] UserProfile& GetUserProfile() override;
-   [[nodiscard]] XAMLoaderState& GetLoaderState() override;
-   [[nodiscard]] IAchievementManager& GetAchievementManager() override;
-+  [[nodiscard]] Result<void> ImportOriginalAchievements() override;
-   [[nodiscard]] u32 GetTitleID() const override;
-   [[nodiscard]] std::unique_ptr<filesystem::IXDBFTitleData> GetTitleXDBF() const override;
+   AchievementManager& GetAchievementManager() { return *achievement_manager_; }
++  OfflineAchievementStore& GetOfflineAchievements() { return offline_achievement_store_; }
++  Result<void> ImportOriginalAchievements();
  
+   rex::xam::UserProfile& GetUserProfile() { return *user_profile_; }
+ 
+@@ -138,7 +141,10 @@ class XAMState : public rex::NonCopyable {
+ 
+   const VideoMode& GetVideoMode() const { return video_mode_; }
+ 
+-  void SetUserLanguage(rex::kernel::XLanguage language) { user_language_ = language; }
++  void SetUserLanguage(rex::kernel::XLanguage language) {
++    user_language_ = language;
++    offline_achievement_store_.Configure(title_.user_data_root, static_cast<u32>(language));
++  }
+ 
+   rex::kernel::XLanguage GetUserLanguage() const { return user_language_; }
+ 
+@@ -174,6 +180,7 @@ class XAMState : public rex::NonCopyable {
+ 
+  private:
+   XAMTitle title_;
++  OfflineAchievementStore offline_achievement_store_;
+   std::unique_ptr<rex::xam::AppManager> app_manager_;
+   std::unique_ptr<rex::xam::UserProfile> user_profile_;
+   std::unique_ptr<ContentManager> content_manager_;
 diff --git a/src/xam/xam_title_lifecycle.cpp b/src/xam/xam_title_lifecycle.cpp
+index 2f8608835fd6d23dd60da2512994975352a4da46..a4b568ec89cafaea3f94c55449906be9ff3f6894 100644
 --- a/src/xam/xam_title_lifecycle.cpp
 +++ b/src/xam/xam_title_lifecycle.cpp
-@@ -64,6 +64,8 @@
+@@ -64,6 +64,8 @@ IAchievementManager& XAMTitleLifecycle::GetAchievementManager() {
    return state_->GetAchievementManager();
  }
  
@@ -651,18 +663,15 @@ diff --git a/src/xam/xam_title_lifecycle.cpp b/src/xam/xam_title_lifecycle.cpp
  u32 XAMTitleLifecycle::GetTitleID() const {
    return state_->GetTitleID();
  }
-diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
---- a/src/kernel/title_state.cpp
-+++ b/src/kernel/title_state.cpp
-@@ -788,6 +788,11 @@
-   }
+diff --git a/src/xam/xam_title_lifecycle.h b/src/xam/xam_title_lifecycle.h
+index 03d067464c9791a7684fad204f216aa2b1688840..4e8d5891c082a9cbe7145b4703a67103f3299a73 100644
+--- a/src/xam/xam_title_lifecycle.h
++++ b/src/xam/xam_title_lifecycle.h
+@@ -37,6 +37,7 @@ class XAMTitleLifecycle final : public IXAMTitleLifecycle, public IXAMTitleServi
+   [[nodiscard]] UserProfile& GetUserProfile() override;
+   [[nodiscard]] XAMLoaderState& GetLoaderState() override;
+   [[nodiscard]] IAchievementManager& GetAchievementManager() override;
++  [[nodiscard]] Result<void> ImportOriginalAchievements() override;
+   [[nodiscard]] u32 GetTitleID() const override;
+   [[nodiscard]] std::unique_ptr<filesystem::IXDBFTitleData> GetTitleXDBF() const override;
  
-   xam_managers_->GetAchievementManager().ReplaceAchievements(std::move(achievements));
-+  // Tool defaults may point user data at original input; never publish metadata there.
-+  if (!(tool_mode_ && user_data_root_ == game_data_root_)) {
-+    if (auto imported = xam_managers_->ImportOriginalAchievements(); !imported)
-+      REXSYS_WARN("{}", imported.error().message);
-+  }
-   if (auto metadata_path = FindMetadataPath("achievements.toml")) {
-     if (auto loaded = xam_managers_->GetAchievementManager().LoadMetadataFile(*metadata_path);
-         !loaded) {

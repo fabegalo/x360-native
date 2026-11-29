@@ -1,7 +1,8 @@
 diff --git a/tests/unit/kernel/title_fakes.h b/tests/unit/kernel/title_fakes.h
+index 8db58c1345aa3256dd58b9acc1e8c25eac880d93..fa0e7d37ce82e63f0ff09490435e5d631cad5fae 100644
 --- a/tests/unit/kernel/title_fakes.h
 +++ b/tests/unit/kernel/title_fakes.h
-@@ -44,10 +44,14 @@
+@@ -44,10 +44,14 @@ namespace rex::test {
  struct Counts {
    std::atomic<int> graphics_attach{0};
    std::atomic<int> graphics_detach{0};
@@ -16,7 +17,7 @@ diff --git a/tests/unit/kernel/title_fakes.h b/tests/unit/kernel/title_fakes.h
      audio_channels = 0;
    }
  };
-@@ -68,7 +72,7 @@
+@@ -68,7 +72,7 @@ class CountingInput final : public rex::hid::IInputDriver {
   public:
    std::string_view GetName() const override { return "count"; }
    rex::Result<void> Initialize(rex::IDriverContext&) override { return {}; }
@@ -25,7 +26,7 @@ diff --git a/tests/unit/kernel/title_fakes.h b/tests/unit/kernel/title_fakes.h
    rex::u64 GetDeviceRevision() const override { return g_pad_revision; }
    void EnumerateDevices(std::vector<rex::hid::PadDevice>& out) override { out = g_pads; }
    rex::Result<rex::hid::PadState> GetDeviceState(rex::hid::PadDeviceID) override {
-@@ -102,10 +106,11 @@
+@@ -102,10 +106,11 @@ class CountingGraphics final : public rex::gpu::IXenosGraphicsDriver {
   public:
    std::string_view GetName() const override { return "count"; }
    rex::Result<void> Initialize(rex::IDriverContext&) override { return {}; }
@@ -38,7 +39,7 @@ diff --git a/tests/unit/kernel/title_fakes.h b/tests/unit/kernel/title_fakes.h
      return {};
    }
    void DetachTitle() override { ++g_counts.graphics_detach; }
-@@ -123,8 +128,17 @@
+@@ -123,8 +128,17 @@ class CountingGraphics final : public rex::gpu::IXenosGraphicsDriver {
    void WriteRegister(rex::u32, rex::u32) override {}
  };
  
@@ -58,6 +59,7 @@ diff --git a/tests/unit/kernel/title_fakes.h b/tests/unit/kernel/title_fakes.h
  inline std::unique_ptr<rex::IDriver> CreateInput() {
    return std::make_unique<CountingInput>();
 diff --git a/tests/unit/ui/title_app_test.cpp b/tests/unit/ui/title_app_test.cpp
+index 7ee9ef74a8782e2bafda4d80b6155fc71cbb6b75..7520ba17a44efb270e0f8724e976200835cae895 100644
 --- a/tests/unit/ui/title_app_test.cpp
 +++ b/tests/unit/ui/title_app_test.cpp
 @@ -27,6 +27,7 @@
@@ -68,7 +70,7 @@ diff --git a/tests/unit/ui/title_app_test.cpp b/tests/unit/ui/title_app_test.cpp
  #include <rex/path_settings.h>
  #include <rex/cli.h>
  #include <rex/platform/thread.h>
-@@ -439,6 +440,41 @@
+@@ -443,6 +444,41 @@ REX_TEST_CASE_METHOD(StepFixture, "title app runs its steps in order", "[ui][tit
    CHECK(rex::test::g_counts.graphics_detach == 1);
  }
  

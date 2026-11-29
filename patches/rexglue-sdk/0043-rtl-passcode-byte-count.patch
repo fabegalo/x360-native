@@ -1,7 +1,8 @@
 diff --git a/src/kernel/xboxkrnl/xboxkrnl_rtl.cpp b/src/kernel/xboxkrnl/xboxkrnl_rtl.cpp
+index 12b62b44ff5d207ded9031cc3dd86d8bc3da278d..678b106546d0f3a72bbbb9968b39c8df371000a8 100644
 --- a/src/kernel/xboxkrnl/xboxkrnl_rtl.cpp
 +++ b/src/kernel/xboxkrnl/xboxkrnl_rtl.cpp
-@@ -71,15 +71,11 @@
+@@ -77,15 +77,11 @@ u32 RtlCompareMemoryUlong_entry(MappedVoid source, u32 length, u32 pattern) {
      return 0;
    }
  

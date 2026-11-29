@@ -1,137 +1,17 @@
-diff --git a/src/filesystem/xex.cpp b/src/filesystem/xex.cpp
---- a/src/filesystem/xex.cpp
-+++ b/src/filesystem/xex.cpp
-@@ -1,6 +1,13 @@
- #include "filesystem/xex_image.h"
+diff --git a/src/base/settings/aliases.cpp b/src/base/settings/aliases.cpp
+index 72c00368b6ff02977ae802785396433c16ca72c3..0a2c59b55b64d32ef50b90e74294b2575ab885a5 100644
+--- a/src/base/settings/aliases.cpp
++++ b/src/base/settings/aliases.cpp
+@@ -16,6 +16,7 @@ namespace rex {
+ namespace {
  
- #include <algorithm>
-+#include <fstream>
-+#include <set>
-+#include <sstream>
-+#include <rex/setting.h>
-+#include <rex/string/path.h>
-+#include <rex/string/text.h>
-+#include <rex/platform/process.h>
- #include <cstring>
- 
- #include <rex/logging/log_category.h>
-@@ -34,8 +41,49 @@
-      0xD1},
- }};
- 
-+class XEXSettings final : public SettingOwner {
-+ public:
-+  XEXSettings() : SettingOwner("xex") {}
-+  REX_SETTING(std::string, keys_file, "", "Local wrapping-key overrides; defaults to X360N_XEX_KEYS",
-+              kUntilLaunch, kNoSave);
-+};
-+
-+XEXSettings& XEXOptions() {
-+  static XEXSettings settings;
-+  return settings;
-+}
-+
- const Key& MasterKey(XEXKey key) {
-   return kMasterKeys[static_cast<size_t>(key)];
-+}
-+
-+Result<Key> ResolveMasterKey(XEXKey key) {
-+  if (key == XEXKey::kRetail || key == XEXKey::kDevKit) return MasterKey(key);
-+  auto path = XEXOptions().keys_file.Get();
-+  if (path.empty()) path = platform::GetEnvironmentValue("X360N_XEX_KEYS").value_or("");
-+  if (path.empty()) return MasterKey(key);
-+  std::ifstream in{string::to_path(path)};
-+  if (!in) return Err<Key>(ErrorCategory::kCrypto, "Local XEX key file cannot be opened");
-+  const std::string wanted = key == XEXKey::kRetailXEX1 ? "xex1-retail" : "xex1-devkit";
-+  std::set<std::string> seen;
-+  Key selected{};
-+  bool found = false;
-+  for (std::string line; std::getline(in, line);) {
-+    if (const auto comment = line.find('#'); comment != std::string::npos) line.resize(comment);
-+    std::istringstream fields(line);
-+    std::string name, hex, extra;
-+    if (!(fields >> name)) continue;
-+    if (!(fields >> hex) || (fields >> extra) || !seen.insert(name).second ||
-+        (name != "xex1-retail" && name != "xex1-devkit" && name != "xex2-retail" && name != "xex2-devkit") ||
-+        hex.size() != 32 || hex.find_first_not_of("0123456789abcdefABCDEF") != std::string::npos)
-+      return Err<Key>(ErrorCategory::kCrypto, "Invalid local XEX key file (unique names and 32 hex digits required)");
-+    if (name != wanted) continue;
-+    for (size_t i = 0; i < selected.size(); ++i)
-+      selected[i] = static_cast<u8>(std::stoul(hex.substr(2 * i, 2), nullptr, 16));
-+    found = true;
-+  }
-+  if (!found) return Err<Key>(ErrorCategory::kCrypto, "Local XEX key file is missing " + wanted);
-+  return selected;
- }
- 
- class CBCDecryptor {
-@@ -79,7 +127,9 @@
-   return Err<T>(ErrorCategory::kFormat, std::move(message));
- }
- 
--}  // namespace
-+ }  // namespace
-+
-+SettingOwner& GetXEXSettings() { return XEXOptions(); }
- 
- std::optional<XEXOptHeaderEntry> FindOptHeaderEntry(std::span<const u8> header,
-                                                     kernel::XEXHeaderKey key) {
-@@ -328,7 +378,10 @@
-   for (const auto key :
-        {XEXKey::kRetail, XEXKey::kDevKit, XEXKey::kRetailXEX1, XEXKey::kDevKitXEX1}) {
-     std::ranges::fill(image, u8{0});
--    session_key_ = DecryptKey(MasterKey(key), security_.aes_key);
-+    const auto master = ResolveMasterKey(key);
-+    if (!master) { last = master.error(); continue; }
-+    wrapping_key_ = *master;
-+    session_key_ = DecryptKey(*wrapping_key_, security_.aes_key);
-     auto decoded = DecodeWith(*format, data, image);
-     if (decoded && (IsExecutable(image) || IsResourceOnly(*this))) {
-       key_ = key;
-@@ -449,6 +502,7 @@
-   copy.security_ = security_;
-   copy.imports_ = imports_;
-   copy.session_key_ = session_key_;
-+  copy.wrapping_key_ = wrapping_key_;
-   copy.previous_session_key_ = previous_session_key_;
-   copy.xex1_ = xex1_;
-   copy.key_ = key_;
-@@ -521,7 +575,7 @@
-   }
-   REX_TRY_VOID(out.ReadHeader());
-   out.previous_session_key_ = session_key_;
--  out.session_key_ = DecryptKey(MasterKey(key_), out.security_.aes_key);
-+  out.session_key_ = DecryptKey(wrapping_key_.value_or(MasterKey(key_)), out.security_.aes_key);
-   return out;
- }
- 
-diff --git a/src/filesystem/xex_image.h b/src/filesystem/xex_image.h
---- a/src/filesystem/xex_image.h
-+++ b/src/filesystem/xex_image.h
-@@ -19,11 +19,14 @@
- #include <rex/filesystem/xex.h>
- #include <rex/kernel/types/xex.h>
- #include <rex/platform.h>
-+#include <rex/setting.h>
- #include <rex/result.h>
- #include <rex/types.h>
- #include <rex/utility.h>
- 
- namespace rex::filesystem {
-+
-+SettingOwner& GetXEXSettings();
- 
- /**
-  * Finds an optional header entry in a raw XEX header.
-@@ -86,6 +89,7 @@
-   XEXSecurityInfo security_;
-   std::vector<XEXImportLibrary> imports_;
-   std::array<u8, 16> session_key_{};
-+  std::optional<std::array<u8, 16>> wrapping_key_;
-   std::array<u8, 16> previous_session_key_{};
-   bool xex1_ = false;
-   XEXKey key_ = XEXKey::kRetail;
+ constexpr std::pair<const char*, const char*> kAliases[] = {
++    {"xex_keys_file", "xex.keys_file"},
+     {"xenos.readback_resolve", "gpu.xenos.readback_resolve"},
+     {"xenos.readback_memexport", "gpu.xenos.readback_memexport"},
+     {"xenos.query_occlusion_fake_sample_count", "gpu.xenos.query_occlusion_fake_sample_count"},
 diff --git a/src/filesystem/filesystem_module.h b/src/filesystem/filesystem_module.h
+index c4592ad3fa11296c58244d3292f6b46a08628ae7..1faba71608ad7fecc0daeca939926ce14fde0bae 100644
 --- a/src/filesystem/filesystem_module.h
 +++ b/src/filesystem/filesystem_module.h
 @@ -11,6 +11,7 @@
@@ -142,7 +22,7 @@ diff --git a/src/filesystem/filesystem_module.h b/src/filesystem/filesystem_modu
  
  #include "filesystem/container.h"
  #include "filesystem/file_system.h"
-@@ -29,17 +30,25 @@
+@@ -29,17 +30,25 @@ class FileSystemModule final : public IModule, public IFileSystemFactory {
    std::string_view GetName() const override { return "rexfilesystem"; }
  
    std::span<const InterfaceType> GetRequiredInterfaces() const override {
@@ -170,7 +50,7 @@ diff --git a/src/filesystem/filesystem_module.h b/src/filesystem/filesystem_modu
      logger_->RemoveCategories(log::kFileSystemLog);
      logger_ = nullptr;
    }
-@@ -97,6 +106,7 @@
+@@ -97,6 +106,7 @@ class FileSystemModule final : public IModule, public IFileSystemFactory {
  
   private:
    ILogger* logger_ = nullptr;
@@ -178,14 +58,141 @@ diff --git a/src/filesystem/filesystem_module.h b/src/filesystem/filesystem_modu
  };
  
  }  // namespace rex::filesystem
-diff --git a/src/base/settings/aliases.cpp b/src/base/settings/aliases.cpp
---- a/src/base/settings/aliases.cpp
-+++ b/src/base/settings/aliases.cpp
-@@ -16,6 +16,7 @@
- namespace {
+diff --git a/src/filesystem/xex.cpp b/src/filesystem/xex.cpp
+index 47c0b6e8767730f404e742a5a7d1619fff872953..1866e79b1f30a8606abb4289b5623120fb9d754a 100644
+--- a/src/filesystem/xex.cpp
++++ b/src/filesystem/xex.cpp
+@@ -1,6 +1,13 @@
+ #include "filesystem/xex_image.h"
  
- constexpr std::pair<const char*, const char*> kAliases[] = {
-+    {"xex_keys_file", "xex.keys_file"},
-     {"xenos.readback_resolve", "gpu.xenos.readback_resolve"},
-     {"xenos.readback_memexport", "gpu.xenos.readback_memexport"},
-     {"xenos.query_occlusion_fake_sample_count", "gpu.xenos.query_occlusion_fake_sample_count"},
+ #include <algorithm>
++#include <fstream>
++#include <set>
++#include <sstream>
++#include <rex/setting.h>
++#include <rex/string/path.h>
++#include <rex/string/text.h>
++#include <rex/platform/process.h>
+ #include <cstring>
+ 
+ #include <rex/logging/log_category.h>
+@@ -34,10 +41,51 @@ constexpr std::array<Key, 4> kMasterKeys = {{
+      0xD1},
+ }};
+ 
++class XEXSettings final : public SettingOwner {
++ public:
++  XEXSettings() : SettingOwner("xex") {}
++  REX_SETTING(std::string, keys_file, "", "Local wrapping-key overrides; defaults to X360N_XEX_KEYS",
++              kLockedInGame, kNoSave);
++};
++
++XEXSettings& XEXOptions() {
++  static XEXSettings settings;
++  return settings;
++}
++
+ const Key& MasterKey(XEXKey key) {
+   return kMasterKeys[static_cast<size_t>(key)];
+ }
+ 
++Result<Key> ResolveMasterKey(XEXKey key) {
++  if (key == XEXKey::kRetail || key == XEXKey::kDevKit) return MasterKey(key);
++  auto path = XEXOptions().keys_file.Get();
++  if (path.empty()) path = platform::GetEnvironmentValue("X360N_XEX_KEYS").value_or("");
++  if (path.empty()) return MasterKey(key);
++  std::ifstream in{string::to_path(path)};
++  if (!in) return Err<Key>(ErrorCategory::kCrypto, "Local XEX key file cannot be opened");
++  const std::string wanted = key == XEXKey::kRetailXEX1 ? "xex1-retail" : "xex1-devkit";
++  std::set<std::string> seen;
++  Key selected{};
++  bool found = false;
++  for (std::string line; std::getline(in, line);) {
++    if (const auto comment = line.find('#'); comment != std::string::npos) line.resize(comment);
++    std::istringstream fields(line);
++    std::string name, hex, extra;
++    if (!(fields >> name)) continue;
++    if (!(fields >> hex) || (fields >> extra) || !seen.insert(name).second ||
++        (name != "xex1-retail" && name != "xex1-devkit" && name != "xex2-retail" && name != "xex2-devkit") ||
++        hex.size() != 32 || hex.find_first_not_of("0123456789abcdefABCDEF") != std::string::npos)
++      return Err<Key>(ErrorCategory::kCrypto, "Invalid local XEX key file (unique names and 32 hex digits required)");
++    if (name != wanted) continue;
++    for (size_t i = 0; i < selected.size(); ++i)
++      selected[i] = static_cast<u8>(std::stoul(hex.substr(2 * i, 2), nullptr, 16));
++    found = true;
++  }
++  if (!found) return Err<Key>(ErrorCategory::kCrypto, "Local XEX key file is missing " + wanted);
++  return selected;
++}
++
+ class CBCDecryptor {
+  public:
+   explicit CBCDecryptor(const Key& key) { ExCryptAesKey(&state_, key.data()); }
+@@ -79,7 +127,9 @@ template <typename T>
+   return Err<T>(ErrorCategory::kFormat, std::move(message));
+ }
+ 
+-}  // namespace
++ }  // namespace
++
++SettingOwner& GetXEXSettings() { return XEXOptions(); }
+ 
+ std::optional<XEXOptHeaderEntry> FindOptHeaderEntry(std::span<const u8> header,
+                                                     kernel::XEXHeaderKey key) {
+@@ -328,7 +378,10 @@ Result<void> XEXImage::Decode(std::span<const u8> file, std::span<u8> image) {
+   for (const auto key :
+        {XEXKey::kRetail, XEXKey::kDevKit, XEXKey::kRetailXEX1, XEXKey::kDevKitXEX1}) {
+     std::ranges::fill(image, u8{0});
+-    session_key_ = DecryptKey(MasterKey(key), security_.aes_key);
++    const auto master = ResolveMasterKey(key);
++    if (!master) { last = master.error(); continue; }
++    wrapping_key_ = *master;
++    session_key_ = DecryptKey(*wrapping_key_, security_.aes_key);
+     auto decoded = DecodeWith(*format, data, image);
+     if (decoded && (IsExecutable(image) || IsResourceOnly(*this))) {
+       key_ = key;
+@@ -449,6 +502,7 @@ XEXImage XEXImage::Clone() const {
+   copy.security_ = security_;
+   copy.imports_ = imports_;
+   copy.session_key_ = session_key_;
++  copy.wrapping_key_ = wrapping_key_;
+   copy.previous_session_key_ = previous_session_key_;
+   copy.xex1_ = xex1_;
+   copy.key_ = key_;
+@@ -521,7 +575,7 @@ Result<XEXImage> XEXImage::ApplyHeaderDeltaTo(const XEXImage& patch) const {
+   }
+   REX_TRY_VOID(out.ReadHeader());
+   out.previous_session_key_ = session_key_;
+-  out.session_key_ = DecryptKey(MasterKey(key_), out.security_.aes_key);
++  out.session_key_ = DecryptKey(wrapping_key_.value_or(MasterKey(key_)), out.security_.aes_key);
+   return out;
+ }
+ 
+diff --git a/src/filesystem/xex_image.h b/src/filesystem/xex_image.h
+index 52a72a9d018168b38068cdad741dc83a9ed26d5f..77d3e269b0c6d65ef4b1beacea2d6c7cb75e710c 100644
+--- a/src/filesystem/xex_image.h
++++ b/src/filesystem/xex_image.h
+@@ -19,12 +19,15 @@
+ #include <rex/filesystem/xex.h>
+ #include <rex/kernel/types/xex.h>
+ #include <rex/platform.h>
++#include <rex/setting.h>
+ #include <rex/result.h>
+ #include <rex/types.h>
+ #include <rex/utility.h>
+ 
+ namespace rex::filesystem {
+ 
++SettingOwner& GetXEXSettings();
++
+ /**
+  * Finds an optional header entry in a raw XEX header.
+  *
+@@ -86,6 +89,7 @@ class XEXImage final : public IXEXImage, public MoveOnly {
+   XEXSecurityInfo security_;
+   std::vector<XEXImportLibrary> imports_;
+   std::array<u8, 16> session_key_{};
++  std::optional<std::array<u8, 16>> wrapping_key_;
+   std::array<u8, 16> previous_session_key_{};
+   bool xex1_ = false;
+   XEXKey key_ = XEXKey::kRetail;

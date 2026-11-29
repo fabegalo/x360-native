@@ -1,7 +1,31 @@
+diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
+index d19b58af873351f6246b96016426988d063e1681..5ed4b1a027669d53f0cd0f1045fcd724d4c402e1 100644
+--- a/src/kernel/xam/xam_forwards.cpp
++++ b/src/kernel/xam/xam_forwards.cpp
+@@ -312,3 +312,5 @@ REX_XAM_FORWARD(__imp__XamIsCurrentTitleDash)
+ REX_XAM_FORWARD(__imp__XamGetUserNeedTFA)
+ 
+ REX_XAM_FORWARD(__imp__XamUserGetUserFlags)
++
++REX_XAM_FORWARD(__imp__XamGetCurrentDemand)
+diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
+index 22be849c92d1624f66ad19009a6a145e1a735295..1040d52a420ccd46961e0bbe7ca14b9f081ab6e9 100644
+--- a/src/kernel/xam/xam_stub.cpp
++++ b/src/kernel/xam/xam_stub.cpp
+@@ -436,7 +436,7 @@ REX_EXPORT_STUB(__imp__XamGetCachedTitleNameEx);
+ REX_EXPORT_STUB(__imp__XamGetClosedCaptioningSettings);
+ REX_EXPORT_STUB(__imp__XamGetClosedCaptioningState);
+ REX_EXPORT_STUB(__imp__XamGetConsoleFriendlyName);
+-REX_EXPORT_STUB(__imp__XamGetCurrentDemand);
++
+ REX_EXPORT_STUB(__imp__XamGetCurrentSystemOnlineManifestRevision);
+ REX_EXPORT_STUB(__imp__XamGetDashBackstackData);
+ REX_EXPORT_STUB(__imp__XamGetDashBackstackNodesCount);
 diff --git a/src/xam/xam_msg.cpp b/src/xam/xam_msg.cpp
+index b62ee391fe7f7ecf351b990509af303e19adea3b..b80075b9e26f4a5c5a3ac685d8c428f0abfca4cf 100644
 --- a/src/xam/xam_msg.cpp
 +++ b/src/xam/xam_msg.cpp
-@@ -125,6 +125,13 @@
+@@ -125,6 +125,13 @@ u32 XamGetOverlappedResult_entry(GuestPtrT<kernel::XOVERLAPPED> overlapped_ptr,
    return result;
  }
  
@@ -15,30 +39,9 @@ diff --git a/src/xam/xam_msg.cpp b/src/xam/xam_msg.cpp
  }  // namespace xam
  }  // namespace rex
  
-@@ -135,3 +142,5 @@
+@@ -135,3 +142,5 @@ REX_XAM_BODY(__imp__XMsgStartIORequest, rex::xam::XMsgStartIORequest_entry)
  REX_XAM_BODY(__imp__XMsgCancelIORequest, rex::xam::XMsgCancelIORequest_entry)
  REX_XAM_BODY(__imp__XMsgCompleteIORequest, rex::xam::XMsgCompleteIORequest_entry)
  REX_XAM_BODY(__imp__XamGetOverlappedResult, rex::xam::XamGetOverlappedResult_entry)
 +
 +REX_XAM_BODY(__imp__XamGetCurrentDemand, rex::xam::XamGetCurrentDemand_entry)
-diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
---- a/src/kernel/xam/xam_stub.cpp
-+++ b/src/kernel/xam/xam_stub.cpp
-@@ -436,7 +436,7 @@
- REX_EXPORT_STUB(__imp__XamGetClosedCaptioningSettings);
- REX_EXPORT_STUB(__imp__XamGetClosedCaptioningState);
- REX_EXPORT_STUB(__imp__XamGetConsoleFriendlyName);
--REX_EXPORT_STUB(__imp__XamGetCurrentDemand);
-+
- REX_EXPORT_STUB(__imp__XamGetCurrentSystemOnlineManifestRevision);
- REX_EXPORT_STUB(__imp__XamGetDashBackstackData);
- REX_EXPORT_STUB(__imp__XamGetDashBackstackNodesCount);
-diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
---- a/src/kernel/xam/xam_forwards.cpp
-+++ b/src/kernel/xam/xam_forwards.cpp
-@@ -312,3 +312,5 @@
- REX_XAM_FORWARD(__imp__XamGetUserNeedTFA)
- 
- REX_XAM_FORWARD(__imp__XamUserGetUserFlags)
-+
-+REX_XAM_FORWARD(__imp__XamGetCurrentDemand)

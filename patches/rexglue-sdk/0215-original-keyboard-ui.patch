@@ -1,7 +1,44 @@
+diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
+index 66c02d05c99cf73a11ee6a54582510ff04b74dfc..5b876b6cfa8bba1d65306e7cdf527b84934848d5 100644
+--- a/src/kernel/xam/xam_forwards.cpp
++++ b/src/kernel/xam/xam_forwards.cpp
+@@ -382,3 +382,5 @@ REX_XAM_FORWARD(__imp__XamUserReadUserPreference)
+ REX_XAM_FORWARD(__imp__XamContentGetMetaDataInternal)
+ 
+ REX_XAM_FORWARD(__imp__XamNetworkStorageDeviceHasCacheFile)
++
++REX_XAM_FORWARD(__imp__XamShowBrandedKeyboardUI)
+diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
+index 5536249a1883080047b10dbf180884bc1ac40841..702e97a11c6c841608cc2a17ab40360001dae01a 100644
+--- a/src/kernel/xam/xam_stub.cpp
++++ b/src/kernel/xam/xam_stub.cpp
+@@ -1355,7 +1355,7 @@ REX_EXPORT_STUB(__imp__XamShowAvatarAwardsUI);
+ REX_EXPORT_STUB(__imp__XamShowAvatarMiniCreatorUI);
+ REX_EXPORT_STUB(__imp__XamShowBadDiscErrorUI);
+ REX_EXPORT_STUB(__imp__XamShowBeaconsUI);
+-REX_EXPORT_STUB(__imp__XamShowBrandedKeyboardUI);
++
+ REX_EXPORT_STUB(__imp__XamShowChangeGamerTileUI);
+ REX_EXPORT_STUB(__imp__XamShowComplaintUI);
+ 
+diff --git a/src/xam/app/xam_app.cpp b/src/xam/app/xam_app.cpp
+index 8a0be2341276c6db001ebc0377abd1be1d49b4c8..97ebb94a9fe8ebeb78fe322513b7902eca773f62 100644
+--- a/src/xam/app/xam_app.cpp
++++ b/src/xam/app/xam_app.cpp
+@@ -39,6 +39,8 @@ XAMApp::XAMApp(const XAMKernelInterfaces& title, rex::xam::IContentManager& cont
+ kernel::X_HRESULT XAMApp::DispatchMessageSync(u32 message, u32 buffer_ptr, u32 buffer_length) {
+   auto buffer = membase_.TranslateVirtual(buffer_ptr);
+   switch (message) {
++    case 0x00021005:
++    case 0x00021010:
+     case 0x0002100D:
+     case 0x0002100E:
+     case 0x00021015:
 diff --git a/src/xam/xam_ui.cpp b/src/xam/xam_ui.cpp
+index 19c729f2f08ea67e765a03b8b6b4f3c1c3d9300a..61318253e87eb80ee54f7b8907496db1335ad7e2 100644
 --- a/src/xam/xam_ui.cpp
 +++ b/src/xam/xam_ui.cpp
-@@ -301,79 +301,74 @@
+@@ -301,79 +301,74 @@ u32 XamShowMessageBoxUIEx_entry(u32 user_index, MappedWString title_ptr, MappedW
                                     active_button, flags, result_ptr, overlapped);
  }
  
@@ -15,8 +52,58 @@ diff --git a/src/xam/xam_ui.cpp b/src/xam/xam_ui.cpp
 -               static_cast<u32>(buffer_length), overlapped.GetGuestAddress());
 -  if (!buffer) {
 -    return kernel::X_ERROR_INVALID_PARAMETER;
--  }
--
++// Original XAM 17559 exports 816C1F38 / 816C1FC0. vk.xex owns
++// editing, validation, cancellation and XMsgCompleteIORequest. Caller strings
++// and output remain valid until that completion, as required by this async API.
++static uint32_t SubmitOriginalKeyboard(uint32_t user, uint32_t flags,
++    uint32_t initial, uint32_t title, uint32_t description, uint32_t output,
++    uint32_t capacity, uint32_t overlap, uint32_t brand = 0, bool branded = false) {
++  constexpr auto rw = kernel::kMemoryProtectRead | kernel::kMemoryProtectWrite;
++  if (!overlap || !MessageBoxSpan(overlap, sizeof(kernel::XOVERLAPPED), rw))
++    return X_ERROR_INVALID_PARAMETER;
++  auto* io = CurrentTitle().membase.TranslateVirtual<kernel::XOVERLAPPED*>(overlap);
++  const auto invalid = [&] {
++    io->extended_error = X_ERROR_INVALID_PARAMETER;
++    return uint32_t(X_ERROR_INVALID_PARAMETER);
++  };
++  if ((user >= 4 && user != 0xFF) || !capacity ||
++      !MessageBoxSpan(output, uint64_t(capacity) * 2, kernel::kMemoryProtectWrite))
++    return invalid();
++  // Validate optional UTF-16 input without converting to narrow strings or
++  // silently accepting inaccessible guest memory. The original editor decides
++  // how much fits in the output, whose capacity includes its terminator.
++  for (const auto source : {initial, title, description}) {
++    if (!source) continue;
++    uint64_t at = source;
++    for (;;) {
++      if (at > UINT32_MAX || !MessageBoxSpan(uint32_t(at), 2, kernel::kMemoryProtectRead))
++        return invalid();
++      if (!memory::load_and_swap<uint16_t>(CurrentTitle().membase.TranslateVirtual<u8*>(uint32_t(at)))) break;
++      at += 2;
++    }
+   }
++  const uint32_t size = branded ? 36 : 32;
++  const auto request = CurrentTitle().heap.SystemHeapAlloc(size);
++  if (!request) return 14;
++  auto* words = CurrentTitle().membase.TranslateVirtual<be_u32*>(request);
++  words[0] = user; words[1] = capacity; words[2] = flags;
++  words[3] = initial; words[4] = title; words[5] = description;
++  words[6] = output; words[7] = overlap;
++  if (branded) words[8] = brand;
++  io->result = X_ERROR_IO_PENDING;
++  io->context = SystemUICallerContext();
++  const auto status = CurrentXAM().GetAppManager().DispatchMessageSync(
++      0xFE, branded ? 0x21010 : 0x21005, request, size);
++  CurrentTitle().heap.SystemHeapFree(request);
++  if (XFAILED(status)) {
++    if (auto* caller = CurrentTitle().threads.GetCallingThread()) caller->SetLastError(status);
++    const uint32_t error = uint32_t(status) == 0x8007000Eu ? 14 : X_ERROR_FUNCTION_FAILED;
++    CurrentTitle().overlapped_dispatcher.Complete(overlap, {.result = error, .extended_error = static_cast<u32>(status), .length = 0, .preserve_context = true});
++    return error;
++  }
++  return X_ERROR_IO_PENDING;
++}
+ 
 -  REX_ASSERT(overlapped.GetGuestAddress() != 0);
 -
 -  auto buffer_size = static_cast<size_t>(buffer_length) * 2;
@@ -68,7 +155,13 @@ diff --git a/src/xam/xam_ui.cpp b/src/xam/xam_ui.cpp
 -        desc_str.clear();
 -      }
 -    }
--
++u32 XamShowKeyboardUI_entry(u32 user, u32 flags, MappedWString initial,
++    MappedWString title, MappedWString description, MappedWString output,
++    u32 capacity, MappedVoid overlap) {
++  return SubmitOriginalKeyboard(user, flags, initial.GetGuestAddress(), title.GetGuestAddress(),
++      description.GetGuestAddress(), output.GetGuestAddress(), capacity, overlap.GetGuestAddress());
++}
+ 
 -    ui::PromptConfig config{.title = title_str,
 -                            .body = desc_str,
 -                            .buttons = {"OK", "Cancel"},
@@ -78,65 +171,6 @@ diff --git a/src/xam/xam_ui.cpp b/src/xam/xam_ui.cpp
 -    result = XAMDispatchPrompt(std::move(config), close, overlapped.GetGuestAddress());
 -  }
 -  return result;
-+// Original XAM 17559 exports 816C1F38 / 816C1FC0. vk.xex owns
-+// editing, validation, cancellation and XMsgCompleteIORequest. Caller strings
-+// and output remain valid until that completion, as required by this async API.
-+static uint32_t SubmitOriginalKeyboard(uint32_t user, uint32_t flags,
-+    uint32_t initial, uint32_t title, uint32_t description, uint32_t output,
-+    uint32_t capacity, uint32_t overlap, uint32_t brand = 0, bool branded = false) {
-+  constexpr auto rw = kernel::kMemoryProtectRead | kernel::kMemoryProtectWrite;
-+  if (!overlap || !MessageBoxSpan(overlap, sizeof(kernel::XOVERLAPPED), rw))
-+    return X_ERROR_INVALID_PARAMETER;
-+  auto* io = CurrentTitle().membase.TranslateVirtual<kernel::XOVERLAPPED*>(overlap);
-+  const auto invalid = [&] {
-+    io->extended_error = X_ERROR_INVALID_PARAMETER;
-+    return uint32_t(X_ERROR_INVALID_PARAMETER);
-+  };
-+  if ((user >= 4 && user != 0xFF) || !capacity ||
-+      !MessageBoxSpan(output, uint64_t(capacity) * 2, kernel::kMemoryProtectWrite))
-+    return invalid();
-+  // Validate optional UTF-16 input without converting to narrow strings or
-+  // silently accepting inaccessible guest memory. The original editor decides
-+  // how much fits in the output, whose capacity includes its terminator.
-+  for (const auto source : {initial, title, description}) {
-+    if (!source) continue;
-+    uint64_t at = source;
-+    for (;;) {
-+      if (at > UINT32_MAX || !MessageBoxSpan(uint32_t(at), 2, kernel::kMemoryProtectRead))
-+        return invalid();
-+      if (!memory::load_and_swap<uint16_t>(CurrentTitle().membase.TranslateVirtual<u8*>(uint32_t(at)))) break;
-+      at += 2;
-+    }
-+  }
-+  const uint32_t size = branded ? 36 : 32;
-+  const auto request = CurrentTitle().heap.SystemHeapAlloc(size);
-+  if (!request) return 14;
-+  auto* words = CurrentTitle().membase.TranslateVirtual<be_u32*>(request);
-+  words[0] = user; words[1] = capacity; words[2] = flags;
-+  words[3] = initial; words[4] = title; words[5] = description;
-+  words[6] = output; words[7] = overlap;
-+  if (branded) words[8] = brand;
-+  io->result = X_ERROR_IO_PENDING;
-+  io->context = SystemUICallerContext();
-+  const auto status = CurrentXAM().GetAppManager().DispatchMessageSync(
-+      0xFE, branded ? 0x21010 : 0x21005, request, size);
-+  CurrentTitle().heap.SystemHeapFree(request);
-+  if (XFAILED(status)) {
-+    if (auto* caller = CurrentTitle().threads.GetCallingThread()) caller->SetLastError(status);
-+    const uint32_t error = uint32_t(status) == 0x8007000Eu ? 14 : X_ERROR_FUNCTION_FAILED;
-+    CurrentTitle().overlapped_dispatcher.Complete(overlap, {.result = error, .extended_error = static_cast<u32>(status), .length = 0, .preserve_context = true});
-+    return error;
-+  }
-+  return X_ERROR_IO_PENDING;
-+}
-+
-+u32 XamShowKeyboardUI_entry(u32 user, u32 flags, MappedWString initial,
-+    MappedWString title, MappedWString description, MappedWString output,
-+    u32 capacity, MappedVoid overlap) {
-+  return SubmitOriginalKeyboard(user, flags, initial.GetGuestAddress(), title.GetGuestAddress(),
-+      description.GetGuestAddress(), output.GetGuestAddress(), capacity, overlap.GetGuestAddress());
-+}
-+
 +u32 XamShowBrandedKeyboardUI_entry(u32 user, u32 flags, MappedU32 brand,
 +    MappedWString initial, MappedWString title, MappedWString description,
 +    MappedWString output, u32 capacity, MappedVoid overlap) {
@@ -149,49 +183,17 @@ diff --git a/src/xam/xam_ui.cpp b/src/xam/xam_ui.cpp
  }
  
  u32 XamShowDeviceSelectorUI_entry(u32 user_index, u32 content_type, u32 content_flags,
-@@ -448,3 +443,5 @@
+@@ -448,3 +443,5 @@ REX_XAM_BODY(__imp__XamShowDirtyDiscErrorUI, rex::xam::XamShowDirtyDiscErrorUI_e
  REX_XAM_BODY(__imp__XamShowPartyUI, rex::xam::XamShowPartyUI_entry)
  REX_XAM_BODY(__imp__XamShowCommunitySessionsUI, rex::xam::XamShowCommunitySessionsUI_entry)
  REX_XAM_BODY(__imp__XamShowMessageBoxUIEx, rex::xam::XamShowMessageBoxUIEx_entry)
 +
 +REX_XAM_BODY(__imp__XamShowBrandedKeyboardUI, rex::xam::XamShowBrandedKeyboardUI_entry)
-diff --git a/src/xam/app/xam_app.cpp b/src/xam/app/xam_app.cpp
---- a/src/xam/app/xam_app.cpp
-+++ b/src/xam/app/xam_app.cpp
-@@ -39,6 +39,8 @@
- kernel::X_HRESULT XAMApp::DispatchMessageSync(u32 message, u32 buffer_ptr, u32 buffer_length) {
-   auto buffer = membase_.TranslateVirtual(buffer_ptr);
-   switch (message) {
-+    case 0x00021005:
-+    case 0x00021010:
-     case 0x0002100D:
-     case 0x0002100E:
-     case 0x00021015:
-diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
---- a/src/kernel/xam/xam_stub.cpp
-+++ b/src/kernel/xam/xam_stub.cpp
-@@ -1355,7 +1355,7 @@
- REX_EXPORT_STUB(__imp__XamShowAvatarMiniCreatorUI);
- REX_EXPORT_STUB(__imp__XamShowBadDiscErrorUI);
- REX_EXPORT_STUB(__imp__XamShowBeaconsUI);
--REX_EXPORT_STUB(__imp__XamShowBrandedKeyboardUI);
-+
- REX_EXPORT_STUB(__imp__XamShowChangeGamerTileUI);
- REX_EXPORT_STUB(__imp__XamShowComplaintUI);
- 
-diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
---- a/src/kernel/xam/xam_forwards.cpp
-+++ b/src/kernel/xam/xam_forwards.cpp
-@@ -382,3 +382,5 @@
- REX_XAM_FORWARD(__imp__XamContentGetMetaDataInternal)
- 
- REX_XAM_FORWARD(__imp__XamNetworkStorageDeviceHasCacheFile)
-+
-+REX_XAM_FORWARD(__imp__XamShowBrandedKeyboardUI)
 diff --git a/tests/unit/ui/xam_prompt_test.cpp b/tests/unit/ui/xam_prompt_test.cpp
+index 239c9ad4a33adc0e16d57a86ba3706adc322708d..d76e2276054c1347f0ed50cedf039e6427689591 100644
 --- a/tests/unit/ui/xam_prompt_test.cpp
 +++ b/tests/unit/ui/xam_prompt_test.cpp
-@@ -183,15 +183,16 @@
+@@ -183,15 +183,16 @@ REX_TEST_CASE("XamShowMessageBoxUIEx preserves original-service errors", "[ui][x
    });
  }
  
@@ -211,7 +213,7 @@ diff --git a/tests/unit/ui/xam_prompt_test.cpp b/tests/unit/ui/xam_prompt_test.c
    });
  }
  
-@@ -234,32 +235,22 @@
+@@ -234,32 +235,22 @@ REX_TEST_CASE("the original message-box service owns selection and public IO com
    });
  }
  
@@ -252,7 +254,7 @@ diff --git a/tests/unit/ui/xam_prompt_test.cpp b/tests/unit/ui/xam_prompt_test.c
    CHECK(text == u"hi");
  }
  
-@@ -295,3 +286,49 @@
+@@ -295,3 +286,49 @@ REX_TEST_CASE("original message-box validation preserves results and never dispa
      ui.system_ui_request = {};
    });
  }

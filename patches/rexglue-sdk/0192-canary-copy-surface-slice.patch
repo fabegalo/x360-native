@@ -1,7 +1,8 @@
 diff --git a/src/gpu/xenos/draw_state.cpp b/src/gpu/xenos/draw_state.cpp
+index 1248c22584fbc87e289da935a07a49e9ab851555..fb36d7c37ffe0865fcb089b4c2a9cd2f87dd6d36 100644
 --- a/src/gpu/xenos/draw_state.cpp
 +++ b/src/gpu/xenos/draw_state.cpp
-@@ -626,8 +626,15 @@
+@@ -626,8 +626,15 @@ bool GetResolveInfo(const XenosSettings& settings, const xenos::RegisterFile& re
        (rb_copy_dest_pitch.copy_dest_pitch + (xenos::kTextureTileWidthHeight - 1)) >>
        xenos::kTextureTileWidthHeightLog2;
    info_out.copy_dest_coordinate_info.pitch_aligned_div_32 = copy_dest_pitch_aligned_div_32;
@@ -18,7 +19,7 @@ diff --git a/src/gpu/xenos/draw_state.cpp b/src/gpu/xenos/draw_state.cpp
        xenos::kTextureTileWidthHeightLog2;
    const xenos::FormatInfo& dest_format_info = *xenos::FormatInfo::Get(dest_format);
    if (is_depth || dest_format_info.type == xenos::FormatType::kResolvable) {
-@@ -667,17 +674,17 @@
+@@ -667,17 +674,17 @@ bool GetResolveInfo(const XenosSettings& settings, const xenos::RegisterFile& re
      if (rb_copy_dest_info.copy_dest_array) {
        copy_dest_base_adjusted += static_cast<u32>(xenos::GetTiledOffset3D(
            static_cast<i32>(dest_base_x), static_cast<i32>(dest_base_y), 0,

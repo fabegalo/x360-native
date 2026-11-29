@@ -1,98 +1,12 @@
-diff --git a/src/gpu/xenos/d3d12/pipeline_cache.h b/src/gpu/xenos/d3d12/pipeline_cache.h
---- a/src/gpu/xenos/d3d12/pipeline_cache.h
-+++ b/src/gpu/xenos/d3d12/pipeline_cache.h
-@@ -105,6 +105,11 @@
-    *
-    * @param handle Handle from ConfigurePipeline.
-    */
-+  // Returns a pipeline with deferred creation by its handle. May return nullptr
-+  // if failed to create the pipeline.
-+  // Async work must complete before a guest draw can consume this state.
-+  // A failed creation is distinct from a queued pipeline and returns false.
-+  bool AwaitPipeline(void* handle);
-   ID3D12PipelineState* GetD3D12PipelineByHandle(void* handle) const {
-     return reinterpret_cast<const Pipeline*>(handle)->state.load(std::memory_order_acquire);
-   }
-@@ -378,8 +383,9 @@
-   std::vector<u8> depth_only_pixel_shader_;
- 
-   struct Pipeline {
--    /** Null if creation failed. */
-+    // nullptr if creation has failed.
-     std::atomic<ID3D12PipelineState*> state{nullptr};
-+    std::atomic<bool> creation_complete{false};
-     std::atomic<ID3D12RootSignature*> root_signature{nullptr};
-     PipelineRuntimeDescription description;
-     D3D12Shader::D3D12Translation* pending_vertex_shader = nullptr;
-@@ -404,7 +410,9 @@
-   void CreateQueuedPipelinesOnProcessorThread();
-   std::mutex creation_request_lock_;
-   std::condition_variable creation_request_cond_;
--  /** Protected with creation_request_lock_, notify_one creation_request_cond_ when set. */
-+  std::condition_variable pipeline_creation_done_cond_;
-+  // Protected with creation_request_lock_, notify_one creation_request_cond_
-+  // when set.
-   std::priority_queue<Pipeline*, std::vector<Pipeline*>, PipelineCreationPriorityComparator>
-       creation_queue_;
-   /**
-diff --git a/src/gpu/xenos/vulkan/pipeline_cache.h b/src/gpu/xenos/vulkan/pipeline_cache.h
---- a/src/gpu/xenos/vulkan/pipeline_cache.h
-+++ b/src/gpu/xenos/vulkan/pipeline_cache.h
-@@ -104,6 +104,11 @@
-   void GetPipelineAndLayoutByHandle(void* handle, VkPipeline& pipeline_out,
-                                     const IPipelineLayoutProvider*& pipeline_layout_out,
-                                     bool* is_placeholder_out = nullptr) const;
-+
-+  // Every guest draw must use the real pipeline, including one-shot resolves.
-+  // Async compilation remains available, but never turns missing geometry into
-+  // a successful draw. Returns false on a real compiler/driver failure.
-+  bool AwaitPipeline(void* handle);
- 
-  private:
-   REX_PACKED_STRUCT(ShaderStoredHeader, {
-@@ -244,13 +249,15 @@
-     /** Owned by VulkanCommandProcessor, which must keep it alive while the cache is active. */
-     std::atomic<const IPipelineLayoutProvider*> pipeline_layout{nullptr};
-     std::atomic<bool> is_placeholder{false};
-+    std::atomic<bool> creation_failed{false};
-     Pipeline() = default;
-     Pipeline(const IPipelineLayoutProvider* pipeline_layout_provider)
-         : pipeline_layout(pipeline_layout_provider) {}
-     Pipeline(const Pipeline& other)
-         : pipeline(other.pipeline.load(std::memory_order_acquire)),
-           pipeline_layout(other.pipeline_layout.load(std::memory_order_acquire)),
--          is_placeholder(other.is_placeholder.load(std::memory_order_acquire)) {}
-+          is_placeholder(other.is_placeholder.load(std::memory_order_acquire)),
-+          creation_failed(other.creation_failed.load(std::memory_order_acquire)) {}
-     Pipeline& operator=(const Pipeline& other) {
-       if (this == &other) {
-         return *this;
-@@ -260,6 +267,8 @@
-                             std::memory_order_release);
-       is_placeholder.store(other.is_placeholder.load(std::memory_order_acquire),
-                            std::memory_order_release);
-+      creation_failed.store(other.creation_failed.load(std::memory_order_acquire),
-+                            std::memory_order_release);
-       return *this;
-     }
-   };
-@@ -418,6 +427,7 @@
- 
-   mutable std::mutex creation_request_lock_;
-   std::condition_variable creation_request_cond_;
-+  std::condition_variable pipeline_creation_done_cond_;
-   std::priority_queue<PipelineCreationArguments, std::vector<PipelineCreationArguments>,
-                       PipelineCreationArgumentsPriorityComparator>
-       creation_queue_;
 diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
+index b11c9338fd35c991d1b9a9a3caeba20ef6f08654..270f76b86e5b3811eff777e338ab9549ecb40b80 100644
 --- a/src/gpu/xenos/d3d12/command_processor.cpp
 +++ b/src/gpu/xenos/d3d12/command_processor.cpp
-@@ -2287,9 +2287,9 @@
+@@ -2289,8 +2289,9 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
            bound_depth_and_color_render_target_formats, &pipeline_handle, &root_signature)) {
      return false;
    }
--  if (GetXenosSettings().async_shader_compilation.Get() &&
--      pipeline_cache_->GetD3D12PipelineByHandle(pipeline_handle) == nullptr) {
+-  if (pipeline_cache_->GetD3D12PipelineByHandle(pipeline_handle) == nullptr) {
 -    return true;
 +  if (!pipeline_cache_->AwaitPipeline(pipeline_handle)) {
 +    REXGPU_ERROR("Failed to create the graphics pipeline required by the draw");
@@ -101,9 +15,10 @@ diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/com
  
    // Updating textures may bind pipelines.
 diff --git a/src/gpu/xenos/d3d12/pipeline_cache.cpp b/src/gpu/xenos/d3d12/pipeline_cache.cpp
+index 43186d1174033b7f28ba4839de85ac10c98a2b37..d4b5f7b8d2fa7569097a3ab625368a765667ad23 100644
 --- a/src/gpu/xenos/d3d12/pipeline_cache.cpp
 +++ b/src/gpu/xenos/d3d12/pipeline_cache.cpp
-@@ -180,6 +180,7 @@
+@@ -183,6 +183,7 @@ void PipelineCache::Shutdown() {
        creation_threads_shutdown_from_ = 0;
      }
      creation_request_cond_.notify_all();
@@ -111,7 +26,7 @@ diff --git a/src/gpu/xenos/d3d12/pipeline_cache.cpp b/src/gpu/xenos/d3d12/pipeli
      for (auto& thread : creation_threads_) {
        rex::platform::Wait(thread.get(), false);
      }
-@@ -606,6 +607,7 @@
+@@ -609,6 +610,7 @@ void PipelineCache::InitializeShaderStorage(const std::filesystem::path& cache_r
        } else {
          new_pipeline->state.store(CreateD3D12Pipeline(pipeline_runtime_description),
                                    std::memory_order_release);
@@ -119,7 +34,7 @@ diff --git a/src/gpu/xenos/d3d12/pipeline_cache.cpp b/src/gpu/xenos/d3d12/pipeli
        }
        ++pipelines_created;
      }
-@@ -951,6 +953,7 @@
+@@ -955,6 +957,7 @@ bool PipelineCache::ConfigurePipeline(
      creation_request_cond_.notify_one();
    } else {
      new_pipeline->state.store(CreateD3D12Pipeline(runtime_description), std::memory_order_release);
@@ -127,7 +42,7 @@ diff --git a/src/gpu/xenos/d3d12/pipeline_cache.cpp b/src/gpu/xenos/d3d12/pipeli
    }
  
    if (storage_.pipeline_file.is_open()) {
-@@ -2856,6 +2859,21 @@
+@@ -2861,6 +2864,21 @@ bool PipelineCache::PrepareRuntimeDescriptionForQueuedCreation(
    return true;
  }
  
@@ -149,7 +64,7 @@ diff --git a/src/gpu/xenos/d3d12/pipeline_cache.cpp b/src/gpu/xenos/d3d12/pipeli
  void PipelineCache::CreationThread(size_t thread_index) {
    while (true) {
      Pipeline* pipeline_to_create = nullptr;
-@@ -2887,10 +2905,13 @@
+@@ -2892,10 +2910,13 @@ void PipelineCache::CreationThread(size_t thread_index) {
                                        std::memory_order_release);
      }
  
@@ -163,7 +78,7 @@ diff --git a/src/gpu/xenos/d3d12/pipeline_cache.cpp b/src/gpu/xenos/d3d12/pipeli
    }
  }
  
-@@ -2909,10 +2930,14 @@
+@@ -2914,10 +2935,14 @@ void PipelineCache::CreateQueuedPipelinesOnProcessorThread() {
      PipelineRuntimeDescription runtime_description;
      if (!PrepareRuntimeDescriptionForQueuedCreation(pipeline_to_create, runtime_description)) {
        pipeline_to_create->state.store(nullptr, std::memory_order_release);
@@ -178,10 +93,49 @@ diff --git a/src/gpu/xenos/d3d12/pipeline_cache.cpp b/src/gpu/xenos/d3d12/pipeli
    }
  }
  
+diff --git a/src/gpu/xenos/d3d12/pipeline_cache.h b/src/gpu/xenos/d3d12/pipeline_cache.h
+index 0facec57b05e11d877146c2252de0cde030abca5..c3fdb836ec71cd62b5fa5de6cccca9ae3a1687c1 100644
+--- a/src/gpu/xenos/d3d12/pipeline_cache.h
++++ b/src/gpu/xenos/d3d12/pipeline_cache.h
+@@ -105,6 +105,11 @@ class PipelineCache {
+    *
+    * @param handle Handle from ConfigurePipeline.
+    */
++  // Returns a pipeline with deferred creation by its handle. May return nullptr
++  // if failed to create the pipeline.
++  // Async work must complete before a guest draw can consume this state.
++  // A failed creation is distinct from a queued pipeline and returns false.
++  bool AwaitPipeline(void* handle);
+   ID3D12PipelineState* GetD3D12PipelineByHandle(void* handle) const {
+     return reinterpret_cast<const Pipeline*>(handle)->state.load(std::memory_order_acquire);
+   }
+@@ -378,8 +383,9 @@ class PipelineCache {
+   std::vector<u8> depth_only_pixel_shader_;
+ 
+   struct Pipeline {
+-    /** Null if creation failed. */
++    // nullptr if creation has failed.
+     std::atomic<ID3D12PipelineState*> state{nullptr};
++    std::atomic<bool> creation_complete{false};
+     std::atomic<ID3D12RootSignature*> root_signature{nullptr};
+     PipelineRuntimeDescription description;
+     D3D12Shader::D3D12Translation* pending_vertex_shader = nullptr;
+@@ -404,7 +410,9 @@ class PipelineCache {
+   void CreateQueuedPipelinesOnProcessorThread();
+   std::mutex creation_request_lock_;
+   std::condition_variable creation_request_cond_;
+-  /** Protected with creation_request_lock_, notify_one creation_request_cond_ when set. */
++  std::condition_variable pipeline_creation_done_cond_;
++  // Protected with creation_request_lock_, notify_one creation_request_cond_
++  // when set.
+   std::priority_queue<Pipeline*, std::vector<Pipeline*>, PipelineCreationPriorityComparator>
+       creation_queue_;
+   /**
 diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
+index 87a4104b776a831d460029232c7f3f936f439818..0eebbfe6a678443166f87ce320a06c734f4592ee 100644
 --- a/src/gpu/xenos/vulkan/command_processor.cpp
 +++ b/src/gpu/xenos/vulkan/command_processor.cpp
-@@ -3656,14 +3656,13 @@
+@@ -3662,14 +3662,13 @@ bool VulkanCommandProcessor::IssueDraw(xenos::PrimitiveType prim_type, u32 index
                                            pipeline, pipeline_layout_provider, &pipeline_handle)) {
      return draw_fail("configure_pipeline");
    }
@@ -192,21 +146,21 @@ diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/c
 -  if (GetXenosSettings().async_shader_compilation.Get() && pipeline_is_placeholder) {
 -    frame_used_async_placeholder_pipeline_ = true;
 -    return true;
--  }
 +  // One-shot offscreen draws and memory exports cannot be replayed next frame.
 +  // Wait for this shader, not a timer or a placeholder; propagate failure.
 +  if (!pipeline_cache_->AwaitPipeline(pipeline_handle)) {
 +    return draw_fail("pipeline_creation");
-+  }
+   }
 +  pipeline_cache_->GetPipelineAndLayoutByHandle(pipeline_handle, pipeline,
 +                                                pipeline_layout_provider);
    if (pipeline == VK_NULL_HANDLE || pipeline_layout_provider == nullptr) {
      return draw_fail("pipeline_lookup");
    }
 diff --git a/src/gpu/xenos/vulkan/pipeline_cache.cpp b/src/gpu/xenos/vulkan/pipeline_cache.cpp
+index 3fc2ac46cf95560be40cc7f8718e61ba2667417e..08b0409b0a6822108070bb6b73b85e0b54352438 100644
 --- a/src/gpu/xenos/vulkan/pipeline_cache.cpp
 +++ b/src/gpu/xenos/vulkan/pipeline_cache.cpp
-@@ -557,6 +557,7 @@
+@@ -560,6 +560,7 @@ void VulkanPipelineCache::Shutdown() {
        creation_threads_shutdown_from_ = 0;
      }
      creation_request_cond_.notify_all();
@@ -214,12 +168,10 @@ diff --git a/src/gpu/xenos/vulkan/pipeline_cache.cpp b/src/gpu/xenos/vulkan/pipe
      for (auto& thread : creation_threads_) {
        rex::platform::Wait(thread.get(), false);
      }
-@@ -954,6 +955,24 @@
-     return startup_loading_;
-   }
+@@ -959,6 +960,24 @@ bool VulkanPipelineCache::IsCreatingPipelines() const {
    return startup_loading_ || !creation_queue_.empty() || creation_threads_busy_ != 0;
-+}
-+
+ }
+ 
 +bool VulkanPipelineCache::AwaitPipeline(void* handle) {
 +  if (!handle) {
 +    return false;
@@ -236,10 +188,12 @@ diff --git a/src/gpu/xenos/vulkan/pipeline_cache.cpp b/src/gpu/xenos/vulkan/pipe
 +  return !pipeline->creation_failed.load(std::memory_order_acquire) &&
 +         !pipeline->is_placeholder.load(std::memory_order_acquire) &&
 +         pipeline->pipeline.load(std::memory_order_acquire) != VK_NULL_HANDLE;
- }
- 
++}
++
  void VulkanPipelineCache::GetPipelineAndLayoutByHandle(
-@@ -3127,9 +3146,7 @@
+     void* handle, VkPipeline& pipeline_out, const IPipelineLayoutProvider*& pipeline_layout_out,
+     bool* is_placeholder_out) const {
+@@ -3130,9 +3149,7 @@ bool VulkanPipelineCache::CreatePipeline(const PipelineCreationArguments& creati
    } else {
      creation_arguments.pipeline->second.is_placeholder.store(false, std::memory_order_release);
      if (was_placeholder && old_pipeline != VK_NULL_HANDLE) {
@@ -250,7 +204,7 @@ diff --git a/src/gpu/xenos/vulkan/pipeline_cache.cpp b/src/gpu/xenos/vulkan/pipe
      }
    }
  
-@@ -3159,22 +3176,15 @@
+@@ -3162,22 +3179,15 @@ void VulkanPipelineCache::CreationThread(size_t thread_index) {
  
      bool created = CreatePipeline(creation_arguments);
      if (!created) {
@@ -276,7 +230,7 @@ diff --git a/src/gpu/xenos/vulkan/pipeline_cache.cpp b/src/gpu/xenos/vulkan/pipe
    }
  }
  
-@@ -3192,17 +3202,10 @@
+@@ -3195,17 +3205,10 @@ void VulkanPipelineCache::CreateQueuedPipelinesOnProcessorThread() {
      }
      bool created = CreatePipeline(creation_arguments);
      if (!created) {
@@ -290,11 +244,60 @@ diff --git a/src/gpu/xenos/vulkan/pipeline_cache.cpp b/src/gpu/xenos/vulkan/pipe
 -        creation_arguments.pipeline->second.pipeline.store(VK_NULL_HANDLE,
 -                                                           std::memory_order_release);
 -      }
--    }
 +      creation_arguments.pipeline->second.creation_failed.store(true,
 +                                                                 std::memory_order_release);
-+    }
+     }
 +    pipeline_creation_done_cond_.notify_all();
    }
  }
  
+diff --git a/src/gpu/xenos/vulkan/pipeline_cache.h b/src/gpu/xenos/vulkan/pipeline_cache.h
+index c0524366df3b34efaa9b36f85ccce30b442d23b3..977acb29bc8df255afced94ba0bd21c89d736a4f 100644
+--- a/src/gpu/xenos/vulkan/pipeline_cache.h
++++ b/src/gpu/xenos/vulkan/pipeline_cache.h
+@@ -105,6 +105,11 @@ class VulkanPipelineCache {
+                                     const IPipelineLayoutProvider*& pipeline_layout_out,
+                                     bool* is_placeholder_out = nullptr) const;
+ 
++  // Every guest draw must use the real pipeline, including one-shot resolves.
++  // Async compilation remains available, but never turns missing geometry into
++  // a successful draw. Returns false on a real compiler/driver failure.
++  bool AwaitPipeline(void* handle);
++
+  private:
+   REX_PACKED_STRUCT(ShaderStoredHeader, {
+     u64 ucode_data_hash;
+@@ -244,13 +249,15 @@ class VulkanPipelineCache {
+     /** Owned by VulkanCommandProcessor, which must keep it alive while the cache is active. */
+     std::atomic<const IPipelineLayoutProvider*> pipeline_layout{nullptr};
+     std::atomic<bool> is_placeholder{false};
++    std::atomic<bool> creation_failed{false};
+     Pipeline() = default;
+     Pipeline(const IPipelineLayoutProvider* pipeline_layout_provider)
+         : pipeline_layout(pipeline_layout_provider) {}
+     Pipeline(const Pipeline& other)
+         : pipeline(other.pipeline.load(std::memory_order_acquire)),
+           pipeline_layout(other.pipeline_layout.load(std::memory_order_acquire)),
+-          is_placeholder(other.is_placeholder.load(std::memory_order_acquire)) {}
++          is_placeholder(other.is_placeholder.load(std::memory_order_acquire)),
++          creation_failed(other.creation_failed.load(std::memory_order_acquire)) {}
+     Pipeline& operator=(const Pipeline& other) {
+       if (this == &other) {
+         return *this;
+@@ -260,6 +267,8 @@ class VulkanPipelineCache {
+                             std::memory_order_release);
+       is_placeholder.store(other.is_placeholder.load(std::memory_order_acquire),
+                            std::memory_order_release);
++      creation_failed.store(other.creation_failed.load(std::memory_order_acquire),
++                            std::memory_order_release);
+       return *this;
+     }
+   };
+@@ -418,6 +427,7 @@ class VulkanPipelineCache {
+ 
+   mutable std::mutex creation_request_lock_;
+   std::condition_variable creation_request_cond_;
++  std::condition_variable pipeline_creation_done_cond_;
+   std::priority_queue<PipelineCreationArguments, std::vector<PipelineCreationArguments>,
+                       PipelineCreationArgumentsPriorityComparator>
+       creation_queue_;

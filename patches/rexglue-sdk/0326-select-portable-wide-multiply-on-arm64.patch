@@ -1,7 +1,8 @@
 diff --git a/thirdparty/excrypt/src/fp61.hpp b/thirdparty/excrypt/src/fp61.hpp
+index 54a35df5f7e9ea1443bde703190b6e057df7ba15..2104820c2f83ea42c82f814e44305f5b547edac9 100644
 --- a/thirdparty/excrypt/src/fp61.hpp
 +++ b/thirdparty/excrypt/src/fp61.hpp
-@@ -73,7 +73,7 @@
+@@ -73,7 +73,7 @@ FP61_FORCE_INLINE uint64_t Emulate64x64to128(uint64_t& r_hi, const uint64_t x, c
    return (middle << 32) | static_cast<uint32_t>(p00);
  }
  

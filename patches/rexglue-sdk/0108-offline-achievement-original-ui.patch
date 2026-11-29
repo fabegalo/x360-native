@@ -1,4 +1,5 @@
 diff --git a/include/rex/xam/system_ui.h b/include/rex/xam/system_ui.h
+index 959c7b115761322217eb530ac791f3b8a2cb15ee..c43a64ed289ed9284ced15760f1a5ce008bb0640 100644
 --- a/include/rex/xam/system_ui.h
 +++ b/include/rex/xam/system_ui.h
 @@ -12,6 +12,7 @@
@@ -9,7 +10,7 @@ diff --git a/include/rex/xam/system_ui.h b/include/rex/xam/system_ui.h
  #include <mutex>
  #include <optional>
  #include <string>
-@@ -25,6 +26,19 @@
+@@ -25,6 +26,19 @@ class SystemUIState {
    std::function<u32(u32, u32, u32)> system_ui_request;
    // The original-system host decides which original modules it can load.
    std::function<u32(const std::string&, u32, u32, u32)> system_app_load;
@@ -29,7 +30,7 @@ diff --git a/include/rex/xam/system_ui.h b/include/rex/xam/system_ui.h
    struct SystemUiSession {
      u32 module = 0, user = 0;
      bool visible = false, input_enabled = false, close_requested = false, resume_requested = false;
-@@ -104,6 +118,8 @@
+@@ -104,6 +118,8 @@ class SystemUIState {
      return it->second;
    }
   private:
@@ -38,10 +39,38 @@ diff --git a/include/rex/xam/system_ui.h b/include/rex/xam/system_ui.h
    SystemUiSession system_ui_;
    std::mutex system_apps_mutex_;
    std::unordered_map<u32, SystemApp> system_apps_;
+diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
+index 99fb112f80a20b6abc06252f97e2c361369b68c4..cb5a47e1ec2614a3d672f3f4951c631142305199 100644
+--- a/src/kernel/xam/xam_forwards.cpp
++++ b/src/kernel/xam/xam_forwards.cpp
+@@ -406,3 +406,7 @@ REX_XAM_FORWARD(__imp__XamShowEditProfileUI)
+ REX_XAM_FORWARD(__imp__XamProfileRenameAccount)
+ 
+ REX_XAM_FORWARD(__imp__XamShowAvatarMiniCreatorUI)
++
++REX_XAM_FORWARD(__imp__XNotifyQueueUI)
++
++REX_XAM_FORWARD(__imp__XNotifyQueueUIEx)
+diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
+index fe544fc1776762561a4a8a8211132c06b052ed49..28985c0af8a33f29ed7109dfadbf199bb5dce5bd 100644
+--- a/src/kernel/xam/xam_stub.cpp
++++ b/src/kernel/xam/xam_stub.cpp
+@@ -1240,8 +1240,8 @@ REX_EXPORT_STUB(__imp__NetDll_XnpUnregisterKeyForCallerType);
+ REX_EXPORT_STUB(__imp__NetDll_XnpUpdateConfigParams);
+ REX_EXPORT_STUB(__imp__NetDll_getpeername);
+ 
+-REX_EXPORT_STUB(__imp__XNotifyQueueUI);
+-REX_EXPORT_STUB(__imp__XNotifyQueueUIEx);
++
++
+ REX_EXPORT_STUB(__imp__XNotifyRegisterArea);
+ REX_EXPORT_STUB(__imp__XNotifyUIGetOptions);
+ REX_EXPORT_STUB(__imp__XNotifyUISetOptions);
 diff --git a/src/xam/app/xam_app.cpp b/src/xam/app/xam_app.cpp
+index f88456533732dd13cff371b1cc79dc36b00168b8..d463386d5b39205817d5077f0d85dc8c2947c77e 100644
 --- a/src/xam/app/xam_app.cpp
 +++ b/src/xam/app/xam_app.cpp
-@@ -46,6 +46,7 @@
+@@ -46,6 +46,7 @@ kernel::X_HRESULT XAMApp::DispatchMessageSync(u32 message, u32 buffer_ptr, u32 b
      case 0x00021015:
      case 0x00021001:
      case 0x00021018:
@@ -50,6 +79,7 @@ diff --git a/src/xam/app/xam_app.cpp b/src/xam/app/xam_app.cpp
        auto& ui = CurrentXAM().GetSystemUI();
        if (ui.system_ui_request) return ui.system_ui_request(message, buffer_ptr, buffer_length);
 diff --git a/src/xam/xam_notify.cpp b/src/xam/xam_notify.cpp
+index 8046bf44a4d7845293530bf36d18e8f47fde90c5..a7715af5dddbde0c9005a831f16506ebef220672 100644
 --- a/src/xam/xam_notify.cpp
 +++ b/src/xam/xam_notify.cpp
 @@ -21,6 +21,8 @@
@@ -61,7 +91,7 @@ diff --git a/src/xam/xam_notify.cpp b/src/xam/xam_notify.cpp
  
  namespace rex {
  namespace xam {
-@@ -98,6 +100,41 @@
+@@ -98,6 +100,41 @@ u32 XNotifyDelayUI_entry([[maybe_unused]] u32 delay_ms) {
  
  void XNotifyPositionUI_entry([[maybe_unused]] u32 position) {}
  
@@ -103,7 +133,7 @@ diff --git a/src/xam/xam_notify.cpp b/src/xam/xam_notify.cpp
  void XNotifyBroadcast_entry(u32 id, u32 parameter) {
    CurrentTitle().notifier.BroadcastNotification(id, parameter);
  }
-@@ -113,3 +150,7 @@
+@@ -113,3 +150,7 @@ REX_XAM_BODY(__imp__XNotifyDelayUI, rex::xam::XNotifyDelayUI_entry)
  REX_XAM_BODY(__imp__XNotifyPositionUI, rex::xam::XNotifyPositionUI_entry)
  
  REX_XAM_BODY(__imp__XNotifyBroadcast, rex::xam::XNotifyBroadcast_entry)
@@ -111,43 +141,19 @@ diff --git a/src/xam/xam_notify.cpp b/src/xam/xam_notify.cpp
 +REX_XAM_BODY(__imp__XNotifyQueueUI, rex::xam::XNotifyQueueUI_entry)
 +
 +REX_XAM_BODY(__imp__XNotifyQueueUIEx, rex::xam::XNotifyQueueUIEx_entry)
-diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
---- a/src/kernel/xam/xam_stub.cpp
-+++ b/src/kernel/xam/xam_stub.cpp
-@@ -1240,8 +1240,8 @@
- REX_EXPORT_STUB(__imp__NetDll_XnpUpdateConfigParams);
- REX_EXPORT_STUB(__imp__NetDll_getpeername);
- 
--REX_EXPORT_STUB(__imp__XNotifyQueueUI);
--REX_EXPORT_STUB(__imp__XNotifyQueueUIEx);
-+
-+
- REX_EXPORT_STUB(__imp__XNotifyRegisterArea);
- REX_EXPORT_STUB(__imp__XNotifyUIGetOptions);
- REX_EXPORT_STUB(__imp__XNotifyUISetOptions);
-diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
---- a/src/kernel/xam/xam_forwards.cpp
-+++ b/src/kernel/xam/xam_forwards.cpp
-@@ -406,3 +406,7 @@
- REX_XAM_FORWARD(__imp__XamProfileRenameAccount)
- 
- REX_XAM_FORWARD(__imp__XamShowAvatarMiniCreatorUI)
-+
-+REX_XAM_FORWARD(__imp__XNotifyQueueUI)
-+
-+REX_XAM_FORWARD(__imp__XNotifyQueueUIEx)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
+index 602ffcbc774a29fcc80a9b3cd7e4a6e56c2a9974..cab2243e6b5a0b00e0326f0c69e14fad5b35e8c2 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -33,6 +33,7 @@
- #include <rex/filesystem/file_system_factory.h>
- #include <set>
+@@ -35,6 +35,7 @@
  #include <atomic>
+ #include <string>
+ #include <string_view>
 +#include <thread>
  #include <rex/kernel/title_exit.h>
  #include <rex/kernel/xboxkrnl.h>
  #include <rex/title.h>
-@@ -2017,3 +2018,53 @@
+@@ -2078,3 +2079,53 @@ REX_TEST_CASE("avatar mini creator requests the original application and preserv
      CHECK(c.XAM("XamShowAvatarMiniCreatorUI", {0, 0}) == 1627);
    });
  }

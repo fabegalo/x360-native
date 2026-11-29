@@ -1,16 +1,18 @@
 diff --git a/include/rex/kernel/runtime_settings.h b/include/rex/kernel/runtime_settings.h
+index 8da7ec3fb11f0de5390bebd01fa5534f0c8da63b..6fdcc77c20ff8e671e83e6e499dee3cd051975a7 100644
 --- a/include/rex/kernel/runtime_settings.h
 +++ b/include/rex/kernel/runtime_settings.h
-@@ -33,6 +33,8 @@
+@@ -33,6 +33,8 @@ class REX_KERNEL_API RuntimeSettings final : public SettingOwner {
    REX_SETTING(u32, terminate_timeout_ms, 2000, "Time Unload waits for guest threads to exit",
                Range{0, 60000});
  
-+  REX_SETTING(std::string, xekeys_rsa_public_file, "", "Local kernel public key file; defaults to X360N_RSA_KEYS", kStartupOnly);
++  REX_SETTING(std::string, xekeys_rsa_public_file, "", "Local kernel public key file; defaults to X360N_RSA_KEYS", kInitOnly);
 +
    RuntimeSettings();
  };
  
 diff --git a/src/kernel/xboxkrnl/xboxkrnl_crypt.cpp b/src/kernel/xboxkrnl/xboxkrnl_crypt.cpp
+index 9465b38111913df6d84367fe18fc21c0d5b1213d..0f06f309e2d90761ca80ac3bf6121d1ae7b0a9be 100644
 --- a/src/kernel/xboxkrnl/xboxkrnl_crypt.cpp
 +++ b/src/kernel/xboxkrnl/xboxkrnl_crypt.cpp
 @@ -13,6 +13,19 @@
@@ -33,7 +35,7 @@ diff --git a/src/kernel/xboxkrnl/xboxkrnl_crypt.cpp b/src/kernel/xboxkrnl/xboxkr
  
  #include <rex/logging/log_category.h>
  #include <rex/memory/mapped_ptr.h>
-@@ -699,6 +712,110 @@
+@@ -699,6 +712,110 @@ void XeCryptBnQwBeSigFormat_entry(MappedVoid sig, MappedVoid hash, MappedVoid sa
    ExCryptBnQwBeSigFormat(sig.As<EXCRYPT_SIG*>(), hash.As<const u8*>(), salt.As<const u8*>());
  }
  
@@ -144,12 +146,11 @@ diff --git a/src/kernel/xboxkrnl/xboxkrnl_crypt.cpp b/src/kernel/xboxkrnl/xboxkr
  constexpr u32 kSigDigits = 0x20;
  
  /**
-@@ -745,8 +862,38 @@
+@@ -745,9 +862,39 @@ u32 XeCryptBnQwBeSigVerify_entry(MappedVoid sig, MappedVoid hash, MappedVoid sal
    }
    EXCRYPT_SIG expected;
    ExCryptBnQwBeSigFormat(&expected, hash.As<const u8*>(), salt.As<const u8*>());
 -  return std::memcmp(&recovered, &expected, sizeof(expected)) == 0 ? 1 : 0;
--}
 +  if (std::memcmp(&recovered, &expected, sizeof(expected)) == 0) return 1;
 +  return VerifyBeSignature(reinterpret_cast<const u8*>(rsa.GetHostPtr()), hash.As<const u8*>(), salt.As<const u8*>(), sig.As<const u8*>()) ? 1 : 0;
 +}
@@ -180,12 +181,13 @@ diff --git a/src/kernel/xboxkrnl/xboxkrnl_crypt.cpp b/src/kernel/xboxkrnl/xboxkr
 +  std::memcpy(buffer.As<uint8_t*>(), key.data(), key.size());
 +  *size = uint32_t(key.size());
 +  return X_STATUS_SUCCESS;
-+}
-+
+ }
  
++
  void XeCryptRandom_entry(MappedVoid buf, u32 buf_size) {
    std::memset(buf, 0xFD, buf_size);
-@@ -1301,7 +1448,7 @@
+ }
+@@ -1340,7 +1487,7 @@ REX_EXPORT_STUB(__imp__XeKeysGeneratePrivateKey);
  REX_EXPORT_STUB(__imp__XeKeysGetKeyProperties);
  REX_EXPORT_STUB(__imp__XeKeysSetKey);
  REX_EXPORT_STUB(__imp__XeKeysGenerateRandomKey);
@@ -194,7 +196,7 @@ diff --git a/src/kernel/xboxkrnl/xboxkrnl_crypt.cpp b/src/kernel/xboxkrnl/xboxkr
  REX_EXPORT_STUB(__imp__XeKeysGetDigest);
  REX_EXPORT_STUB(__imp__XeKeysGetConsoleID);
  REX_EXPORT_STUB(__imp__XeKeysGetConsoleType);
-@@ -1314,7 +1461,7 @@
+@@ -1353,7 +1500,7 @@ REX_EXPORT_STUB(__imp__XeKeysDes2CbcUsingKey);
  REX_EXPORT_STUB(__imp__XeKeysDesCbcUsingKey);
  REX_EXPORT_STUB(__imp__XeKeysObfuscate);
  REX_EXPORT_STUB(__imp__XeKeysUnObfuscate);
@@ -204,6 +206,7 @@ diff --git a/src/kernel/xboxkrnl/xboxkrnl_crypt.cpp b/src/kernel/xboxkrnl/xboxkr
  REX_EXPORT_STUB(__imp__XeKeysLockSystemUpdate);
  REX_EXPORT_STUB(__imp__XeKeysExecute);
 diff --git a/src/kernel/xboxkrnl/xboxkrnl_xex.cpp b/src/kernel/xboxkrnl/xboxkrnl_xex.cpp
+index d3292c0cf33f1f763645d55e3075496abaa06b78..52ec7316af29916c59d97a5ef0bb5ed8beb17cb5 100644
 --- a/src/kernel/xboxkrnl/xboxkrnl_xex.cpp
 +++ b/src/kernel/xboxkrnl/xboxkrnl_xex.cpp
 @@ -16,6 +16,11 @@
@@ -218,7 +221,7 @@ diff --git a/src/kernel/xboxkrnl/xboxkrnl_xex.cpp b/src/kernel/xboxkrnl/xboxkrnl
  #include <rex/filesystem/file_system_factory.h>
  #include "kernel/rexkernel_module.h"
  #include <rex/kernel/title_runtime.h>
-@@ -220,9 +225,37 @@
+@@ -220,9 +225,37 @@ void ExRegisterTitleTerminateNotification_entry(GuestPtrT<X_EX_TITLE_TERMINATE_R
    }
  }
  

@@ -1,0 +1,13 @@
+diff --git a/tests/unit/gpu/draw_path_benchmark_test.cpp b/tests/unit/gpu/draw_path_benchmark_test.cpp
+index 224dc63b384250097d715f0b41777ea242331f70..573f4fc9f9628a0b8f6d7143f743c7207cde330d 100644
+--- a/tests/unit/gpu/draw_path_benchmark_test.cpp
++++ b/tests/unit/gpu/draw_path_benchmark_test.cpp
+@@ -29,7 +29,7 @@ class AnalyzedShader final : public rex::gpu::Shader {
+   using Shader::Shader;
+ 
+  protected:
+-  std::unique_ptr<Translation> CreateTranslationInstance(rex::u64 modification) override {
++  std::unique_ptr<Translation> CreateTranslationInstance(rex::gpu::ShaderModificationKey modification) override {
+     return std::make_unique<Translation>(*this, modification);
+   }
+ };

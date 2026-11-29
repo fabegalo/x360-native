@@ -1,7 +1,21 @@
+diff --git a/include/rex/xam/title_lifecycle.h b/include/rex/xam/title_lifecycle.h
+index b2799b84870bca512181d69830c7f94563c30402..08f71ebfb5d0be8c07be1f5d0840605c5be15e71 100644
+--- a/include/rex/xam/title_lifecycle.h
++++ b/include/rex/xam/title_lifecycle.h
+@@ -98,7 +98,7 @@ REX_DECLARE_INTERFACE(IXAMTitleLifecycle, 4)
+   virtual void DetachTitle() = 0;
+ };
+ 
+-REX_DECLARE_INTERFACE(IXAMTitleServices, 9)
++REX_DECLARE_INTERFACE(IXAMTitleServices, 10)
+   virtual ~IXAMTitleServices() = default;
+ 
+   /**
 diff --git a/include/rex/xam/user_profile.h b/include/rex/xam/user_profile.h
+index 860407c3ec24ba089273e51861c2058387cc3585..0abf828df32003d2580e1d2a59c70a7d475e712d 100644
 --- a/include/rex/xam/user_profile.h
 +++ b/include/rex/xam/user_profile.h
-@@ -309,6 +309,16 @@
+@@ -309,6 +309,16 @@ class UserProfile {
     */
    REX_XAM_API Setting* GetSetting(u32 setting_id);
  
@@ -18,19 +32,30 @@ diff --git a/include/rex/xam/user_profile.h b/include/rex/xam/user_profile.h
   private:
    mutable std::mutex identity_mutex_;
    Identity identity_;
-diff --git a/include/rex/xam/title_lifecycle.h b/include/rex/xam/title_lifecycle.h
---- a/include/rex/xam/title_lifecycle.h
-+++ b/include/rex/xam/title_lifecycle.h
-@@ -98,7 +98,7 @@
-   virtual void DetachTitle() = 0;
- };
- 
--REX_DECLARE_INTERFACE(IXAMTitleServices, 9)
-+REX_DECLARE_INTERFACE(IXAMTitleServices, 10)
-   virtual ~IXAMTitleServices() = default;
- 
-   /**
+diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
+index fefbc9d02b1d1bdaeb6dbd1f1cbb4c5ad1573af5..72ad76590c00f03fff912b0e86f30e583e5da13b 100644
+--- a/src/kernel/xam/xam_forwards.cpp
++++ b/src/kernel/xam/xam_forwards.cpp
+@@ -433,3 +433,5 @@ REX_XAM_FORWARD(__imp__XamContentGetLocalizedDeviceData)
+ REX_XAM_FORWARD(__imp__XamContentCopyInternal)
+ REX_XAM_FORWARD(__imp__XamContentMoveInternal)
+ REX_XAM_FORWARD(__imp__XamContentRegisterChangeCallback)
++
++REX_XAM_FORWARD(__imp__XamWriteGamerTileEx)
+diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
+index d81e8d4a69ffe57374e21c4eaedab1d94e07bafe..5172641edfaef669082c064d7f067ffc25d36c9b 100644
+--- a/src/kernel/xam/xam_stub.cpp
++++ b/src/kernel/xam/xam_stub.cpp
+@@ -756,7 +756,6 @@ REX_EXPORT_STUB(__imp__XamWebInstrumentationSendReport);
+ REX_EXPORT_STUB(__imp__XamWebInstrumentationSetUserVar);
+ REX_EXPORT_STUB(__imp__XamWebInstrumentationSetUserVarNoEscape);
+ REX_EXPORT_STUB(__imp__XamWriteBiometricData);
+-REX_EXPORT_STUB(__imp__XamWriteGamerTileEx);
+ REX_EXPORT_STUB(__imp__XamWriteTile);
+ REX_EXPORT_STUB(__imp__XamXStudioRequest);
+ REX_EXPORT_STUB(__imp__XamXgiBlobTrackerSetMockInfo);
 diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
+index 33c72ac00dfbd7f966fb4b3a7fb2e03f5939a5cf..821a87746fbc66c55cdfb6d5c5b4b187dd121905 100644
 --- a/src/xam/user_profile.cpp
 +++ b/src/xam/user_profile.cpp
 @@ -10,6 +10,8 @@
@@ -42,7 +67,7 @@ diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
  #include <optional>
  #include <algorithm>
  #include <array>
-@@ -880,6 +882,7 @@
+@@ -880,6 +882,7 @@ u32 UserProfile::SetLocalSession(u64 xuid) {
  bool UserProfile::AddSetting(std::unique_ptr<Setting> setting) {
    auto settings_lock = LockSettings();
    if (!setting) return false;
@@ -50,7 +75,7 @@ diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
    if (initializing_settings_) {
      const auto encoded = EncodeSetting(*setting);
      if (!encoded) return false;
-@@ -909,6 +912,7 @@
+@@ -909,6 +912,7 @@ bool UserProfile::AddSetting(std::unique_ptr<Setting> setting) {
  
  UserProfile::Setting* UserProfile::GetSetting(uint32_t setting_id) {
    auto settings_lock = LockSettings();
@@ -58,7 +83,7 @@ diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
    auto it = settings_.find(setting_id);
    if (it == settings_.end()) {
      auto setting = EmptySetting(setting_id);
-@@ -925,6 +929,7 @@
+@@ -925,6 +929,7 @@ UserProfile::Setting* UserProfile::GetSetting(uint32_t setting_id) {
    const auto title = setting->IsTitleSpecific() && title_id_ ? title_id_() : 0;
    if (setting->loaded_xuid != GetXUID() || (setting->IsTitleSpecific() && setting->loaded_title_id != title))
      LoadSetting(setting);
@@ -66,7 +91,7 @@ diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
    if (setting_id == 0x10040012 && setting->type == Setting::Type::kInt32) {
      const auto account = identity();
      std::filesystem::path store;
-@@ -983,4 +988,304 @@
+@@ -983,4 +988,304 @@ bool UserProfile::SaveSetting(Setting* setting) {
    return !error && rex::platform::WriteHostFile(path, *bytes, true).has_value();
  }
  
@@ -372,6 +397,7 @@ diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
 +
  }  // namespace rex::xam
 diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
+index 50865d0d06b2f31b8f5f87a9b7f107ce58eb75c2..3d298b3ffdf00fb6782971bf4dbccd16716b7e30 100644
 --- a/src/xam/xam_user.cpp
 +++ b/src/xam/xam_user.cpp
 @@ -13,6 +13,9 @@
@@ -384,7 +410,7 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
  #include <rex/ui/image_decode.h>
  
  #include "xam/xam_ui.h"
-@@ -1152,11 +1155,30 @@
+@@ -1152,11 +1155,30 @@ u32 XamParseGamerTileKey_entry(MappedU32 key_ptr, MappedU32 out1_ptr,
    return kernel::X_ERROR_SUCCESS;
  }
  
@@ -417,7 +443,7 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
    if (tile_type > 1) return X_ERROR_NOT_FOUND;
    if (tile_id > UINT32_MAX || user_index >= 4) return X_ERROR_INVALID_PARAMETER;
    if (user_index != 0 || !CurrentXAM().GetUserProfile().GetSigninState()) return X_ERROR_NO_SUCH_USER;
-@@ -1240,15 +1262,158 @@
+@@ -1240,15 +1262,158 @@ u32 XamReadTile_entry(u32 tile_type, u32 title_id, u64 tile_id, u32 user_index,
  u32 XamUserIsGuest_entry([[maybe_unused]] u32 user_index) { return 0; }
  u32 XamUserGetCachedUserFlags_entry([[maybe_unused]] u32 user_index) { return 0; }
  
@@ -428,8 +454,6 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
 -    CurrentTitle().overlapped_dispatcher.Complete(overlapped_ptr,
 -                                                  {.result = kernel::X_ERROR_SUCCESS});
 -    return kernel::X_ERROR_IO_PENDING;
--  }
--  return kernel::X_ERROR_SUCCESS;
 +static bool ValidProfilePng(std::span<const uint8_t> bytes, uint32_t side) {
 +  constexpr uint8_t magic[]{137,80,78,71,13,10,26,10};
 +  if (bytes.size() < 45 || std::memcmp(bytes.data(), magic, 8) ||
@@ -456,7 +480,8 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
 +    }
 +    offset += 12 + count;
 +    if (end) break;
-+  }
+   }
+-  return kernel::X_ERROR_SUCCESS;
 +  if (!end || offset != bytes.size()) return false;
 +  int width = 0, height = 0;
 +  const auto decoded = rex::ui::DecodeImageRGBA(bytes.data(), bytes.size(), width, height);
@@ -585,7 +610,7 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
  }
  
  /** Size of the guest body of a session. */
-@@ -1317,6 +1482,19 @@
+@@ -1317,6 +1482,19 @@ REX_XAM_BODY(__imp__XamUserCreateStatsEnumerator, rex::xam::XamUserCreateStatsEn
  REX_XAM_BODY(__imp__XamParseGamerTileKey, rex::xam::XamParseGamerTileKey_entry)
  REX_XAM_BODY(__imp__XamReadTileToTexture, rex::xam::XamReadTileToTexture_entry)
  REX_XAM_BODY(__imp__XamWriteGamerTile, rex::xam::XamWriteGamerTile_entry)
@@ -605,23 +630,3 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
  REX_XAM_BODY(__imp__XamSessionCreateHandle, rex::xam::XamSessionCreateHandle_entry)
  REX_XAM_BODY(__imp__XamSessionRefObjByHandle, rex::xam::XamSessionRefObjByHandle_entry)
  
-diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
---- a/src/kernel/xam/xam_stub.cpp
-+++ b/src/kernel/xam/xam_stub.cpp
-@@ -756,7 +756,6 @@
- REX_EXPORT_STUB(__imp__XamWebInstrumentationSetUserVar);
- REX_EXPORT_STUB(__imp__XamWebInstrumentationSetUserVarNoEscape);
- REX_EXPORT_STUB(__imp__XamWriteBiometricData);
--REX_EXPORT_STUB(__imp__XamWriteGamerTileEx);
- REX_EXPORT_STUB(__imp__XamWriteTile);
- REX_EXPORT_STUB(__imp__XamXStudioRequest);
- REX_EXPORT_STUB(__imp__XamXgiBlobTrackerSetMockInfo);
-diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
---- a/src/kernel/xam/xam_forwards.cpp
-+++ b/src/kernel/xam/xam_forwards.cpp
-@@ -433,3 +433,5 @@
- REX_XAM_FORWARD(__imp__XamContentCopyInternal)
- REX_XAM_FORWARD(__imp__XamContentMoveInternal)
- REX_XAM_FORWARD(__imp__XamContentRegisterChangeCallback)
-+
-+REX_XAM_FORWARD(__imp__XamWriteGamerTileEx)

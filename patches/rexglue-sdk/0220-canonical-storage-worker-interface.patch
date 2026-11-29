@@ -1,7 +1,8 @@
 diff --git a/include/rex/kernel/object/kernel_thread.h b/include/rex/kernel/object/kernel_thread.h
+index b90563fb487719de5595344effe82dce6e1959b7..30cad762f4020bc14f16f606998791391f7d132f 100644
 --- a/include/rex/kernel/object/kernel_thread.h
 +++ b/include/rex/kernel/object/kernel_thread.h
-@@ -62,7 +62,7 @@
+@@ -63,7 +63,7 @@ class ICallingThread {
    virtual ~ICallingThread() = default;
  
    /** Runs a registered guest callback on this calling thread, preserving its context. */
@@ -10,7 +11,7 @@ diff --git a/include/rex/kernel/object/kernel_thread.h b/include/rex/kernel/obje
    virtual bool CanCallGuestFunction(u32 address) const = 0;
    virtual u32 GetTitleProcessType() const = 0;
    virtual u32 GetLastError() = 0;
-@@ -195,7 +195,7 @@
+@@ -198,7 +198,7 @@ class REX_KERNEL_API KernelThread : public ICallingThread, public rex::NonCopyab
  
    u32 GetThreadID() const { return thread_id_; }
  
@@ -19,10 +20,35 @@ diff --git a/include/rex/kernel/object/kernel_thread.h b/include/rex/kernel/obje
    u32 GetTitleProcessType() const override;
    bool CanCallGuestFunction(u32 address) const override;
    u32 GetLastError() override;
+diff --git a/include/rex/kernel/thread_registry.h b/include/rex/kernel/thread_registry.h
+index 579c3d1fe3a56d9f03d316d6d09e4387750f415a..e5e685c048ac9a391bbcafc6533a57857a225739 100644
+--- a/include/rex/kernel/thread_registry.h
++++ b/include/rex/kernel/thread_registry.h
+@@ -132,7 +132,7 @@ struct TaskThreadCallbacks {
+   rex::MoveOnlyFunction<void(X_HANDLE)> publish;
+ };
+ 
+-REX_DECLARE_INTERFACE(IThreadRegistry, 7)
++REX_DECLARE_INTERFACE(IThreadRegistry, 8)
+   virtual ~IThreadRegistry() = default;
+ 
+   /**
+@@ -151,6 +151,10 @@ REX_DECLARE_INTERFACE(IThreadRegistry, 7)
+    */
+   [[nodiscard]] virtual Result<X_HANDLE> CreateTaskThread(u32 start_address, u32 start_context, TaskThreadCallbacks callbacks = {}) = 0;
+ 
++  /** Starts a host worker with a canonical guest context; the caller owns the creation handle. */
++  [[nodiscard]] virtual Result<X_HANDLE> LaunchHostThread(std::string_view name, u32 stack_size,
++      rex::MoveOnlyFunction<int()> body) = 0;
++
+   /** Returns the thread the caller runs on, which the registry owns. */
+   [[nodiscard]] virtual ICallingThread* GetCallingThread() = 0;
+ 
 diff --git a/src/kernel/kernel_thread.cpp b/src/kernel/kernel_thread.cpp
+index add1eb67849e788f6df7a1d9003270751856ecf8..550402fba1cd399e59662515fbfb265edd196bd8 100644
 --- a/src/kernel/kernel_thread.cpp
 +++ b/src/kernel/kernel_thread.cpp
-@@ -221,10 +221,11 @@
+@@ -232,10 +232,11 @@ bool KernelThread::CanCallGuestFunction(u32 address) const {
    return functions && functions->GetFunction(address);
  }
  
@@ -36,45 +62,11 @@ diff --git a/src/kernel/kernel_thread.cpp b/src/kernel/kernel_thread.cpp
    return true;
  }
  
-diff --git a/include/rex/kernel/thread_registry.h b/include/rex/kernel/thread_registry.h
---- a/include/rex/kernel/thread_registry.h
-+++ b/include/rex/kernel/thread_registry.h
-@@ -132,7 +132,7 @@
-   rex::MoveOnlyFunction<void(X_HANDLE)> publish;
- };
- 
--REX_DECLARE_INTERFACE(IThreadRegistry, 5)
-+REX_DECLARE_INTERFACE(IThreadRegistry, 6)
-   virtual ~IThreadRegistry() = default;
- 
-   /**
-@@ -150,6 +150,10 @@
-    * @return The creation handle, or the status of the allocation or the thread creation.
-    */
-   [[nodiscard]] virtual Result<X_HANDLE> CreateTaskThread(u32 start_address, u32 start_context, TaskThreadCallbacks callbacks = {}) = 0;
-+
-+  /** Starts a host worker with a canonical guest context; the caller owns the creation handle. */
-+  [[nodiscard]] virtual Result<X_HANDLE> LaunchHostThread(std::string_view name, u32 stack_size,
-+      rex::MoveOnlyFunction<int()> body) = 0;
- 
-   /** Returns the thread the caller runs on, which the registry owns. */
-   [[nodiscard]] virtual ICallingThread* GetCallingThread() = 0;
-diff --git a/src/kernel/thread_registry.h b/src/kernel/thread_registry.h
---- a/src/kernel/thread_registry.h
-+++ b/src/kernel/thread_registry.h
-@@ -42,6 +42,8 @@
- 
-   [[nodiscard]] Result<X_HANDLE> Launch(std::unique_ptr<KernelThread> thread) override;
-   [[nodiscard]] Result<X_HANDLE> CreateTaskThread(u32 start_address, u32 start_context, TaskThreadCallbacks callbacks = {}) override;
-+  [[nodiscard]] Result<X_HANDLE> LaunchHostThread(std::string_view name, u32 stack_size,
-+      rex::MoveOnlyFunction<int()> body) override;
-   [[nodiscard]] ICallingThread* GetCallingThread() override;
-   [[nodiscard]] IObjectWaiter& GetObjectWaiter() override { return *this; }
-   rex::platform::WaitResult WaitHostObject(rex::platform::WaitHandle* handle,
 diff --git a/src/kernel/thread_registry.cpp b/src/kernel/thread_registry.cpp
+index eb14e807028a0aa0b1a344f2bf11432325dbfc12..bfde527b71374ea041be4a8de7ac54de0cc552c9 100644
 --- a/src/kernel/thread_registry.cpp
 +++ b/src/kernel/thread_registry.cpp
-@@ -47,6 +47,15 @@
+@@ -47,6 +47,15 @@ Result<X_HANDLE> ThreadRegistry::CreateTaskThread(u32 start_address, u32 start_c
    return Launch(std::move(thread));
  }
  
@@ -90,3 +82,16 @@ diff --git a/src/kernel/thread_registry.cpp b/src/kernel/thread_registry.cpp
  ICallingThread* ThreadRegistry::GetCallingThread() {
    return KernelThread::GetCallingThread();
  }
+diff --git a/src/kernel/thread_registry.h b/src/kernel/thread_registry.h
+index b0f817b0919cb840feffe6980331886e26849024..a9c10d8fce165e1f81a2974f2c31d31926358bb7 100644
+--- a/src/kernel/thread_registry.h
++++ b/src/kernel/thread_registry.h
+@@ -129,6 +129,8 @@ class ThreadRegistry final : public IThreadRegistry, public IObjectWaiter {
+ 
+   [[nodiscard]] Result<X_HANDLE> Launch(std::unique_ptr<KernelThread> thread) override;
+   [[nodiscard]] Result<X_HANDLE> CreateTaskThread(u32 start_address, u32 start_context, TaskThreadCallbacks callbacks = {}) override;
++  [[nodiscard]] Result<X_HANDLE> LaunchHostThread(std::string_view name, u32 stack_size,
++      rex::MoveOnlyFunction<int()> body) override;
+   [[nodiscard]] ICallingThread* GetCallingThread() override;
+   [[nodiscard]] IObjectWaiter& GetObjectWaiter() override { return *this; }
+   rex::platform::WaitResult WaitHostObject(rex::platform::WaitHandle* handle,

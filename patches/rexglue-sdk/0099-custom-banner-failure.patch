@@ -1,28 +1,18 @@
-diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
---- a/src/xam/xam_info.cpp
-+++ b/src/xam/xam_info.cpp
-@@ -52,6 +52,11 @@
- u32 XamLookupCommonStringByIndex_entry([[maybe_unused]] u32 index) {
-   REXXAM_WARN("XamLookupCommonStringByIndex({}): common-string resource unavailable", index);
-   return 0;
-+}
-+
-+u32 XCustomGetBannerImage_entry(u32 output) {
-+  // No banner provider: preserve caller storage and return a failed HRESULT.
-+  return output ? 0x80004001u : 0x80070057u;
- }
+diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
+index 7b1aadd7a8c12bdcadf641b6fafa24b303f515b8..0006a569a612bd66cd331f90b209b349b4722f93 100644
+--- a/src/kernel/xam/xam_forwards.cpp
++++ b/src/kernel/xam/xam_forwards.cpp
+@@ -253,3 +253,5 @@ REX_XAM_FORWARD(__imp__XTLGetLanguageV2)
+ REX_XAM_FORWARD(__imp__XamLookupCommonStringByIndex)
  
- u32 XamFeatureEnabled_entry([[maybe_unused]] u32 unk) {
-@@ -458,3 +463,5 @@
- REX_XAM_BODY(__imp__XamSwapDisc, rex::xam::XamSwapDisc_entry)
- 
- REX_XAM_BODY(__imp__XamLookupCommonStringByIndex, rex::xam::XamLookupCommonStringByIndex_entry)
+ REX_XAM_FORWARD(__imp__XamVoiceSetMicArrayIdleUsers)
 +
-+REX_XAM_BODY(__imp__XCustomGetBannerImage, rex::xam::XCustomGetBannerImage_entry)
++REX_XAM_FORWARD(__imp__XCustomGetBannerImage)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
+index b3804257753187a0431632bb8e16327e789f0897..9624d9c270d63a654aca558c8408e96316d29f9a 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -202,7 +202,7 @@
+@@ -202,7 +202,7 @@ REX_EXPORT_STUB(__imp__XAutomationpInputXenonButton);
  REX_EXPORT_STUB(__imp__XAutomationpUnbindController);
  REX_EXPORT_STUB(__imp__XCustomBroadcastActionEvent);
  REX_EXPORT_STUB(__imp__XCustomBroadcastGamercardEvent);
@@ -31,12 +21,25 @@ diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
  REX_EXPORT_STUB(__imp__XCustomGetCurrentGamercard);
  REX_EXPORT_STUB(__imp__XCustomGetLastActionPress);
  REX_EXPORT_STUB(__imp__XCustomGetLastActionPressEx);
-diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
---- a/src/kernel/xam/xam_forwards.cpp
-+++ b/src/kernel/xam/xam_forwards.cpp
-@@ -253,3 +253,5 @@
- REX_XAM_FORWARD(__imp__XamLookupCommonStringByIndex)
+diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
+index aa2568004bd51b670286893c1859da5090039ea7..699d0ca5bfcb82a1b16fd3a638bdfa1fc9b53065 100644
+--- a/src/xam/xam_info.cpp
++++ b/src/xam/xam_info.cpp
+@@ -55,6 +55,11 @@ u32 XamLookupCommonStringByIndex_entry([[maybe_unused]] u32 index) {
+   return 0;
+ }
  
- REX_XAM_FORWARD(__imp__XamVoiceSetMicArrayIdleUsers)
++u32 XCustomGetBannerImage_entry(u32 output) {
++  // No banner provider: preserve caller storage and return a failed HRESULT.
++  return output ? 0x80004001u : 0x80070057u;
++}
 +
-+REX_XAM_FORWARD(__imp__XCustomGetBannerImage)
+ u32 XamFeatureEnabled_entry([[maybe_unused]] u32 unk) {
+   return 0;
+ }
+@@ -463,3 +468,5 @@ REX_XAM_BODY(__imp__XamLoaderGetDvdTrayState, rex::xam::XamLoaderGetDvdTrayState
+ REX_XAM_BODY(__imp__XamSwapDisc, rex::xam::XamSwapDisc_entry)
+ 
+ REX_XAM_BODY(__imp__XamLookupCommonStringByIndex, rex::xam::XamLookupCommonStringByIndex_entry)
++
++REX_XAM_BODY(__imp__XCustomGetBannerImage, rex::xam::XCustomGetBannerImage_entry)

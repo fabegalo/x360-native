@@ -1,7 +1,20 @@
+diff --git a/src/xam/app/xam_app.cpp b/src/xam/app/xam_app.cpp
+index bbff9c5768a5ebb150fcc6853c056a4c08a0b087..b662f0d638bd283098207cb0f0b2cee55d97566e 100644
+--- a/src/xam/app/xam_app.cpp
++++ b/src/xam/app/xam_app.cpp
+@@ -39,6 +39,7 @@ XAMApp::XAMApp(const XAMKernelInterfaces& title, rex::xam::IContentManager& cont
+ kernel::X_HRESULT XAMApp::DispatchMessageSync(u32 message, u32 buffer_ptr, u32 buffer_length) {
+   auto buffer = membase_.TranslateVirtual(buffer_ptr);
+   switch (message) {
++    case 0x0002100B:
+     case 0x00021005:
+     case 0x00021010:
+     case 0x0002100D:
 diff --git a/src/xam/xam_ui.cpp b/src/xam/xam_ui.cpp
+index 61318253e87eb80ee54f7b8907496db1335ad7e2..ea0d9af257729dc8f07b3361dece8a23ca9e89ad 100644
 --- a/src/xam/xam_ui.cpp
 +++ b/src/xam/xam_ui.cpp
-@@ -371,35 +371,35 @@
+@@ -371,35 +371,35 @@ u32 XamShowBrandedKeyboardUI_entry(u32 user, u32 flags, MappedU32 brand,
        description.GetGuestAddress(), output.GetGuestAddress(), capacity, overlap.GetGuestAddress(), value, true);
  }
  
@@ -27,14 +40,6 @@ diff --git a/src/xam/xam_ui.cpp b/src/xam/xam_ui.cpp
 -    if (overlapped) CurrentTitle().overlapped_dispatcher.Complete(overlapped.GetGuestAddress(), {.result = 0});
 -    ui.RequestSystemUiResume(session.module);
 -    return overlapped ? kernel::X_ERROR_IO_PENDING : kernel::X_ERROR_SUCCESS;
--  }
--  return XAMDispatchHeadless(
--      [device_id_ptr]() -> kernel::X_RESULT {
--        // 0x00000001 is DummyDeviceID::kHDD.
--        *device_id_ptr = 0x00000001;
--        return kernel::X_ERROR_SUCCESS;
--      },
--      overlapped.GetGuestAddress());
 +  if (!device_id_ptr || !overlapped || (user_index >= 4 && user_index != 0xFF) ||
 +      (content_flags & 0x83F00008) ||
 +      !MessageBoxSpan(device_id_ptr.GetGuestAddress(), 4, kMemoryProtectWrite) ||
@@ -58,26 +63,23 @@ diff --git a/src/xam/xam_ui.cpp b/src/xam/xam_ui.cpp
 +    CurrentTitle().overlapped_dispatcher.Complete(overlapped.GetGuestAddress(),
 +        {.result = error, .extended_error = static_cast<u32>(status), .length = 0, .preserve_context = true});
 +    return error;
-+  }
+   }
+-  return XAMDispatchHeadless(
+-      [device_id_ptr]() -> kernel::X_RESULT {
+-        // 0x00000001 is DummyDeviceID::kHDD.
+-        *device_id_ptr = 0x00000001;
+-        return kernel::X_ERROR_SUCCESS;
+-      },
+-      overlapped.GetGuestAddress());
 +  return X_ERROR_IO_PENDING;
  }
  
  void XamShowDirtyDiscErrorUI_entry(u32 user_index) {
-diff --git a/src/xam/app/xam_app.cpp b/src/xam/app/xam_app.cpp
---- a/src/xam/app/xam_app.cpp
-+++ b/src/xam/app/xam_app.cpp
-@@ -39,6 +39,7 @@
- kernel::X_HRESULT XAMApp::DispatchMessageSync(u32 message, u32 buffer_ptr, u32 buffer_length) {
-   auto buffer = membase_.TranslateVirtual(buffer_ptr);
-   switch (message) {
-+    case 0x0002100B:
-     case 0x00021005:
-     case 0x00021010:
-     case 0x0002100D:
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
+index ff7ac22399b6918da8f7ab089f5d9629eb3cbe72..f08131223cc40510d26e073a4d44ffb1222e0c5a 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -900,7 +900,23 @@
+@@ -961,7 +961,23 @@ REX_TEST_CASE("original local selectors resume their owner and Guide signout can
      CHECK(caller.XAM("XamHudGetUserIndex") == 0);
      const auto device = caller.Alloc(4), overlap = caller.Alloc(sizeof(rex::kernel::XOVERLAPPED));
      CHECK(caller.XAM("XamShowDeviceSelectorUI", {0, 0x10000, 0x40200, 0, 0, 0}) == rex::kernel::X_ERROR_INVALID_PARAMETER);

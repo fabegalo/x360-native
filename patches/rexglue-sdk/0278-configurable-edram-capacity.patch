@@ -1,206 +1,8 @@
-diff --git a/src/gpu/xenos/d3d12/render_target_cache.h b/src/gpu/xenos/d3d12/render_target_cache.h
---- a/src/gpu/xenos/d3d12/render_target_cache.h
-+++ b/src/gpu/xenos/d3d12/render_target_cache.h
-@@ -418,8 +418,12 @@
-   union TransferAddressConstant {
-     u32 constant;
-     struct {
--      u32 dest_pitch : xenos::kEDRAMPitchTilesBits;
--      u32 source_pitch : xenos::kEDRAMPitchTilesBits;
-+      // All in tiles.
-+      u32 dest_pitch : RenderTargetKey::kPitchTilesBits;
-+      u32 source_pitch : RenderTargetKey::kPitchTilesBits;
-+      // Destination base in tiles minus source base in tiles (not vice versa
-+      // because this is a transform of the coordinate system, not addresses
-+      // themselves), wrapped, the shader wraps the sum anyway.
-       /**
-        * Destination base in tiles minus source base in tiles, as this transforms the coordinate
-        * system, not the addresses. 1 extra bit for the signed difference between 2 EDRAM bases.
-diff --git a/src/gpu/xenos/pipeline/render_target/cache.h b/src/gpu/xenos/pipeline/render_target/cache.h
---- a/src/gpu/xenos/pipeline/render_target/cache.h
-+++ b/src/gpu/xenos/pipeline/render_target/cache.h
-@@ -153,6 +153,10 @@
-    */
-   u32 GetLastUpdateBoundRenderTargets(u32* depth_and_color_formats_out = nullptr) const;
- 
-+  u32 edram_tile_count() const { return edram_tile_count_; }
-+  u32 edram_size_bytes() const { return edram_tile_count_ * xenos::kEDRAMTileSizeBytes; }
-+  u32 WrapEdramBase(u32 base_tiles) const { return base_tiles & (edram_tile_count_ - 1); }
-+
-  protected:
-   RenderTargetCache(const xenos::RegisterFile& register_file, const XenosSettings& settings,
-                     IPhysicalMemory& memory, u32 draw_resolution_scale_x,
-@@ -161,6 +165,7 @@
-         settings_(settings),
-         draw_resolution_scale_x_(draw_resolution_scale_x),
-         draw_resolution_scale_y_(draw_resolution_scale_y),
-+        edram_tile_count_(settings.GetEDRAMTileCount()),
-         draw_extent_estimator_(register_file, settings, memory) {
-     REX_ASSERT(draw_resolution_scale_x != 0);
-     REX_ASSERT(draw_resolution_scale_y != 0);
-@@ -177,15 +182,16 @@
-   /** Destroys all render targets and EDRAM ownership ranges. */
-   void ShutdownCommon() noexcept;
- 
-+  // rest of the EDRAM is transferred.
-+
-   union RenderTargetKey {
-+    static constexpr u32 kPitchTilesBits = 9;
-     u32 key;
-     struct {
--      u32 base_tiles : xenos::kEDRAMBaseTilesBits;
--      /**
--       * At most align(8192 * 2, 80) / 80 = 205 at 4x MSAA (2 horizontal samples). Doubled at 64bpp,
--       * or use GetPitchTiles.
--       */
--      u32 pitch_tiles_at_32bpp : 8;
-+      u32 base_tiles : xenos::kEDRAMBaseTilesBits;  // 13
-+      // At 4x MSAA (2 horizontal samples), max. align(8192 * 2, 80) / 80 = 205.
-+      // For pitch at 64bpp, multiply by 2 (or use GetPitchTiles).
-+      u32 pitch_tiles_at_32bpp : 8;                          // 19
-       xenos::MSAASamples msaa_samples : xenos::kMSAASamplesBits;
-       u32 is_depth : 1;                                      // 22
-       // Ignoring the blending precision and sRGB.
-@@ -229,10 +235,10 @@
-     // The tile index, past the tile count for the tail wrapped around the end
-     // of EDRAM and again for the next period, minus the base it's the offset
-     // into the render target's rows.
--    u32 GetNonWrappedTileIndex(u32 tile_index) const {
-+    u32 GetNonWrappedTileIndex(u32 tile_index, u32 edram_tile_count) const {
-       return tile_index +
--             (tile_index < base_tiles ? xenos::kEDRAMTileCount : 0) +
--             (static_cast<u32>(next_period) << xenos::kEDRAMBaseTilesBits);
-+             (tile_index < base_tiles ? edram_tile_count : 0) +
-+             (static_cast<u32>(next_period) * edram_tile_count);
-     }
-     static constexpr u32 GetWidth(u32 pitch_tiles_at_32bpp,
-                                        xenos::MSAASamples msaa_samples) {
-@@ -300,12 +306,12 @@
-     // Cutout can be specified for resolve clears - not to transfer areas that
-     // will be cleared to a single value anyway.
-     static u32 GetRangeRectangles(u32 start_tiles, u32 end_tiles,
--                                       RenderTargetKey key,
-+                                       RenderTargetKey key, u32 edram_tile_count,
-                                        Rectangle *rectangles_out,
-                                        const Rectangle *cutout = nullptr);
--    u32 GetRectangles(RenderTargetKey key, Rectangle *rectangles_out,
-+    u32 GetRectangles(RenderTargetKey key, u32 edram_tile_count, Rectangle *rectangles_out,
-                            const Rectangle *cutout = nullptr) const {
--      return GetRangeRectangles(start_tiles, end_tiles, key, rectangles_out,
-+      return GetRangeRectangles(start_tiles, end_tiles, key, edram_tile_count, rectangles_out,
-                                 cutout);
-     }
-     bool AreSourcesSame(const Transfer& other_transfer) const {
-@@ -517,6 +523,7 @@
-   const XenosSettings& settings_;
-   u32 draw_resolution_scale_x_;
-   u32 draw_resolution_scale_y_;
-+  const u32 edram_tile_count_;
- 
-   DrawExtentEstimator draw_extent_estimator_;
- 
-diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
---- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-+++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-@@ -60,7 +60,8 @@
-                        gpu::GraphicsProvider::GPUVendorID vendor_id, bool bindless_resources_used,
-                        bool edram_rov_used, bool gamma_render_target_as_unorm8 = false,
-                        bool msaa_2x_supported = true, u32 draw_resolution_scale_x = 1,
--                       u32 draw_resolution_scale_y = 1, bool force_emit_source_map = false);
-+                       u32 draw_resolution_scale_y = 1, bool force_emit_source_map = false,
-+                       u32 edram_tile_count = xenos::kEDRAMTileCount);
-   ~DXBCShaderTranslator() override;
- 
-   void SetOptions(const DXBCOptions& options);
-@@ -70,7 +71,7 @@
-      * Layout version in 0xYYYYMMDD form, increased on incompatible changes to invalidate pipeline
-      * storage.
-      */
--    static constexpr u32 kVersion = 0x20261126;
-+    static constexpr u32 kVersion = 0x20261127;
- 
-     // NOLINTNEXTLINE(performance-enum-size): packed key bit field, MSVC packs per type
-     // Opt-in for backends that make every possible destination resident and
-@@ -97,6 +98,7 @@
- 
-     static constexpr ShaderModificationKey kScaledTextureOffsetsDisabled{0, u64{1} << 17};
-     static constexpr ShaderModificationKey kMulscRTZ{0, u64{1} << 18};
-+    static constexpr ShaderModificationKey kExtendedEDRAM{0, u64{1} << 19};
- 
-     enum class DepthStencilMode : u32 {
-       kNoModifiers,
-@@ -1051,8 +1053,13 @@
- 
-   bool msaa_2x_supported_;
- 
-+  // Guest pixel host width / height.
-   u32 draw_resolution_scale_x_;
-   u32 draw_resolution_scale_y_;
-+  u32 edram_tile_count_;
-+
-+  // Is currently writing the empty depth-only pixel shader, for
-+  // CompleteTranslation.
- 
-   bool is_depth_only_pixel_shader_ = false;
- 
-diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
---- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
-+++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-@@ -32,7 +32,7 @@
-  public:
-   union Modification {
-     /** Pipeline storage version, incremented when the layout changes incompatibly. */
--    static constexpr u32 kVersion = 0x20261127;
-+    static constexpr u32 kVersion = 0x20261128;
- 
-     // NOLINTNEXTLINE(performance-enum-size): packed key bit field, MSVC packs per type
-     // Opt-in for backends that make every possible destination resident and
-@@ -53,6 +53,7 @@
- 
-     static constexpr ShaderModificationKey kScaledTextureOffsetsDisabled{0, u64{1} << 17};
-     static constexpr ShaderModificationKey kMulscRTZ{0, u64{1} << 18};
-+    static constexpr ShaderModificationKey kExtendedEDRAM{0, u64{1} << 19};
- 
-     enum class DepthStencilMode : u32 {
-       kNoModifiers,
-@@ -417,15 +418,20 @@
-   SPIRVShaderTranslator(const Features& features, bool native_2x_msaa_with_attachments,
-                         bool native_2x_msaa_no_attachments, bool edram_fragment_shader_interlock,
-                         u32 draw_resolution_scale_x = 1, u32 draw_resolution_scale_y = 1,
--                        bool scaled_texture_offsets = true, bool mulsc_round_toward_zero = false)
-+                        bool scaled_texture_offsets = true, bool mulsc_round_toward_zero = false,
-+                        u32 edram_tile_count = xenos::kEDRAMTileCount)
-       : features_(features),
-         native_2x_msaa_with_attachments_(native_2x_msaa_with_attachments),
-         native_2x_msaa_no_attachments_(native_2x_msaa_no_attachments),
-         edram_fragment_shader_interlock_(edram_fragment_shader_interlock),
-         draw_resolution_scale_x_(draw_resolution_scale_x ? draw_resolution_scale_x : 1),
-         draw_resolution_scale_y_(draw_resolution_scale_y ? draw_resolution_scale_y : 1),
-+        edram_tile_count_(edram_tile_count),
-         scaled_texture_offsets_(scaled_texture_offsets),
--        mulsc_round_toward_zero_(mulsc_round_toward_zero) {}
-+        mulsc_round_toward_zero_(mulsc_round_toward_zero) {
-+    REX_ASSERT(edram_tile_count == xenos::kEDRAMTileCount ||
-+               edram_tile_count == xenos::kEDRAMTileCountMax);
-+  }
- 
-   ShaderModificationKey GetDefaultVertexShaderModification(
-       u32 dynamic_addressable_register_count,
-@@ -1047,6 +1053,10 @@
-   bool edram_fragment_shader_interlock_;
-   u32 draw_resolution_scale_x_;
-   u32 draw_resolution_scale_y_;
-+  u32 edram_tile_count_;
-+
-+  // Is currently writing the empty depth-only pixel shader, such as for depth
-+  // and stencil testing with fragment shader interlock.
-   bool scaled_texture_offsets_;
-   const bool mulsc_round_toward_zero_;
- 
 diff --git a/include/rex/xenos/register.h b/include/rex/xenos/register.h
+index b5efc376e83ce3ba7d30ac8f15b4c6d0fdbdee38..7ab5d136b2c841440f40d6e0c4d1b38fcf2ca6a9 100644
 --- a/include/rex/xenos/register.h
 +++ b/include/rex/xenos/register.h
-@@ -549,13 +549,12 @@
+@@ -549,13 +549,12 @@ REX_STATIC_ASSERT_SIZE(RB_COLORCONTROL, sizeof(u32));
  union alignas(u32) RB_COLOR_INFO {
    u32 value;
    struct {
@@ -220,7 +22,7 @@ diff --git a/include/rex/xenos/register.h b/include/rex/xenos/register.h
    };
    static constexpr Register kRegisterIndex = xenos::Register::RB_COLOR_INFO;
    /** Dword indices of render targets 0 to 3 in order. */
-@@ -649,12 +648,11 @@
+@@ -649,12 +648,11 @@ REX_STATIC_ASSERT_SIZE(RB_STENCILREFMASK, sizeof(u32));
  union alignas(u32) RB_DEPTH_INFO {
    u32 value;
    struct {
@@ -238,101 +40,11 @@ diff --git a/include/rex/xenos/register.h b/include/rex/xenos/register.h
    };
    static constexpr Register kRegisterIndex = xenos::Register::RB_DEPTH_INFO;
  };
-diff --git a/src/gpu/xenos/draw_state.h b/src/gpu/xenos/draw_state.h
---- a/src/gpu/xenos/draw_state.h
-+++ b/src/gpu/xenos/draw_state.h
-@@ -298,16 +298,19 @@
-                              xenos::reg::RB_DEPTHCONTROL normalized_depth_control,
-                              u32 normalized_color_mask,
-                              bool host_render_targets_used,
--                             bool &kept_in_viewport_out, bool enabled = true);
-+                             bool &kept_in_viewport_out, bool enabled = true,
-+                             u32 edram_tile_count = xenos::kEDRAMTileCount);
- 
- // The base with the GetWindowOffsetTiles offset added and wrapped.
- inline u32 AddWindowOffsetToEdramBase(u32 base_tiles,
-                                            i32 window_offset_tiles,
--                                           bool is_64bpp) {
-+                                           bool is_64bpp, u32 edram_tile_count = xenos::kEDRAMTileCount) {
-   return static_cast<u32>(static_cast<i32>(base_tiles) +
-                   window_offset_tiles * (is_64bpp ? 2 : 1)) &
--         (xenos::kEDRAMTileCount - 1);
--}
-+         (edram_tile_count - 1);
-+}
-+
-+// Returns the color component write mask for the draw command taking into
- 
- /**
-  * Returns the color component write mask for the draw command.
-@@ -407,6 +410,7 @@
-     /** Range 1 to 7. */
-     u32 draw_resolution_scale_x : 3;
-     u32 draw_resolution_scale_y : 3;
-+    u32 edram_tile_count_log2 : 4;
-   };
-   ResolveCoordinates() : packed(0) { REX_STATIC_ASSERT_SIZE(*this, sizeof(packed)); }
- };
-@@ -641,7 +645,8 @@
-                                       u32 draw_resolution_scale_x, u32 draw_resolution_scale_y,
-                                       bool fixed_rg16_truncated_to_minus_1_to_1,
-                                       bool fixed_rgba16_truncated_to_minus_1_to_1,
--                                      ResolveRequest& info_out, bool fixed16_s5_10_storage = false);
-+                                      ResolveRequest& info_out, bool fixed16_s5_10_storage = false,
-+                    u32 edram_tile_count = xenos::kEDRAMTileCount);
- 
- REX_GPU_XENOS_API f32 GetColorExpBiasScale(xenos::ColorRenderTargetFormat format, i32 exp_bias,
-                                          bool fixed16_as_full_range_snorm);
-diff --git a/src/gpu/xenos/vulkan/render_target_cache.h b/src/gpu/xenos/vulkan/render_target_cache.h
---- a/src/gpu/xenos/vulkan/render_target_cache.h
-+++ b/src/gpu/xenos/vulkan/render_target_cache.h
-@@ -415,19 +415,18 @@
-     RenderPassKey render_pass_key;
- 
- 
--    // Same as RenderTargetKey::pitch_tiles_at_32bpp.
--    u32 pitch_tiles_at_32bpp : 8;  // 8
--    /** Range is [0, 2047]. */
-+    // Fill every storage word so framebuffer identity has no implicit padding.
-+    u32 pitch_tiles_at_32bpp : 8;
-     u32 depth_base_tiles : xenos::kEDRAMBaseTilesBits;
-+    u32 padding_0 : 32 - 8 - xenos::kEDRAMBaseTilesBits;
-+
-     u32 color_0_base_tiles : xenos::kEDRAMBaseTilesBits;
--    u32 padding_0 : 2;
--
-     u32 color_1_base_tiles : xenos::kEDRAMBaseTilesBits;
-+    u32 padding_1 : 32 - 2 * xenos::kEDRAMBaseTilesBits;
-+
-     u32 color_2_base_tiles : xenos::kEDRAMBaseTilesBits;
--    u32 padding_1 : 10;
--
-     u32 color_3_base_tiles : xenos::kEDRAMBaseTilesBits;
--    u32 padding_2 : 21;
-+    u32 padding_2 : 32 - 2 * xenos::kEDRAMBaseTilesBits;
- 
-     FramebufferKey() { Reset(); }
-     bool operator==(const FramebufferKey& key) const {
-@@ -604,9 +603,12 @@
-   union TransferAddressConstant {
-     u32 constant;
-     struct {
--      /** Pitches and bases are in tiles. */
--      u32 dest_pitch : xenos::kEDRAMPitchTilesBits;
--      u32 source_pitch : xenos::kEDRAMPitchTilesBits;
-+      // All in tiles.
-+      u32 dest_pitch : RenderTargetKey::kPitchTilesBits;
-+      u32 source_pitch : RenderTargetKey::kPitchTilesBits;
-+      // Destination base in tiles minus source base in tiles (not vice versa
-+      // because this is a transform of the coordinate system, not addresses
-+      // themselves), wrapped, the shader wraps the sum anyway.
-       /**
-        * Destination base minus source base, not vice versa, because this transforms the
-        * coordinate system rather than addresses. Has one extra bit as a signed difference
 diff --git a/include/rex/xenos/state.h b/include/rex/xenos/state.h
+index da629a42c0ff1a8582c912a056f0876e39691a23..00fb12873ae033cb07a5545a2311adcf84c4f2f0 100644
 --- a/include/rex/xenos/state.h
 +++ b/include/rex/xenos/state.h
-@@ -82,26 +82,21 @@
+@@ -82,26 +82,21 @@ constexpr f32 kPolygonOffsetScaleSubpixelUnit = 1.0f / 16.0f;
  
  /** EDRAM tile width in 32bpp samples. */
  constexpr u32 kEDRAMTileWidthSamples = 80;
@@ -350,7 +62,9 @@ diff --git a/include/rex/xenos/state.h b/include/rex/xenos/state.h
  constexpr u32 kEDRAMPitchPixelsBits = 14;
 -/** Usable width of RB_COLOR_INFO::color_base and RB_DEPTH_INFO::depth_base. */
 -constexpr u32 kEDRAMBaseTilesBits = 11;
--
++// Registers hold 13-bit bases; standard EDRAM wraps them to 11 bits at use.
++constexpr u32 kEDRAMBaseTilesBits = 13;
+ 
 -/**
 - * Returns the EDRAM row pitch of a surface in tiles.
 - *
@@ -359,18 +73,29 @@ diff --git a/include/rex/xenos/state.h b/include/rex/xenos/state.h
 - * @param is_64bpp True for 64 bits per sample.
 - */
 -constexpr u32 GetSurfacePitchTiles(u32 pitch_pixels, MSAASamples msaa_samples, bool is_64bpp) {
-+// Registers hold 13-bit bases; standard EDRAM wraps them to 11 bits at use.
-+constexpr u32 kEDRAMBaseTilesBits = 13;
-+
 +constexpr u32 GetSurfacePitchTiles(u32 pitch_pixels, MSAASamples msaa_samples,
 +                                        bool is_64bpp) {
    u32 pitch_samples = pitch_pixels << static_cast<u32>(msaa_samples >= MSAASamples::k4X);
    u32 pitch_tiles = (pitch_samples + (kEDRAMTileWidthSamples - 1)) / kEDRAMTileWidthSamples;
    if (is_64bpp) {
+diff --git a/src/base/settings/aliases.cpp b/src/base/settings/aliases.cpp
+index 6de583c304829f444852f475536454b56402c714..3c6d8c3683b77d61d0021442d6323b8eba1d70d4 100644
+--- a/src/base/settings/aliases.cpp
++++ b/src/base/settings/aliases.cpp
+@@ -139,6 +139,8 @@ constexpr std::pair<const char*, const char*> kAliases[] = {
+     {"vulkan.prefer_fill_mode_non_solid", "gpu.vulkan.prefer_fill_mode_non_solid"},
+     {"xenos.vulkan_readback_resolve", "gpu.vulkan.readback_resolve"},
+     {"xenos.vulkan_readback_memexport", "gpu.vulkan.readback_memexport"},
++    {"edram_tile_count", "gpu.xenos.edram_tile_count"},
++    {"xenos.edram_tile_count", "gpu.xenos.edram_tile_count"},
+     {"mulsc_round_toward_zero", "gpu.xenos.mulsc_round_toward_zero"},
+     {"xenos.mulsc_round_toward_zero", "gpu.xenos.mulsc_round_toward_zero"},
+     {"occlusion_query", "gpu.xenos.occlusion_query"},
 diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
+index e6b051513e9d0da39b74d726d37f6196c3dec399..46feaf93d2d6eeb1924f9a320d24d2b39586c7ee 100644
 --- a/src/gpu/xenos/d3d12/command_processor.cpp
 +++ b/src/gpu/xenos/d3d12/command_processor.cpp
-@@ -3572,7 +3572,8 @@
+@@ -3575,7 +3575,8 @@ void D3D12CommandProcessor::UpdateSystemConstantValues(
        normalized_depth_control.stencil_enable || normalized_depth_control.z_enable;
    if (edram_rov_used && depth_stencil_enabled) {
      for (u32 i = 0; i < 4; ++i) {
@@ -380,7 +105,7 @@ diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/com
            RenderTargetCache::ColorOverlapsDepthStencil(color_infos[i].color_format,
                                                         rt_keep_masks[i][0], rt_keep_masks[i][1],
                                                         normalized_depth_control)) {
-@@ -3818,7 +3819,7 @@
+@@ -3821,7 +3822,7 @@ void D3D12CommandProcessor::UpdateSystemConstantValues(
              draw_state::AddWindowOffsetToEdramBase(
                  color_info.color_base, window_offset_tiles,
                  xenos::IsColorRenderTargetFormat64bpp(
@@ -389,7 +114,7 @@ diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/com
              edram_tile_dwords_scaled;
  
          dirty |= system_constants_.edram_rt_base_dwords_scaled[i] != rt_base_dwords_scaled;
-@@ -3840,7 +3841,7 @@
+@@ -3843,7 +3844,7 @@ void D3D12CommandProcessor::UpdateSystemConstantValues(
    if (edram_rov_used) {
      u32 depth_base_dwords_scaled =
          draw_state::AddWindowOffsetToEdramBase(rb_depth_info.depth_base,
@@ -399,9 +124,10 @@ diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/com
  
      dirty |= system_constants_.edram_depth_base_dwords_scaled != depth_base_dwords_scaled;
 diff --git a/src/gpu/xenos/d3d12/pipeline_cache.cpp b/src/gpu/xenos/d3d12/pipeline_cache.cpp
+index ac2285f73bed68e9eef48d72f551f7420ac7c53c..1f52e84415ea3b6cde4deda1cc5dd930d4a8cd9e 100644
 --- a/src/gpu/xenos/d3d12/pipeline_cache.cpp
 +++ b/src/gpu/xenos/d3d12/pipeline_cache.cpp
-@@ -102,7 +102,8 @@
+@@ -102,7 +102,8 @@ PipelineCache::PipelineCache(D3D12CommandProcessor& command_processor,
        bindless_resources_used_, edram_rov_used,
        !render_target_cache_.IsGammaRenderTargetAsUnorm16(),
        render_target_cache_.IsMSAA2xSupported(), render_target_cache_.GetDrawResolutionScaleX(),
@@ -412,9 +138,10 @@ diff --git a/src/gpu/xenos/d3d12/pipeline_cache.cpp b/src/gpu/xenos/d3d12/pipeli
    if (edram_rov_used) {
      depth_only_pixel_shader_ = shader_translator_->CreateDepthOnlyPixelShader();
 diff --git a/src/gpu/xenos/d3d12/render_target_cache.cpp b/src/gpu/xenos/d3d12/render_target_cache.cpp
+index 03a32ad0063b0bbd1de7f5dd1684daebe85a777c..3f8f9b50020035f41d0f7641948091d80ee3fa88 100644
 --- a/src/gpu/xenos/d3d12/render_target_cache.cpp
 +++ b/src/gpu/xenos/d3d12/render_target_cache.cpp
-@@ -210,7 +210,7 @@
+@@ -210,7 +210,7 @@ bool D3D12RenderTargetCache::Initialize() {
    }
  
    u32 edram_buffer_size =
@@ -423,7 +150,7 @@ diff --git a/src/gpu/xenos/d3d12/render_target_cache.cpp b/src/gpu/xenos/d3d12/r
    D3D12_RESOURCE_DESC edram_buffer_desc;
    gpu::d3d12::objects::FillBufferResourceDesc(edram_buffer_desc, edram_buffer_size,
                                                D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
-@@ -559,7 +559,7 @@
+@@ -559,7 +559,7 @@ bool D3D12RenderTargetCache::Initialize() {
      transfer_vertex_buffer_pool_ = std::make_unique<gpu::d3d12::D3D12UploadBufferPool>(
          provider, std::max(gpu::d3d12::D3D12UploadBufferPool::kDefaultPageSize,
                             sizeof(f32) * 2 * 6 * Transfer::kMaxCutoutBorderRectangles *
@@ -432,7 +159,7 @@ diff --git a/src/gpu/xenos/d3d12/render_target_cache.cpp b/src/gpu/xenos/d3d12/r
  
      D3D12_DESCRIPTOR_RANGE transfer_root_color_srv_range;
      transfer_root_color_srv_range.RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
-@@ -1128,10 +1128,10 @@
+@@ -1128,10 +1128,10 @@ bool D3D12RenderTargetCache::Resolve(IPhysicalMemory& memory, D3D12SharedMemory&
    draw_state::ResolveRequest resolve_info;
    bool fixed_16_truncated_to_minus_1_to_1 = IsFixed16TruncatedToMinus1To1();
    if (!draw_state::GetResolveInfo(GetXenosSettings(), GetRegisterFile(), memory,
@@ -447,7 +174,7 @@ diff --git a/src/gpu/xenos/d3d12/render_target_cache.cpp b/src/gpu/xenos/d3d12/r
      return false;
    }
  
-@@ -2352,8 +2352,11 @@
+@@ -2352,8 +2352,11 @@ ID3D12PipelineState* const* D3D12RenderTargetCache::GetOrCreateTransferPipelines
             dxbc::Src::LU(dest_tile_width_pixels, dest_tile_height_pixels, dest_tile_width_pixels,
                           dest_tile_height_pixels));
  
@@ -460,7 +187,7 @@ diff --git a/src/gpu/xenos/d3d12/render_target_cache.cpp b/src/gpu/xenos/d3d12/r
    // r0.z = 32bpp tile index relative to the destination base, r0.w and r1.x are free.
    a.OpUMAd(dxbc::Dest::R(0, 0b0100), dxbc::Src::R(1, dxbc::Src::kXXXX),
             dxbc::Src::R(0, dxbc::Src::kWWWW), dxbc::Src::R(0, dxbc::Src::kZZZZ));
-@@ -2563,31 +2566,32 @@
+@@ -2563,31 +2566,32 @@ ID3D12PipelineState* const* D3D12RenderTargetCache::GetOrCreateTransferPipelines
    // Apply the source 32bpp tile index.
    // r1.w = destination to source EDRAM tile adjustment
    a.OpUBFE(dxbc::Dest::R(1, 0b1000), dxbc::Src::LU(xenos::kEDRAMBaseTilesBits),
@@ -500,7 +227,7 @@ diff --git a/src/gpu/xenos/d3d12/render_target_cache.cpp b/src/gpu/xenos/d3d12/r
    a.OpUDiv(dxbc::Dest::R(1, 0b1000), dxbc::Dest::R(2, 0b0001), dxbc::Src::R(1, dxbc::Src::kWWWW),
             dxbc::Src::R(2, dxbc::Src::kXXXX));
    a.OpUMAd(
-@@ -3070,7 +3074,7 @@
+@@ -3070,7 +3074,7 @@ ID3D12PipelineState* const* D3D12RenderTargetCache::GetOrCreateTransferPipelines
                // r0.w = destination to host depth source EDRAM tile adjustment
                a.OpUBFE(dxbc::Dest::R(0, 0b1000),
                         dxbc::Src::LU(xenos::kEDRAMBaseTilesBits),
@@ -509,7 +236,7 @@ diff --git a/src/gpu/xenos/d3d12/render_target_cache.cpp b/src/gpu/xenos/d3d12/r
                         dxbc::Src::CB(cbuffer_index_host_depth_address,
                                       kTransferCBVRegisterHostDepthAddress, 0,
                                       dxbc::Src::kXXXX));
-@@ -3084,7 +3088,10 @@
+@@ -3084,7 +3088,10 @@ ID3D12PipelineState* const* D3D12RenderTargetCache::GetOrCreateTransferPipelines
                         dxbc::Src::R(0, dxbc::Src::kWWWW));
                // r0.z = tile index relative to the host depth source base
                a.OpAnd(dxbc::Dest::R(0, 0b0100), dxbc::Src::R(0, dxbc::Src::kZZZZ),
@@ -521,7 +248,7 @@ diff --git a/src/gpu/xenos/d3d12/render_target_cache.cpp b/src/gpu/xenos/d3d12/r
                // Same conversion as for the guest source, for 32bpp to 32bpp only.
                dxbc::Src host_depth_source_sample(dest_sample);
                if (key.host_depth_source_msaa_samples != key.dest_msaa_samples) {
-@@ -3170,10 +3177,12 @@
+@@ -3170,10 +3177,12 @@ ID3D12PipelineState* const* D3D12RenderTargetCache::GetOrCreateTransferPipelines
                    }
                  }
                }
@@ -536,7 +263,7 @@ diff --git a/src/gpu/xenos/d3d12/render_target_cache.cpp b/src/gpu/xenos/d3d12/r
                a.OpUDiv(dxbc::Dest::R(0, 0b0100), dxbc::Dest::R(1, 0b0001),
                         dxbc::Src::R(0, dxbc::Src::kZZZZ), dxbc::Src::R(1, dxbc::Src::kXXXX));
                a.OpUMAd(dxbc::Dest::R(0, 0b0001),
-@@ -3542,7 +3551,7 @@
+@@ -3542,7 +3551,7 @@ void D3D12RenderTargetCache::PerformTransfersAndResolveClears(
        Transfer::Rectangle
            transfer_rectangles[Transfer::kMaxRectanglesWithCutout];
        u32 transfer_rectangle_count = transfer.GetRectangles(
@@ -545,7 +272,7 @@ diff --git a/src/gpu/xenos/d3d12/render_target_cache.cpp b/src/gpu/xenos/d3d12/r
        REX_ASSERT(transfer_rectangle_count != 0);
        HostDepthStoreRectangleConstant host_depth_store_rectangle_constant;
        for (u32 j = 0; j < transfer_rectangle_count; ++j) {
-@@ -3810,7 +3819,7 @@
+@@ -3810,7 +3819,7 @@ void D3D12RenderTargetCache::PerformTransfersAndResolveClears(
                  source_rt_key.is_depth ? TransferMode::kDepthToStencilBit
                                         : TransferMode::kColorToStencilBit;
              stencil_clear_rectangle_count += transfer.GetRectangles(
@@ -554,7 +281,7 @@ diff --git a/src/gpu/xenos/d3d12/render_target_cache.cpp b/src/gpu/xenos/d3d12/r
            } else {
              if (dest_rt_key.is_depth) {
                if (host_depth_source_d3d12_rt) {
-@@ -3850,7 +3859,7 @@
+@@ -3850,7 +3859,7 @@ void D3D12RenderTargetCache::PerformTransfersAndResolveClears(
            Transfer::Rectangle transfer_stencil_clear_rectangles
                [Transfer::kMaxRectanglesWithCutout];
            u32 transfer_stencil_clear_rectangle_count =
@@ -563,7 +290,7 @@ diff --git a/src/gpu/xenos/d3d12/render_target_cache.cpp b/src/gpu/xenos/d3d12/r
                                       transfer_stencil_clear_rectangles,
                                       resolve_clear_rectangle);
            for (u32 j = 0; j < transfer_stencil_clear_rectangle_count;
-@@ -3902,14 +3911,14 @@
+@@ -3902,14 +3911,14 @@ void D3D12RenderTargetCache::PerformTransfersAndResolveClears(
          auto it_merged_first = it, it_merged_last = it;
          u32 transfer_rectangle_count =
              transfer_invocation_first.transfer.GetRectangles(
@@ -580,7 +307,7 @@ diff --git a/src/gpu/xenos/d3d12/render_target_cache.cpp b/src/gpu/xenos/d3d12/r
            it_merged_last = it_merge;
          }
          REX_ASSERT(transfer_rectangle_count != 0);
-@@ -3965,7 +3974,7 @@
+@@ -3965,7 +3974,7 @@ void D3D12RenderTargetCache::PerformTransfersAndResolveClears(
            Transfer::Rectangle transfer_invocation_rectangles
                [Transfer::kMaxRectanglesWithCutout];
            u32 transfer_invocation_rectangle_count =
@@ -589,7 +316,7 @@ diff --git a/src/gpu/xenos/d3d12/render_target_cache.cpp b/src/gpu/xenos/d3d12/r
                                                  transfer_invocation_rectangles,
                                                  resolve_clear_rectangle);
            REX_ASSERT(transfer_invocation_rectangle_count != 0);
-@@ -4062,7 +4071,7 @@
+@@ -4062,7 +4071,7 @@ void D3D12RenderTargetCache::PerformTransfersAndResolveClears(
            address_constant.source_to_dest =
                (static_cast<u32>(dest_rt_key.base_tiles) -
                 static_cast<u32>(source_rt_key.base_tiles)) &
@@ -598,7 +325,7 @@ diff --git a/src/gpu/xenos/d3d12/render_target_cache.cpp b/src/gpu/xenos/d3d12/r
            address_constant.source_next_period = source_rt_key.next_period;
            if (last_address_constant != address_constant) {
              last_address_constant = address_constant;
-@@ -4080,7 +4089,7 @@
+@@ -4080,7 +4089,7 @@ void D3D12RenderTargetCache::PerformTransfersAndResolveClears(
            host_depth_address_constant.source_to_dest =
                (static_cast<u32>(dest_rt_key.base_tiles) -
                 static_cast<u32>(host_depth_source_rt_key.base_tiles)) &
@@ -607,7 +334,7 @@ diff --git a/src/gpu/xenos/d3d12/render_target_cache.cpp b/src/gpu/xenos/d3d12/r
            if (last_host_depth_address_constant != host_depth_address_constant) {
              last_host_depth_address_constant = host_depth_address_constant;
              transfer_root_parameters_set &=
-@@ -4656,8 +4665,13 @@
+@@ -4656,8 +4665,13 @@ ID3D12PipelineState* D3D12RenderTargetCache::GetOrCreateDumpPipeline(DumpPipelin
    a.OpIAdd(dxbc::Dest::R(0, 0b1000), dxbc::Src::R(0, dxbc::Src::kWWWW),
             dxbc::Src::R(0, dxbc::Src::kZZZZ));
    // r0.z = wrapped tile index in the EDRAM.
@@ -622,7 +349,7 @@ diff --git a/src/gpu/xenos/d3d12/render_target_cache.cpp b/src/gpu/xenos/d3d12/r
    a.OpUMAd(dxbc::Dest::R(0, 0b0100), dxbc::Src::R(0, dxbc::Src::kZZZZ),
             dxbc::Src::LU(draw_resolution_scale_x * draw_resolution_scale_y *
                           (xenos::kEDRAMTileWidthSamples >> static_cast<u32>(format_is_64bpp)) *
-@@ -5145,7 +5159,7 @@
+@@ -5145,7 +5159,7 @@ bool D3D12RenderTargetCache::DumpRenderTargets(u32 dump_base, u32 dump_row_lengt
      for (u32 i = 0; i < dispatch_count; ++i) {
        const ResolveCopyDumpRectangle::Dispatch& dispatch = dispatches[i];
        offsets.dispatch_first_tile =
@@ -631,10 +358,185 @@ diff --git a/src/gpu/xenos/d3d12/render_target_cache.cpp b/src/gpu/xenos/d3d12/r
        if (last_offsets != offsets) {
          last_offsets = offsets;
          root_parameters_set &= ~kDumpRootParameterOffsetsBit;
+diff --git a/src/gpu/xenos/d3d12/render_target_cache.h b/src/gpu/xenos/d3d12/render_target_cache.h
+index 158740528307f49154306ce334f39d4d041401fe..e99e50c3aab096d21585c13062327409454a543b 100644
+--- a/src/gpu/xenos/d3d12/render_target_cache.h
++++ b/src/gpu/xenos/d3d12/render_target_cache.h
+@@ -418,8 +418,12 @@ class D3D12RenderTargetCache final : public RenderTargetCache {
+   union TransferAddressConstant {
+     u32 constant;
+     struct {
+-      u32 dest_pitch : xenos::kEDRAMPitchTilesBits;
+-      u32 source_pitch : xenos::kEDRAMPitchTilesBits;
++      // All in tiles.
++      u32 dest_pitch : RenderTargetKey::kPitchTilesBits;
++      u32 source_pitch : RenderTargetKey::kPitchTilesBits;
++      // Destination base in tiles minus source base in tiles (not vice versa
++      // because this is a transform of the coordinate system, not addresses
++      // themselves), wrapped, the shader wraps the sum anyway.
+       /**
+        * Destination base in tiles minus source base in tiles, as this transforms the coordinate
+        * system, not the addresses. 1 extra bit for the signed difference between 2 EDRAM bases.
+diff --git a/src/gpu/xenos/draw_state.cpp b/src/gpu/xenos/draw_state.cpp
+index 107536c644e2734fb3114ddecf188d23935c27c2..825aaa6d4bf961f77ae6062ce94586ca3f5e3aa3 100644
+--- a/src/gpu/xenos/draw_state.cpp
++++ b/src/gpu/xenos/draw_state.cpp
+@@ -449,7 +449,7 @@ i32 GetWindowOffsetTiles(const xenos::RegisterFile &regs,
+                              xenos::reg::RB_DEPTHCONTROL normalized_depth_control,
+                              u32 normalized_color_mask,
+                              bool host_render_targets_used,
+-                             bool &kept_in_viewport_out, bool enabled) {
++                             bool &kept_in_viewport_out, bool enabled, u32 edram_tile_count) {
+   kept_in_viewport_out = false;
+   if (!enabled) {
+     return 0;
+@@ -524,22 +524,22 @@ i32 GetWindowOffsetTiles(const xenos::RegisterFile &regs,
+         static_cast<u32>((scissor_bottom + tile_height_pixels - 1) /
+                  tile_height_pixels) *
+         pitch_tiles_at_32bpp;
+-    if (rows_end_tiles_at_32bpp > xenos::kEDRAMTileCount) {
++    if (rows_end_tiles_at_32bpp > edram_tile_count) {
+       return 0;
+     }
+ 
+     // Keep the offset in the viewport when 64bpp rows cross into the next
+     // period, the draw is bound to the period its scissor top is in.
+     u32 rows_end_tiles_at_64bpp = rows_end_tiles_at_32bpp * 2;
+-    if (rows_end_tiles_at_64bpp > xenos::kEDRAMTileCount) {
++    if (rows_end_tiles_at_64bpp > edram_tile_count) {
+       i32 scissor_top =
+           std::max(static_cast<i32>(regs.Get<xenos::reg::PA_SC_WINDOW_SCISSOR_TL>().tl_y),
+                    static_cast<i32>(regs.Get<xenos::reg::PA_SC_SCREEN_SCISSOR_TL>().tl_y) -
+                        window_y_offset);
+       u32 rows_start_tiles_at_64bpp =
+           static_cast<u32>(scissor_top / tile_height_pixels) * pitch_tiles_at_32bpp * 2;
+-      if (rows_end_tiles_at_64bpp > xenos::kEDRAMTileCount * 2 ||
+-          rows_start_tiles_at_64bpp < xenos::kEDRAMTileCount) {
++      if (rows_end_tiles_at_64bpp > edram_tile_count * 2 ||
++          rows_start_tiles_at_64bpp < edram_tile_count) {
+         for (u32 i = 0; i < xenos::kMaxColorRenderTargets; ++i) {
+           if (!(normalized_color_mask & (static_cast<u32>(0b1111) << (4 * i)))) {
+             continue;
+@@ -683,10 +683,10 @@ void GetResolveEDRAMTileSpan(ResolveEDRAMLayout edram_info, ResolveCoordinates c
+ 
+ const ResolveCopyShaderTraits
+     kResolveCopyShaderInfo[static_cast<size_t>(ResolveCopyShaderIndex::kCount)] = {
+-        {"Resolve Copy Fast 32bpp 1x/2xMSAA", false, 4, 4, 6, 3},
+-        {"Resolve Copy Fast 32bpp 4xMSAA", false, 4, 4, 6, 3},
+-        {"Resolve Copy Fast 64bpp 1x/2xMSAA", false, 4, 4, 5, 3},
+-        {"Resolve Copy Fast 64bpp 4xMSAA", false, 3, 4, 5, 3},
++        {"Resolve Copy Fast 32bpp 1x/2xMSAA", true, 2, 4, 6, 3},
++    {"Resolve Copy Fast 32bpp 4xMSAA", true, 2, 4, 6, 3},
++    {"Resolve Copy Fast 64bpp 1x/2xMSAA", true, 2, 4, 5, 3},
++    {"Resolve Copy Fast 64bpp 4xMSAA", true, 2, 4, 5, 3},
+         {"Resolve Copy Full 8bpp", true, 2, 3, 6, 3},
+         {"Resolve Copy Full 16bpp", true, 2, 3, 5, 3},
+         {"Resolve Copy Full 32bpp", true, 2, 4, 5, 3},
+@@ -697,8 +697,13 @@ const ResolveCopyShaderTraits
+ bool GetResolveInfo(const XenosSettings& settings, const xenos::RegisterFile& regs,
+                     IPhysicalMemory& memory, u32 draw_resolution_scale_x,
+                     u32 draw_resolution_scale_y, bool fixed_rg16_truncated_to_minus_1_to_1,
+-                    bool fixed_rgba16_truncated_to_minus_1_to_1, ResolveRequest& info_out, bool fixed16_s5_10_storage) {
++                    bool fixed_rgba16_truncated_to_minus_1_to_1, ResolveRequest& info_out, bool fixed16_s5_10_storage,
++                    u32 edram_tile_count) {
++  // Don't pass uninitialized values to shaders, not to leak data to frame
++  // captures. Also initialize an invalid resolve to empty.
+   info_out.coordinate_info.packed = 0;
++  REX_ASSERT(edram_tile_count == xenos::kEDRAMTileCount || edram_tile_count == xenos::kEDRAMTileCountMax);
++  info_out.coordinate_info.edram_tile_count_log2 = edram_tile_count == xenos::kEDRAMTileCountMax ? 13 : 11;
+   info_out.height_div_8 = 0;
+   info_out.fixed16_s5_10_storage = fixed16_s5_10_storage;
+ 
+@@ -978,11 +983,13 @@ bool GetResolveInfo(const XenosSettings& settings, const xenos::RegisterFile& re
+     depth_edram_info.pitch_tiles = surface_pitch_tiles;
+     depth_edram_info.msaa_samples = rb_surface_info.msaa_samples;
+     depth_edram_info.is_depth = 1;
+-    depth_edram_info.base_tiles = rb_depth_info.depth_base + edram_base_offset_tiles;
++    // If wrapping happens, it's fine, it doesn't matter how many times and
++    // where modulo edram_tile_count is applied in this context.
++    depth_edram_info.base_tiles = (rb_depth_info.depth_base + edram_base_offset_tiles) & (edram_tile_count - 1);
+     depth_edram_info.format = static_cast<u32>(rb_depth_info.depth_format);
+     depth_edram_info.format_is_64bpp = 0;
+     depth_edram_info.fill_half_pixel_offset = static_cast<u32>(fill_half_pixel_offset);
+-    info_out.depth_original_base = rb_depth_info.depth_base;
++    info_out.depth_original_base = rb_depth_info.depth_base & (edram_tile_count - 1);
+   } else {
+     info_out.depth_original_base = 0;
+   }
+@@ -996,7 +1003,9 @@ bool GetResolveInfo(const XenosSettings& settings, const xenos::RegisterFile& re
+     color_edram_info.pitch_tiles = surface_pitch_tiles << is_64bpp;
+     color_edram_info.msaa_samples = rb_surface_info.msaa_samples;
+     color_edram_info.is_depth = 0;
+-    color_edram_info.base_tiles = color_info.color_base + (edram_base_offset_tiles << is_64bpp);
++    // If wrapping happens, it's fine, it doesn't matter how many times and
++    // where modulo edram_tile_count is applied in this context.
++    color_edram_info.base_tiles = (color_info.color_base + (edram_base_offset_tiles << is_64bpp)) & (edram_tile_count - 1);
+     color_edram_info.format = static_cast<u32>(color_info.color_format);
+     color_edram_info.format_is_64bpp = is_64bpp;
+     color_edram_info.fill_half_pixel_offset = static_cast<u32>(fill_half_pixel_offset);
+@@ -1004,9 +1013,10 @@ bool GetResolveInfo(const XenosSettings& settings, const xenos::RegisterFile& re
+          color_info.color_format == xenos::ColorRenderTargetFormat::k_16_16) ||
+         (fixed_rgba16_truncated_to_minus_1_to_1 &&
+          color_info.color_format == xenos::ColorRenderTargetFormat::k_16_16_16_16)) {
++      // to create a new copy info structure with one more bit just for this).
+       exp_bias = std::min(exp_bias + static_cast<i32>(5), static_cast<i32>(31));
+     }
+-    info_out.color_original_base = color_info.color_base;
++    info_out.color_original_base = color_info.color_base & (edram_tile_count - 1);
+   } else {
+     info_out.color_original_base = 0;
+   }
+diff --git a/src/gpu/xenos/draw_state.h b/src/gpu/xenos/draw_state.h
+index a612743955aee72fd8b5f21a02ed7554747724a1..9ec2ac34580ef9ef823ec5b6796096349ac23179 100644
+--- a/src/gpu/xenos/draw_state.h
++++ b/src/gpu/xenos/draw_state.h
+@@ -298,17 +298,20 @@ i32 GetWindowOffsetTiles(const xenos::RegisterFile &regs,
+                              xenos::reg::RB_DEPTHCONTROL normalized_depth_control,
+                              u32 normalized_color_mask,
+                              bool host_render_targets_used,
+-                             bool &kept_in_viewport_out, bool enabled = true);
++                             bool &kept_in_viewport_out, bool enabled = true,
++                             u32 edram_tile_count = xenos::kEDRAMTileCount);
+ 
+ // The base with the GetWindowOffsetTiles offset added and wrapped.
+ inline u32 AddWindowOffsetToEdramBase(u32 base_tiles,
+                                            i32 window_offset_tiles,
+-                                           bool is_64bpp) {
++                                           bool is_64bpp, u32 edram_tile_count = xenos::kEDRAMTileCount) {
+   return static_cast<u32>(static_cast<i32>(base_tiles) +
+                   window_offset_tiles * (is_64bpp ? 2 : 1)) &
+-         (xenos::kEDRAMTileCount - 1);
++         (edram_tile_count - 1);
+ }
+ 
++// Returns the color component write mask for the draw command taking into
++
+ /**
+  * Returns the color component write mask for the draw command.
+  *
+@@ -407,6 +410,7 @@ union ResolveCoordinates {
+     /** Range 1 to 7. */
+     u32 draw_resolution_scale_x : 3;
+     u32 draw_resolution_scale_y : 3;
++    u32 edram_tile_count_log2 : 4;
+   };
+   ResolveCoordinates() : packed(0) { REX_STATIC_ASSERT_SIZE(*this, sizeof(packed)); }
+ };
+@@ -641,7 +645,8 @@ REX_GPU_XENOS_API bool GetResolveInfo(const XenosSettings& settings,
+                                       u32 draw_resolution_scale_x, u32 draw_resolution_scale_y,
+                                       bool fixed_rg16_truncated_to_minus_1_to_1,
+                                       bool fixed_rgba16_truncated_to_minus_1_to_1,
+-                                      ResolveRequest& info_out, bool fixed16_s5_10_storage = false);
++                                      ResolveRequest& info_out, bool fixed16_s5_10_storage = false,
++                    u32 edram_tile_count = xenos::kEDRAMTileCount);
+ 
+ REX_GPU_XENOS_API f32 GetColorExpBiasScale(xenos::ColorRenderTargetFormat format, i32 exp_bias,
+                                          bool fixed16_as_full_range_snorm);
 diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipeline/render_target/cache.cpp
+index 50e4c70cbf1fa32f84eb5fd46f19699b97d7171a..6cfe33944aa063b0cadc3cb90786dcbbf2ba5f27 100644
 --- a/src/gpu/xenos/pipeline/render_target/cache.cpp
 +++ b/src/gpu/xenos/pipeline/render_target/cache.cpp
-@@ -173,7 +173,7 @@
+@@ -173,7 +173,7 @@ bool RenderTargetCache::ColorOverlapsDepthStencil(xenos::ColorRenderTargetFormat
  }
  
  u32 RenderTargetCache::Transfer::GetRangeRectangles(
@@ -643,7 +545,7 @@ diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipe
      Rectangle *rectangles_out, const Rectangle *cutout) {
    u32 base_tiles = key.base_tiles;
    u32 pitch_tiles = key.GetPitchTiles();
-@@ -183,9 +183,14 @@
+@@ -183,9 +183,14 @@ u32 RenderTargetCache::Transfer::GetRangeRectangles(
    // two clamped ranges, in this case start_tiles == end_tiles will also
    // unambiguously mean an empty range rather than the entire EDRAM.
    // EDRAM wrapping uses two clamped ranges, so start_tiles == end_tiles means an empty range.
@@ -660,7 +562,7 @@ diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipe
    // If start_tiles < base_tiles, this is the tail after EDRAM addressing wrapping.
    REX_ASSERT(start_tiles >= base_tiles || end_tiles <= base_tiles);
    REX_ASSERT(pitch_tiles != 0);
-@@ -200,7 +205,7 @@
+@@ -200,7 +205,7 @@ u32 RenderTargetCache::Transfer::GetRangeRectangles(
    // If the first and / or the last rows have the same X spans as the middle
    // part, merge them with it.
    u32 rectangle_count = 0;
@@ -669,7 +571,7 @@ diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipe
    u32 local_end = local_start + (end_tiles - start_tiles);
    // Inclusive.
    u32 rows_start = local_start / pitch_tiles;
-@@ -328,7 +333,7 @@
+@@ -328,7 +333,7 @@ RenderTargetCache::~RenderTargetCache() {
  void RenderTargetCache::InitializeCommon() {
    REX_ASSERT(ownership_ranges_.empty());
    ownership_ranges_.emplace(std::piecewise_construct, std::forward_as_tuple(static_cast<u32>(0)),
@@ -678,7 +580,7 @@ diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipe
                                                    RenderTargetKey(), RenderTargetKey()));
  }
  
-@@ -382,7 +387,7 @@
+@@ -382,7 +387,7 @@ i32 RenderTargetCache::GetWindowOffsetTiles(
    bool kept_in_viewport;
    i32 window_offset_tiles = draw_state::GetWindowOffsetTiles(
        regs, normalized_depth_control, normalized_color_mask,
@@ -687,7 +589,7 @@ diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipe
    if (!window_offset_tiles && !kept_in_viewport) {
      return 0;
    }
-@@ -484,11 +489,8 @@
+@@ -484,11 +489,8 @@ bool RenderTargetCache::Update(bool is_rasterization_done,
        depth_and_color_rts_used_bits |= 1;
        auto rb_depth_info = regs.Get<xenos::reg::RB_DEPTH_INFO>();
        edram_bases[0] = draw_state::AddWindowOffsetToEdramBase(
@@ -701,7 +603,7 @@ diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipe
        // With pixel shader interlock, always the same addressing disregarding
        // the format.
        resource_formats[0] =
-@@ -505,8 +507,8 @@
+@@ -505,8 +507,8 @@ bool RenderTargetCache::Update(bool is_rasterization_done,
        xenos::ColorRenderTargetFormat color_format = color_info.color_format;
        bool is_64bpp = xenos::IsColorRenderTargetFormat64bpp(color_format);
        edram_bases[rt_bit_index] = draw_state::AddWindowOffsetToEdramBase(
@@ -712,7 +614,7 @@ diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipe
        if (is_64bpp) {
          rts_are_64bpp |= static_cast<u32>(1) << rt_bit_index;
        }
-@@ -600,7 +602,7 @@
+@@ -600,7 +602,7 @@ bool RenderTargetCache::Update(bool is_rasterization_done,
    std::sort(edram_bases_sorted, edram_bases_sorted + edram_bases_sorted_count);
    // tiles, and a 64bpp color buffer at 675 requiring 1350 tiles, but the
    // smallest distance between two render target bases is 675 tiles).
@@ -721,7 +623,7 @@ diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipe
    if (!window_offset_tiles && settings_.mrt_edram_used_range_clamp_to_min.Get() &&
        edram_bases_sorted_count >= 2) {
      for (u32 i = 1; i < edram_bases_sorted_count; ++i) {
-@@ -614,7 +616,7 @@
+@@ -614,7 +616,7 @@ bool RenderTargetCache::Update(bool is_rasterization_done,
      const std::pair<u32, u32>& rt_base_last = edram_bases_sorted[edram_bases_sorted_count - 1];
      rt_max_distance_tiles_at_64bpp =
          std::min(rt_max_distance_tiles_at_64bpp,
@@ -730,7 +632,7 @@ diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipe
                       << (((rts_are_64bpp >> rt_base_last.second) & 1) ^ 1));
    }
  
-@@ -673,10 +675,9 @@
+@@ -673,10 +675,9 @@ bool RenderTargetCache::Update(bool is_rasterization_done,
          // Take the render target of the period the scissor top is in and end
          // the range with it, 64bpp color rows span two.
          rt_key.next_period = std::min(
@@ -743,7 +645,7 @@ diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipe
        }
      }
      if (!interlock_barrier_only) {
-@@ -690,11 +691,11 @@
+@@ -690,11 +691,11 @@ bool RenderTargetCache::Update(bool is_rasterization_done,
        // Wrap the start into the period and take at most one period from it.
        // ChangeOwnership wraps a range crossing the end of EDRAM, like the last
        // render target wrapping to the first base below.
@@ -757,7 +659,7 @@ diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipe
      } else {
        rt_starts_tiles[i] = 0;
        // The last render target can occupy the EDRAM until the base of the
-@@ -705,7 +706,7 @@
+@@ -705,7 +706,7 @@ bool RenderTargetCache::Update(bool is_rasterization_done,
                     rt_max_distance_tiles_at_64bpp >> (rt_is_64bpp ^ 1)),
            ((i + 1 < edram_bases_sorted_count)
                 ? edram_bases_sorted[i + 1].first
@@ -766,7 +668,7 @@ diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipe
                rt_base);
      }
    }
-@@ -843,9 +844,11 @@
+@@ -843,9 +844,11 @@ u32 RenderTargetCache::GetRenderTargetHeight(u32 pitch_tiles_at_32bpp,
    if (!pitch_tiles_at_32bpp) {
      return 0;
    }
@@ -781,7 +683,7 @@ diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipe
    static_assert(!(xenos::kTexture2DCubeMaxWidthHeight % xenos::kEDRAMTileHeightSamples),
                  "Maximum guest render target height is assumed to always be a multiple "
                  "of an EDRAM tile height");
-@@ -944,10 +947,11 @@
+@@ -944,10 +947,11 @@ void RenderTargetCache::GetResolveCopyRectanglesToDump(
      }
    };
    u32 resolve_area_end = base + (rows - 1) * pitch + row_length;
@@ -797,7 +699,7 @@ diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipe
    }
  }
  
-@@ -1059,9 +1063,9 @@
+@@ -1059,9 +1063,9 @@ bool RenderTargetCache::PrepareHostRenderTargetsResolveClear(
    u32 depth_clear_length_tiles = 0;
    if (resolve_info.IsClearingDepth()) {
      depth_clear_start_tiles_base_relative =
@@ -809,7 +711,7 @@ diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipe
          depth_clear_start_tiles_base_relative;
    }
    u32 color_clear_start_tiles_base_relative = 0;
-@@ -1069,29 +1073,30 @@
+@@ -1069,29 +1073,30 @@ bool RenderTargetCache::PrepareHostRenderTargetsResolveClear(
    if (resolve_info.IsClearingColor()) {
      color_clear_start_tiles_base_relative =
          std::min(clear_start_tiles_at_32bpp << resolve_info.color_edram_info.format_is_64bpp,
@@ -846,7 +748,7 @@ diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipe
                        : 0) +
                       depth_clear_start_tiles_wrapped - color_clear_start_tiles_wrapped);
    }
-@@ -1149,15 +1154,16 @@
+@@ -1149,15 +1154,16 @@ void RenderTargetCache::PixelShaderInterlockFullEDRAMBarrierPlaced() {
    REX_ASSERT(GetPath() == Path::kPixelShaderInterlock);
    interlock_last_window_offset_ = UINT32_MAX;
    // Clear ownership - any overlap of data written before the barrier is safe.
@@ -855,8 +757,8 @@ diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipe
 +  OwnershipRange empty_range(edram_tile_count_, RenderTargetKey(),
                               RenderTargetKey(), RenderTargetKey());
    if (ownership_ranges_.size() == 1) {
-     // Do not reallocate map elements if not needed (either nothing drawn since
 +    // Do not reallocate map elements if not needed (either nothing drawn since
+     // Do not reallocate map elements if not needed (either nothing drawn since
      // the last barrier, or all of the EDRAM is owned by one render target).
 +    // at 0.
      REX_ASSERT(!ownership_ranges_.begin()->first);
@@ -866,7 +768,7 @@ diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipe
      all_edram_range = empty_range;
      return;
    }
-@@ -1199,10 +1205,10 @@
+@@ -1199,10 +1205,10 @@ RenderTargetCache::RenderTarget* RenderTargetCache::GetOrCreateRenderTarget(Rend
  bool RenderTargetCache::WouldOwnershipChangeRequireTransfers(RenderTargetKey dest,
                                                               u32 start_tiles_base_relative,
                                                               u32 length_tiles) const {
@@ -881,7 +783,7 @@ diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipe
    if (length_tiles == 0) {
      return false;
    }
-@@ -1231,14 +1237,15 @@
+@@ -1231,14 +1237,15 @@ bool RenderTargetCache::WouldOwnershipChangeRequireTransfers(RenderTargetKey des
      return false;
    };
    // start_tiles_base_relative may be in the next 11 bit period, so wrap the start tile.
@@ -901,7 +803,7 @@ diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipe
        return true;
      }
    }
-@@ -1249,10 +1256,10 @@
+@@ -1249,10 +1256,10 @@ void RenderTargetCache::ChangeOwnership(RenderTargetKey dest, u32 start_tiles_ba
                                          u32 length_tiles,
                                          std::vector<Transfer>* transfers_append_out,
                                          const Transfer::Rectangle* resolve_clear_cutout) {
@@ -916,7 +818,7 @@ diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipe
    if (length_tiles == 0) {
      return;
    }
-@@ -1292,7 +1299,7 @@
+@@ -1292,7 +1299,7 @@ void RenderTargetCache::ChangeOwnership(RenderTargetKey dest, u32 start_tiles_ba
            u32 transfer_end_tiles =
                std::min(it->second.end_tiles, extent_end);
            if (!resolve_clear_cutout ||
@@ -925,7 +827,7 @@ diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipe
                                             nullptr, resolve_clear_cutout)) {
              RenderTargetKey transfer_host_depth_source =
                  host_depth_encoding_different
-@@ -1361,11 +1368,15 @@
+@@ -1361,11 +1368,15 @@ void RenderTargetCache::ChangeOwnership(RenderTargetKey dest, u32 start_tiles_ba
      }
    };
    // start_tiles_base_relative may be in the next 11 bit period, so wrap the start tile.
@@ -945,10 +847,95 @@ diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipe
    }
  }
  
+diff --git a/src/gpu/xenos/pipeline/render_target/cache.h b/src/gpu/xenos/pipeline/render_target/cache.h
+index a1c001b0bc56c8fef77a8d91b2ea3fe0881d434c..fa556421806c56b022a5ef64d2586410ffaf0469 100644
+--- a/src/gpu/xenos/pipeline/render_target/cache.h
++++ b/src/gpu/xenos/pipeline/render_target/cache.h
+@@ -153,6 +153,10 @@ class REX_GPU_XENOS_API RenderTargetCache : public rex::NonCopyable {
+    */
+   u32 GetLastUpdateBoundRenderTargets(u32* depth_and_color_formats_out = nullptr) const;
+ 
++  u32 edram_tile_count() const { return edram_tile_count_; }
++  u32 edram_size_bytes() const { return edram_tile_count_ * xenos::kEDRAMTileSizeBytes; }
++  u32 WrapEdramBase(u32 base_tiles) const { return base_tiles & (edram_tile_count_ - 1); }
++
+  protected:
+   RenderTargetCache(const xenos::RegisterFile& register_file, const XenosSettings& settings,
+                     IPhysicalMemory& memory, u32 draw_resolution_scale_x,
+@@ -161,6 +165,7 @@ class REX_GPU_XENOS_API RenderTargetCache : public rex::NonCopyable {
+         settings_(settings),
+         draw_resolution_scale_x_(draw_resolution_scale_x),
+         draw_resolution_scale_y_(draw_resolution_scale_y),
++        edram_tile_count_(settings.GetEDRAMTileCount()),
+         draw_extent_estimator_(register_file, settings, memory) {
+     REX_ASSERT(draw_resolution_scale_x != 0);
+     REX_ASSERT(draw_resolution_scale_y != 0);
+@@ -177,15 +182,16 @@ class REX_GPU_XENOS_API RenderTargetCache : public rex::NonCopyable {
+   /** Destroys all render targets and EDRAM ownership ranges. */
+   void ShutdownCommon() noexcept;
+ 
++  // rest of the EDRAM is transferred.
++
+   union RenderTargetKey {
++    static constexpr u32 kPitchTilesBits = 9;
+     u32 key;
+     struct {
+-      u32 base_tiles : xenos::kEDRAMBaseTilesBits;
+-      /**
+-       * At most align(8192 * 2, 80) / 80 = 205 at 4x MSAA (2 horizontal samples). Doubled at 64bpp,
+-       * or use GetPitchTiles.
+-       */
+-      u32 pitch_tiles_at_32bpp : 8;
++      u32 base_tiles : xenos::kEDRAMBaseTilesBits;  // 13
++      // At 4x MSAA (2 horizontal samples), max. align(8192 * 2, 80) / 80 = 205.
++      // For pitch at 64bpp, multiply by 2 (or use GetPitchTiles).
++      u32 pitch_tiles_at_32bpp : 8;                          // 19
+       xenos::MSAASamples msaa_samples : xenos::kMSAASamplesBits;
+       u32 is_depth : 1;                                      // 22
+       // Ignoring the blending precision and sRGB.
+@@ -229,10 +235,10 @@ class REX_GPU_XENOS_API RenderTargetCache : public rex::NonCopyable {
+     // The tile index, past the tile count for the tail wrapped around the end
+     // of EDRAM and again for the next period, minus the base it's the offset
+     // into the render target's rows.
+-    u32 GetNonWrappedTileIndex(u32 tile_index) const {
++    u32 GetNonWrappedTileIndex(u32 tile_index, u32 edram_tile_count) const {
+       return tile_index +
+-             (tile_index < base_tiles ? xenos::kEDRAMTileCount : 0) +
+-             (static_cast<u32>(next_period) << xenos::kEDRAMBaseTilesBits);
++             (tile_index < base_tiles ? edram_tile_count : 0) +
++             (static_cast<u32>(next_period) * edram_tile_count);
+     }
+     static constexpr u32 GetWidth(u32 pitch_tiles_at_32bpp,
+                                        xenos::MSAASamples msaa_samples) {
+@@ -300,12 +306,12 @@ class REX_GPU_XENOS_API RenderTargetCache : public rex::NonCopyable {
+     // Cutout can be specified for resolve clears - not to transfer areas that
+     // will be cleared to a single value anyway.
+     static u32 GetRangeRectangles(u32 start_tiles, u32 end_tiles,
+-                                       RenderTargetKey key,
++                                       RenderTargetKey key, u32 edram_tile_count,
+                                        Rectangle *rectangles_out,
+                                        const Rectangle *cutout = nullptr);
+-    u32 GetRectangles(RenderTargetKey key, Rectangle *rectangles_out,
++    u32 GetRectangles(RenderTargetKey key, u32 edram_tile_count, Rectangle *rectangles_out,
+                            const Rectangle *cutout = nullptr) const {
+-      return GetRangeRectangles(start_tiles, end_tiles, key, rectangles_out,
++      return GetRangeRectangles(start_tiles, end_tiles, key, edram_tile_count, rectangles_out,
+                                 cutout);
+     }
+     bool AreSourcesSame(const Transfer& other_transfer) const {
+@@ -517,6 +523,7 @@ class REX_GPU_XENOS_API RenderTargetCache : public rex::NonCopyable {
+   const XenosSettings& settings_;
+   u32 draw_resolution_scale_x_;
+   u32 draw_resolution_scale_y_;
++  const u32 edram_tile_count_;
+ 
+   DrawExtentEstimator draw_extent_estimator_;
+ 
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
+index 81c8a63238efe9067cfb3039ca59867404df5233..6f3f9e890dd13f804f5fb74fa1af143a1936e919 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
-@@ -38,7 +38,8 @@
+@@ -38,7 +38,8 @@ DXBCShaderTranslator::DXBCShaderTranslator(const XenosSettings& settings,
                                             bool bindless_resources_used, bool edram_rov_used,
                                             bool gamma_render_target_as_unorm8,
                                             bool msaa_2x_supported, u32 draw_resolution_scale_x,
@@ -958,7 +945,7 @@ diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp b/src/gpu/xenos/p
      : a_(shader_code_, statistics_),
        ao_(shader_object_, statistics_),
        settings_(settings),
-@@ -51,9 +52,12 @@
+@@ -51,9 +52,12 @@ DXBCShaderTranslator::DXBCShaderTranslator(const XenosSettings& settings,
        gamma_render_target_as_unorm8_(gamma_render_target_as_unorm8),
        msaa_2x_supported_(msaa_2x_supported),
        draw_resolution_scale_x_(draw_resolution_scale_x),
@@ -972,7 +959,7 @@ diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp b/src/gpu/xenos/p
    shader_code_.reserve(8192);
    shader_object_.reserve(16384);
  }
-@@ -88,6 +92,8 @@
+@@ -88,6 +92,8 @@ ShaderModificationKey DXBCShaderTranslator::GetDefaultVertexShaderModification(
      shader_modification.value |= Modification::kUnorm8Fixed16;
    if (!options_.scaled_texture_offsets) shader_modification.value |= Modification::kScaledTextureOffsetsDisabled;
    if (settings_.mulsc_round_toward_zero.Get()) shader_modification.value |= Modification::kMulscRTZ;
@@ -981,7 +968,7 @@ diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp b/src/gpu/xenos/p
    return shader_modification.value;
  }
  
-@@ -103,6 +109,8 @@
+@@ -103,6 +109,8 @@ ShaderModificationKey DXBCShaderTranslator::GetDefaultPixelShaderModification(
    shader_modification.pixel.rt0_blend_rgb_factor_for_premult = xenos::BlendFactor::kOne;
    shader_modification.pixel.rt0_blend_a_factor_for_premult = xenos::BlendFactor::kOne;
    if (settings_.mulsc_round_toward_zero.Get()) shader_modification.value |= Modification::kMulscRTZ;
@@ -990,10 +977,56 @@ diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp b/src/gpu/xenos/p
    return shader_modification.value;
  }
  
+diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
+index b97f81b0bf95c10a124cdded311b937879265c7d..0806fa61a09e36d513c80764b0ca3ff5a4b8918f 100644
+--- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
++++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
+@@ -60,7 +60,8 @@ class DXBCShaderTranslator : public ShaderTranslator {
+                        gpu::GraphicsProvider::GPUVendorID vendor_id, bool bindless_resources_used,
+                        bool edram_rov_used, bool gamma_render_target_as_unorm8 = false,
+                        bool msaa_2x_supported = true, u32 draw_resolution_scale_x = 1,
+-                       u32 draw_resolution_scale_y = 1, bool force_emit_source_map = false);
++                       u32 draw_resolution_scale_y = 1, bool force_emit_source_map = false,
++                       u32 edram_tile_count = xenos::kEDRAMTileCount);
+   ~DXBCShaderTranslator() override;
+ 
+   void SetOptions(const DXBCOptions& options);
+@@ -70,7 +71,7 @@ class DXBCShaderTranslator : public ShaderTranslator {
+      * Layout version in 0xYYYYMMDD form, increased on incompatible changes to invalidate pipeline
+      * storage.
+      */
+-    static constexpr u32 kVersion = 0x20261126;
++    static constexpr u32 kVersion = 0x20261127;
+ 
+     // NOLINTNEXTLINE(performance-enum-size): packed key bit field, MSVC packs per type
+     // Opt-in for backends that make every possible destination resident and
+@@ -97,6 +98,7 @@ class DXBCShaderTranslator : public ShaderTranslator {
+ 
+     static constexpr ShaderModificationKey kScaledTextureOffsetsDisabled{0, u64{1} << 17};
+     static constexpr ShaderModificationKey kMulscRTZ{0, u64{1} << 18};
++    static constexpr ShaderModificationKey kExtendedEDRAM{0, u64{1} << 19};
+ 
+     enum class DepthStencilMode : u32 {
+       kNoModifiers,
+@@ -1051,8 +1053,13 @@ class DXBCShaderTranslator : public ShaderTranslator {
+ 
+   bool msaa_2x_supported_;
+ 
++  // Guest pixel host width / height.
+   u32 draw_resolution_scale_x_;
+   u32 draw_resolution_scale_y_;
++  u32 edram_tile_count_;
++
++  // Is currently writing the empty depth-only pixel shader, for
++  // CompleteTranslation.
+ 
+   bool is_depth_only_pixel_shader_ = false;
+ 
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
+index 102ae56639129e8543d8116410143e7f5777673f..027aecf6774dd8ffa2ef4a910ffe7ff63599a9fe 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
-@@ -131,9 +131,13 @@
+@@ -131,9 +131,13 @@ void DXBCShaderTranslator::StartPixelShaderLoadROVParameters() {
              LoadSystemConstant(SystemConstants::Index::kEDRAMDepthBaseDwordsScaled,
                                 offsetof(SystemConstants, edram_depth_base_dwords_scaled),
                                 dxbc::Src::kXXXX));
@@ -1008,7 +1041,7 @@ diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp b/src/gpu/xeno
  
    // Using ForcedSampleCount of 4 (2 is not supported on Nvidia). Coverage
    // comes from host samples 2 and 1 for 2x and 0, 3, 2, 1 for 4x, the pairing
-@@ -624,14 +628,14 @@
+@@ -624,14 +628,14 @@ void DXBCShaderTranslator::ROVDepthStencilTest() {
          a_.OpIAdd(dxbc::Dest::R(count_temp, 0b0001), dxbc::Src::R(count_temp, dxbc::Src::kXXXX),
                    dxbc::Src::R(count_temp, dxbc::Src::kYYYY));
          a_.OpIAdd(dxbc::Dest::R(count_temp, 0b0010), dxbc::Src::R(count_temp, dxbc::Src::kYYYY), dxbc::Src::LU(
@@ -1026,7 +1059,7 @@ diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp b/src/gpu/xeno
            1, dxbc::Src::LU(1));
        a_.OpEndIf();
        if (scale_guard) a_.OpEndIf();
-@@ -1576,13 +1580,13 @@
+@@ -1576,13 +1580,13 @@ void DXBCShaderTranslator::CompletePixelShaderWriteToROV() {
                 dxbc::Src::LU(Modification::kNativeSampleCountBuckets - 1));
        a_.OpIShL(dxbc::Dest::R(bucket_temp, 0b0001), dxbc::Src::R(bucket_temp, dxbc::Src::kXXXX), dxbc::Src::LU(3));
        a_.OpIAdd(dxbc::Dest::R(bucket_temp, 0b0001), dxbc::Src::R(bucket_temp, dxbc::Src::kXXXX), dxbc::Src::LU(
@@ -1042,7 +1075,7 @@ diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp b/src/gpu/xeno
            draw_resolution_scale_x_ * draw_resolution_scale_y_;
        if (GetDXBCShaderModification().value & Modification::kNativeVisibilityQuery) {
          a_.OpAtomicOr(counter, dxbc::Src::LU(counter_base + 4), 1, dxbc::Src::LU(1));
-@@ -1652,7 +1656,7 @@
+@@ -1652,7 +1656,7 @@ void DXBCShaderTranslator::CompletePixelShaderWriteToROV() {
    // Write color values.
    u32 shader_writes_color_targets = GetCurrentShader().GetWritesColorTargets();
    u32 edram_size_32bpp_samples = (xenos::kEDRAMTileHeightSamples * draw_resolution_scale_y_) *
@@ -1051,10 +1084,88 @@ diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp b/src/gpu/xeno
    for (u32 i = 0; i < 4; ++i) {
      if (!(shader_writes_color_targets & (1 << i))) {
        continue;
+diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
+index 7beb64f85e4083b8c82783f52d6a41a3eaaad46a..f6a8ab6a0e756391cef25f02c0c6ce8cfa01c343 100644
+--- a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
++++ b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
+@@ -84,6 +84,8 @@ ShaderModificationKey SPIRVShaderTranslator::GetDefaultVertexShaderModification(
+   shader_modification.vertex.host_vertex_shader_type = host_vertex_shader_type;
+   if (!scaled_texture_offsets_) shader_modification.value |= Modification::kScaledTextureOffsetsDisabled;
+   if (mulsc_round_toward_zero_) shader_modification.value |= Modification::kMulscRTZ;
++  if (edram_tile_count_ == xenos::kEDRAMTileCountMax)
++    shader_modification.value |= Modification::kExtendedEDRAM;
+   return shader_modification.value;
+ }
+ 
+@@ -95,6 +97,8 @@ ShaderModificationKey SPIRVShaderTranslator::GetDefaultPixelShaderModification(
+   shader_modification.pixel.rt0_blend_rgb_factor_for_premult = xenos::BlendFactor::kOne;
+   shader_modification.pixel.rt0_blend_a_factor_for_premult = xenos::BlendFactor::kOne;
+   if (mulsc_round_toward_zero_) shader_modification.value |= Modification::kMulscRTZ;
++  if (edram_tile_count_ == xenos::kEDRAMTileCountMax)
++    shader_modification.value |= Modification::kExtendedEDRAM;
+   return shader_modification.value;
+ }
+ 
+diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
+index 2fec085d2218bf5263a685bab0cdefc155ab5a65..944f2f3f6aa5301f99768374d1f5294969838acc 100644
+--- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
++++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
+@@ -32,7 +32,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+  public:
+   union Modification {
+     /** Pipeline storage version, incremented when the layout changes incompatibly. */
+-    static constexpr u32 kVersion = 0x20261127;
++    static constexpr u32 kVersion = 0x20261128;
+ 
+     // NOLINTNEXTLINE(performance-enum-size): packed key bit field, MSVC packs per type
+     // Opt-in for backends that make every possible destination resident and
+@@ -53,6 +53,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+ 
+     static constexpr ShaderModificationKey kScaledTextureOffsetsDisabled{0, u64{1} << 17};
+     static constexpr ShaderModificationKey kMulscRTZ{0, u64{1} << 18};
++    static constexpr ShaderModificationKey kExtendedEDRAM{0, u64{1} << 19};
+ 
+     enum class DepthStencilMode : u32 {
+       kNoModifiers,
+@@ -417,15 +418,20 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+   SPIRVShaderTranslator(const Features& features, bool native_2x_msaa_with_attachments,
+                         bool native_2x_msaa_no_attachments, bool edram_fragment_shader_interlock,
+                         u32 draw_resolution_scale_x = 1, u32 draw_resolution_scale_y = 1,
+-                        bool scaled_texture_offsets = true, bool mulsc_round_toward_zero = false)
++                        bool scaled_texture_offsets = true, bool mulsc_round_toward_zero = false,
++                        u32 edram_tile_count = xenos::kEDRAMTileCount)
+       : features_(features),
+         native_2x_msaa_with_attachments_(native_2x_msaa_with_attachments),
+         native_2x_msaa_no_attachments_(native_2x_msaa_no_attachments),
+         edram_fragment_shader_interlock_(edram_fragment_shader_interlock),
+         draw_resolution_scale_x_(draw_resolution_scale_x ? draw_resolution_scale_x : 1),
+         draw_resolution_scale_y_(draw_resolution_scale_y ? draw_resolution_scale_y : 1),
++        edram_tile_count_(edram_tile_count),
+         scaled_texture_offsets_(scaled_texture_offsets),
+-        mulsc_round_toward_zero_(mulsc_round_toward_zero) {}
++        mulsc_round_toward_zero_(mulsc_round_toward_zero) {
++    REX_ASSERT(edram_tile_count == xenos::kEDRAMTileCount ||
++               edram_tile_count == xenos::kEDRAMTileCountMax);
++  }
+ 
+   ShaderModificationKey GetDefaultVertexShaderModification(
+       u32 dynamic_addressable_register_count,
+@@ -1040,6 +1046,10 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+   bool edram_fragment_shader_interlock_;
+   u32 draw_resolution_scale_x_;
+   u32 draw_resolution_scale_y_;
++  u32 edram_tile_count_;
++
++  // Is currently writing the empty depth-only pixel shader, such as for depth
++  // and stencil testing with fragment shader interlock.
+   bool scaled_texture_offsets_;
+   const bool mulsc_round_toward_zero_;
+ 
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
+index c38b850d8651b1c3463364316b1b4848d7e886ad..709c37c512e15f78654daf34cb5f7874ab214401 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
-@@ -828,7 +828,7 @@
+@@ -828,7 +828,7 @@ void SPIRVShaderTranslator::CompleteFragmentShaderInMain() {
        u32 tile_width = xenos::kEDRAMTileWidthSamples * draw_resolution_scale_x_;
        u32 tile_height = xenos::kEDRAMTileHeightSamples * draw_resolution_scale_y_;
        fsi_const_edram_size_dwords =
@@ -1063,7 +1174,7 @@ diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp b/src/gpu/xen
        for (u32 i = 0; i < 4; ++i) {
          fsi_samples_covered[i] = builder_->createBinOp(
              spv::OpINotEqual, type_bool,
-@@ -1600,7 +1600,7 @@
+@@ -1600,7 +1600,7 @@ void SPIRVShaderTranslator::FSI_AccumulateSampleCount(spv::Id category, spv::Id
    // This executor aggregates in pipe A, leaving pipe B at zero; uint32 wrap
    // is retained so subtraction of cumulative BEGIN/END reports still works.
    const spv::Id base = builder_->makeUintConstant(
@@ -1072,7 +1183,7 @@ diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp b/src/gpu/xen
    const spv::Id scope = builder_->makeUintConstant(spv::ScopeDevice);
    const auto storage = features_.spirv_version >= spv::Spv_1_3
                             ? spv::StorageClassStorageBuffer : spv::StorageClassUniform;
-@@ -1803,11 +1803,12 @@
+@@ -1803,11 +1803,12 @@ void SPIRVShaderTranslator::FSILoadEDRAMOffsets(spv::Id msaa_samples) {
                                            id_vector_temp_),
                spv::NoPrecision),
            builder_->createBinOp(spv::OpIAdd, type_uint, offset_in_first_tile_half_at_32bpp,
@@ -1088,118 +1199,11 @@ diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp b/src/gpu/xen
      main_fsi_offset_32bpp_ =
          builder_->createBinOp(spv::OpIAdd, type_uint, offset_in_first_tile_half_at_32bpp,
                                builder_->createTriOp(spv::OpSelect, type_uint, is_second_tile_half,
-diff --git a/src/gpu/xenos/draw_state.cpp b/src/gpu/xenos/draw_state.cpp
---- a/src/gpu/xenos/draw_state.cpp
-+++ b/src/gpu/xenos/draw_state.cpp
-@@ -449,7 +449,7 @@
-                              xenos::reg::RB_DEPTHCONTROL normalized_depth_control,
-                              u32 normalized_color_mask,
-                              bool host_render_targets_used,
--                             bool &kept_in_viewport_out, bool enabled) {
-+                             bool &kept_in_viewport_out, bool enabled, u32 edram_tile_count) {
-   kept_in_viewport_out = false;
-   if (!enabled) {
-     return 0;
-@@ -524,22 +524,22 @@
-         static_cast<u32>((scissor_bottom + tile_height_pixels - 1) /
-                  tile_height_pixels) *
-         pitch_tiles_at_32bpp;
--    if (rows_end_tiles_at_32bpp > xenos::kEDRAMTileCount) {
-+    if (rows_end_tiles_at_32bpp > edram_tile_count) {
-       return 0;
-     }
- 
-     // Keep the offset in the viewport when 64bpp rows cross into the next
-     // period, the draw is bound to the period its scissor top is in.
-     u32 rows_end_tiles_at_64bpp = rows_end_tiles_at_32bpp * 2;
--    if (rows_end_tiles_at_64bpp > xenos::kEDRAMTileCount) {
-+    if (rows_end_tiles_at_64bpp > edram_tile_count) {
-       i32 scissor_top =
-           std::max(static_cast<i32>(regs.Get<xenos::reg::PA_SC_WINDOW_SCISSOR_TL>().tl_y),
-                    static_cast<i32>(regs.Get<xenos::reg::PA_SC_SCREEN_SCISSOR_TL>().tl_y) -
-                        window_y_offset);
-       u32 rows_start_tiles_at_64bpp =
-           static_cast<u32>(scissor_top / tile_height_pixels) * pitch_tiles_at_32bpp * 2;
--      if (rows_end_tiles_at_64bpp > xenos::kEDRAMTileCount * 2 ||
--          rows_start_tiles_at_64bpp < xenos::kEDRAMTileCount) {
-+      if (rows_end_tiles_at_64bpp > edram_tile_count * 2 ||
-+          rows_start_tiles_at_64bpp < edram_tile_count) {
-         for (u32 i = 0; i < xenos::kMaxColorRenderTargets; ++i) {
-           if (!(normalized_color_mask & (static_cast<u32>(0b1111) << (4 * i)))) {
-             continue;
-@@ -683,10 +683,10 @@
- 
- const ResolveCopyShaderTraits
-     kResolveCopyShaderInfo[static_cast<size_t>(ResolveCopyShaderIndex::kCount)] = {
--        {"Resolve Copy Fast 32bpp 1x/2xMSAA", false, 4, 4, 6, 3},
--        {"Resolve Copy Fast 32bpp 4xMSAA", false, 4, 4, 6, 3},
--        {"Resolve Copy Fast 64bpp 1x/2xMSAA", false, 4, 4, 5, 3},
--        {"Resolve Copy Fast 64bpp 4xMSAA", false, 3, 4, 5, 3},
-+        {"Resolve Copy Fast 32bpp 1x/2xMSAA", true, 2, 4, 6, 3},
-+    {"Resolve Copy Fast 32bpp 4xMSAA", true, 2, 4, 6, 3},
-+    {"Resolve Copy Fast 64bpp 1x/2xMSAA", true, 2, 4, 5, 3},
-+    {"Resolve Copy Fast 64bpp 4xMSAA", true, 2, 4, 5, 3},
-         {"Resolve Copy Full 8bpp", true, 2, 3, 6, 3},
-         {"Resolve Copy Full 16bpp", true, 2, 3, 5, 3},
-         {"Resolve Copy Full 32bpp", true, 2, 4, 5, 3},
-@@ -697,8 +697,13 @@
- bool GetResolveInfo(const XenosSettings& settings, const xenos::RegisterFile& regs,
-                     IPhysicalMemory& memory, u32 draw_resolution_scale_x,
-                     u32 draw_resolution_scale_y, bool fixed_rg16_truncated_to_minus_1_to_1,
--                    bool fixed_rgba16_truncated_to_minus_1_to_1, ResolveRequest& info_out, bool fixed16_s5_10_storage) {
-+                    bool fixed_rgba16_truncated_to_minus_1_to_1, ResolveRequest& info_out, bool fixed16_s5_10_storage,
-+                    u32 edram_tile_count) {
-+  // Don't pass uninitialized values to shaders, not to leak data to frame
-+  // captures. Also initialize an invalid resolve to empty.
-   info_out.coordinate_info.packed = 0;
-+  REX_ASSERT(edram_tile_count == xenos::kEDRAMTileCount || edram_tile_count == xenos::kEDRAMTileCountMax);
-+  info_out.coordinate_info.edram_tile_count_log2 = edram_tile_count == xenos::kEDRAMTileCountMax ? 13 : 11;
-   info_out.height_div_8 = 0;
-   info_out.fixed16_s5_10_storage = fixed16_s5_10_storage;
- 
-@@ -978,11 +983,13 @@
-     depth_edram_info.pitch_tiles = surface_pitch_tiles;
-     depth_edram_info.msaa_samples = rb_surface_info.msaa_samples;
-     depth_edram_info.is_depth = 1;
--    depth_edram_info.base_tiles = rb_depth_info.depth_base + edram_base_offset_tiles;
-+    // If wrapping happens, it's fine, it doesn't matter how many times and
-+    // where modulo edram_tile_count is applied in this context.
-+    depth_edram_info.base_tiles = (rb_depth_info.depth_base + edram_base_offset_tiles) & (edram_tile_count - 1);
-     depth_edram_info.format = static_cast<u32>(rb_depth_info.depth_format);
-     depth_edram_info.format_is_64bpp = 0;
-     depth_edram_info.fill_half_pixel_offset = static_cast<u32>(fill_half_pixel_offset);
--    info_out.depth_original_base = rb_depth_info.depth_base;
-+    info_out.depth_original_base = rb_depth_info.depth_base & (edram_tile_count - 1);
-   } else {
-     info_out.depth_original_base = 0;
-   }
-@@ -996,7 +1003,9 @@
-     color_edram_info.pitch_tiles = surface_pitch_tiles << is_64bpp;
-     color_edram_info.msaa_samples = rb_surface_info.msaa_samples;
-     color_edram_info.is_depth = 0;
--    color_edram_info.base_tiles = color_info.color_base + (edram_base_offset_tiles << is_64bpp);
-+    // If wrapping happens, it's fine, it doesn't matter how many times and
-+    // where modulo edram_tile_count is applied in this context.
-+    color_edram_info.base_tiles = (color_info.color_base + (edram_base_offset_tiles << is_64bpp)) & (edram_tile_count - 1);
-     color_edram_info.format = static_cast<u32>(color_info.color_format);
-     color_edram_info.format_is_64bpp = is_64bpp;
-     color_edram_info.fill_half_pixel_offset = static_cast<u32>(fill_half_pixel_offset);
-@@ -1004,9 +1013,10 @@
-          color_info.color_format == xenos::ColorRenderTargetFormat::k_16_16) ||
-         (fixed_rgba16_truncated_to_minus_1_to_1 &&
-          color_info.color_format == xenos::ColorRenderTargetFormat::k_16_16_16_16)) {
-+      // to create a new copy info structure with one more bit just for this).
-       exp_bias = std::min(exp_bias + static_cast<i32>(5), static_cast<i32>(31));
-     }
--    info_out.color_original_base = color_info.color_base;
-+    info_out.color_original_base = color_info.color_base & (edram_tile_count - 1);
-   } else {
-     info_out.color_original_base = 0;
-   }
 diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
+index 11fa4dc6c03b16b14c41c9a7529c7a3ac6658dc0..b15a7aa1b6ba4d46fb9fa030efd4eabb663b6d12 100644
 --- a/src/gpu/xenos/vulkan/command_processor.cpp
 +++ b/src/gpu/xenos/vulkan/command_processor.cpp
-@@ -5809,7 +5809,8 @@
+@@ -5821,7 +5821,8 @@ void VulkanCommandProcessor::UpdateSystemConstantValues(
        normalized_depth_control.stencil_enable || normalized_depth_control.z_enable;
    if (edram_fragment_shader_interlock && depth_stencil_enabled) {
      for (u32 i = 0; i < 4; ++i) {
@@ -1209,7 +1213,7 @@ diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/c
            RenderTargetCache::ColorOverlapsDepthStencil(color_infos[i].color_format,
                                                         rt_keep_masks[i][0], rt_keep_masks[i][1],
                                                         normalized_depth_control)) {
-@@ -6136,7 +6137,7 @@
+@@ -6148,7 +6149,7 @@ void VulkanCommandProcessor::UpdateSystemConstantValues(
              draw_state::AddWindowOffsetToEdramBase(
                  color_info.color_base, window_offset_tiles,
                  xenos::IsColorRenderTargetFormat64bpp(
@@ -1218,7 +1222,7 @@ diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/c
              edram_tile_dwords_scaled;
          dirty |= system_constants_.edram_rt_base_dwords_scaled[i] !=
                   rt_base_dwords_scaled;
-@@ -6159,7 +6160,7 @@
+@@ -6171,7 +6172,7 @@ void VulkanCommandProcessor::UpdateSystemConstantValues(
    if (edram_fragment_shader_interlock) {
      u32 depth_base_dwords_scaled =
          draw_state::AddWindowOffsetToEdramBase(rb_depth_info.depth_base,
@@ -1228,9 +1232,10 @@ diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/c
      dirty |= system_constants_.edram_depth_base_dwords_scaled !=
               depth_base_dwords_scaled;
 diff --git a/src/gpu/xenos/vulkan/pipeline_cache.cpp b/src/gpu/xenos/vulkan/pipeline_cache.cpp
+index 8b59771956f61d3cecc630eb3dc265820803f4f6..9118e52dc2ceeeb733da11af12af2681fc34d7f5 100644
 --- a/src/gpu/xenos/vulkan/pipeline_cache.cpp
 +++ b/src/gpu/xenos/vulkan/pipeline_cache.cpp
-@@ -114,7 +114,8 @@
+@@ -117,7 +117,8 @@ bool VulkanPipelineCache::Initialize() {
        render_target_cache_.GetDrawResolutionScaleX(),
        render_target_cache_.GetDrawResolutionScaleY(),
        command_processor_.GetXenosSettings().draw_resolution_scaled_texture_offsets.Get(),
@@ -1241,9 +1246,10 @@ diff --git a/src/gpu/xenos/vulkan/pipeline_cache.cpp b/src/gpu/xenos/vulkan/pipe
    if (edram_fragment_shader_interlock) {
      std::vector<u8> depth_only_fragment_shader_code =
 diff --git a/src/gpu/xenos/vulkan/render_target_cache.cpp b/src/gpu/xenos/vulkan/render_target_cache.cpp
+index 68beaa189eab75abd66daa7e86f9cc91264e38c5..f1fffb675a09acf94c81abd92766012593111cdd 100644
 --- a/src/gpu/xenos/vulkan/render_target_cache.cpp
 +++ b/src/gpu/xenos/vulkan/render_target_cache.cpp
-@@ -515,7 +515,7 @@
+@@ -515,7 +515,7 @@ bool VulkanRenderTargetCache::Initialize(u32 shared_memory_binding_count) {
    // 90 MB at 9x resolution scaling, within the minimum maxStorageBufferRange.
    if (!gpu::vulkan::objects::CreateDedicatedAllocationBuffer(
            vulkan_device,
@@ -1252,19 +1258,18 @@ diff --git a/src/gpu/xenos/vulkan/render_target_cache.cpp b/src/gpu/xenos/vulkan
                GetDrawResolutionScaleY(),
            VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT |
                VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
-@@ -740,8 +740,9 @@
+@@ -740,8 +740,9 @@ bool VulkanRenderTargetCache::Initialize(u32 shared_memory_binding_count) {
          vulkan_device, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
          std::max(
              gpu::vulkan::VulkanUploadBufferPool::kDefaultPageSize,
 -            sizeof(f32) * 2 * 6 * Transfer::kMaxCutoutBorderRectangles * xenos::kEDRAMTileCount));
--
 +            sizeof(f32) * 2 * 6 * Transfer::kMaxCutoutBorderRectangles * edram_tile_count()));
-+
+ 
 +    // Transfer vertex shader.
      transfer_passthrough_vertex_shader_ =
          gpu::vulkan::objects::CreateShaderModule(vulkan_device, shaders::kPassthroughPositionXYVS,
                                                   sizeof(shaders::kPassthroughPositionXYVS));
-@@ -1149,7 +1150,10 @@
+@@ -1149,7 +1150,10 @@ bool VulkanRenderTargetCache::Resolve(IPhysicalMemory& memory, VulkanSharedMemor
                                    GetDrawResolutionScaleX(), GetDrawResolutionScaleY(),
                                    IsFixedRG16TruncatedToMinus1To1(),
                                    IsFixedRGBA16TruncatedToMinus1To1(), resolve_info,
@@ -1276,7 +1281,7 @@ diff --git a/src/gpu/xenos/vulkan/render_target_cache.cpp b/src/gpu/xenos/vulkan
      return false;
    }
  
-@@ -2650,7 +2654,7 @@
+@@ -2650,7 +2654,7 @@ VkShaderModule VulkanRenderTargetCache::GetTransferShader(TransferShaderKey key)
            spv::OpIMul, type_uint,
            builder.createTriOp(spv::OpBitFieldUExtract, type_uint, address_constant,
                                builder.makeUintConstant(0),
@@ -1285,7 +1290,7 @@ diff --git a/src/gpu/xenos/vulkan/render_target_cache.cpp b/src/gpu/xenos/vulkan
            dest_tile_index_y),
        dest_tile_index_x);
  
-@@ -2879,23 +2883,23 @@
+@@ -2879,23 +2883,23 @@ VkShaderModule VulkanRenderTargetCache::GetTransferShader(TransferShaderKey key)
                spv::OpIAdd, type_uint, dest_tile_index,
                builder.createTriOp(
                    spv::OpBitFieldUExtract, type_uint, address_constant,
@@ -1315,7 +1320,7 @@ diff --git a/src/gpu/xenos/vulkan/render_target_cache.cpp b/src/gpu/xenos/vulkan
    spv::Id source_tile_index_y =
        builder.createBinOp(spv::OpUDiv, type_uint, source_tile_index, source_pitch_tiles);
    spv::Id source_tile_index_x =
-@@ -3803,10 +3807,10 @@
+@@ -3809,10 +3813,10 @@ VkShaderModule VulkanRenderTargetCache::GetTransferShader(TransferShaderKey key)
                      builder.createTriOp(
                          spv::OpBitFieldUExtract, type_uint,
                          host_depth_address_constant,
@@ -1328,7 +1333,7 @@ diff --git a/src/gpu/xenos/vulkan/render_target_cache.cpp b/src/gpu/xenos/vulkan
              // Split the host depth source tile index into X and Y tile index
              // within the source image.
  
-@@ -3814,8 +3818,8 @@
+@@ -3820,8 +3824,8 @@ VkShaderModule VulkanRenderTargetCache::GetTransferShader(TransferShaderKey key)
              // within the source image.
              spv::Id host_depth_source_pitch_tiles =
                  builder.createTriOp(spv::OpBitFieldUExtract, type_uint, host_depth_address_constant,
@@ -1339,7 +1344,7 @@ diff --git a/src/gpu/xenos/vulkan/render_target_cache.cpp b/src/gpu/xenos/vulkan
              spv::Id host_depth_source_tile_index_y =
                  builder.createBinOp(spv::OpUDiv, type_uint, host_depth_source_tile_index,
                                      host_depth_source_pitch_tiles);
-@@ -4411,7 +4415,7 @@
+@@ -4417,7 +4421,7 @@ void VulkanRenderTargetCache::PerformTransfersAndResolveClears(
        Transfer::Rectangle
            transfer_rectangles[Transfer::kMaxRectanglesWithCutout];
        u32 transfer_rectangle_count = transfer.GetRectangles(
@@ -1348,7 +1353,7 @@ diff --git a/src/gpu/xenos/vulkan/render_target_cache.cpp b/src/gpu/xenos/vulkan
        REX_ASSERT(transfer_rectangle_count != 0);
        HostDepthStoreRectangleConstant host_depth_store_rectangle_constant;
        for (u32 j = 0; j < transfer_rectangle_count; ++j) {
-@@ -4620,7 +4624,7 @@
+@@ -4626,7 +4630,7 @@ void VulkanRenderTargetCache::PerformTransfersAndResolveClears(
                  source_rt_key.is_depth ? TransferMode::kDepthToStencilBit
                                         : TransferMode::kColorToStencilBit;
              stencil_clear_rectangle_count += transfer.GetRectangles(
@@ -1357,7 +1362,7 @@ diff --git a/src/gpu/xenos/vulkan/render_target_cache.cpp b/src/gpu/xenos/vulkan
            } else {
              if (dest_rt_key.is_depth) {
                if (host_depth_source_vulkan_rt) {
-@@ -4690,7 +4694,7 @@
+@@ -4696,7 +4700,7 @@ void VulkanRenderTargetCache::PerformTransfersAndResolveClears(
            Transfer::Rectangle transfer_stencil_clear_rectangles
                [Transfer::kMaxRectanglesWithCutout];
            u32 transfer_stencil_clear_rectangle_count =
@@ -1366,7 +1371,7 @@ diff --git a/src/gpu/xenos/vulkan/render_target_cache.cpp b/src/gpu/xenos/vulkan
                                       transfer_stencil_clear_rectangles,
                                       resolve_clear_rectangle);
            for (u32 j = 0; j < transfer_stencil_clear_rectangle_count;
-@@ -4742,14 +4746,14 @@
+@@ -4748,14 +4752,14 @@ void VulkanRenderTargetCache::PerformTransfersAndResolveClears(
          auto it_merged_first = it, it_merged_last = it;
          u32 transfer_rectangle_count =
              transfer_invocation_first.transfer.GetRectangles(
@@ -1383,7 +1388,7 @@ diff --git a/src/gpu/xenos/vulkan/render_target_cache.cpp b/src/gpu/xenos/vulkan
            it_merged_last = it_merge;
          }
          REX_ASSERT(transfer_rectangle_count != 0);
-@@ -4787,7 +4791,7 @@
+@@ -4793,7 +4797,7 @@ void VulkanRenderTargetCache::PerformTransfersAndResolveClears(
            Transfer::Rectangle transfer_invocation_rectangles
                [Transfer::kMaxRectanglesWithCutout];
            u32 transfer_invocation_rectangle_count =
@@ -1392,7 +1397,7 @@ diff --git a/src/gpu/xenos/vulkan/render_target_cache.cpp b/src/gpu/xenos/vulkan
                                                  transfer_invocation_rectangles,
                                                  resolve_clear_rectangle);
            REX_ASSERT(transfer_invocation_rectangle_count != 0);
-@@ -4875,7 +4879,7 @@
+@@ -4881,7 +4885,7 @@ void VulkanRenderTargetCache::PerformTransfersAndResolveClears(
            host_depth_address_constant.source_to_dest =
                (static_cast<u32>(dest_rt_key.base_tiles) -
                 static_cast<u32>(host_depth_source_rt_key.base_tiles)) &
@@ -1401,7 +1406,7 @@ diff --git a/src/gpu/xenos/vulkan/render_target_cache.cpp b/src/gpu/xenos/vulkan
            if (last_host_depth_address_constant != host_depth_address_constant) {
              last_host_depth_address_constant = host_depth_address_constant;
              transfer_push_constants_set &=
-@@ -4891,7 +4895,7 @@
+@@ -4897,7 +4901,7 @@ void VulkanRenderTargetCache::PerformTransfersAndResolveClears(
            address_constant.source_to_dest =
                (static_cast<u32>(dest_rt_key.base_tiles) -
                 static_cast<u32>(source_rt_key.base_tiles)) &
@@ -1410,7 +1415,7 @@ diff --git a/src/gpu/xenos/vulkan/render_target_cache.cpp b/src/gpu/xenos/vulkan
            address_constant.source_next_period = source_rt_key.next_period;
            if (last_address_constant != address_constant) {
              last_address_constant = address_constant;
-@@ -5251,7 +5255,7 @@
+@@ -5257,7 +5261,7 @@ VkPipeline VulkanRenderTargetCache::GetDumpPipeline(DumpPipelineKey key) {
        builder.createBinOp(
            spv::OpIMul, type_uint, builder.makeUintConstant(tile_width * tile_height),
            builder.createBinOp(spv::OpBitwiseAnd, type_uint, edram_tile_index_non_wrapped,
@@ -1419,7 +1424,7 @@ diff --git a/src/gpu/xenos/vulkan/render_target_cache.cpp b/src/gpu/xenos/vulkan
        builder.createBinOp(
            spv::OpIAdd, type_uint,
            builder.createBinOp(spv::OpIMul, type_uint, const_tile_width, tile_sample_y),
-@@ -5773,7 +5777,7 @@
+@@ -5779,7 +5783,7 @@ bool VulkanRenderTargetCache::DumpRenderTargets(u32 dump_base, u32 dump_row_leng
      for (u32 i = 0; i < dispatch_count; ++i) {
        const ResolveCopyDumpRectangle::Dispatch& dispatch = dispatches[i];
        offsets.dispatch_first_tile =
@@ -1428,7 +1433,55 @@ diff --git a/src/gpu/xenos/vulkan/render_target_cache.cpp b/src/gpu/xenos/vulkan
        if (last_offsets != offsets) {
          last_offsets = offsets;
          offsets_bound = false;
+diff --git a/src/gpu/xenos/vulkan/render_target_cache.h b/src/gpu/xenos/vulkan/render_target_cache.h
+index 80538f35b03d088daf8ba4ee3e65f0aff241febc..68c5c5973f62230afdd37c778521b0dc730bc247 100644
+--- a/src/gpu/xenos/vulkan/render_target_cache.h
++++ b/src/gpu/xenos/vulkan/render_target_cache.h
+@@ -415,19 +415,18 @@ class VulkanRenderTargetCache final : public RenderTargetCache {
+     RenderPassKey render_pass_key;
+ 
+ 
+-    // Same as RenderTargetKey::pitch_tiles_at_32bpp.
+-    u32 pitch_tiles_at_32bpp : 8;  // 8
+-    /** Range is [0, 2047]. */
++    // Fill every storage word so framebuffer identity has no implicit padding.
++    u32 pitch_tiles_at_32bpp : 8;
+     u32 depth_base_tiles : xenos::kEDRAMBaseTilesBits;
+-    u32 color_0_base_tiles : xenos::kEDRAMBaseTilesBits;
+-    u32 padding_0 : 2;
++    u32 padding_0 : 32 - 8 - xenos::kEDRAMBaseTilesBits;
+ 
++    u32 color_0_base_tiles : xenos::kEDRAMBaseTilesBits;
+     u32 color_1_base_tiles : xenos::kEDRAMBaseTilesBits;
+-    u32 color_2_base_tiles : xenos::kEDRAMBaseTilesBits;
+-    u32 padding_1 : 10;
++    u32 padding_1 : 32 - 2 * xenos::kEDRAMBaseTilesBits;
+ 
++    u32 color_2_base_tiles : xenos::kEDRAMBaseTilesBits;
+     u32 color_3_base_tiles : xenos::kEDRAMBaseTilesBits;
+-    u32 padding_2 : 21;
++    u32 padding_2 : 32 - 2 * xenos::kEDRAMBaseTilesBits;
+ 
+     FramebufferKey() { Reset(); }
+     bool operator==(const FramebufferKey& key) const {
+@@ -604,9 +603,12 @@ class VulkanRenderTargetCache final : public RenderTargetCache {
+   union TransferAddressConstant {
+     u32 constant;
+     struct {
+-      /** Pitches and bases are in tiles. */
+-      u32 dest_pitch : xenos::kEDRAMPitchTilesBits;
+-      u32 source_pitch : xenos::kEDRAMPitchTilesBits;
++      // All in tiles.
++      u32 dest_pitch : RenderTargetKey::kPitchTilesBits;
++      u32 source_pitch : RenderTargetKey::kPitchTilesBits;
++      // Destination base in tiles minus source base in tiles (not vice versa
++      // because this is a transform of the coordinate system, not addresses
++      // themselves), wrapped, the shader wraps the sum anyway.
+       /**
+        * Destination base minus source base, not vice versa, because this transforms the
+        * coordinate system rather than addresses. Has one extra bit as a signed difference
 diff --git a/src/gpu/xenos/xenos_settings.h b/src/gpu/xenos/xenos_settings.h
+index a1cb11bf149b9a51314c825ed7b07b9e74c2c186..c561105f51ba8d4a58cb8f8eb39235b24f3e4132 100644
 --- a/src/gpu/xenos/xenos_settings.h
 +++ b/src/gpu/xenos/xenos_settings.h
 @@ -13,6 +13,7 @@
@@ -1439,7 +1492,7 @@ diff --git a/src/gpu/xenos/xenos_settings.h b/src/gpu/xenos/xenos_settings.h
  #include <rex/types.h>
  
  namespace rex::gpu {
-@@ -34,6 +35,12 @@
+@@ -39,6 +40,12 @@ class XenosSettings : public SettingOwner {
    REX_SETTING(i32, query_occlusion_fake_sample_count, 1000,
                "Fake sample count for occlusion queries", Range{1, 100000});
    REX_SETTING(bool, allow_invalid_fetch_constants, false, "Allow invalid fetch constants");
@@ -1452,36 +1505,3 @@ diff --git a/src/gpu/xenos/xenos_settings.h b/src/gpu/xenos/xenos_settings.h
    REX_SETTING(bool, mulsc_round_toward_zero, false,
                "Opt-in mulsc rounding toward zero; hardware behavior remains unconfirmed", kRestart);
    REX_SETTING(bool, draw_resolution_scaled_texture_offsets, true,
-diff --git a/src/base/settings/aliases.cpp b/src/base/settings/aliases.cpp
---- a/src/base/settings/aliases.cpp
-+++ b/src/base/settings/aliases.cpp
-@@ -139,6 +139,8 @@
-     {"vulkan.prefer_fill_mode_non_solid", "gpu.vulkan.prefer_fill_mode_non_solid"},
-     {"xenos.vulkan_readback_resolve", "gpu.vulkan.readback_resolve"},
-     {"xenos.vulkan_readback_memexport", "gpu.vulkan.readback_memexport"},
-+    {"edram_tile_count", "gpu.xenos.edram_tile_count"},
-+    {"xenos.edram_tile_count", "gpu.xenos.edram_tile_count"},
-     {"mulsc_round_toward_zero", "gpu.xenos.mulsc_round_toward_zero"},
-     {"xenos.mulsc_round_toward_zero", "gpu.xenos.mulsc_round_toward_zero"},
-     {"occlusion_query", "gpu.xenos.occlusion_query"},
-diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
---- a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
-+++ b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
-@@ -84,6 +84,8 @@
-   shader_modification.vertex.host_vertex_shader_type = host_vertex_shader_type;
-   if (!scaled_texture_offsets_) shader_modification.value |= Modification::kScaledTextureOffsetsDisabled;
-   if (mulsc_round_toward_zero_) shader_modification.value |= Modification::kMulscRTZ;
-+  if (edram_tile_count_ == xenos::kEDRAMTileCountMax)
-+    shader_modification.value |= Modification::kExtendedEDRAM;
-   return shader_modification.value;
- }
- 
-@@ -95,6 +97,8 @@
-   shader_modification.pixel.rt0_blend_rgb_factor_for_premult = xenos::BlendFactor::kOne;
-   shader_modification.pixel.rt0_blend_a_factor_for_premult = xenos::BlendFactor::kOne;
-   if (mulsc_round_toward_zero_) shader_modification.value |= Modification::kMulscRTZ;
-+  if (edram_tile_count_ == xenos::kEDRAMTileCountMax)
-+    shader_modification.value |= Modification::kExtendedEDRAM;
-   return shader_modification.value;
- }
- 

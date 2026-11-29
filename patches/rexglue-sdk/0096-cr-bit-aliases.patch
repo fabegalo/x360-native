@@ -1,7 +1,27 @@
+diff --git a/src/codegen/builder.h b/src/codegen/builder.h
+index 9f1b78c9ba3aa72175b40168d50606be4eb8b057..329295afe5d33b74a1b9f49eed13d02188f84591 100644
+--- a/src/codegen/builder.h
++++ b/src/codegen/builder.h
+@@ -155,6 +155,14 @@ template <>
+ bool Build<PPC_INST_CRORC>(BuilderContext& ctx);
+ template <>
+ bool Build<PPC_INST_CRXOR>(BuilderContext& ctx);
++template <>
++bool Build<PPC_INST_CRMOVE>(BuilderContext& ctx);
++template <>
++bool Build<PPC_INST_CRNOT>(BuilderContext& ctx);
++template <>
++bool Build<PPC_INST_CRSET>(BuilderContext& ctx);
++template <>
++bool Build<PPC_INST_CRCLR>(BuilderContext& ctx);
+ 
+ template <>
+ bool Build<PPC_INST_EQV>(BuilderContext& ctx);
 diff --git a/src/codegen/builder/logical.cpp b/src/codegen/builder/logical.cpp
+index 01e90151de256d9104c212072376b264c536e45e..3b4a79f93ffe5d276ab27ee011981c9d5f250bb2 100644
 --- a/src/codegen/builder/logical.cpp
 +++ b/src/codegen/builder/logical.cpp
-@@ -502,4 +502,37 @@
+@@ -502,4 +502,37 @@ bool Build<PPC_INST_CRXOR>(BuilderContext& ctx) {
    return true;
  }
  
@@ -39,28 +59,11 @@ diff --git a/src/codegen/builder/logical.cpp b/src/codegen/builder/logical.cpp
 +}
 +
  }  // namespace rex::codegen
-diff --git a/src/codegen/builder.h b/src/codegen/builder.h
---- a/src/codegen/builder.h
-+++ b/src/codegen/builder.h
-@@ -155,6 +155,14 @@
- bool Build<PPC_INST_CRORC>(BuilderContext& ctx);
- template <>
- bool Build<PPC_INST_CRXOR>(BuilderContext& ctx);
-+template <>
-+bool Build<PPC_INST_CRMOVE>(BuilderContext& ctx);
-+template <>
-+bool Build<PPC_INST_CRNOT>(BuilderContext& ctx);
-+template <>
-+bool Build<PPC_INST_CRSET>(BuilderContext& ctx);
-+template <>
-+bool Build<PPC_INST_CRCLR>(BuilderContext& ctx);
- 
- template <>
- bool Build<PPC_INST_EQV>(BuilderContext& ctx);
 diff --git a/src/codegen/instruction_dispatch.cpp b/src/codegen/instruction_dispatch.cpp
+index 0203da1165adc91ca52d21e361ec49f1e582a686..c476a13156c26adeda3439540d9b8c65320fa711 100644
 --- a/src/codegen/instruction_dispatch.cpp
 +++ b/src/codegen/instruction_dispatch.cpp
-@@ -103,6 +103,10 @@
+@@ -103,6 +103,10 @@ static const std::unordered_map<int, Builder>& GetDispatchTable() {
        {PPC_INST_CROR, Build<PPC_INST_CROR>},
        {PPC_INST_CRORC, Build<PPC_INST_CRORC>},
        {PPC_INST_CRXOR, Build<PPC_INST_CRXOR>},

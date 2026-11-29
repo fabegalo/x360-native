@@ -1,7 +1,85 @@
+diff --git a/include/rex/xenos/texture.h b/include/rex/xenos/texture.h
+index ed953e337425a5d96150bf99f6836f17b95d204b..da6816becceb0516c841f52142f940803f6eb5d5 100644
+--- a/include/rex/xenos/texture.h
++++ b/include/rex/xenos/texture.h
+@@ -123,7 +123,7 @@ i32 GetTiledOffset2D(i32 x, i32 y, u32 pitch, u32 bytes_per_block_log2);
+  * @param height Height in blocks, aligned to 32 internally.
+  * @param bytes_per_block_log2 log2_floor of the bytes per block.
+  */
+-i32 GetTiledOffset3D(i32 x, i32 y, i32 z, u32 pitch, u32 height, u32 bytes_per_block_log2);
++i64 GetTiledOffset3D(i32 x, i32 y, i32 z, u32 pitch, u32 height, u32 bytes_per_block_log2);
+ 
+ /**
+  * Returns the lowest address a 2D region can touch, the origin of its first 32x32 tile. The offset
+@@ -150,13 +150,17 @@ inline u32 GetTiledAddressLowerBound2D(u32 left, u32 top, u32 pitch, u32 bytes_p
+  * @param height Height in blocks.
+  * @param bytes_per_block_log2 log2_floor of the bytes per block.
+  */
+-inline u32 GetTiledAddressLowerBound3D(u32 left, u32 top, u32 front, u32 pitch, u32 height,
+-                                       u32 bytes_per_block_log2) {
+-  return static_cast<u32>(
+-      GetTiledOffset3D(static_cast<i32>(left & ~(xenos::kTextureTileWidthHeight - 1)),
+-                       static_cast<i32>(top & ~(xenos::kTextureTileWidthHeight - 1)),
+-                       static_cast<i32>(front & ~(xenos::kTextureTileDepth - 1)), pitch, height,
+-                       bytes_per_block_log2));
++inline u64 GetTiledAddressLowerBound3D(u32 left, u32 top, u32 front,
++                                            u32 pitch, u32 height,
++                                            u32 bytes_per_block_log2) {
++  u32 front_aligned = front & ~(xenos::kTextureTileDepth - 1);
++  u32 top_aligned = top & ~(xenos::kTextureTileWidthHeight - 1);
++  if (front_aligned & xenos::kTextureTileDepth) {
++    top_aligned += 8;
++  }
++  return u64(GetTiledOffset3D(i32(left & ~(xenos::kTextureTileWidthHeight - 1)),
++                                   i32(top_aligned), i32(front_aligned), pitch, height,
++                                   bytes_per_block_log2));
+ }
+ 
+ /**
+@@ -181,7 +185,7 @@ u32 GetTiledAddressUpperBound2D(u32 right, u32 bottom, u32 pitch, u32 bytes_per_
+  * @param height Height in blocks.
+  * @param bytes_per_block_log2 log2_floor of the bytes per block.
+  */
+-u32 GetTiledAddressUpperBound3D(u32 right, u32 bottom, u32 back, u32 pitch, u32 height,
++u64 GetTiledAddressUpperBound3D(u32 right, u32 bottom, u32 back, u32 pitch, u32 height,
+                                 u32 bytes_per_block_log2);
+ 
+ /**
+diff --git a/src/gpu/xenos/draw_state.cpp b/src/gpu/xenos/draw_state.cpp
+index b72912d0b1ab1e9f3f7c20a0e3e51cacdcc22e4e..05f3d154c932ddfdc36d42d50ee6d7d942bafeaa 100644
+--- a/src/gpu/xenos/draw_state.cpp
++++ b/src/gpu/xenos/draw_state.cpp
+@@ -653,19 +653,19 @@ bool GetResolveInfo(const XenosSettings& settings, const xenos::RegisterFile& re
+     u32 dest_base_x = static_cast<u32>(x0) & ~dest_base_relative_x_mask;
+     u32 dest_base_y = static_cast<u32>(y0) & ~dest_base_relative_y_mask;
+     if (rb_copy_dest_info.copy_dest_array) {
+-      copy_dest_base_adjusted += xenos::GetTiledOffset3D(
++      copy_dest_base_adjusted += static_cast<u32>(xenos::GetTiledOffset3D(
+           static_cast<i32>(dest_base_x), static_cast<i32>(dest_base_y), 0,
+-          rb_copy_dest_pitch.copy_dest_pitch, rb_copy_dest_pitch.copy_dest_height, bpp_log2);
++          rb_copy_dest_pitch.copy_dest_pitch, rb_copy_dest_pitch.copy_dest_height, bpp_log2));
+       copy_dest_extent_start =
+           rb_copy_dest_base +
+-          xenos::GetTiledAddressLowerBound3D(
++          static_cast<u32>(xenos::GetTiledAddressLowerBound3D(
+               static_cast<u32>(x0), static_cast<u32>(y0), rb_copy_dest_info.copy_dest_layer,
+-              rb_copy_dest_pitch.copy_dest_pitch, rb_copy_dest_pitch.copy_dest_height, bpp_log2);
+-      copy_dest_extent_end = rb_copy_dest_base + xenos::GetTiledAddressUpperBound3D(
++              rb_copy_dest_pitch.copy_dest_pitch, rb_copy_dest_pitch.copy_dest_height, bpp_log2));
++      copy_dest_extent_end = rb_copy_dest_base + static_cast<u32>(xenos::GetTiledAddressUpperBound3D(
+                                                      static_cast<u32>(x1), static_cast<u32>(y1),
+                                                      rb_copy_dest_info.copy_dest_layer + 1,
+                                                      rb_copy_dest_pitch.copy_dest_pitch,
+-                                                     rb_copy_dest_pitch.copy_dest_height, bpp_log2);
++                                                     rb_copy_dest_pitch.copy_dest_height, bpp_log2));
+     } else {
+       copy_dest_base_adjusted +=
+           xenos::GetTiledOffset2D(static_cast<i32>(dest_base_x), static_cast<i32>(dest_base_y),
 diff --git a/src/xenos/texture_layout.cpp b/src/xenos/texture_layout.cpp
+index 5c8a43c2d01a6eadf8a104d53370e74d14959aaf..4428952ec232ed251183b00b5dcf1c3326fa1431 100644
 --- a/src/xenos/texture_layout.cpp
 +++ b/src/xenos/texture_layout.cpp
-@@ -317,9 +317,9 @@
+@@ -317,9 +317,9 @@ GuestTextureLayout GetGuestTextureLayout(xenos::DataDimension dimension,
      if (is_tiled) {
        u32 bytes_per_block_log2 = rex::log2_floor(bytes_per_block);
        if (dimension == xenos::DataDimension::k3D) {
@@ -13,7 +91,7 @@ diff --git a/src/xenos/texture_layout.cpp b/src/xenos/texture_layout.cpp
        } else {
          level_layout.array_layer_data_extent_bytes =
              GetTiledAddressUpperBound2D(level_layout.x_extent_blocks, level_layout.y_extent_blocks,
-@@ -355,26 +355,27 @@
+@@ -355,26 +355,27 @@ i32 GetTiledOffset2D(i32 x, i32 y, u32 pitch, u32 bytes_per_block_log2) {
           (((((y & 8) >> 2) + (x >> 3)) & 3) << 6) + (offset & 0x3F);
  }
  
@@ -59,7 +137,7 @@ diff --git a/src/xenos/texture_layout.cpp b/src/xenos/texture_layout.cpp
  }
  
  u32 GetTiledAddressUpperBound2D(u32 right, u32 bottom, u32 pitch, u32 bytes_per_block_log2) {
-@@ -401,29 +402,42 @@
+@@ -401,29 +402,42 @@ u32 GetTiledAddressUpperBound2D(u32 right, u32 bottom, u32 pitch, u32 bytes_per_
    return upper_bound;
  }
  
@@ -98,8 +176,6 @@ diff --git a/src/xenos/texture_layout.cpp b/src/xenos/texture_layout.cpp
 -      // 32x32x8 portions address independently.
 -      upper_bound += ((pitch_aligned << (12 - 5 - 1)) + (0x1000 >> 1)) << bytes_per_block_log2;
 -      break;
--  }
--  return upper_bound;
 +  u32 y_first =
 +      right > pitch_aligned ? 0 : (bottom - 1) & ~(xenos::kTextureTileWidthHeight - 1);
 +  u32 z_first = (back - 1) & ~(xenos::kTextureTileDepth - 1);
@@ -116,83 +192,9 @@ diff --git a/src/xenos/texture_layout.cpp b/src/xenos/texture_layout.cpp
 +        }
 +      }
 +    }
-+  }
+   }
+-  return upper_bound;
 +  return u64(upper_bound) + (u64(1) << bytes_per_block_log2);
  }
  
  u8 SwizzleSigns(const xenos::TextureFetch& fetch) {
-diff --git a/include/rex/xenos/texture.h b/include/rex/xenos/texture.h
---- a/include/rex/xenos/texture.h
-+++ b/include/rex/xenos/texture.h
-@@ -123,7 +123,7 @@
-  * @param height Height in blocks, aligned to 32 internally.
-  * @param bytes_per_block_log2 log2_floor of the bytes per block.
-  */
--i32 GetTiledOffset3D(i32 x, i32 y, i32 z, u32 pitch, u32 height, u32 bytes_per_block_log2);
-+i64 GetTiledOffset3D(i32 x, i32 y, i32 z, u32 pitch, u32 height, u32 bytes_per_block_log2);
- 
- /**
-  * Returns the lowest address a 2D region can touch, the origin of its first 32x32 tile. The offset
-@@ -150,13 +150,17 @@
-  * @param height Height in blocks.
-  * @param bytes_per_block_log2 log2_floor of the bytes per block.
-  */
--inline u32 GetTiledAddressLowerBound3D(u32 left, u32 top, u32 front, u32 pitch, u32 height,
--                                       u32 bytes_per_block_log2) {
--  return static_cast<u32>(
--      GetTiledOffset3D(static_cast<i32>(left & ~(xenos::kTextureTileWidthHeight - 1)),
--                       static_cast<i32>(top & ~(xenos::kTextureTileWidthHeight - 1)),
--                       static_cast<i32>(front & ~(xenos::kTextureTileDepth - 1)), pitch, height,
--                       bytes_per_block_log2));
-+inline u64 GetTiledAddressLowerBound3D(u32 left, u32 top, u32 front,
-+                                            u32 pitch, u32 height,
-+                                            u32 bytes_per_block_log2) {
-+  u32 front_aligned = front & ~(xenos::kTextureTileDepth - 1);
-+  u32 top_aligned = top & ~(xenos::kTextureTileWidthHeight - 1);
-+  if (front_aligned & xenos::kTextureTileDepth) {
-+    top_aligned += 8;
-+  }
-+  return u64(GetTiledOffset3D(i32(left & ~(xenos::kTextureTileWidthHeight - 1)),
-+                                   i32(top_aligned), i32(front_aligned), pitch, height,
-+                                   bytes_per_block_log2));
- }
- 
- /**
-@@ -181,7 +185,7 @@
-  * @param height Height in blocks.
-  * @param bytes_per_block_log2 log2_floor of the bytes per block.
-  */
--u32 GetTiledAddressUpperBound3D(u32 right, u32 bottom, u32 back, u32 pitch, u32 height,
-+u64 GetTiledAddressUpperBound3D(u32 right, u32 bottom, u32 back, u32 pitch, u32 height,
-                                 u32 bytes_per_block_log2);
- 
- /**
-diff --git a/src/gpu/xenos/draw_state.cpp b/src/gpu/xenos/draw_state.cpp
---- a/src/gpu/xenos/draw_state.cpp
-+++ b/src/gpu/xenos/draw_state.cpp
-@@ -653,19 +653,19 @@
-     u32 dest_base_x = static_cast<u32>(x0) & ~dest_base_relative_x_mask;
-     u32 dest_base_y = static_cast<u32>(y0) & ~dest_base_relative_y_mask;
-     if (rb_copy_dest_info.copy_dest_array) {
--      copy_dest_base_adjusted += xenos::GetTiledOffset3D(
-+      copy_dest_base_adjusted += static_cast<u32>(xenos::GetTiledOffset3D(
-           static_cast<i32>(dest_base_x), static_cast<i32>(dest_base_y), 0,
--          rb_copy_dest_pitch.copy_dest_pitch, rb_copy_dest_pitch.copy_dest_height, bpp_log2);
-+          rb_copy_dest_pitch.copy_dest_pitch, rb_copy_dest_pitch.copy_dest_height, bpp_log2));
-       copy_dest_extent_start =
-           rb_copy_dest_base +
--          xenos::GetTiledAddressLowerBound3D(
-+          static_cast<u32>(xenos::GetTiledAddressLowerBound3D(
-               static_cast<u32>(x0), static_cast<u32>(y0), rb_copy_dest_info.copy_dest_layer,
--              rb_copy_dest_pitch.copy_dest_pitch, rb_copy_dest_pitch.copy_dest_height, bpp_log2);
--      copy_dest_extent_end = rb_copy_dest_base + xenos::GetTiledAddressUpperBound3D(
-+              rb_copy_dest_pitch.copy_dest_pitch, rb_copy_dest_pitch.copy_dest_height, bpp_log2));
-+      copy_dest_extent_end = rb_copy_dest_base + static_cast<u32>(xenos::GetTiledAddressUpperBound3D(
-                                                      static_cast<u32>(x1), static_cast<u32>(y1),
-                                                      rb_copy_dest_info.copy_dest_layer + 1,
-                                                      rb_copy_dest_pitch.copy_dest_pitch,
--                                                     rb_copy_dest_pitch.copy_dest_height, bpp_log2);
-+                                                     rb_copy_dest_pitch.copy_dest_height, bpp_log2));
-     } else {
-       copy_dest_base_adjusted +=
-           xenos::GetTiledOffset2D(static_cast<i32>(dest_base_x), static_cast<i32>(dest_base_y),

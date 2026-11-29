@@ -1,7 +1,8 @@
 diff --git a/src/codegen/phase_gapfill.cpp b/src/codegen/phase_gapfill.cpp
+index 972025761e42ad43e47dedcd913411cf877f4d61..bca2968d5164043140203d078448fc6f9fb270e3 100644
 --- a/src/codegen/phase_gapfill.cpp
 +++ b/src/codegen/phase_gapfill.cpp
-@@ -217,17 +217,145 @@
+@@ -217,17 +217,145 @@ void DiscoverRegisteredFunctions(CodegenContext& ctx, std::unordered_set<u32>& k
    }
  }
  
@@ -147,11 +148,10 @@ diff --git a/src/codegen/phase_gapfill.cpp b/src/codegen/phase_gapfill.cpp
      u32 addr = region.start;
      while (addr < region.end) {
        if (u32 end = coverage.GetCoveredEnd(addr)) {
-@@ -250,6 +378,23 @@
-         coverage = BuildCoverage(graph);
+@@ -251,6 +379,23 @@ void GapFillCodeRegions(CodegenContext& ctx) {
        } else if (const auto* node = graph.GetFunction(addr)) {
          coverage.Add(addr, addr + node->GetSize());
-+      }
+       }
 +      // An unproven bctr does not prove a callable immediately after it.
 +      // Keep that inferred suffix covered until a proven terminator or metadata boundary;
 +      // explicit references can still publish independent entries on the later pass.
@@ -168,6 +168,7 @@ diff --git a/src/codegen/phase_gapfill.cpp b/src/codegen/phase_gapfill.cpp
 +            }
 +          }
 +        }
-       }
++      }
        addr = std::max(addr + 4, coverage.GetCoveredEnd(addr));
      }
+   }

@@ -1,7 +1,8 @@
 diff --git a/src/kernel/notification_broadcaster.cpp b/src/kernel/notification_broadcaster.cpp
+index 9d39569a4d0c46785c14111c4e9b32128563dd3d..52f5bad8112f531fc220b442fd3074f8d079a23c 100644
 --- a/src/kernel/notification_broadcaster.cpp
 +++ b/src/kernel/notification_broadcaster.cpp
-@@ -34,6 +34,8 @@
+@@ -34,6 +34,8 @@ void NotificationBroadcaster::RegisterNotifyListener(u32 address, NotifyListener
      has_notified_startup_ = true;
      listener.Enqueue(0x00000009, 1);
      listener.Enqueue(0x00000009, 0);
@@ -11,9 +12,10 @@ diff --git a/src/kernel/notification_broadcaster.cpp b/src/kernel/notification_b
      listener.Enqueue(0x00000012, 0);
      listener.Enqueue(0x00000012, 0);
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
+index 48ae39cac7c8721eed7a0111ba3a58be2e0e7a40..c05a1cc4743a763e0fce1ce0de837d97019970a1 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -754,3 +754,23 @@
+@@ -815,3 +815,23 @@ REX_TEST_CASE("console retail flags persist atomically without replacing corrupt
      CHECK(std::string(std::istreambuf_iterator<char>(preserved), {}) == "corrupt");
    });
  }

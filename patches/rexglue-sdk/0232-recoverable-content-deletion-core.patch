@@ -1,19 +1,8 @@
-diff --git a/src/xam/content_manager.h b/src/xam/content_manager.h
---- a/src/xam/content_manager.h
-+++ b/src/xam/content_manager.h
-@@ -104,6 +104,8 @@
-       u32 destination_device, u64 destination_xuid, bool move,
-       const TransferProgress& progress = {}, bool* destination_committed = nullptr,
-       const TransferCheckpoint& checkpoint = {}, bool* source_removed = nullptr);
-+  u32 DeleteContent(u64 xuid, const kernel::XCONTENT_AGGREGATE_DATA& data,
-+      bool* source_removed, const TransferCheckpoint& checkpoint = {});
-   void RetireStaleSaves();
-   static bool ValidName(std::string_view name);
-   u32 FlushContent(std::string_view root_name);
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
+index b10f00c3f2c5ab33e91898d2e9ae9649402bffb9..a9d224c0c09fdac2b8d4c662cc8ad35d96afd27f 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
-@@ -1269,57 +1269,47 @@
+@@ -1269,57 +1269,47 @@ Result<void> ContentManager::SetContentThumbnail(u64 xuid,
    return Err<void>(kernel::XResultError(kernel::X_ERROR_ACCESS_DENIED));
  }
  
@@ -58,21 +47,13 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
 -        }) != 0) {
 -      SaveEnableEntriesLocked();
 -    }
--
--    if (dir_removed == 0 && !header_removed) {
--      return Err(kernel::XResultError(kernel::X_ERROR_FILE_NOT_FOUND));
--    }
--  }
--  NotifyContentChanged();
--  return Ok();
--} catch (const std::filesystem::filesystem_error&) {
--  return Err<void>(kernel::XResultError(kernel::X_ERROR_ACCESS_DENIED));
--}
 +Result<void> ContentManager::DeleteContent(u64 xuid, const kernel::XCONTENT_AGGREGATE_DATA& data) {
 +  const u32 error = DeleteContent(xuid, data, nullptr);
 +  return error ? Err(kernel::XResultError(error)) : Ok();
 +}
-+
+ 
+-    if (dir_removed == 0 && !header_removed) {
+-      return Err(kernel::XResultError(kernel::X_ERROR_FILE_NOT_FOUND));
 +u32 ContentManager::DeleteContent(u64 xuid, const kernel::XCONTENT_AGGREGATE_DATA& data,
 +    bool* source_removed, const TransferCheckpoint& checkpoint) try {
 +  if (source_removed) *source_removed = false;
@@ -104,11 +85,29 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
 +            return entry.title_id == normalized.title_id && entry.content_type == normalized.content_type &&
 +                   entry.file_name == normalized.GetFileName();
 +          })) SaveEnableEntriesLocked();
-+    }
+     }
 +    NotifyContentChanged();
-+  }
+   }
+-  NotifyContentChanged();
+-  return Ok();
+-} catch (const std::filesystem::filesystem_error&) {
+-  return Err<void>(kernel::XResultError(kernel::X_ERROR_ACCESS_DENIED));
+-}
 +  return result;
 +} catch (const std::filesystem::filesystem_error&) { return kernel::X_ERROR_ACCESS_DENIED; }
  
  std::filesystem::path ContentManager::ResolveGameUserContentPath() {
    auto title_id = std::format("{:08X}", this->GetTitleID());
+diff --git a/src/xam/content_manager.h b/src/xam/content_manager.h
+index 3b228cd473a79e037a2f0363ae713aee86f135ae..9a034d6da59297e6d59047e53163003b4459ce11 100644
+--- a/src/xam/content_manager.h
++++ b/src/xam/content_manager.h
+@@ -104,6 +104,8 @@ class ContentManager final : public rex::xam::IContentManager {
+       u32 destination_device, u64 destination_xuid, bool move,
+       const TransferProgress& progress = {}, bool* destination_committed = nullptr,
+       const TransferCheckpoint& checkpoint = {}, bool* source_removed = nullptr);
++  u32 DeleteContent(u64 xuid, const kernel::XCONTENT_AGGREGATE_DATA& data,
++      bool* source_removed, const TransferCheckpoint& checkpoint = {});
+   void RetireStaleSaves();
+   static bool ValidName(std::string_view name);
+   u32 FlushContent(std::string_view root_name);

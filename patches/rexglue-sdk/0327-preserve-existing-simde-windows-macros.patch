@@ -1,4 +1,5 @@
 diff --git a/thirdparty/simde/simde/x86/sse.h b/thirdparty/simde/simde/x86/sse.h
+index a8855f5400da7d78a1f1066479d511381c67cf9d..28dc5b1c24f8bcc122ee154e982ed2be9b697fef 100644
 --- a/thirdparty/simde/simde/x86/sse.h
 +++ b/thirdparty/simde/simde/x86/sse.h
 @@ -34,7 +34,9 @@

@@ -1,7 +1,8 @@
 diff --git a/include/rex/kernel/types/content.h b/include/rex/kernel/types/content.h
+index cda25d02c99ad07bc9ededfdca6f980f00a94db3..0f2dc62e36351a08b2bbd3e5906bff8b0080afe0 100644
 --- a/include/rex/kernel/types/content.h
 +++ b/include/rex/kernel/types/content.h
-@@ -136,7 +136,7 @@
+@@ -136,7 +136,7 @@ struct XCONTENT_AGGREGATE_DATA : XCONTENT_DATA {
    XCONTENT_AGGREGATE_DATA(const XCONTENT_DATA& other) {
      device_id = other.device_id;
      content_type = other.content_type;
@@ -10,49 +11,21 @@ diff --git a/include/rex/kernel/types/content.h b/include/rex/kernel/types/conte
      SetFileName(other.GetFileName());
      padding[0] = padding[1] = 0;
      xuid = 0;
-diff --git a/src/xam/content_manager.h b/src/xam/content_manager.h
---- a/src/xam/content_manager.h
-+++ b/src/xam/content_manager.h
-@@ -69,6 +69,7 @@
- 
-   u32 GetPackageLicense() const { return license_; }
-   u64 GetStorageEpoch() const { return storage_epoch_; }
-+  bool IsMounted() const { return mounted_ && attached_; }
- 
-  private:
-   filesystem::IFileSystem& file_system_;
-@@ -78,6 +79,7 @@
-   kernel::XCONTENT_AGGREGATE_DATA content_data_;
-   u32 license_ = 0;
-   u64 storage_epoch_ = 0;
-+  bool mounted_ = false, attached_ = false;
- };
- 
- class ContentManager final : public rex::xam::IContentManager {
-@@ -148,6 +150,7 @@
-     bool enabled = true;
-   };
- 
-+  bool IsContentOpenLocked(const kernel::XCONTENT_AGGREGATE_DATA& data) const;
-   void CheckStoragePath(const std::filesystem::path& path) const;
- 
-   std::unique_ptr<ContentPackage> ResolvePackage(const std::string_view root_name, u64 xuid,
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
+index 82f98ba3fe0574734202b5b2c76adb08a89750c8..5b79b7548f881c57e4e77f9ec21116e9bda00ae4 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
-@@ -67,19 +67,23 @@
+@@ -67,19 +67,23 @@ ContentPackage::ContentPackage(filesystem::IFileSystem& file_system, u32 device_
    if (auto mounted = fs->Mount(entry); !mounted) {
      REXSYS_WARN("content package '{}' is not mounted, {}", rex::string::PathToUTF8(package_path),
                  mounted.error().message);
--  }
 +    return;
-+  }
+   }
 +  mounted_ = true;
    if (auto linked = fs->Link(root_name_ + ":", device_path_); !linked) {
      REXSYS_WARN("content root '{}:' is not linked, {}", root_name_, linked.error().message);
--  }
 +    return;
-+  }
+   }
 +  attached_ = true;
  }
  
@@ -68,7 +41,7 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
        REXSYS_DEBUG("{}", unmounted.error().message);
      }
    });
-@@ -118,8 +122,10 @@
+@@ -118,8 +122,10 @@ ContentManager::~ContentManager() = default;
  
  bool ContentManager::ValidName(std::string_view name) {
    if (name.empty() || name == "." || name == ".." || name.back() == '.' || name.back() == ' ') return false;
@@ -80,7 +53,7 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
    });
  }
  
-@@ -138,13 +144,16 @@
+@@ -138,13 +144,16 @@ void ContentManager::CheckStoragePath(const std::filesystem::path& path) const {
  
  u32 ContentManager::FlushContent(std::string_view root_name) {
    auto session_lock = user_profile_.LockSettings();
@@ -98,7 +71,7 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
    for (const auto& file : title_.objects.All<kernel::IOpenedFile>()) {
      const auto path = file->GetAbsolutePath();
      if (!rex::string::utf8_starts_with_case(path, *root)) continue;
-@@ -320,9 +329,14 @@
+@@ -320,9 +329,14 @@ std::unique_ptr<ContentPackage> ContentManager::ResolvePackage(
      }
      package_path = *source;
    }
@@ -115,7 +88,7 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
  }
  
  u32 ContentManager::GetContentAttributes(const kernel::XCONTENT_AGGREGATE_DATA& data, u8* output) try {
-@@ -439,6 +453,8 @@
+@@ -439,6 +453,8 @@ Result<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ReadContentHeaderFile(
  Result<void> ContentManager::CreateContent(const std::string_view root_name, u64 xuid,
                                             const kernel::XCONTENT_AGGREGATE_DATA& data) try {
    auto session_lock = user_profile_.LockSettings();
@@ -124,7 +97,7 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
    {
      std::lock_guard lock(mutex_);
      if (open_packages_.count(string::StringKeyIgnoreCase(root_name))) {
-@@ -453,8 +469,14 @@
+@@ -453,8 +469,14 @@ Result<void> ContentManager::CreateContent(const std::string_view root_name, u64
    if (!std::filesystem::create_directories(package_path)) {
      return Err(kernel::XResultError(kernel::X_ERROR_ACCESS_DENIED));
    }
@@ -140,7 +113,7 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
  
    {
      std::lock_guard lock(mutex_);
-@@ -471,6 +493,8 @@
+@@ -471,6 +493,8 @@ Result<void> ContentManager::CreateContent(const std::string_view root_name, u64
  Result<u32> ContentManager::OpenContent(const std::string_view root_name, u64 xuid,
                                          const kernel::XCONTENT_AGGREGATE_DATA& data) try {
    auto session_lock = user_profile_.LockSettings();
@@ -149,7 +122,7 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
    {
      std::lock_guard lock(mutex_);
      if (open_packages_.count(string::StringKeyIgnoreCase(root_name))) {
-@@ -505,6 +529,7 @@
+@@ -505,6 +529,7 @@ Result<u32> ContentManager::OpenContent(const std::string_view root_name, u64 xu
  }
  
  Result<void> ContentManager::CloseContent(const std::string_view root_name) {
@@ -157,7 +130,7 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
    std::string open_root_name;
    bool saved = false;
    {
-@@ -529,7 +554,9 @@
+@@ -529,7 +554,9 @@ Result<std::vector<u8>> ContentManager::GetContentThumbnail(
    auto thumb_path = package_path / detail::kThumbnailFileName;
    std::lock_guard lock(mutex_);
    if (std::filesystem::exists(thumb_path)) {
@@ -168,7 +141,7 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
    } else {
      return Err<std::vector<u8>>(kernel::XResultError(kernel::X_ERROR_FILE_NOT_FOUND));
    }
-@@ -542,10 +569,9 @@
+@@ -542,10 +569,9 @@ Result<void> ContentManager::SetContentThumbnail(u64 xuid,
                                                   std::vector<u8> buffer) try {
    auto package_path = ResolvePackagePath(xuid, data);
    std::lock_guard lock(mutex_);
@@ -180,7 +153,7 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
        return Err(kernel::XResultError(kernel::X_ERROR_ACCESS_DENIED));
      }
      return Ok();
-@@ -569,7 +595,11 @@
+@@ -569,7 +595,11 @@ Result<void> ContentManager::DeleteContent(u64 xuid, const kernel::XCONTENT_AGGR
    {
      std::lock_guard lock(mutex_);
  
@@ -193,7 +166,7 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
        return Err(kernel::XResultError(kernel::X_ERROR_ACCESS_DENIED));
      }
  
-@@ -582,6 +612,7 @@
+@@ -582,6 +612,7 @@ Result<void> ContentManager::DeleteContent(u64 xuid, const kernel::XCONTENT_AGGR
  
      std::error_code ec2;
      bool header_removed = std::filesystem::remove(header_path, ec2);
@@ -201,7 +174,7 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
      std::filesystem::remove(manifest_path, ec2);
  
      std::vector<EnableEntry>& entries = LoadEnableEntriesLocked();
-@@ -622,8 +653,13 @@
+@@ -622,8 +653,13 @@ std::unique_ptr<ContentPackage> ContentManager::DetachPackage(const std::string_
  }
  
  bool ContentManager::IsContentOpen(const kernel::XCONTENT_AGGREGATE_DATA& data) const {
@@ -216,10 +189,39 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
    });
  }
  
+diff --git a/src/xam/content_manager.h b/src/xam/content_manager.h
+index e9fef758a58e52fb6b4809cbf418a5bca2c9d115..e10412722426b7b9ada11bc7c0f07ac6475c2355 100644
+--- a/src/xam/content_manager.h
++++ b/src/xam/content_manager.h
+@@ -69,6 +69,7 @@ class ContentPackage {
+ 
+   u32 GetPackageLicense() const { return license_; }
+   u64 GetStorageEpoch() const { return storage_epoch_; }
++  bool IsMounted() const { return mounted_ && attached_; }
+ 
+  private:
+   filesystem::IFileSystem& file_system_;
+@@ -78,6 +79,7 @@ class ContentPackage {
+   kernel::XCONTENT_AGGREGATE_DATA content_data_;
+   u32 license_ = 0;
+   u64 storage_epoch_ = 0;
++  bool mounted_ = false, attached_ = false;
+ };
+ 
+ class ContentManager final : public rex::xam::IContentManager {
+@@ -148,6 +150,7 @@ class ContentManager final : public rex::xam::IContentManager {
+     bool enabled = true;
+   };
+ 
++  bool IsContentOpenLocked(const kernel::XCONTENT_AGGREGATE_DATA& data) const;
+   void CheckStoragePath(const std::filesystem::path& path) const;
+ 
+   std::unique_ptr<ContentPackage> ResolvePackage(const std::string_view root_name, u64 xuid,
 diff --git a/src/xam/content_package.cpp b/src/xam/content_package.cpp
+index bd17d995c9df332eb6e43d89df2b445918dfae37..06c9fd6ee3cee2ff00844d412a6a227ecde02a52 100644
 --- a/src/xam/content_package.cpp
 +++ b/src/xam/content_package.cpp
-@@ -206,7 +206,7 @@
+@@ -206,7 +206,7 @@ Result<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::InstallContent(
  
    {
      std::lock_guard lock(mutex_);
@@ -229,9 +231,10 @@ diff --git a/src/xam/content_package.cpp b/src/xam/content_package.cpp
            filesystem::FileSystemError::kExists, std::format("'{}' is open", package_name)));
      }
 diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
+index 89ae42d1967d78760cba728b00affbbdc4c38595..188c7e424bd26520a426eba6714cd51541400c22 100644
 --- a/src/xam/xam_content.cpp
 +++ b/src/xam/xam_content.cpp
-@@ -159,6 +159,18 @@
+@@ -159,6 +159,18 @@ u32 XamContentCreateEnumerator_entry(u32 user_index, u32 device_id,
    return kernel::X_ERROR_ACCESS_DENIED;
  }
  
@@ -250,7 +253,7 @@ diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
  enum class DispositionState : u8 { kUnknown = 0, kCreate = 1, kOpen = 2 };
  
  u32 CreateAndMountContent(u32 user_index, MappedString root_name, MappedVoid content_data_ptr,
-@@ -204,14 +216,9 @@
+@@ -204,14 +216,9 @@ u32 CreateAndMountContent(u32 user_index, MappedString root_name, MappedVoid con
        extended_error = kernel::XHRESULTFromWin32(error); length = 0;
        return error;
      };
@@ -268,7 +271,7 @@ diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
      kernel::X_RESULT result = kernel::X_ERROR_INVALID_PARAMETER;
      DispositionState disposition = DispositionState::kUnknown;
      switch (flags & 0xF) {
-@@ -275,21 +282,6 @@
+@@ -275,21 +282,6 @@ u32 CreateAndMountContent(u32 user_index, MappedString root_name, MappedVoid con
      u32 content_license = 0;
      if (disposition == DispositionState::kCreate) {
        result = kernel::ToXResult(content_manager->CreateContent(root_name, xuid, content_data));
@@ -290,7 +293,7 @@ diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
      } else if (disposition == DispositionState::kOpen) {
        auto opened = content_manager->OpenContent(root_name, xuid, content_data);
        if (opened) {
-@@ -302,6 +294,7 @@
+@@ -302,6 +294,7 @@ u32 CreateAndMountContent(u32 user_index, MappedString root_name, MappedVoid con
        *license_mask_ptr = content_license;
      }
  
@@ -298,7 +301,7 @@ diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
      if (disposition_ptr) {
        *disposition_ptr = static_cast<u32>(disposition);
      }
-@@ -389,13 +382,17 @@
+@@ -389,13 +382,17 @@ u32 XamContentClose_entry(MappedString root_name, MappedVoid overlapped_ptr) {
    }
  }
  
@@ -307,9 +310,8 @@ diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
                                 MappedU32 is_creator_ptr, MappedU64 creator_xuid_ptr,
                                 MappedVoid overlapped_ptr) try {
    auto result = kernel::X_ERROR_SUCCESS;
--
 +  if (!is_creator_ptr) return kernel::X_ERROR_INVALID_PARAMETER;
-+
+ 
 +  auto session_lock = CurrentXAM().GetUserProfile().LockSettings();
 +  if (!content_data_ptr || !CurrentTitle().heap.IsGuestRangeAccessible(content_data_ptr.GetGuestAddress(), sizeof(kernel::XCONTENT_DATA), kernel::kMemoryProtectRead)) return kernel::X_ERROR_INVALID_PARAMETER;
    u64 xuid = CurrentXAM().GetUserProfile().GetXUID();
@@ -318,7 +320,7 @@ diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
  
    bool content_exists = CurrentXAM().GetContentManager().HasContent(xuid, content_data);
  
-@@ -430,13 +427,16 @@
+@@ -430,13 +427,16 @@ u32 XamContentGetCreator_entry([[maybe_unused]] u32 user_index, MappedVoid conte
    return kernel::X_ERROR_ACCESS_DENIED;
  }
  
@@ -337,7 +339,7 @@ diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
  
    std::vector<u8> buffer;
    auto thumbnail = CurrentXAM().GetContentManager().GetContentThumbnail(xuid, content_data);
-@@ -451,6 +451,8 @@
+@@ -451,6 +451,8 @@ u32 XamContentGetThumbnail_entry([[maybe_unused]] u32 user_index, MappedVoid con
      if (buffer_ptr) {
        if (buffer_size < buffer.size()) {
          result = kernel::X_ERROR_INSUFFICIENT_BUFFER;
@@ -346,7 +348,7 @@ diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
        } else {
          std::memcpy(static_cast<u8*>(buffer_ptr), buffer.data(), buffer.size());
        }
-@@ -466,15 +468,18 @@
+@@ -466,15 +468,18 @@ u32 XamContentGetThumbnail_entry([[maybe_unused]] u32 user_index, MappedVoid con
    }
  }
  
@@ -358,19 +360,18 @@ diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
 +  if (!content_data_ptr || !CurrentTitle().heap.IsGuestRangeAccessible(content_data_ptr.GetGuestAddress(), sizeof(kernel::XCONTENT_DATA), kernel::kMemoryProtectRead)) return kernel::X_ERROR_INVALID_PARAMETER;
    u64 xuid = CurrentXAM().GetUserProfile().GetXUID();
    kernel::XCONTENT_AGGREGATE_DATA content_data = *content_data_ptr.As<kernel::XCONTENT_DATA*>();
--
++  if (const auto error = ContentUser(user_index, content_data, xuid)) return error;
+ 
 -  // Buffer is PNG data.
 -  auto buffer =
 -      std::vector<u8>(static_cast<u8*>(buffer_ptr), static_cast<u8*>(buffer_ptr) + buffer_size);
-+  if (const auto error = ContentUser(user_index, content_data, xuid)) return error;
-+
 +  if (buffer_size && (!buffer_ptr || !CurrentTitle().heap.IsGuestRangeAccessible(buffer_ptr.GetGuestAddress(), buffer_size, kernel::kMemoryProtectRead))) return kernel::X_ERROR_INVALID_PARAMETER;
 +  std::vector<u8> buffer(buffer_size);
 +  if (buffer_size) std::memcpy(buffer.data(), static_cast<u8*>(buffer_ptr), buffer_size);
    auto result = kernel::ToXResult(
        CurrentXAM().GetContentManager().SetContentThumbnail(xuid, content_data, std::move(buffer)));
  
-@@ -487,10 +492,13 @@
+@@ -487,10 +492,13 @@ u32 XamContentSetThumbnail_entry([[maybe_unused]] u32 user_index, MappedVoid con
    }
  }
  
@@ -386,9 +387,10 @@ diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
    auto result =
        kernel::ToXResult(CurrentXAM().GetContentManager().DeleteContent(xuid, content_data));
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
+index 420c6771952528932b2efd4e580d95a6865ded7e..ba1117e1efa90956feea98dfe687d8e518a29b46 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1582,3 +1582,60 @@
+@@ -1643,3 +1643,60 @@ REX_TEST_CASE("blocked save storage is an error and committed routing overrides
      CHECK(items[0].GetFileName() == "progress");
    });
  }

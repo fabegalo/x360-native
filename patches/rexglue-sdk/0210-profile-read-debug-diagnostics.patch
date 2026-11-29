@@ -1,7 +1,8 @@
 diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
+index f189fe5b74c418dba26646ba96af5f8b8cf0f54a..00a428eaa859d9149760655e2df0ff1b08978a4e 100644
 --- a/src/xam/xam_user.cpp
 +++ b/src/xam/xam_user.cpp
-@@ -265,6 +265,9 @@
+@@ -265,6 +265,9 @@ u32 XamUserReadProfileSettingsEx([[maybe_unused]] u32 title_id, u32 user_index,
      if (!buffer_size) {
        *buffer_size_ptr = needed_size;
      }
@@ -11,7 +12,7 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
      return kernel::X_ERROR_INSUFFICIENT_BUFFER;
    }
  
-@@ -334,6 +337,11 @@
+@@ -334,6 +337,11 @@ u32 XamUserReadProfileSettingsEx([[maybe_unused]] u32 title_id, u32 user_index,
      }
    }
  
@@ -23,7 +24,7 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
    if (overlapped) {
      CurrentTitle().overlapped_dispatcher.Complete(
          CurrentTitle().membase.HostToGuestVirtual(overlapped), {.result = kernel::X_ERROR_SUCCESS});
-@@ -346,16 +354,24 @@
+@@ -346,16 +354,24 @@ u32 XamUserReadProfileSettings_entry(u32 title_id, u32 user_index, u32 xuid_coun
                                       u32 setting_count, MappedU32 setting_ids,
                                       MappedU32 buffer_size_ptr, MappedVoid buffer_ptr,
                                       GuestPtrT<kernel::XOVERLAPPED> overlapped) {

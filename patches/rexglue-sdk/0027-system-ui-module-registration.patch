@@ -1,5 +1,6 @@
 diff --git a/include/rex/xam/system_ui.h b/include/rex/xam/system_ui.h
 new file mode 100644
+index 0000000000000000000000000000000000000000..fb00aa1667a132931191f1e38533c94b4c1768fa
 --- /dev/null
 +++ b/include/rex/xam/system_ui.h
 @@ -0,0 +1,50 @@
@@ -54,9 +55,10 @@ new file mode 100644
 +};
 +}  // namespace rex::xam
 diff --git a/include/rex/xam/title_lifecycle.h b/include/rex/xam/title_lifecycle.h
+index cd90f9a206a7db2162f6a85defeabb9c817ea98e..52bcaed953107ef608099f4d2b6baa77fb9bc2e8 100644
 --- a/include/rex/xam/title_lifecycle.h
 +++ b/include/rex/xam/title_lifecycle.h
-@@ -43,6 +43,8 @@
+@@ -43,6 +43,8 @@ class IUISystem;
  
  namespace rex::xam {
  
@@ -65,7 +67,7 @@ diff --git a/include/rex/xam/title_lifecycle.h b/include/rex/xam/title_lifecycle
  class IAchievementManager;
  class IContentManager;
  
-@@ -94,13 +96,17 @@
+@@ -94,7 +96,7 @@ REX_DECLARE_INTERFACE(IXAMTitleLifecycle, 3)
    virtual void DetachTitle() = 0;
  };
  
@@ -74,72 +76,56 @@ diff --git a/include/rex/xam/title_lifecycle.h b/include/rex/xam/title_lifecycle
    virtual ~IXAMTitleServices() = default;
  
    /**
-    * @return The manager, valid between AttachTitle and DetachTitle.
+@@ -102,6 +104,10 @@ REX_DECLARE_INTERFACE(IXAMTitleServices, 2)
     */
    [[nodiscard]] virtual IContentManager& GetContentManager() = 0;
-+
+ 
 +  /** Title-owned services, valid between AttachTitle and DetachTitle. */
 +  [[nodiscard]] virtual SystemUIState& GetSystemUI() = 0;
 +  [[nodiscard]] virtual UserProfile& GetUserProfile() = 0;
- 
++
    /**
     * @return The manager, valid between AttachTitle and DetachTitle.
-diff --git a/src/xam/xam_state.h b/src/xam/xam_state.h
---- a/src/xam/xam_state.h
-+++ b/src/xam/xam_state.h
-@@ -28,6 +28,7 @@
- #include <rex/xam/title_lifecycle.h>
- #include "xam/xam_title.h"
- #include <rex/xam/user_profile.h>
-+#include <rex/xam/system_ui.h>
- #include <rex/kernel/heap.h>
- #include <rex/types.h>
- #include <rex/utility.h>
-@@ -168,6 +169,7 @@
-   const XAMTitle& GetTitle() const { return title_; }
+    */
+diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
+index 7e746813155e9a7d9ca126fec4ae5738cfc6bd7e..a6d5ea028a3ec9824ee09810d6ec543e7286a34d 100644
+--- a/src/kernel/xam/xam_forwards.cpp
++++ b/src/kernel/xam/xam_forwards.cpp
+@@ -326,3 +326,7 @@ REX_XAM_FORWARD(__imp__XamIsNuiAutomationEnabled)
+ REX_XAM_FORWARD(__imp__XamUserIsPartialProfile)
  
-   XAMLoaderState& GetLoaderState() { return loader_state_; }
-+  SystemUIState& GetSystemUI() { return system_ui_; }
- 
-   /**
-    * Counts XamInputGetState calls so the log can stop after the first few.
-@@ -195,6 +197,7 @@
-   VideoMode video_mode_;
-   rex::kernel::XLanguage user_language_ = rex::kernel::XLanguage::kEnglish;
-   XAMLoaderState loader_state_;
-+  SystemUIState system_ui_;
-   std::array<u8, 13> net_startup_params_{};
-   std::atomic<int> shown_prompts_{0};
-   std::atomic<int> input_state_calls_{0};
-diff --git a/src/xam/xam_title_lifecycle.h b/src/xam/xam_title_lifecycle.h
---- a/src/xam/xam_title_lifecycle.h
-+++ b/src/xam/xam_title_lifecycle.h
-@@ -33,6 +33,8 @@
-   void DestroyApps() override;
-   void DetachTitle() override;
-   [[nodiscard]] IContentManager& GetContentManager() override;
-+  [[nodiscard]] SystemUIState& GetSystemUI() override;
-+  [[nodiscard]] UserProfile& GetUserProfile() override;
-   [[nodiscard]] IAchievementManager& GetAchievementManager() override;
-   [[nodiscard]] u32 GetTitleID() const override;
-   [[nodiscard]] std::unique_ptr<filesystem::IXDBFTitleData> GetTitleXDBF() const override;
-diff --git a/src/xam/xam_title_lifecycle.cpp b/src/xam/xam_title_lifecycle.cpp
---- a/src/xam/xam_title_lifecycle.cpp
-+++ b/src/xam/xam_title_lifecycle.cpp
-@@ -52,6 +52,9 @@
-   state_.reset();
- }
- 
-+SystemUIState& XAMTitleLifecycle::GetSystemUI() { return state_->GetSystemUI(); }
-+UserProfile& XAMTitleLifecycle::GetUserProfile() { return state_->GetUserProfile(); }
+ REX_XAM_FORWARD(__imp__XamUserFlushLogonQueue)
 +
- IContentManager& XAMTitleLifecycle::GetContentManager() {
-   return state_->GetContentManager();
- }
++REX_XAM_FORWARD(__imp__XamRegisterSysApp)
++
++REX_XAM_FORWARD(__imp__XamUnregisterSysApp)
+diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
+index de99d4289fd2e6cb1860479566dbd9bef0e28cec..c7bd5765114ed274e07031ad49db4980f19a669c 100644
+--- a/src/kernel/xam/xam_stub.cpp
++++ b/src/kernel/xam/xam_stub.cpp
+@@ -679,7 +679,7 @@ REX_EXPORT_STUB(__imp__XamReadTileEx);
+ REX_EXPORT_STUB(__imp__XamReadTileToTextureEx);
+ REX_EXPORT_STUB(__imp__XamRegisterSMCNotification);
+ REX_EXPORT_STUB(__imp__XamRegisterScreenSaverCallback);
+-REX_EXPORT_STUB(__imp__XamRegisterSysApp);
++
+ REX_EXPORT_STUB(__imp__XamReleaseCameraPreviewStuff);
+ REX_EXPORT_STUB(__imp__XamReloadSysApp);
+ REX_EXPORT_STUB(__imp__XamReminderClearCache);
+@@ -732,7 +732,7 @@ REX_EXPORT_STUB(__imp__XamTestShowNuiTroubleshooterUI);
+ REX_EXPORT_STUB(__imp__XamUIThreadDisableFontPatching);
+ REX_EXPORT_STUB(__imp__XamUIThreadEnableFontPatching);
+ REX_EXPORT_STUB(__imp__XamUnloadSysApp);
+-REX_EXPORT_STUB(__imp__XamUnregisterSysApp);
++
+ REX_EXPORT_STUB(__imp__XamUpdateAllocateExtenderBuffer);
+ REX_EXPORT_STUB(__imp__XamUpdateAttachExtenderInstance);
+ REX_EXPORT_STUB(__imp__XamUpdateChainPass3FromPass2);
 diff --git a/src/xam/app/xam_app.cpp b/src/xam/app/xam_app.cpp
+index a0fdb085bf9737b9f2a3d0ed271342ab5208398a..f0359691f1a3c19166b29ece7faf0a835d940daa 100644
 --- a/src/xam/app/xam_app.cpp
 +++ b/src/xam/app/xam_app.cpp
-@@ -39,6 +39,12 @@
+@@ -39,6 +39,12 @@ XAMApp::XAMApp(const XAMKernelInterfaces& title, rex::xam::IContentManager& cont
  kernel::X_HRESULT XAMApp::DispatchMessageSync(u32 message, u32 buffer_ptr, u32 buffer_length) {
    auto buffer = membase_.TranslateVirtual(buffer_ptr);
    switch (message) {
@@ -153,13 +139,13 @@ diff --git a/src/xam/app/xam_app.cpp b/src/xam/app/xam_app.cpp
        struct MessageData {
          be_u32 user_index;
 diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
+index 4891883414add579a08b52c528e9943ae9a63521..97a896b9828cf5739d745db5a0c35a7140b05f68 100644
 --- a/src/xam/xam_info.cpp
 +++ b/src/xam/xam_info.cpp
-@@ -466,6 +466,16 @@
- 
+@@ -467,6 +467,16 @@ u32 XamIsNuiAutomationEnabled_entry() { return 0; }
  // Local account flags contain neither Live nor the partial-profile flag.
  u32 XamUserIsPartialProfile_entry() { return 0; }
-+
+ 
 +u32 XamRegisterSysApp_entry(u32 module, u32 slot, u32 callback, u32 resource_id) {
 +  const auto result = CurrentXAM().GetSystemUI().RegisterSystemApp({module, slot, callback, resource_id});
 +  REXXAM_INFO("XamRegisterSysApp(module={:08X}, slot={:08X}, callback={:08X}, resource={}) -> {}",
@@ -169,10 +155,11 @@ diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
 +u32 XamUnregisterSysApp_entry(u32 module, u32 slot, [[maybe_unused]] u32 resource_id) {
 +  return CurrentXAM().GetSystemUI().UnregisterSystemApp(module, slot);
 +}
- 
++
  }  // namespace xam
  }  // namespace rex
-@@ -516,3 +526,7 @@
+ 
+@@ -516,3 +526,7 @@ REX_XAM_BODY(__imp__XamIsDataCenterMode, rex::xam::XamIsDataCenterMode_entry)
  REX_XAM_BODY(__imp__XamIsNuiAutomationEnabled, rex::xam::XamIsNuiAutomationEnabled_entry)
  
  REX_XAM_BODY(__imp__XamUserIsPartialProfile, rex::xam::XamUserIsPartialProfile_entry)
@@ -180,35 +167,58 @@ diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
 +REX_XAM_BODY(__imp__XamRegisterSysApp, rex::xam::XamRegisterSysApp_entry)
 +
 +REX_XAM_BODY(__imp__XamUnregisterSysApp, rex::xam::XamUnregisterSysApp_entry)
-diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
---- a/src/kernel/xam/xam_stub.cpp
-+++ b/src/kernel/xam/xam_stub.cpp
-@@ -679,7 +679,7 @@
- REX_EXPORT_STUB(__imp__XamReadTileToTextureEx);
- REX_EXPORT_STUB(__imp__XamRegisterSMCNotification);
- REX_EXPORT_STUB(__imp__XamRegisterScreenSaverCallback);
--REX_EXPORT_STUB(__imp__XamRegisterSysApp);
-+
- REX_EXPORT_STUB(__imp__XamReleaseCameraPreviewStuff);
- REX_EXPORT_STUB(__imp__XamReloadSysApp);
- REX_EXPORT_STUB(__imp__XamReminderClearCache);
-@@ -732,7 +732,7 @@
- REX_EXPORT_STUB(__imp__XamUIThreadDisableFontPatching);
- REX_EXPORT_STUB(__imp__XamUIThreadEnableFontPatching);
- REX_EXPORT_STUB(__imp__XamUnloadSysApp);
--REX_EXPORT_STUB(__imp__XamUnregisterSysApp);
-+
- REX_EXPORT_STUB(__imp__XamUpdateAllocateExtenderBuffer);
- REX_EXPORT_STUB(__imp__XamUpdateAttachExtenderInstance);
- REX_EXPORT_STUB(__imp__XamUpdateChainPass3FromPass2);
-diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
---- a/src/kernel/xam/xam_forwards.cpp
-+++ b/src/kernel/xam/xam_forwards.cpp
-@@ -326,3 +326,7 @@
- REX_XAM_FORWARD(__imp__XamUserIsPartialProfile)
+diff --git a/src/xam/xam_state.h b/src/xam/xam_state.h
+index 836f48fef32c52c065d92f17b341bffcc94dfa9b..d5fba867664e294b15b0fa7b2b092304e268c9f4 100644
+--- a/src/xam/xam_state.h
++++ b/src/xam/xam_state.h
+@@ -28,6 +28,7 @@
+ #include <rex/xam/title_lifecycle.h>
+ #include "xam/xam_title.h"
+ #include <rex/xam/user_profile.h>
++#include <rex/xam/system_ui.h>
+ #include <rex/kernel/heap.h>
+ #include <rex/types.h>
+ #include <rex/utility.h>
+@@ -168,6 +169,7 @@ class XAMState : public rex::NonCopyable {
+   const XAMTitle& GetTitle() const { return title_; }
  
- REX_XAM_FORWARD(__imp__XamUserFlushLogonQueue)
+   XAMLoaderState& GetLoaderState() { return loader_state_; }
++  SystemUIState& GetSystemUI() { return system_ui_; }
+ 
+   /**
+    * Counts XamInputGetState calls so the log can stop after the first few.
+@@ -195,6 +197,7 @@ class XAMState : public rex::NonCopyable {
+   VideoMode video_mode_;
+   rex::kernel::XLanguage user_language_ = rex::kernel::XLanguage::kEnglish;
+   XAMLoaderState loader_state_;
++  SystemUIState system_ui_;
+   std::array<u8, 13> net_startup_params_{};
+   std::atomic<int> shown_prompts_{0};
+   std::atomic<int> input_state_calls_{0};
+diff --git a/src/xam/xam_title_lifecycle.cpp b/src/xam/xam_title_lifecycle.cpp
+index babb56e6c417f4088f56514556769445b6663a12..e66d11624102a7297a86d66fd53e7b626a1eb3d2 100644
+--- a/src/xam/xam_title_lifecycle.cpp
++++ b/src/xam/xam_title_lifecycle.cpp
+@@ -52,6 +52,9 @@ void XAMTitleLifecycle::DetachTitle() {
+   state_.reset();
+ }
+ 
++SystemUIState& XAMTitleLifecycle::GetSystemUI() { return state_->GetSystemUI(); }
++UserProfile& XAMTitleLifecycle::GetUserProfile() { return state_->GetUserProfile(); }
 +
-+REX_XAM_FORWARD(__imp__XamRegisterSysApp)
-+
-+REX_XAM_FORWARD(__imp__XamUnregisterSysApp)
+ IContentManager& XAMTitleLifecycle::GetContentManager() {
+   return state_->GetContentManager();
+ }
+diff --git a/src/xam/xam_title_lifecycle.h b/src/xam/xam_title_lifecycle.h
+index 38e12f01c645fe17dd69bd971a8a3d0f540692f7..6a82b92fe6a101e70172d8e318d00e31cae40f70 100644
+--- a/src/xam/xam_title_lifecycle.h
++++ b/src/xam/xam_title_lifecycle.h
+@@ -33,6 +33,8 @@ class XAMTitleLifecycle final : public IXAMTitleLifecycle, public IXAMTitleServi
+   void DestroyApps() override;
+   void DetachTitle() override;
+   [[nodiscard]] IContentManager& GetContentManager() override;
++  [[nodiscard]] SystemUIState& GetSystemUI() override;
++  [[nodiscard]] UserProfile& GetUserProfile() override;
+   [[nodiscard]] IAchievementManager& GetAchievementManager() override;
+   [[nodiscard]] u32 GetTitleID() const override;
+   [[nodiscard]] std::unique_ptr<filesystem::IXDBFTitleData> GetTitleXDBF() const override;

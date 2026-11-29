@@ -1,7 +1,8 @@
 diff --git a/src/gpu/xenos/vulkan/texture_cache.cpp b/src/gpu/xenos/vulkan/texture_cache.cpp
+index 31f657641e2233890ca156c89b6a01219fbe4f27..f725b406e307c7bec8ec6ef80ea50e2df8c25bf3 100644
 --- a/src/gpu/xenos/vulkan/texture_cache.cpp
 +++ b/src/gpu/xenos/vulkan/texture_cache.cpp
-@@ -1643,6 +1643,14 @@
+@@ -1643,6 +1643,14 @@ bool VulkanTextureCache::LoadHostTextureDataFromResidentMemory(Texture& texture,
          vulkan_texture.GetImage(), gpu::vulkan::objects::BuildSubresourceRange(),
          texture_src_stage_mask, texture_dst_stage_mask, texture_src_access_mask,
          texture_dst_access_mask, texture_old_layout, texture_new_layout);

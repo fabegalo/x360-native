@@ -1,7 +1,8 @@
 diff --git a/include/rex/xenos/register.h b/include/rex/xenos/register.h
+index 1c6949a03b6ad9039409cd41a15328306b28f204..251710cde5a97ad337e352da38a212538decc11b 100644
 --- a/include/rex/xenos/register.h
 +++ b/include/rex/xenos/register.h
-@@ -776,6 +776,8 @@
+@@ -776,6 +776,8 @@ struct RegisterInfo {
  
  class RegisterFile {
   public:
@@ -11,13 +12,13 @@ diff --git a/include/rex/xenos/register.h b/include/rex/xenos/register.h
     * Looks up a register in the register table.
     *
 diff --git a/src/xenos/register_file.cpp b/src/xenos/register_file.cpp
+index 0addd5e254f158842034bd1511cc82a422193d6f..97f78bdd97c1700ca81226dce8f4ad7505e2458e 100644
 --- a/src/xenos/register_file.cpp
 +++ b/src/xenos/register_file.cpp
-@@ -13,6 +13,26 @@
- #include <rex/math.h>
+@@ -14,6 +14,26 @@
  
  namespace rex::xenos {
-+
+ 
 +RegisterFile::RegisterFile() {
 +  // Canary 4f04bc7 reset defaults; all other registers stay zero.
 +  (*this)[Register::VGT_MAX_VTX_INDX] = 0x0000FFFF;
@@ -37,6 +38,7 @@ diff --git a/src/xenos/register_file.cpp b/src/xenos/register_file.cpp
 +  (*this)[Register::PA_CL_GB_HORZ_DISC_ADJ] = 0x3F800000;
 +  (*this)[Register::PA_SC_AA_MASK] = 0x0000FFFF;
 +}
- 
++
  const RegisterInfo* RegisterFile::GetRegisterInfo(u32 index) {
    switch (index) {
+ #define REXGPU_REGISTER(index, type, name) \

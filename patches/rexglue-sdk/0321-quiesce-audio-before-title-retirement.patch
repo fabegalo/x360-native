@@ -1,20 +1,8 @@
-diff --git a/src/kernel/apu.h b/src/kernel/apu.h
---- a/src/kernel/apu.h
-+++ b/src/kernel/apu.h
-@@ -57,6 +57,9 @@
-    * @return Ok, or a Runtime error with the decoder status as its code.
-    */
-   [[nodiscard]] Result<void> Setup();
-+
-+  /** Finishes callback dispatch before guest threads retire; keeps the decoder and streams alive. */
-+  void QuiesceCallbacks();
- 
-   /** Stops the worker and the decoder and waits for the worker to end. */
-   void StopWorker();
 diff --git a/src/kernel/apu.cpp b/src/kernel/apu.cpp
+index 664952ef640236621947b645b0d6af2655837a47..2046211a594076e59c65adc9779dce543698b0bc 100644
 --- a/src/kernel/apu.cpp
 +++ b/src/kernel/apu.cpp
-@@ -93,7 +93,7 @@
+@@ -93,7 +93,7 @@ void APU::WorkerMain() {
        u32 client_callback_arg;
        {
          std::lock_guard lock(mutex_);
@@ -23,7 +11,7 @@ diff --git a/src/kernel/apu.cpp b/src/kernel/apu.cpp
          client_callback_arg = clients_[index].wrapped_callback_arg;
        }
        if (client_callback) {
-@@ -118,14 +118,14 @@
+@@ -118,14 +118,14 @@ void APU::WorkerMain() {
    worker_running_ = false;
  }
  
@@ -37,13 +25,12 @@ diff --git a/src/kernel/apu.cpp b/src/kernel/apu.cpp
 +      std::lock_guard callback_lock(mutex_);
        worker_running_ = false;
 -      shutdown_event_->Set();
--    }
-+    }
+     }
 +    shutdown_event_->Set();
      paused_ = false;
      if (parked_) {
        parked_ = false;
-@@ -133,15 +133,23 @@
+@@ -133,15 +133,23 @@ void APU::StopWorker() {
      }
    }
    if (worker_thread_) {
@@ -55,7 +42,6 @@ diff --git a/src/kernel/apu.cpp b/src/kernel/apu.cpp
 -          REXAPU_WARN("Audio worker still running after {} ms", kWorkerShutdownTimeout.count());
 -        });
 -      }
--    }
 +    if (ThreadPin pin = runtime_.GetThreadRegistry().FindByHandle(worker_thread_)) {
 +      // A loader call from this callback cannot wait for its own thread.
 +      if (KernelThread::IsInThread(pin.GetThread())) return;
@@ -64,7 +50,7 @@ diff --git a/src/kernel/apu.cpp b/src/kernel/apu.cpp
 +        thread->RequestStop();
 +        REXAPU_WARN("Audio callback still running after {} ms", kWorkerShutdownTimeout.count());
 +      });
-+    }
+     }
 +  }
 +}
 +
@@ -76,10 +62,25 @@ diff --git a/src/kernel/apu.cpp b/src/kernel/apu.cpp
      CloseOwned(runtime_.GetObjectTable(), worker_thread_);
      worker_thread_ = 0;
    }
+diff --git a/src/kernel/apu.h b/src/kernel/apu.h
+index 73066000fe31147ffc51b1283ea79c86cbc12939..1ed6402446bb2b3dc7973b657db037637732b37f 100644
+--- a/src/kernel/apu.h
++++ b/src/kernel/apu.h
+@@ -58,6 +58,9 @@ class APU : public NonCopyable {
+    */
+   [[nodiscard]] Result<void> Setup();
+ 
++  /** Finishes callback dispatch before guest threads retire; keeps the decoder and streams alive. */
++  void QuiesceCallbacks();
++
+   /** Stops the worker and the decoder and waits for the worker to end. */
+   void StopWorker();
+ 
 diff --git a/src/kernel/process.cpp b/src/kernel/process.cpp
+index 8812d8656e069d9bcadfc071fe8434b286263057..71e9c66e40883ecbfa27134ecc72ecc45f772ec1 100644
 --- a/src/kernel/process.cpp
 +++ b/src/kernel/process.cpp
-@@ -382,6 +382,7 @@
+@@ -388,6 +388,7 @@ void kernel::TitleState::TerminateTitle() {
    }
  
    const auto timeout = std::chrono::milliseconds(GetRuntimeSettings().terminate_timeout_ms.Get());
@@ -87,7 +88,7 @@ diff --git a/src/kernel/process.cpp b/src/kernel/process.cpp
    const bool notification_overran = RunTitleTerminateNotifications(timeout);
    StopGuestThreads(timeout, notification_overran);
  
-@@ -426,6 +427,7 @@
+@@ -432,6 +433,7 @@ void kernel::TitleState::StopGuestThreads(std::chrono::milliseconds timeout,
  }
  
  void kernel::TitleState::StopThreads() {

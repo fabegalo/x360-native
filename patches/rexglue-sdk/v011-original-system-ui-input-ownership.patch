@@ -1,4 +1,35 @@
+diff --git a/include/rex/hid/input_system.h b/include/rex/hid/input_system.h
+index 61e2143c57f0709ee0e19581827a16ba8ec55408..5ad9e0382faac6b716d1bf13778bb4ad739fb438 100644
+--- a/include/rex/hid/input_system.h
++++ b/include/rex/hid/input_system.h
+@@ -31,6 +31,8 @@ namespace rex::hid {
+ class REX_HID_API InputSettings final : public SettingOwner {
+  public:
+   InputSettings();
++  REX_SETTING(i32, guide_chord_ms, 0, "Opt-in BACK/START Guide chord wait in milliseconds, 0 disables");
++  REX_SETTING(i32, guide_chord_users, 1, "User bitmask for the optional Guide chord wait");
+ 
+   REX_SETTING(std::string, drivers, "sdl3", "Input drivers in priority order, comma separated",
+               kInitOnly);
+@@ -51,7 +53,7 @@ class REX_HID_API InputSettings final : public SettingOwner {
+  * one when nothing else is present. Without input capture only the keyboard and mouse source reads
+  * neutral, and AcquireUIBlock makes every user neutral. Any thread.
+  */
+-REX_DECLARE_INTERFACE(IInputSystem, 5)
++REX_DECLARE_INTERFACE(IInputSystem, 6)
+   static constexpr u32 kMaxUsers = 4;
+   /** false gives the original HUD raw keyboard text; true restores controller bindings. */
+   virtual void SetKeyboardTranslation(bool enabled) = 0;
+@@ -62,6 +64,7 @@ REX_DECLARE_INTERFACE(IInputSystem, 5)
+   struct PadReading {
+     u32 packet = 0; /**< Increases whenever the state changes. */
+     PadState state; /**< After deadzone and guide masking, neutral while blocked or not captured. */
++    u64 generation = 0; /**< Connection/assignment generation sampled under the same lock. */
+   };
+ 
+   virtual InputSettings& GetSettings() = 0;
 diff --git a/include/rex/xam/system_ui.h b/include/rex/xam/system_ui.h
+index c43a64ed289ed9284ced15760f1a5ce008bb0640..419f2c254c5b1578bdab7724aa9a8debc59fe1c6 100644
 --- a/include/rex/xam/system_ui.h
 +++ b/include/rex/xam/system_ui.h
 @@ -18,10 +18,53 @@
@@ -55,7 +86,7 @@ diff --git a/include/rex/xam/system_ui.h b/include/rex/xam/system_ui.h
    // The original-system host selects and renders the original module.
    std::function<u32(u32, u32, u32)> system_ui_request;
    // The original-system host decides which original modules it can load.
-@@ -47,11 +90,14 @@
+@@ -47,11 +90,14 @@ class SystemUIState {
    // One foreground system application. Rendering and guest destruction belong
    // to the selected original UI host, outside these locks and export calls.
    bool BeginSystemUi(u32 module, u32 slot, u32 user) {
@@ -71,7 +102,7 @@ diff --git a/include/rex/xam/system_ui.h b/include/rex/xam/system_ui.h
      return true;
    }
    SystemUiSession GetSystemUiSession() {
-@@ -91,8 +137,13 @@
+@@ -91,8 +137,13 @@ class SystemUIState {
      return true;
    }
    bool EndSystemUi(u32 module) {
@@ -86,59 +117,19 @@ diff --git a/include/rex/xam/system_ui.h b/include/rex/xam/system_ui.h
      system_ui_ = {};
      return true;
    }
-diff --git a/src/xam/xam_state.cpp b/src/xam/xam_state.cpp
---- a/src/xam/xam_state.cpp
-+++ b/src/xam/xam_state.cpp
-@@ -54,6 +54,8 @@
-       overlapped_dispatcher(Require<kernel::IOverlappedDispatcher>()) {}
- 
- XAMState::XAMState(const XAMKernelInterfaces& title) : title_(title), offline_achievement_store_(title.file_system_factory) {
-+  system_ui_.capture_opening = CaptureSystemUiOpeningInput;
-+  system_ui_.capture_closing = CaptureSystemUiClosingInput;
-   app_manager_ = std::make_unique<rex::xam::AppManager>();
-   user_profile_ = std::make_unique<rex::xam::UserProfile>();
-   content_manager_ = std::make_unique<ContentManager>(title_, *user_profile_);
-diff --git a/include/rex/hid/input_system.h b/include/rex/hid/input_system.h
---- a/include/rex/hid/input_system.h
-+++ b/include/rex/hid/input_system.h
-@@ -31,6 +31,8 @@
- class REX_HID_API InputSettings final : public SettingOwner {
-  public:
-   InputSettings();
-+  REX_SETTING(i32, guide_chord_ms, 0, "Opt-in BACK/START Guide chord wait in milliseconds, 0 disables");
-+  REX_SETTING(i32, guide_chord_users, 1, "User bitmask for the optional Guide chord wait");
- 
-   REX_SETTING(std::string, drivers, "sdl3", "Input drivers in priority order, comma separated",
-               kStartupOnly);
-@@ -51,7 +53,7 @@
-  * one when nothing else is present. Without input capture only the keyboard and mouse source reads
-  * neutral, and AcquireUIBlock makes every user neutral. Any thread.
-  */
--REX_DECLARE_INTERFACE(IInputSystem, 3)
-+REX_DECLARE_INTERFACE(IInputSystem, 4)
-   static constexpr u32 kMaxUsers = 4;
-   /** false gives the original HUD raw keyboard text; true restores controller bindings. */
-   virtual void SetKeyboardTranslation(bool enabled) = 0;
-@@ -62,6 +64,7 @@
-   struct PadReading {
-     u32 packet = 0; /**< Increases whenever the state changes. */
-     PadState state; /**< After deadzone and guide masking, neutral while blocked or not captured. */
-+    u64 generation = 0; /**< Connection/assignment generation sampled under the same lock. */
-   };
- 
-   virtual InputSettings& GetSettings() = 0;
 diff --git a/src/hid/input_system.cpp b/src/hid/input_system.cpp
+index 14e74a4431b0a9e3f2ec19c555adcd29e22b5941..3eaffcd8a0f3897ee5e533abf6523337dbfff47f 100644
 --- a/src/hid/input_system.cpp
 +++ b/src/hid/input_system.cpp
-@@ -76,6 +76,7 @@
-   std::array<bool, detail::kMaxUsers> connected{};
+@@ -78,6 +78,7 @@ struct InputSystem::State {
    std::array<u16, detail::kMaxUsers> consumed{};
+   std::array<u16, detail::kMaxUsers> presses{};
    std::array<u32, detail::kMaxUsers> packet{};
 +  std::array<u64, detail::kMaxUsers> generation{};
    std::array<rex::hid::PadState, detail::kMaxUsers> last_state{};
    std::array<u64, detail::kMaxUsers> last_signature{};
    std::atomic<i32> ui_blocks{0};
-@@ -168,7 +169,14 @@
+@@ -175,7 +176,14 @@ void InputSystem::State::RefreshDevicesLocked(std::vector<ConnectionEvent>& even
      }
    }
    devices = std::move(seen);
@@ -154,7 +145,7 @@ diff --git a/src/hid/input_system.cpp b/src/hid/input_system.cpp
    UpdateConnectionsLocked(events);
  }
  
-@@ -268,7 +276,7 @@
+@@ -287,7 +295,7 @@ Result<InputSystem::PadReading> InputSystem::State::ReadUserLocked(u32 user, boo
      last_state[user] = state;
      last_signature[user] = signature;
    }
@@ -163,7 +154,7 @@ diff --git a/src/hid/input_system.cpp b/src/hid/input_system.cpp
  }
  
  void InputSystem::State::Fire(const std::vector<ConnectionEvent>& events) const {
-@@ -376,6 +384,7 @@
+@@ -395,6 +403,7 @@ void InputSystem::Stop() {
    state.users = {};
    state.revisions.clear();
    state.connected = {};
@@ -172,6 +163,7 @@ diff --git a/src/hid/input_system.cpp b/src/hid/input_system.cpp
    state.keyboard_mouse->Reset();
    state.started = false;
 diff --git a/src/xam/xam_input.cpp b/src/xam/xam_input.cpp
+index 519b81e4feb29778a2f12467fcf35c338eaa82e5..39fccd65be3c926185834014ec9afe209e0d43b4 100644
 --- a/src/xam/xam_input.cpp
 +++ b/src/xam/xam_input.cpp
 @@ -19,6 +19,8 @@
@@ -183,7 +175,7 @@ diff --git a/src/xam/xam_input.cpp b/src/xam/xam_input.cpp
  
  #include "xam/input_convert.h"
  #include <rex/kernel/thread_state.h>
-@@ -47,11 +49,6 @@
+@@ -47,11 +49,6 @@ rex::hid::IInputSystem* GetInput() {
    return CurrentXAM().GetInput();
  }
  
@@ -195,11 +187,10 @@ diff --git a/src/xam/xam_input.cpp b/src/xam/xam_input.cpp
  u32 NormalizeUser(u32 user_index, u32 flags) {
    if ((user_index & 0xFF) == 0xFF || (flags & rex::xam::kXInputFlagAnyUser)) {
      return 0;
-@@ -60,6 +57,354 @@
- }
+@@ -61,6 +58,354 @@ u32 NormalizeUser(u32 user_index, u32 flags) {
  
  }  // namespace
-+
+ 
 +// Controls in use while a system UI owns a controller stay with that UI until
 +// released, so the press that closes the Guide never becomes a title press.
 +SystemUiInputState& UiInput() { return CurrentXAM().GetSystemUI().input_ownership; }
@@ -547,10 +538,11 @@ diff --git a/src/xam/xam_input.cpp b/src/xam/xam_input.cpp
 +  }
 +  return status;
 +}
- 
++
  void XamInputSetKeyboardTranslationHud_entry(u32 enabled) {
    if (auto* input = GetInput()) {
-@@ -139,18 +484,15 @@
+     input->SetKeyboardTranslation(enabled != 0);
+@@ -139,18 +484,15 @@ u32 XamInputGetState_entry(u32 user_index, u32 flags, GuestPtrT<X_INPUT_STATE> i
    if (!input || actual_user_index >= rex::hid::IInputSystem::kMaxUsers) {
      return kernel::X_ERROR_DEVICE_NOT_CONNECTED;
    }
@@ -578,7 +570,7 @@ diff --git a/src/xam/xam_input.cpp b/src/xam/xam_input.cpp
    return kernel::X_ERROR_SUCCESS;
  }
  
-@@ -180,14 +522,16 @@
+@@ -180,14 +522,16 @@ u32 GetKeystroke(u32& user, u32 flags, GuestPtrT<X_INPUT_KEYSTROKE> keystroke) {
    if (!keystroke) {
      return kernel::X_ERROR_BAD_ARGUMENTS;
    }
@@ -597,7 +589,7 @@ diff --git a/src/xam/xam_input.cpp b/src/xam/xam_input.cpp
  }
  
  }  // namespace
-@@ -222,7 +566,7 @@
+@@ -222,7 +566,7 @@ u32 XamInputGetKeystrokeHud_entry(u32 user, GuestPtrT<X_INPUT_KEYSTROKE> stroke)
    if (!ui.visible || !ui.input_enabled || (user != ui.user && !(ui.user == 0xFF && user < 4))) return kernel::X_ERROR_EMPTY;
    auto* input = GetInput();
    if (!input) return kernel::X_ERROR_DEVICE_NOT_CONNECTED;
@@ -606,7 +598,7 @@ diff --git a/src/xam/xam_input.cpp b/src/xam/xam_input.cpp
  }
  
  u32 XamInputGetKeystrokeHudEx_entry(u32 user, [[maybe_unused]] u32 flags,
-@@ -237,7 +581,7 @@
+@@ -237,7 +581,7 @@ u32 XamInputGetKeystrokeHudEx_entry(u32 user, [[maybe_unused]] u32 flags,
    const u32 end = selected_user == 0xFF ? 4 : selected_user + 1;
    for (u32 index = first; index < end; ++index) {
      u32 selected = index;
@@ -615,18 +607,32 @@ diff --git a/src/xam/xam_input.cpp b/src/xam/xam_input.cpp
      if (result == kernel::X_ERROR_SUCCESS) return result;
      if (result != kernel::X_ERROR_EMPTY && result != kernel::X_ERROR_DEVICE_NOT_CONNECTED) return result;
    }
+diff --git a/src/xam/xam_state.cpp b/src/xam/xam_state.cpp
+index 376273af8dc6de81c3bcf3f1314cf4868fd66bed..1de1e9ae5b00a87b3af71db844338f9c84b2d244 100644
+--- a/src/xam/xam_state.cpp
++++ b/src/xam/xam_state.cpp
+@@ -54,6 +54,8 @@ XAMTitle::XAMTitle(const XAMKernelInterfaces& title)
+       overlapped_dispatcher(Require<kernel::IOverlappedDispatcher>()) {}
+ 
+ XAMState::XAMState(const XAMKernelInterfaces& title) : title_(title), offline_achievement_store_(title.file_system_factory) {
++  system_ui_.capture_opening = CaptureSystemUiOpeningInput;
++  system_ui_.capture_closing = CaptureSystemUiClosingInput;
+   app_manager_ = std::make_unique<rex::xam::AppManager>();
+   user_profile_ = std::make_unique<rex::xam::UserProfile>();
+   content_manager_ = std::make_unique<ContentManager>(title_, *user_profile_);
 diff --git a/tests/unit/hid/input_harness.h b/tests/unit/hid/input_harness.h
+index c9bd931e41400739dc81843ffe6002468e5a63b0..1a4d27a82b0c5a8be2d2df230565b77cb203ee6d 100644
 --- a/tests/unit/hid/input_harness.h
 +++ b/tests/unit/hid/input_harness.h
-@@ -44,6 +44,7 @@
-   std::vector<rex::hid::PadDevice> devices;
+@@ -46,6 +46,7 @@ struct FakeState {
    std::map<u64, rex::hid::PadState> states;
+   std::map<u64, u16> presses;
    u64 revision = 1;
 +  std::function<void()> before_state;
    std::vector<rex::hid::PadVibration> vibrations;
  };
  
-@@ -66,6 +67,7 @@
+@@ -68,6 +69,7 @@ class FakeDriver final : public rex::hid::IInputDriver {
    u64 GetDeviceRevision() const override { return g_fake[N].revision; }
    void EnumerateDevices(std::vector<rex::hid::PadDevice>& out) override { out = g_fake[N].devices; }
    rex::Result<rex::hid::PadState> GetDeviceState(rex::hid::PadDeviceID id) override {

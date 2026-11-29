@@ -1,34 +1,5 @@
-diff --git a/src/filesystem/host_file.h b/src/filesystem/host_file.h
---- a/src/filesystem/host_file.h
-+++ b/src/filesystem/host_file.h
-@@ -21,6 +21,7 @@
- #include <vector>
- 
- #include <rex/filesystem/file_open.h>
-+#include <rex/filesystem/file_stat.h>
- #include <rex/platform.h>
- #include <rex/result.h>
- #include <rex/types.h>
-@@ -35,18 +36,6 @@
- /** Host file handle, a file descriptor. */
- using NativeHandle = int;
- #endif
--
--/** Host view of a file or folder. */
--struct HostFileStat {
--  std::filesystem::path name; /**< Last path component. */
--  bool directory = false;
--  u64 size = 0;        /**< Size in bytes, 0 for a folder. */
--  u64 create_time = 0; /**< Creation time in FILETIME ticks. */
--  u64 access_time = 0; /**< Last access time in FILETIME ticks. */
--  u64 write_time = 0;  /**< Last write time in FILETIME ticks. */
--  u64 device = 0;      /**< Host device ID, 0 where the host reports none. */
--  u64 inode = 0;       /**< Host file ID on the device, 0 where the host reports none. */
--};
- 
- /** An open host file read and written at offsets. */
- class HostFile : public NonCopyable {
 diff --git a/include/rex/filesystem/file_stat.h b/include/rex/filesystem/file_stat.h
+index 86e361bada43fef7f467ed08f565124004b004aa..46dd6c48e500650460021d50f47add79f6db0c88 100644
 --- a/include/rex/filesystem/file_stat.h
 +++ b/include/rex/filesystem/file_stat.h
 @@ -11,6 +11,7 @@
@@ -39,12 +10,10 @@ diff --git a/include/rex/filesystem/file_stat.h b/include/rex/filesystem/file_st
  #include <string>
  
  #include <rex/bit.h>
-@@ -40,6 +41,19 @@
-   kTemporary = 0x0100,
-   kCompressed = 0x0800,
+@@ -42,6 +43,19 @@ enum class FileAttributes : u16 {
    kEncrypted = 0x4000,
-+};
-+
+ };
+ 
 +// Native metadata queries derive from Xenia (Ben Vanik, 2020).
 +/** Host view of a file or folder. */
 +struct HostFileStat {
@@ -56,13 +25,16 @@ diff --git a/include/rex/filesystem/file_stat.h b/include/rex/filesystem/file_st
 +  u64 write_time = 0;  /**< Last write time in FILETIME ticks. */
 +  u64 device = 0;      /**< Host device ID, 0 where the host reports none. */
 +  u64 inode = 0;       /**< Host file ID on the device, 0 where the host reports none. */
- };
- 
++};
++
  struct FileStat {
+   std::string name;          /**< Last path component. */
+   std::string path;          /**< Path relative to the mount. */
 diff --git a/include/rex/filesystem/file_system_factory.h b/include/rex/filesystem/file_system_factory.h
+index 1a4df36a5e6aea28bca990c8111719a431efde6d..97a385be1a9f5442eee4f49bc4cc7351564c46d6 100644
 --- a/include/rex/filesystem/file_system_factory.h
 +++ b/include/rex/filesystem/file_system_factory.h
-@@ -28,13 +28,16 @@
+@@ -28,7 +28,7 @@ class IContainerImage;
  struct XContentPackageHeader;
  
  /** Creates file systems and parsers. Its objects must be destroyed before the module unloads. */
@@ -71,16 +43,18 @@ diff --git a/include/rex/filesystem/file_system_factory.h b/include/rex/filesyst
  /**
   * Creates an empty mount table.
   *
-  * @return The file system, which must be destroyed before the module unloads.
+@@ -36,6 +36,9 @@ REX_DECLARE_INTERFACE(IFileSystemFactory, 3)
   */
    [[nodiscard]] virtual std::unique_ptr<IFileSystem> Create() = 0;
-+
+ 
 +  /** Native metadata, empty when unreadable. Does not mount, copy or mutate the path. */
 +  [[nodiscard]] virtual std::optional<HostFileStat> StatHostPath(const std::filesystem::path& path) = 0;
- 
++
    /**
     * Parses the header of an XEX1 or XEX2 file.
+    *
 diff --git a/src/filesystem/filesystem_module.h b/src/filesystem/filesystem_module.h
+index 1faba71608ad7fecc0daeca939926ce14fde0bae..53198099d84f4b43c860b135cf4cb3b2d4747f79 100644
 --- a/src/filesystem/filesystem_module.h
 +++ b/src/filesystem/filesystem_module.h
 @@ -15,6 +15,7 @@
@@ -91,7 +65,7 @@ diff --git a/src/filesystem/filesystem_module.h b/src/filesystem/filesystem_modu
  #include "filesystem/xdbf_title_data.h"
  #include "filesystem/xex_image.h"
  #include <rex/kernel/types/xex.h>
-@@ -62,6 +63,7 @@
+@@ -62,6 +63,7 @@ class FileSystemModule final : public IModule, public IFileSystemFactory {
    }
  
    std::unique_ptr<IFileSystem> Create() override { return std::make_unique<FileSystem>(); }
@@ -99,21 +73,65 @@ diff --git a/src/filesystem/filesystem_module.h b/src/filesystem/filesystem_modu
  
    Result<std::unique_ptr<IXEXImage>> ParseXEX(std::span<const u8> file) override {
      auto image = XEXImage::Parse(file);
-diff --git a/src/xam/content_manager.h b/src/xam/content_manager.h
---- a/src/xam/content_manager.h
-+++ b/src/xam/content_manager.h
-@@ -92,6 +92,7 @@
-                                                            u32 title_id = 0xFFFFFFFF) override;
-   std::vector<kernel::XCONTENT_AGGREGATE_DATA> ListContentAllTypes(
-       u32 device_id, u64 xuid, u32 title_filter = 0);
-+  u32 GetContentAttributes(const kernel::XCONTENT_AGGREGATE_DATA& data, u8* output);
-   bool HasContent(u64 xuid, const kernel::XCONTENT_AGGREGATE_DATA& data) override;
-   [[nodiscard]] Result<void> CreateContent(std::string_view root_name, u64 xuid,
-                                            const kernel::XCONTENT_AGGREGATE_DATA& data) override;
+diff --git a/src/filesystem/host_file.h b/src/filesystem/host_file.h
+index fcacf387683b41052fe18d43373675ef89a2a683..84d7de38825a49298c212e28e229cc12e8138fa2 100644
+--- a/src/filesystem/host_file.h
++++ b/src/filesystem/host_file.h
+@@ -21,6 +21,7 @@
+ #include <vector>
+ 
+ #include <rex/filesystem/file_open.h>
++#include <rex/filesystem/file_stat.h>
+ #include <rex/platform.h>
+ #include <rex/result.h>
+ #include <rex/types.h>
+@@ -36,18 +37,6 @@ using NativeHandle = void*;
+ using NativeHandle = int;
+ #endif
+ 
+-/** Host view of a file or folder. */
+-struct HostFileStat {
+-  std::filesystem::path name; /**< Last path component. */
+-  bool directory = false;
+-  u64 size = 0;        /**< Size in bytes, 0 for a folder. */
+-  u64 create_time = 0; /**< Creation time in FILETIME ticks. */
+-  u64 access_time = 0; /**< Last access time in FILETIME ticks. */
+-  u64 write_time = 0;  /**< Last write time in FILETIME ticks. */
+-  u64 device = 0;      /**< Host device ID, 0 where the host reports none. */
+-  u64 inode = 0;       /**< Host file ID on the device, 0 where the host reports none. */
+-};
+-
+ /** An open host file read and written at offsets. */
+ class HostFile : public NonCopyable {
+   struct Key {};
+diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
+index a3a3986d0960923154087223be02395db5397f6f..4276b99a5794359d3b309baa01b48c4f863cb385 100644
+--- a/src/kernel/xam/xam_forwards.cpp
++++ b/src/kernel/xam/xam_forwards.cpp
+@@ -358,3 +358,5 @@ REX_XAM_FORWARD(__imp__XamHudGetUserIndex)
+ REX_XAM_FORWARD(__imp__XamProfileCreate)
+ 
+ REX_XAM_FORWARD(__imp__XamProfileGetCreationStatus)
++
++REX_XAM_FORWARD(__imp__XamContentGetAttributesInternal)
+diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
+index 37cca7c9652b3e50913d03437262ea1b1a91b1fb..8020b3469e4c30832e98173055672814240b53fd 100644
+--- a/src/kernel/xam/xam_stub.cpp
++++ b/src/kernel/xam/xam_stub.cpp
+@@ -1058,7 +1058,7 @@ REX_EXPORT_STUB(__imp__XamContentDuplicateFileHandle);
+ REX_EXPORT_STUB(__imp__XamContentExistsOnDeviceInternal);
+ REX_EXPORT_STUB(__imp__XamContentFlushPackage);
+ REX_EXPORT_STUB(__imp__XamContentGetAttributes);
+-REX_EXPORT_STUB(__imp__XamContentGetAttributesInternal);
++
+ REX_EXPORT_STUB(__imp__XamContentGetHeaderInternal);
+ REX_EXPORT_STUB(__imp__XamContentGetLocalizedString);
+ REX_EXPORT_STUB(__imp__XamContentGetMetaDataInternal);
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
+index 88dd12d015bc11f40ec6d41f9afe091752ce3095..f4c53d21b89bd6ef3a9f867071869cb4d07c1933 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
-@@ -264,6 +264,43 @@
+@@ -264,6 +264,43 @@ std::unique_ptr<ContentPackage> ContentManager::ResolvePackage(
    return package;
  }
  
@@ -157,10 +175,23 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
  bool ContentManager::HasContent(u64 xuid, const kernel::XCONTENT_AGGREGATE_DATA& data) {
    const u32 title_id =
        data.title_id == kernel::kRunningTitleID ? GetTitleID() : static_cast<u32>(data.title_id);
+diff --git a/src/xam/content_manager.h b/src/xam/content_manager.h
+index 54539536ce17a8465dc859325ae9a01813430e2e..2e8557bc5f75faed21df1fc3cb91a9e9e6e4627d 100644
+--- a/src/xam/content_manager.h
++++ b/src/xam/content_manager.h
+@@ -92,6 +92,7 @@ class ContentManager final : public rex::xam::IContentManager {
+                                                            u32 title_id = 0xFFFFFFFF) override;
+   std::vector<kernel::XCONTENT_AGGREGATE_DATA> ListContentAllTypes(
+       u32 device_id, u64 xuid, u32 title_filter = 0);
++  u32 GetContentAttributes(const kernel::XCONTENT_AGGREGATE_DATA& data, u8* output);
+   bool HasContent(u64 xuid, const kernel::XCONTENT_AGGREGATE_DATA& data) override;
+   [[nodiscard]] Result<void> CreateContent(std::string_view root_name, u64 xuid,
+                                            const kernel::XCONTENT_AGGREGATE_DATA& data) override;
 diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
+index 5f7d19b5fa0ed19eb6401c2ae4e803f1b2d90232..a836245cc55a47976b667455f4f17c939d0ffa38 100644
 --- a/src/xam/xam_content.cpp
 +++ b/src/xam/xam_content.cpp
-@@ -37,6 +37,22 @@
+@@ -37,6 +37,22 @@ namespace xam {
  
  using namespace rex::kernel;
  
@@ -183,34 +214,14 @@ diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
  u32 XamContentGetLicenseMask_entry(MappedU32 mask_ptr, MappedVoid overlapped_ptr) {
    // Bits of the licenses applicable to the title, combined with OR.
    *mask_ptr = GetXAMSettings().license_mask->Get();
-@@ -469,3 +485,5 @@
+@@ -469,3 +485,5 @@ REX_XAM_BODY(__imp__XamContentGetThumbnail, rex::xam::XamContentGetThumbnail_ent
  REX_XAM_BODY(__imp__XamContentSetThumbnail, rex::xam::XamContentSetThumbnail_entry)
  REX_XAM_BODY(__imp__XamContentDelete, rex::xam::XamContentDelete_entry)
  REX_XAM_BODY(__imp__XamContentDeleteInternal, rex::xam::XamContentDeleteInternal_entry)
 +
 +REX_XAM_BODY(__imp__XamContentGetAttributesInternal, rex::xam::XamContentGetAttributesInternal_entry)
-diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
---- a/src/kernel/xam/xam_stub.cpp
-+++ b/src/kernel/xam/xam_stub.cpp
-@@ -1058,7 +1058,7 @@
- REX_EXPORT_STUB(__imp__XamContentExistsOnDeviceInternal);
- REX_EXPORT_STUB(__imp__XamContentFlushPackage);
- REX_EXPORT_STUB(__imp__XamContentGetAttributes);
--REX_EXPORT_STUB(__imp__XamContentGetAttributesInternal);
-+
- REX_EXPORT_STUB(__imp__XamContentGetHeaderInternal);
- REX_EXPORT_STUB(__imp__XamContentGetLocalizedString);
- REX_EXPORT_STUB(__imp__XamContentGetMetaDataInternal);
-diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
---- a/src/kernel/xam/xam_forwards.cpp
-+++ b/src/kernel/xam/xam_forwards.cpp
-@@ -358,3 +358,5 @@
- REX_XAM_FORWARD(__imp__XamProfileCreate)
- 
- REX_XAM_FORWARD(__imp__XamProfileGetCreationStatus)
-+
-+REX_XAM_FORWARD(__imp__XamContentGetAttributesInternal)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
+index 2b0e6615dc3d31cec8c08a4d7d1c2d93557f9ce2..9a35e14256dd4afb3a77d0a019725b1ba5c74209 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
 @@ -28,6 +28,7 @@
@@ -220,8 +231,8 @@ diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
 +#include <rex/filesystem/file_system_factory.h>
  #include <set>
  #include <atomic>
- #include <rex/kernel/title_exit.h>
-@@ -1015,3 +1016,51 @@
+ #include <string>
+@@ -1076,3 +1077,51 @@ REX_TEST_CASE("all-type content enumeration filters canonical directories and pr
      CHECK(query(0, 0, 2).empty());
    });
  }

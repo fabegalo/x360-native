@@ -114,7 +114,7 @@ string(APPEND _aliases "add_executable(rex::rexglue ALIAS rexglue)\n")
 # Native plugin). The export keeps real names, so recreate them as the source
 # tree defines them; an alias whose target is not exported fails here, in the
 # shared SDK build, instead of in a title's configure.
-foreach(_alias spdlog::spdlog spdlog::spdlog_header_only xxHash::xxhash Vulkan::Headers glslang::SPIRV)
+foreach(_alias spdlog::spdlog spdlog::spdlog_header_only xxHash::xxhash glslang::SPIRV)
     if(NOT TARGET "${_alias}")
         continue()
     endif()
@@ -149,8 +149,8 @@ foreach(_setting IN LISTS _cache_variables)
     endif()
 endforeach()
 set(_packages "find_package(Threads REQUIRED)\n")
-if(TARGET Vulkan::Headers)
-    string(APPEND _packages "find_package(Vulkan REQUIRED)\n")
+if(TARGET Vulkan::MoltenVK)
+    string(APPEND _packages "find_package(Vulkan 1.4.328 REQUIRED COMPONENTS MoltenVK)\n")
 endif()
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/sdk.cmake"
     "${_checks}${_packages}include(\"${CMAKE_CURRENT_BINARY_DIR}/rexglue-sdk/thirdparty/sdl3/SDL3headersTargets.cmake\")\ninclude(\"${CMAKE_CURRENT_BINARY_DIR}/rexglue-sdk/thirdparty/sdl3/SDL3sharedTargets.cmake\")\ninclude(\"${CMAKE_CURRENT_BINARY_DIR}/targets.cmake\")\n${_aliases}set(REXGLUE_ROOT \"${REXSDK_DIR}\")\nset(REXGLUE_SHARE_DIR \"${REXSDK_DIR}/src/gpu/xenos\")\nset(REXGLUE_USE_VULKAN ${REXGLUE_USE_VULKAN})\nset(REXGLUE_USE_D3D12 ${REXGLUE_USE_D3D12})\ninclude(\"${REXSDK_DIR}/cmake/rexglue_module.cmake\")\ninclude(\"${REXSDK_DIR}/cmake/rexglue_project.cmake\")\n")

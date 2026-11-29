@@ -1,7 +1,8 @@
 diff --git a/src/ui/overlay/achievement_toast.cpp b/src/ui/overlay/achievement_toast.cpp
+index a715d31b6e41a2d27eeadef0edccc8c009b9205f..5774d1f38427a08a154b22318c979de3fbf0319a 100644
 --- a/src/ui/overlay/achievement_toast.cpp
 +++ b/src/ui/overlay/achievement_toast.cpp
-@@ -56,8 +56,9 @@
+@@ -56,8 +56,9 @@ bool AchievementToastDialog::DrawAt(ImGuiIO& io, std::chrono::steady_clock::time
        if (!visible_since) {
          visible_since = now;
        }

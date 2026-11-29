@@ -1,5 +1,61 @@
+diff --git a/include/rex/gpu/graphics_driver.h b/include/rex/gpu/graphics_driver.h
+index 6d6e7c49b688e3e47d5b62cf67af2ca7823dc652..8da3870ff0faaad7c6b3188fc319fd74b6b445c3 100644
+--- a/include/rex/gpu/graphics_driver.h
++++ b/include/rex/gpu/graphics_driver.h
+@@ -11,6 +11,7 @@
+ #pragma once
+ 
+ #include <rex/driver.h>
++#include <rex/gpu/guest_capture.h>
+ #include <rex/platform/native_window.h>
+ #include <rex/overlay_renderer.h>
+ #include <rex/guest.h>
+@@ -91,6 +92,9 @@ class IGraphicsDriver : public IDriver, public IOverlayRenderer {
+ 
+   /** Finishes the present started by a BeginPresent that returned true. */
+   virtual void EndPresent() = 0;
++
++  /** Optional actual-output readback. Called before shutdown and never fabricates an image. */
++  virtual bool CaptureGuestOutput(RawImage&) { return false; }
+ };
+ 
+ }  // namespace rex::gpu
+diff --git a/include/rex/gpu/graphics_system.h b/include/rex/gpu/graphics_system.h
+index 52efbf6ae0754926d26eb6f9367c749953d8e856..7c3bf0dc66d83baef810acb9155a511f102cd5de 100644
+--- a/include/rex/gpu/graphics_system.h
++++ b/include/rex/gpu/graphics_system.h
+@@ -13,6 +13,7 @@
+ #include <string>
+ 
+ #include <rex/module.h>
++#include <rex/gpu/guest_capture.h>
+ #include <rex/platform.h>
+ #include <rex/setting.h>
+ #include <rex/settings_registry.h>
+@@ -55,7 +56,7 @@ class REX_GPU_API GraphicsSettings final : public SettingOwner {
+  * Vd calls and GPU register accesses to a Xenos driver. With no driver a project that presents
+  * itself calls ReportFrame and UISystem::DrawOverlays from its own present.
+  */
+-REX_DECLARE_INTERFACE(IGraphicsSystem, 8)
++REX_DECLARE_INTERFACE(IGraphicsSystem, 9)
+   virtual GraphicsSettings& GetSettings() = 0;
+ 
+   /** Presents an original system texture with its RGB16 LUT; false when unavailable. */
+@@ -64,6 +65,11 @@ REX_DECLARE_INTERFACE(IGraphicsSystem, 8)
+   virtual bool WaitForGuestVblank() = 0;
+   virtual bool HasDriver() const = 0;
+ 
++  /** Reads back actual composed output. False if unavailable. A caller must join its capture
++   * workers before the app stops graphics; no driver or presenter pointer escapes this call.
++   */
++  virtual bool CaptureGuestOutput(RawImage& image) = 0;
++
+   /** Returns the name of the selected driver, with any resolved to d3d12 or vulkan, or none. */
+   virtual std::string GetDriverName() const = 0;
+ 
 diff --git a/include/rex/gpu/guest_capture.h b/include/rex/gpu/guest_capture.h
 new file mode 100644
+index 0000000000000000000000000000000000000000..0b199dca6252bd53c246828922c00a50fcf105ec
 --- /dev/null
 +++ b/include/rex/gpu/guest_capture.h
 @@ -0,0 +1,16 @@
@@ -19,19 +75,47 @@ new file mode 100644
 +  std::vector<u8> data;
 +};
 +}
+diff --git a/src/gpu/graphics_system.cpp b/src/gpu/graphics_system.cpp
+index 2f389a033d39774f0b3b3cd6c14b82b6ca14dd6e..5b9042f13451390794cf5c41dc9bbcd3780efbcc 100644
+--- a/src/gpu/graphics_system.cpp
++++ b/src/gpu/graphics_system.cpp
+@@ -34,6 +34,10 @@ bool GraphicsSystem::WaitForGuestVblank() {
+   return state_->xenos && state_->xenos->WaitForGuestVblank();
+ }
+ 
++bool GraphicsSystem::CaptureGuestOutput(RawImage& image) {
++  return state_->driver && state_->driver->CaptureGuestOutput(image);
++}
++
+ bool GraphicsSystem::HasDriver() const {
+   return state_->driver != nullptr;
+ }
+diff --git a/src/gpu/graphics_system.h b/src/gpu/graphics_system.h
+index 3966f36afee030104e6001d8428858067c257d42..2008c011a57c927874131b853238d333d6172735 100644
+--- a/src/gpu/graphics_system.h
++++ b/src/gpu/graphics_system.h
+@@ -37,6 +37,7 @@ class GraphicsSystem final : public rex::gpu::IGraphicsSystem, public IGraphicsC
+   bool PresentSystemFrame(const u32* fetch, const u16* gamma) override;
+   bool WaitForGuestVblank() override;
+   bool HasDriver() const override;
++  bool CaptureGuestOutput(RawImage& image) override;
+   std::string GetDriverName() const override;
+   void ReportFrame() override;
+   rex::gpu::FrameStats GetFrameStats() const override;
 diff --git a/src/gpu/xenos/host/presenter.h b/src/gpu/xenos/host/presenter.h
+index 0f389a3d4830334d3d45b53947159587b234e295..7119dc0570aec58ac1995424d8c64fa4b3d9b5aa 100644
 --- a/src/gpu/xenos/host/presenter.h
 +++ b/src/gpu/xenos/host/presenter.h
-@@ -10,6 +10,8 @@
-  */
+@@ -11,6 +11,8 @@
  
  #pragma once
-+
-+#include <rex/gpu/guest_capture.h>
  
++#include <rex/gpu/guest_capture.h>
++
  #include <algorithm>
  #include <bit>
-@@ -69,14 +71,6 @@
+ #include <array>
+@@ -69,14 +71,6 @@ class XenosGraphicsDriverBase;
   * Only the UI thread manages the painting connection to the Surface. The refreshing thread may
   * mark the connection outdated and request painting, but must never reconnect itself.
   */
@@ -46,88 +130,28 @@ diff --git a/src/gpu/xenos/host/presenter.h b/src/gpu/xenos/host/presenter.h
  class REX_GPU_XENOS_API Presenter : public gpu::IPresenter {
   public:
    /** Reads back the composed guest output after its queued work completes. */
-diff --git a/include/rex/gpu/graphics_system.h b/include/rex/gpu/graphics_system.h
---- a/include/rex/gpu/graphics_system.h
-+++ b/include/rex/gpu/graphics_system.h
-@@ -13,6 +13,7 @@
- #include <string>
+diff --git a/src/gpu/xenos/xenos_graphics_driver_base.cpp b/src/gpu/xenos/xenos_graphics_driver_base.cpp
+index 4d0a2d8e9893b3d27e1439d0bcda7081d2250253..bbab8dd451cbb916fd7bf0949c22ee82e889c8ed 100644
+--- a/src/gpu/xenos/xenos_graphics_driver_base.cpp
++++ b/src/gpu/xenos/xenos_graphics_driver_base.cpp
+@@ -54,6 +54,12 @@ rex::gpu::CommandProcessor::SwapPostEffect ParseSwapPostEffect(const std::string
  
- #include <rex/module.h>
-+#include <rex/gpu/guest_capture.h>
- #include <rex/platform.h>
- #include <rex/setting.h>
- #include <rex/settings_registry.h>
-@@ -51,7 +52,7 @@
-  * Vd calls and GPU register accesses to a Xenos driver. With no driver a project that presents
-  * itself calls ReportFrame and UISystem::DrawOverlays from its own present.
-  */
--REX_DECLARE_INTERFACE(IGraphicsSystem, 6)
-+REX_DECLARE_INTERFACE(IGraphicsSystem, 7)
-   virtual GraphicsSettings& GetSettings() = 0;
+ namespace rex::gpu {
  
-   /** Presents an original system texture with its RGB16 LUT; false when unavailable. */
-@@ -59,6 +60,11 @@
-   /** Waits for the existing guest VBlank source, never fabricating a completion. */
-   virtual bool WaitForGuestVblank() = 0;
-   virtual bool HasDriver() const = 0;
-+
-+  /** Reads back actual composed output. False if unavailable. A caller must join its capture
-+   * workers before the app stops graphics; no driver or presenter pointer escapes this call.
-+   */
-+  virtual bool CaptureGuestOutput(RawImage& image) = 0;
- 
-   /** Returns the name of the selected driver, with any resolved to d3d12 or vulkan, or none. */
-   virtual std::string GetDriverName() const = 0;
-diff --git a/include/rex/gpu/graphics_driver.h b/include/rex/gpu/graphics_driver.h
---- a/include/rex/gpu/graphics_driver.h
-+++ b/include/rex/gpu/graphics_driver.h
-@@ -11,6 +11,7 @@
- #pragma once
- 
- #include <rex/driver.h>
-+#include <rex/gpu/guest_capture.h>
- #include <rex/platform/native_window.h>
- #include <rex/overlay_renderer.h>
- #include <rex/guest.h>
-@@ -91,6 +92,9 @@
- 
-   /** Finishes the present started by a BeginPresent that returned true. */
-   virtual void EndPresent() = 0;
-+
-+  /** Optional actual-output readback. Called before shutdown and never fabricates an image. */
-+  virtual bool CaptureGuestOutput(RawImage&) { return false; }
- };
- 
- }  // namespace rex::gpu
-diff --git a/src/gpu/graphics_system.h b/src/gpu/graphics_system.h
---- a/src/gpu/graphics_system.h
-+++ b/src/gpu/graphics_system.h
-@@ -37,6 +37,7 @@
-   bool PresentSystemFrame(const u32* fetch, const u16* gamma) override;
-   bool WaitForGuestVblank() override;
-   bool HasDriver() const override;
-+  bool CaptureGuestOutput(RawImage& image) override;
-   std::string GetDriverName() const override;
-   void ReportFrame() override;
-   rex::gpu::FrameStats GetFrameStats() const override;
-diff --git a/src/gpu/graphics_system.cpp b/src/gpu/graphics_system.cpp
---- a/src/gpu/graphics_system.cpp
-+++ b/src/gpu/graphics_system.cpp
-@@ -32,6 +32,10 @@
- 
- bool GraphicsSystem::WaitForGuestVblank() {
-   return state_->xenos && state_->xenos->WaitForGuestVblank();
++bool XenosGraphicsDriverBase::CaptureGuestOutput(RawImage& image) {
++  auto* presenter = GetHostPresenter();
++  return presenter && presenter->CaptureGuestOutput(image);
 +}
 +
-+bool GraphicsSystem::CaptureGuestOutput(RawImage& image) {
-+  return state_->driver && state_->driver->CaptureGuestOutput(image);
- }
++
+ XenosGraphicsDriverBase::XenosGraphicsDriverBase() : vsync_worker_running_(false) {}
  
- bool GraphicsSystem::HasDriver() const {
+ XenosGraphicsDriverBase::~XenosGraphicsDriverBase() {}
 diff --git a/src/gpu/xenos/xenos_graphics_driver_base.h b/src/gpu/xenos/xenos_graphics_driver_base.h
+index be23d8cfde974fd3da629370e7c469c4badd4e19..4bedeb632e25403bbec380898bd9f06da572c8f3 100644
 --- a/src/gpu/xenos/xenos_graphics_driver_base.h
 +++ b/src/gpu/xenos/xenos_graphics_driver_base.h
-@@ -79,6 +79,7 @@
+@@ -79,6 +79,7 @@ class REX_GPU_XENOS_API XenosGraphicsDriverBase : public IXenosGraphicsDriver,
    void ResizeSurface(u32 width, u32 height) override;
    [[nodiscard]] bool BeginPresent() override;
    void EndPresent() override;
@@ -135,26 +159,11 @@ diff --git a/src/gpu/xenos/xenos_graphics_driver_base.h b/src/gpu/xenos/xenos_gr
    void RenderOverlays(ImDrawData& draw_data) override;
    bool PresentSystemFrame(const u32* fetch, const u16* gamma) override;
    bool WaitForGuestVblank() override;
-diff --git a/src/gpu/xenos/xenos_graphics_driver_base.cpp b/src/gpu/xenos/xenos_graphics_driver_base.cpp
---- a/src/gpu/xenos/xenos_graphics_driver_base.cpp
-+++ b/src/gpu/xenos/xenos_graphics_driver_base.cpp
-@@ -53,6 +53,12 @@
- }  // namespace
- 
- namespace rex::gpu {
-+
-+bool XenosGraphicsDriverBase::CaptureGuestOutput(RawImage& image) {
-+  auto* presenter = GetHostPresenter();
-+  return presenter && presenter->CaptureGuestOutput(image);
-+}
-+
- 
- XenosGraphicsDriverBase::XenosGraphicsDriverBase() : vsync_worker_running_(false) {}
- 
 diff --git a/tests/unit/gpu/graphics_system_test.cpp b/tests/unit/gpu/graphics_system_test.cpp
+index 0202fbf7e650ab21bb7bfa89876dc601435229ea..0a3b572d63e5b8c212a4eb3bad408ea3e985262b 100644
 --- a/tests/unit/gpu/graphics_system_test.cpp
 +++ b/tests/unit/gpu/graphics_system_test.cpp
-@@ -60,6 +60,7 @@
+@@ -60,6 +60,7 @@ struct FakeData {
    std::atomic<bool> every_wait_is_new_frame{true};
    std::atomic<rex::u32> new_frames{0};
    std::atomic<rex::u32> presents{0};
@@ -162,7 +171,7 @@ diff --git a/tests/unit/gpu/graphics_system_test.cpp b/tests/unit/gpu/graphics_s
    std::atomic<rex::u32> ring_calls{0};
    std::atomic<rex::u32> write_back_calls{0};
    std::atomic<rex::u32> last_write_index{0};
-@@ -85,6 +86,7 @@
+@@ -85,6 +86,7 @@ struct FakeData {
      every_wait_is_new_frame = true;
      new_frames = 0;
      presents = 0;
@@ -170,20 +179,20 @@ diff --git a/tests/unit/gpu/graphics_system_test.cpp b/tests/unit/gpu/graphics_s
      ring_calls = 0;
      write_back_calls = 0;
      last_write_index = 0;
-@@ -135,6 +137,12 @@
-   void EndPresent() override {
-     g_fake.Log("end");
+@@ -137,6 +139,12 @@ class FakeDriver final : public rex::gpu::IXenosGraphicsDriver {
      ++g_fake.presents;
-+  }
-+
+   }
+ 
 +  bool CaptureGuestOutput(rex::gpu::RawImage& image) override {
 +    if (!g_fake.capture_available) return false;
 +    image = {2, 1, 12, {1, 2, 3, 255, 4, 5, 6, 255}};
 +    return true;
-   }
- 
++  }
++
    void InitializeRingBuffer(rex::u32, rex::u32) override { ++g_fake.ring_calls; }
-@@ -463,3 +471,26 @@
+   void EnableReadPointerWriteBack(rex::u32, rex::u32) override { ++g_fake.write_back_calls; }
+   rex::u32 ReadRegister(rex::u32) override { return 7; }
+@@ -462,3 +470,26 @@ REX_TEST_CASE("loading a provider adds its scope and unloading removes it", "[gp
  }
  
  }  // namespace settings_scope_tests

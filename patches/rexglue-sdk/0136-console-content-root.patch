@@ -1,19 +1,21 @@
 diff --git a/include/rex/kernel/title_paths.h b/include/rex/kernel/title_paths.h
+index ffbdaae7d8839a221e1a912fe3a5551420ae2d09..9682c135b59c7d7c53f3e1b9ba3300c3e00f7d63 100644
 --- a/include/rex/kernel/title_paths.h
 +++ b/include/rex/kernel/title_paths.h
-@@ -24,6 +24,8 @@
-               "Game files, mounted as game:, read only unless game_writable is set", kUntilLaunch);
+@@ -24,6 +24,8 @@ class REX_KERNEL_API TitlePaths final : public SettingOwner {
+               "Game files, mounted as game:, read only unless game_writable is set", kLockedInGame);
    REX_SETTING(bool, game_writable, false, "Mount game: read write instead of read only",
-               kUntilLaunch);
+               kLockedInGame);
 +  REX_SETTING(std::filesystem::path, content_root, "",
-+              "Console XContent hard drive, empty uses app.user_root", kUntilLaunch);
++              "Console XContent hard drive, empty uses app.user_root", kLockedInGame);
    REX_SETTING(std::filesystem::path, update_root, "", "Title update files, empty for none",
-               kUntilLaunch);
-   REX_SETTING(std::filesystem::path, metadata_root, "{app.root}/metadata",
+               kLockedInGame);
+   REX_SETTING(std::filesystem::path, metadata_root, "",
 diff --git a/include/rex/xam/title_lifecycle.h b/include/rex/xam/title_lifecycle.h
+index a9ecc712a2b16152181d377ed2e5ee11fc85c71e..8a3646aef559c70976942a544a7a9b3131df2bf2 100644
 --- a/include/rex/xam/title_lifecycle.h
 +++ b/include/rex/xam/title_lifecycle.h
-@@ -59,10 +59,11 @@
+@@ -59,10 +59,11 @@ struct XAMKernelInterfaces {
    filesystem::IFileSystemFactory& file_system_factory; /**< Opens content packages and XDBF data. */
    rex::memory::GuestMembase membase;
    std::filesystem::path user_data_root; /**< Root of the per user data, empty when there is none. */
@@ -26,44 +28,11 @@ diff --git a/include/rex/xam/title_lifecycle.h b/include/rex/xam/title_lifecycle
    virtual ~IXAMTitleLifecycle() = default;
  
    /**
-diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
---- a/src/kernel/title_state.cpp
-+++ b/src/kernel/title_state.cpp
-@@ -805,6 +805,8 @@
-   if (!user_data_root.empty()) {
-     user_data_root = std::filesystem::absolute(user_data_root);
-   }
-+  auto content_root = GetTitlePaths().content_root.Get();
-+  if (!content_root.empty()) content_root = std::filesystem::absolute(content_root);
-   xam_ = GetKernelServices()->xam;
-   xam_managers_ = GetKernelServices()->managers;
-   if (auto attached = xam_->AttachTitle(rex::xam::XAMKernelInterfaces{
-@@ -816,6 +818,7 @@
-           .file_system_factory = *GetKernelServices()->file_system,
-           .membase = memory_->GetMembase(),
-           .user_data_root = std::move(user_data_root),
-+          .content_data_root = std::move(content_root),
-       });
-       !attached) {
-     return attached;
-diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
---- a/src/xam/content_manager.cpp
-+++ b/src/xam/content_manager.cpp
-@@ -117,7 +117,9 @@
- }  // namespace
- 
- ContentManager::ContentManager(const XAMTitle& title, rex::xam::UserProfile& user_profile)
--    : title_(title), root_path_(title.user_data_root), user_profile_(user_profile) {}
-+    : title_(title),
-+      root_path_(title.content_data_root.empty() ? title.user_data_root : title.content_data_root),
-+      user_profile_(user_profile) {}
- 
- ContentManager::~ContentManager() = default;
- 
 diff --git a/src/app/command_line.cpp b/src/app/command_line.cpp
+index bfec4dddc915572b2fa39f0dda63ee0cd599455b..1b9d31c813734c18058363404161448df0018dc0 100644
 --- a/src/app/command_line.cpp
 +++ b/src/app/command_line.cpp
-@@ -20,10 +20,11 @@
+@@ -20,10 +20,11 @@ struct Flag {
    std::string_view setting;
  };
  
@@ -77,9 +46,10 @@ diff --git a/src/app/command_line.cpp b/src/app/command_line.cpp
      {"cache_root", "app.cache_root"},
      {"metadata_root", "title.metadata_root"},
 diff --git a/src/base/settings/aliases.cpp b/src/base/settings/aliases.cpp
+index 107a79151f127f6c21230982d2faa13c52dc3cbf..3ff941bb3b6a27c9741135dbff8da8532db54255 100644
 --- a/src/base/settings/aliases.cpp
 +++ b/src/base/settings/aliases.cpp
-@@ -80,6 +80,7 @@
+@@ -80,6 +80,7 @@ constexpr std::pair<const char*, const char*> kAliases[] = {
      {"log.show_thread", ""},
      {"paths.game_data_root", "title.game_root"},
      {"paths.user_data_root", "app.user_root"},
@@ -87,10 +57,47 @@ diff --git a/src/base/settings/aliases.cpp b/src/base/settings/aliases.cpp
      {"paths.update_data_root", "title.update_root"},
      {"paths.cache_root", "app.cache_root"},
      {"paths.metadata_root", "title.metadata_root"},
+diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
+index b3f80127a6feca63d8b0fd0358cb5706fcb375b5..fb9cc81a15ca90127bd8d3c0aea826f092728a67 100644
+--- a/src/kernel/title_state.cpp
++++ b/src/kernel/title_state.cpp
+@@ -819,6 +819,8 @@ Result<void> TitleState::CreateXAM() {
+   if (!user_data_root.empty()) {
+     user_data_root = std::filesystem::absolute(user_data_root);
+   }
++  auto content_root = GetTitlePaths().content_root.Get();
++  if (!content_root.empty()) content_root = std::filesystem::absolute(content_root);
+   xam_ = GetKernelServices()->xam;
+   xam_managers_ = GetKernelServices()->managers;
+   if (auto attached = xam_->AttachTitle(rex::xam::XAMKernelInterfaces{
+@@ -830,6 +832,7 @@ Result<void> TitleState::CreateXAM() {
+           .file_system_factory = *GetKernelServices()->file_system,
+           .membase = memory_->GetMembase(),
+           .user_data_root = std::move(user_data_root),
++          .content_data_root = std::move(content_root),
+       });
+       !attached) {
+     return attached;
+diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
+index c68e2380fa87b49beaf98f6c3f01523b4d268dbe..a0deaf659eccce475e8b9dfeb27c7d619d91345f 100644
+--- a/src/xam/content_manager.cpp
++++ b/src/xam/content_manager.cpp
+@@ -117,7 +117,9 @@ constexpr std::string_view kGameUserContentDirName = "profile";
+ }  // namespace
+ 
+ ContentManager::ContentManager(const XAMTitle& title, rex::xam::UserProfile& user_profile)
+-    : title_(title), root_path_(title.user_data_root), user_profile_(user_profile) {}
++    : title_(title),
++      root_path_(title.content_data_root.empty() ? title.user_data_root : title.content_data_root),
++      user_profile_(user_profile) {}
+ 
+ ContentManager::~ContentManager() = default;
+ 
 diff --git a/tests/unit/kernel/title_launch_test.cpp b/tests/unit/kernel/title_launch_test.cpp
+index f9af2fca63cdf70b580a5e000eab4bb6f27bfcf3..bcbcfd9fa271ce17adfd4d6a746dc0f5d1d305ec 100644
 --- a/tests/unit/kernel/title_launch_test.cpp
 +++ b/tests/unit/kernel/title_launch_test.cpp
-@@ -92,6 +92,8 @@
+@@ -94,6 +94,8 @@ class LaunchApp final : public rex::test::ObjectApp<rex::app::App> {
  
    rex::Result<void> OnConfigure(rex::SettingsRegistry& settings) override {
      REX_TRY_VOID(settings.SetText(rex::SettingLayer::kTitle, "kernel.user_language", "0"));
@@ -100,6 +107,7 @@ diff --git a/tests/unit/kernel/title_launch_test.cpp b/tests/unit/kernel/title_l
                                    (folder_.path / "game").string()));
      REX_TRY_VOID(root.SetText(rex::SettingLayer::kTitle, folder_.path.string()));
 diff --git a/tests/unit/kernel/title_runtime_test.cpp b/tests/unit/kernel/title_runtime_test.cpp
+index 46941c395075826ec01ffe7adb05c314b7c535a3..a47dcbabf520a8b960240c371e43f5775e305999 100644
 --- a/tests/unit/kernel/title_runtime_test.cpp
 +++ b/tests/unit/kernel/title_runtime_test.cpp
 @@ -33,6 +33,7 @@
@@ -110,7 +118,7 @@ diff --git a/tests/unit/kernel/title_runtime_test.cpp b/tests/unit/kernel/title_
  #include <filesystem>
  #include "kernel/apu.h"
  #include <algorithm>
-@@ -705,3 +706,28 @@
+@@ -705,3 +706,28 @@ REX_TEST_CASE("tool analysis never mounts or creates a utility drive beside orig
    CHECK_FALSE(tool->GetRuntime().GetFileSystem().FindLink("cache:"));
    CHECK(std::filesystem::is_empty(original.path));
  }

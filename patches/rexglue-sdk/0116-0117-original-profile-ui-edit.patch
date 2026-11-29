@@ -1,7 +1,8 @@
 diff --git a/include/rex/xam/user_profile.h b/include/rex/xam/user_profile.h
+index f1dd3904958fa44d087310162881c8cd5875efa8..f424dd9f55949f10e193b5b1740520ec56e51104 100644
 --- a/include/rex/xam/user_profile.h
 +++ b/include/rex/xam/user_profile.h
-@@ -286,6 +286,8 @@
+@@ -286,6 +286,8 @@ class UserProfile {
    REX_XAM_API u32 SetLocalSession(u64 xuid);
    // Archive the committed identity snapshot; retain saves, settings and achievements.
    REX_XAM_API u32 RemoveLocal(u64 xuid);
@@ -10,7 +11,7 @@ diff --git a/include/rex/xam/user_profile.h b/include/rex/xam/user_profile.h
    u64 GetStorageEpoch() const { return storage_epoch_.load(std::memory_order_acquire); }
  
  
-@@ -311,6 +313,7 @@
+@@ -311,6 +313,7 @@ class UserProfile {
    bool storage_ready_ = false;
    bool PersistProfiles(const std::vector<Identity>& next, const Identity& selected);
    std::function<void()> session_changed_;
@@ -18,10 +19,80 @@ diff --git a/include/rex/xam/user_profile.h b/include/rex/xam/user_profile.h
    std::recursive_mutex settings_mutex_;
    std::vector<std::unique_ptr<Setting>> setting_list_;
    std::unordered_map<u32, Setting*> settings_;
+diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
+index 30ffeeda78df666e5832ec9e6ecbd38aa982509e..689cacd2498e299e4cfc426aef006ef63a70fcb3 100644
+--- a/src/kernel/xam/xam_forwards.cpp
++++ b/src/kernel/xam/xam_forwards.cpp
+@@ -390,3 +390,17 @@ REX_XAM_FORWARD(__imp__XamInputSetKeyboardTranslationHud)
+ REX_XAM_FORWARD(__imp__XamLoaderRebootToDash)
+ 
+ REX_XAM_FORWARD(__imp__XamProfileDelete)
++
++REX_XAM_FORWARD(__imp__XamShowAchievementsUI)
++
++REX_XAM_FORWARD(__imp__XamShowAchievementsUIEx)
++
++REX_XAM_FORWARD(__imp__XamShowAchievementDetailsUI)
++
++REX_XAM_FORWARD(__imp__XamShowGamesUI)
++
++REX_XAM_FORWARD(__imp__XamShowAvatarAwardGamesUI)
++
++REX_XAM_FORWARD(__imp__XamShowEditProfileUI)
++
++REX_XAM_FORWARD(__imp__XamProfileRenameAccount)
+diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
+index 81756a73463916359963aea175147999ae6007ca..d51b156c091207c3a7d50f12024b0446cd0d853d 100644
+--- a/src/kernel/xam/xam_stub.cpp
++++ b/src/kernel/xam/xam_stub.cpp
+@@ -659,7 +659,7 @@ REX_EXPORT_STUB(__imp__XamProfileIsSaveWindowsLiveCredsEnabled);
+ REX_EXPORT_STUB(__imp__XamProfileLoadWindowsLiveCredentials);
+ REX_EXPORT_STUB(__imp__XamProfileOpen);
+ REX_EXPORT_STUB(__imp__XamProfileRecoverTitle);
+-REX_EXPORT_STUB(__imp__XamProfileRenameAccount);
++
+ REX_EXPORT_STUB(__imp__XamProfileSaveAccountInfo);
+ REX_EXPORT_STUB(__imp__XamProfileSaveWindowsLiveCredentials);
+ REX_EXPORT_STUB(__imp__XamProfileSetCachedWindowsLiveEmail);
+@@ -1346,11 +1346,11 @@ REX_EXPORT_STUB(__imp__XamIsUIThread);
+ REX_EXPORT_STUB(__imp__XamNavigate);
+ REX_EXPORT_STUB(__imp__XamNavigateBack);
+ REX_EXPORT_STUB(__imp__XamOverrideHudOpenType);
+-REX_EXPORT_STUB(__imp__XamShowAchievementDetailsUI);
+-REX_EXPORT_STUB(__imp__XamShowAchievementsUI);
+-REX_EXPORT_STUB(__imp__XamShowAchievementsUIEx);
++
++
++
+ REX_EXPORT_STUB(__imp__XamShowAndWaitForMessageBoxEx);
+-REX_EXPORT_STUB(__imp__XamShowAvatarAwardGamesUI);
++
+ REX_EXPORT_STUB(__imp__XamShowAvatarAwardsUI);
+ REX_EXPORT_STUB(__imp__XamShowAvatarMiniCreatorUI);
+ REX_EXPORT_STUB(__imp__XamShowBadDiscErrorUI);
+@@ -1364,7 +1364,7 @@ REX_EXPORT_STUB(__imp__XamShowCsvTransitionUI);
+ REX_EXPORT_STUB(__imp__XamShowCustomMessageComposeUI);
+ REX_EXPORT_STUB(__imp__XamShowCustomPlayerListUI);
+ REX_EXPORT_STUB(__imp__XamShowDirectAcquireUI);
+-REX_EXPORT_STUB(__imp__XamShowEditProfileUI);
++
+ REX_EXPORT_STUB(__imp__XamShowFirstRunWelcomeUI);
+ REX_EXPORT_STUB(__imp__XamShowFitnessBodyProfileUI);
+ REX_EXPORT_STUB(__imp__XamShowFitnessClearUI);
+@@ -1380,7 +1380,7 @@ REX_EXPORT_STUB(__imp__XamShowGameVoiceChannelUI);
+ 
+ REX_EXPORT_STUB(__imp__XamShowGamerCardUIForXUID);
+ REX_EXPORT_STUB(__imp__XamShowGamerCardUIForXUIDp);
+-REX_EXPORT_STUB(__imp__XamShowGamesUI);
++
+ REX_EXPORT_STUB(__imp__XamShowGenericOnlineAppUI);
+ REX_EXPORT_STUB(__imp__XamShowGoldUpgradeUI);
+ REX_EXPORT_STUB(__imp__XamShowGraduateUserUI);
 diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
+index e7af79c7fd3c1885718726d35c2ab01d0d2fce77..8d4a5f356e9a7fe581dd2764c7c756937eb4d4f2 100644
 --- a/src/xam/user_profile.cpp
 +++ b/src/xam/user_profile.cpp
-@@ -379,6 +379,33 @@
+@@ -379,6 +379,33 @@ u32 UserProfile::CreateLocal(const std::string& name, u64* created_xuid) {
    return X_ERROR_SUCCESS;
  }
  
@@ -55,26 +126,14 @@ diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
  u32 UserProfile::RemoveLocal(u64 xuid) {
    auto settings_lock = LockSettings();
    std::unique_lock lock(identity_mutex_);
-diff --git a/src/xam/xam_state.cpp b/src/xam/xam_state.cpp
---- a/src/xam/xam_state.cpp
-+++ b/src/xam/xam_state.cpp
-@@ -64,6 +64,7 @@
-     content_manager_->RetireStaleSaves();
-     title_.notifier.BroadcastNotification(0xA, 1);
-   });
-+  user_profile_->SetProfileChangedCallback([this] { title_.notifier.BroadcastNotification(0xE, 1); });
-   achievement_manager_ = std::make_unique<AchievementManager>();
-   app_manager_->RegisterApp(std::make_unique<apps::XMPApp>(title_));
-   app_manager_->RegisterApp(std::make_unique<apps::XGIApp>(title_, *achievement_manager_));
 diff --git a/src/xam/xam_enum.cpp b/src/xam/xam_enum.cpp
+index 79768fc6e85b0807e28e550769993ccce795325d..c2e2632a1f5e077a552754fdcd2207af2f914de7 100644
 --- a/src/xam/xam_enum.cpp
 +++ b/src/xam/xam_enum.cpp
-@@ -154,6 +154,21 @@
-   *handle = *added;
-   REXXAM_INFO("Local profile created name={} xuid={:016X} result={}", name, operation->xuid, operation->result);
+@@ -156,6 +156,21 @@ u32 XamProfileCreate_entry(u32 flags, MappedU32 device, u64 input_xuid,
    return 0;
-+}
-+
+ }
+ 
 +u32 XamProfileRenameAccount_entry(u64 xuid, u32 address) {
 +  if (!address || (address & 1)) return kernel::X_ERROR_INVALID_PARAMETER;
 +  std::string name;
@@ -88,19 +147,34 @@ diff --git a/src/xam/xam_enum.cpp b/src/xam/xam_enum.cpp
 +    name.push_back(static_cast<char>(character));
 +  }
 +  return kernel::X_ERROR_INVALID_PARAMETER;
- }
- 
++}
++
  u32 XamProfileDelete_entry(u32 device, u64 xuid) {
-@@ -294,3 +309,5 @@
+   const auto result = device > 1 ? kernel::X_ERROR_DEVICE_NOT_CONNECTED
+       : CurrentXAM().GetUserProfile().RemoveLocal(xuid);
+@@ -294,3 +309,5 @@ REX_XAM_BODY(__imp__XamProfileCreate, rex::xam::XamProfileCreate_entry)
  REX_XAM_BODY(__imp__XamProfileGetCreationStatus, rex::xam::XamProfileGetCreationStatus_entry)
  
  REX_XAM_BODY(__imp__XamProfileDelete, rex::xam::XamProfileDelete_entry)
 +
 +REX_XAM_BODY(__imp__XamProfileRenameAccount, rex::xam::XamProfileRenameAccount_entry)
+diff --git a/src/xam/xam_state.cpp b/src/xam/xam_state.cpp
+index d2202d6bfec06e2936247dbb9f354253f0e46902..47d3213b4f0194d2efa1b04fb0963862ce7b5226 100644
+--- a/src/xam/xam_state.cpp
++++ b/src/xam/xam_state.cpp
+@@ -64,6 +64,7 @@ XAMState::XAMState(const XAMKernelInterfaces& title) : title_(title) {
+     content_manager_->RetireStaleSaves();
+     title_.notifier.BroadcastNotification(0xA, 1);
+   });
++  user_profile_->SetProfileChangedCallback([this] { title_.notifier.BroadcastNotification(0xE, 1); });
+   achievement_manager_ = std::make_unique<AchievementManager>();
+   app_manager_->RegisterApp(std::make_unique<apps::XMPApp>(title_));
+   app_manager_->RegisterApp(std::make_unique<apps::XGIApp>(title_, *achievement_manager_));
 diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
+index 0bc4d73ae6ac66f5e39b1c3e110b51d1fc39377a..d56b71c6b690a80da77b65eb0baea0672a4d8689 100644
 --- a/src/xam/xam_user.cpp
 +++ b/src/xam/xam_user.cpp
-@@ -645,6 +645,22 @@
+@@ -645,6 +645,22 @@ u32 XamShowSigninUI_entry(u32 user_count, u32 flags) {
    const u32 request[] = {0, 0xFF, user_count, flags, 0};
    return DispatchProfileUi(0x21001, request, 5);
  }
@@ -123,7 +197,7 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
  u32 XamShowGamerCardUI_entry(u32 user_index) {
    u32 request[544 / 4]{};
    request[0] = user_index;
-@@ -1099,3 +1115,15 @@
+@@ -1099,3 +1115,15 @@ REX_XAM_BODY(__imp__XamHudGetUserIndex, rex::xam::XamHudGetUserIndex_entry)
  REX_XAM_BODY(__imp__XamShowOptionsUI, rex::xam::XamShowOptionsUI_entry)
  
  REX_XAM_BODY(__imp__XamUserReadUserPreference, rex::xam::XamUserReadUserPreference_entry)
@@ -139,77 +213,11 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
 +REX_XAM_BODY(__imp__XamShowAvatarAwardGamesUI, rex::xam::XamShowAvatarAwardGamesUI_entry)
 +
 +REX_XAM_BODY(__imp__XamShowEditProfileUI, rex::xam::XamShowEditProfileUI_entry)
-diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
---- a/src/kernel/xam/xam_stub.cpp
-+++ b/src/kernel/xam/xam_stub.cpp
-@@ -659,7 +659,7 @@
- REX_EXPORT_STUB(__imp__XamProfileLoadWindowsLiveCredentials);
- REX_EXPORT_STUB(__imp__XamProfileOpen);
- REX_EXPORT_STUB(__imp__XamProfileRecoverTitle);
--REX_EXPORT_STUB(__imp__XamProfileRenameAccount);
-+
- REX_EXPORT_STUB(__imp__XamProfileSaveAccountInfo);
- REX_EXPORT_STUB(__imp__XamProfileSaveWindowsLiveCredentials);
- REX_EXPORT_STUB(__imp__XamProfileSetCachedWindowsLiveEmail);
-@@ -1346,11 +1346,11 @@
- REX_EXPORT_STUB(__imp__XamNavigate);
- REX_EXPORT_STUB(__imp__XamNavigateBack);
- REX_EXPORT_STUB(__imp__XamOverrideHudOpenType);
--REX_EXPORT_STUB(__imp__XamShowAchievementDetailsUI);
--REX_EXPORT_STUB(__imp__XamShowAchievementsUI);
--REX_EXPORT_STUB(__imp__XamShowAchievementsUIEx);
-+
-+
-+
- REX_EXPORT_STUB(__imp__XamShowAndWaitForMessageBoxEx);
--REX_EXPORT_STUB(__imp__XamShowAvatarAwardGamesUI);
-+
- REX_EXPORT_STUB(__imp__XamShowAvatarAwardsUI);
- REX_EXPORT_STUB(__imp__XamShowAvatarMiniCreatorUI);
- REX_EXPORT_STUB(__imp__XamShowBadDiscErrorUI);
-@@ -1364,7 +1364,7 @@
- REX_EXPORT_STUB(__imp__XamShowCustomMessageComposeUI);
- REX_EXPORT_STUB(__imp__XamShowCustomPlayerListUI);
- REX_EXPORT_STUB(__imp__XamShowDirectAcquireUI);
--REX_EXPORT_STUB(__imp__XamShowEditProfileUI);
-+
- REX_EXPORT_STUB(__imp__XamShowFirstRunWelcomeUI);
- REX_EXPORT_STUB(__imp__XamShowFitnessBodyProfileUI);
- REX_EXPORT_STUB(__imp__XamShowFitnessClearUI);
-@@ -1380,7 +1380,7 @@
- 
- REX_EXPORT_STUB(__imp__XamShowGamerCardUIForXUID);
- REX_EXPORT_STUB(__imp__XamShowGamerCardUIForXUIDp);
--REX_EXPORT_STUB(__imp__XamShowGamesUI);
-+
- REX_EXPORT_STUB(__imp__XamShowGenericOnlineAppUI);
- REX_EXPORT_STUB(__imp__XamShowGoldUpgradeUI);
- REX_EXPORT_STUB(__imp__XamShowGraduateUserUI);
-diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
---- a/src/kernel/xam/xam_forwards.cpp
-+++ b/src/kernel/xam/xam_forwards.cpp
-@@ -390,3 +390,17 @@
- REX_XAM_FORWARD(__imp__XamLoaderRebootToDash)
- 
- REX_XAM_FORWARD(__imp__XamProfileDelete)
-+
-+REX_XAM_FORWARD(__imp__XamShowAchievementsUI)
-+
-+REX_XAM_FORWARD(__imp__XamShowAchievementsUIEx)
-+
-+REX_XAM_FORWARD(__imp__XamShowAchievementDetailsUI)
-+
-+REX_XAM_FORWARD(__imp__XamShowGamesUI)
-+
-+REX_XAM_FORWARD(__imp__XamShowAvatarAwardGamesUI)
-+
-+REX_XAM_FORWARD(__imp__XamShowEditProfileUI)
-+
-+REX_XAM_FORWARD(__imp__XamProfileRenameAccount)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
+index 52810568af95cf0ce726a5d822d6fb0ac54d9a56..112fb8bc926b934622cb7b6e4bac0d1bedf38e78 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1922,3 +1922,75 @@
+@@ -1983,3 +1983,75 @@ REX_TEST_CASE("failed profile removal preserves the committed identity and sign-
    REQUIRE(reopened.InitializeLocal(root));
    CHECK(reopened.identity().xuid == xuid); CHECK(reopened.GetSigninState() == 1);
  }

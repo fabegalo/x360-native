@@ -1,7 +1,56 @@
+diff --git a/src/gpu/xenos/host/deferred_stream.h b/src/gpu/xenos/host/deferred_stream.h
+index 22c1d762c36e1ce5433cfee7f968b15696dfc9d3..a177a1a947caa89912547cae89963a3da9afc7b2 100644
+--- a/src/gpu/xenos/host/deferred_stream.h
++++ b/src/gpu/xenos/host/deferred_stream.h
+@@ -15,6 +15,7 @@
+ #include <vector>
+ 
+ #include <rex/types.h>
++#include <rex/assert.h>
+ 
+ namespace rex::gpu {
+ 
+@@ -42,8 +43,14 @@ class DeferredStream {
+   /** Discards every command and keeps the capacity. */
+   void Clear() { stream_.clear(); }
+ 
++  uintmax_t* Data() { return stream_.data(); }
+   const uintmax_t* Data() const { return stream_.data(); }
+ 
++  void Truncate(size_t elements) {
++    REX_ASSERT(elements <= stream_.size());
++    stream_.resize(elements);
++  }
++
+   size_t Size() const { return stream_.size(); }
+ 
+   /**
+diff --git a/src/gpu/xenos/primitive_processor.cpp b/src/gpu/xenos/primitive_processor.cpp
+index 7c64a2de5a26ea889edfebc2b6a75a8fcf4dd9c1..28b78cba0808f0f857e0af0bc5d51b8bfa24a32c 100644
+--- a/src/gpu/xenos/primitive_processor.cpp
++++ b/src/gpu/xenos/primitive_processor.cpp
+@@ -156,6 +156,7 @@ void PrimitiveProcessor::ClearPerFrameCache() {
+ }
+ 
+ bool PrimitiveProcessor::Process(ProcessingResult& result_out) {
++  last_guest_index_range_ = {};
+   REX_PROFILE_SCOPE("gpu");
+ 
+   const xenos::RegisterFile& regs = register_file_;
+@@ -759,6 +760,8 @@ bool PrimitiveProcessor::Process(ProcessingResult& result_out) {
+ 
+   if (cacheable.index_buffer_type == ProcessedIndexBufferType::kGuestDMA ||
+       cacheable.index_buffer_type == ProcessedIndexBufferType::kHostBuiltinForDMA) {
++    // TODO(Triang3l): Shared memory request cache.
++    last_guest_index_range_ = {guest_index_base, guest_index_buffer_needed_bytes};
+     if (!shared_memory_.RequestRange(guest_index_base, guest_index_buffer_needed_bytes)) {
+       REXGPU_FAIL(false,
+                   "PrimitiveProcessor: Failed to request index buffer 0x{:08X}, 0x{:X} "
 diff --git a/src/gpu/xenos/primitive_processor.h b/src/gpu/xenos/primitive_processor.h
+index ba7c7bf5410926512d4f1f9ee5dd54b09232d646..e4c6292086b28d33fcc4de43c4236a5977d080ab 100644
 --- a/src/gpu/xenos/primitive_processor.h
 +++ b/src/gpu/xenos/primitive_processor.h
-@@ -131,7 +131,13 @@
+@@ -131,7 +131,13 @@ class REX_GPU_XENOS_API PrimitiveProcessor : public rex::NonCopyable,
     * Processes the primitives of the current draw. Submission must be open, as the index buffer in
     * the shared memory may be requested.
     */
@@ -15,7 +64,7 @@ diff --git a/src/gpu/xenos/primitive_processor.h b/src/gpu/xenos/primitive_proce
  
    /**
     * Invalidates the cache within the range.
-@@ -398,6 +404,8 @@
+@@ -428,6 +434,8 @@ class REX_GPU_XENOS_API PrimitiveProcessor : public rex::NonCopyable,
    IPhysicalWriteWatch& write_watch_;
    SharedMemory& shared_memory_;
  
@@ -24,7 +73,135 @@ diff --git a/src/gpu/xenos/primitive_processor.h b/src/gpu/xenos/primitive_proce
    bool full_32bit_vertex_indices_used_ = false;
    bool convert_triangle_fans_to_lists_ = false;
    bool convert_line_loops_to_strips_ = false;
+diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
+index 0eebbfe6a678443166f87ce320a06c734f4592ee..2df59a71daf3befc3f8aec52c1b5c31ef413e1c9 100644
+--- a/src/gpu/xenos/vulkan/command_processor.cpp
++++ b/src/gpu/xenos/vulkan/command_processor.cpp
+@@ -816,6 +816,7 @@ bool VulkanCommandProcessor::SetupContext() {
+     REXGPU_FAIL(false, "Failed to initialize shared memory");
+   }
+ 
++  hoist_read_pages_.Reset(SharedMemory::kBufferSize >> shared_memory_->GetPageSizeLog2());
+   primitive_processor_ = std::make_unique<VulkanPrimitiveProcessor>(
+       *register_file_, GetXenosSettings(), physical_memory_, write_watch_, *shared_memory_, *this);
+   if (!primitive_processor_->Initialize()) {
+@@ -2944,12 +2945,19 @@ void VulkanCommandProcessor::SubmitBarriersAndEnterRenderTargetCacheRenderPass(
+       deferred_command_buffer_.CmdVkEndRenderPass();
+     }
+     in_render_pass_ = false;
++    hoist_render_pass_ = false;
+   }
+ 
+   current_render_pass_ = use_dynamic_rendering ? VK_NULL_HANDLE : render_pass;
+   current_framebuffer_ = framebuffer;
+   current_transfer_dest_view_ = VK_NULL_HANDLE;
+ 
++  // Shared memory uploads for the draws in this render pass may be recorded here, after the
++  // barriers before it (CanHoistSharedMemoryUpload).
++  hoist_point_ = deferred_command_buffer_.CmdHoistPoint();
++  hoist_render_pass_serial_ = hoist_read_pages_.BeginPass();
++  hoist_render_pass_ = true;
++
+   if (use_dynamic_rendering) {
+     VkRenderingAttachmentInfo color_attachments[xenos::kMaxColorRenderTargets];
+     VkRenderingAttachmentInfo depth_attachment;
+@@ -3022,11 +3030,15 @@ void VulkanCommandProcessor::SubmitBarriersAndEnterRenderTargetCacheRenderPass(
+       deferred_command_buffer_.CmdVkEndRenderPass();
+     }
+     in_render_pass_ = false;
++    hoist_render_pass_ = false;
+   }
+ 
+   current_render_pass_ = use_dynamic_rendering ? VK_NULL_HANDLE : render_pass;
+   current_framebuffer_ = framebuffer;
+   current_transfer_dest_view_ = transfer_dest_view;
++  hoist_point_ = deferred_command_buffer_.CmdHoistPoint();
++  hoist_render_pass_serial_ = hoist_read_pages_.BeginPass();
++  hoist_render_pass_ = true;
+ 
+   if (use_dynamic_rendering) {
+     VkRenderingAttachmentInfo color_attachment = {};
+@@ -3092,6 +3104,24 @@ void VulkanCommandProcessor::SubmitBarriersAndEnterRenderTargetCacheRenderPass(
+   in_render_pass_ = true;
+ }
+ 
++bool VulkanCommandProcessor::CanHoistSharedMemoryUpload(
++    const std::vector<std::pair<u32, u32>>& upload_page_ranges) const {
++  if (!hoist_render_pass_ || !in_render_pass_) return false;
++  for (const auto& range : upload_page_ranges) {
++    if (hoist_read_pages_.Intersects(range.first, range.second)) return false;
++  }
++  return true;
++}
++
++void VulkanCommandProcessor::MarkSharedMemoryReadInRenderPass(u32 start, u32 length) {
++  if (!hoist_render_pass_ || !length || start >= SharedMemory::kBufferSize) return;
++  length = std::min(length, SharedMemory::kBufferSize - start);
++  u32 page_size_log2 = shared_memory_->GetPageSizeLog2();
++  u32 page_first = start >> page_size_log2;
++  u32 page_last = (start + length - 1) >> page_size_log2;
++  hoist_read_pages_.Mark(page_first, page_last - page_first + 1);
++}
++
+ void VulkanCommandProcessor::EndRenderPass() {
+   REX_ASSERT(submission_open_);
+   if (!in_render_pass_) {
+@@ -3106,6 +3136,7 @@ void VulkanCommandProcessor::EndRenderPass() {
+   current_framebuffer_ = nullptr;
+   current_transfer_dest_view_ = VK_NULL_HANDLE;
+   in_render_pass_ = false;
++  hoist_render_pass_ = false;
+ }
+ 
+ VkDescriptorSet VulkanCommandProcessor::AllocateSingleTransientDescriptor(
+@@ -3905,6 +3936,37 @@ bool VulkanCommandProcessor::IssueDraw(xenos::PrimitiveType prim_type, u32 index
+       render_target_cache_->GetLastUpdateRenderPass(),
+       render_target_cache_->GetLastUpdateFramebuffer());
+ 
++  // What this draw reads from the shared memory: no upload into it can go before this render
++  // pass any more (CanHoistSharedMemoryUpload).
++  if (hoist_render_pass_) {
++    for (const VulkanShader* shader : {static_cast<const VulkanShader*>(vertex_shader),
++                                       static_cast<const VulkanShader*>(pixel_shader)}) {
++      if (!shader) {
++        continue;
++      }
++      const Shader::ConstantRegisterMap& constant_map = shader->GetConstantRegisterMap();
++      for (u32 i = 0; i < rex::CountOf(constant_map.vertex_fetch_bitmap); ++i) {
++        u32 vfetch_bits_remaining = constant_map.vertex_fetch_bitmap[i];
++        u32 j;
++        while (rex::bit_scan_forward(vfetch_bits_remaining, &j)) {
++          vfetch_bits_remaining &= ~(static_cast<u32>(1) << j);
++          xenos::VertexFetch vfetch_constant = regs.GetVertexFetch(i * 32 + j);
++          vfetch_constant.address &= 0x07FFFFFF;
++          MarkSharedMemoryReadInRenderPass(vfetch_constant.address << 2,
++                                           vfetch_constant.size << 2);
++        }
++      }
++    }
++    std::pair<u32, u32> guest_index_range = primitive_processor_->last_guest_index_range();
++    MarkSharedMemoryReadInRenderPass(guest_index_range.first, guest_index_range.second);
++    if (memexport_writes_possible) {
++      // Dynamic eA writes are not necessarily represented by the static ranges.
++      // They must never be reordered with an upload, including partial overlaps.
++      MarkSharedMemoryReadInRenderPass(0, SharedMemory::kBufferSize);
++    }
++  }
++
++  // Draw.
+   if (primitive_processing_result.index_buffer_type ==
+           PrimitiveProcessor::ProcessedIndexBufferType::kNone ||
+       shader_32bit_index_dma) {
+@@ -4917,6 +4979,7 @@ bool VulkanCommandProcessor::BeginSubmission(bool is_guest_command) {
+     current_framebuffer_ = nullptr;
+     current_transfer_dest_view_ = VK_NULL_HANDLE;
+     in_render_pass_ = false;
++    hoist_render_pass_ = false;
+     current_guest_graphics_pipeline_ = VK_NULL_HANDLE;
+     current_external_graphics_pipeline_ = VK_NULL_HANDLE;
+     current_external_compute_pipeline_ = VK_NULL_HANDLE;
 diff --git a/src/gpu/xenos/vulkan/command_processor.h b/src/gpu/xenos/vulkan/command_processor.h
+index 2f2b4d228409f932a5c183b1afe2bec2cf12ae06..31ffcbc3c793021b0443568889bb87f507f2de24 100644
 --- a/src/gpu/xenos/vulkan/command_processor.h
 +++ b/src/gpu/xenos/vulkan/command_processor.h
 @@ -11,6 +11,7 @@
@@ -35,14 +212,14 @@ diff --git a/src/gpu/xenos/vulkan/command_processor.h b/src/gpu/xenos/vulkan/com
  #include "gpu/xenos/readback_resolve_key.h"
  #include <array>
  #include <climits>
-@@ -216,7 +217,29 @@
+@@ -216,8 +217,30 @@ class VulkanCommandProcessor : public CommandProcessor {
     * Ends the render pass. Needed before anything outside the render pass scope, including
     * pipeline barriers that are not part of it. The submission must be open.
     */
 +  // including adding pipeline barriers that are not a part of the render pass
 +  // scope. Submission must be open.
    void EndRenderPass();
-+
+ 
 +  // Shared memory upload hoisting (VulkanSharedMemory::UploadRanges): in a render pass begun for
 +  // guest draws, an upload of pages that no draw in the render pass has read yet is recorded
 +  // before the render pass (after the barriers preceding it) instead of ending it. Without
@@ -62,11 +239,12 @@ diff --git a/src/gpu/xenos/vulkan/command_processor.h b/src/gpu/xenos/vulkan/com
 +  // Records that the GPU reads (or will read, for the upload itself) these bytes of the shared
 +  // memory in the current render pass, so they are not uploaded before it any more.
 +  void MarkSharedMemoryReadInRenderPass(u32 start, u32 length);
- 
++
    VkDescriptorSetLayout GetSingleTransientDescriptorLayout(
        SingleTransientDescriptorLayout transient_descriptor_layout) const {
-@@ -754,6 +777,19 @@
-   const VulkanRenderTargetCache::Framebuffer* current_framebuffer_;
+     return descriptor_set_layouts_single_transient_[static_cast<size_t>(
+@@ -761,6 +784,19 @@ class VulkanCommandProcessor : public CommandProcessor {
+   VkImageView current_transfer_dest_view_ = VK_NULL_HANDLE;
    bool in_render_pass_ = false;
  
 +  // Upload hoisting (CanHoistSharedMemoryUpload): whether the current render pass takes
@@ -85,10 +263,83 @@ diff --git a/src/gpu/xenos/vulkan/command_processor.h b/src/gpu/xenos/vulkan/com
    /** Exactly one of the title and external graphics pipelines is bound, the other is null. */
    VkPipeline current_guest_graphics_pipeline_;
    VkPipeline current_external_graphics_pipeline_;
+diff --git a/src/gpu/xenos/vulkan/deferred_command_buffer.cpp b/src/gpu/xenos/vulkan/deferred_command_buffer.cpp
+index 240829f5f008d0b128a1a094339c4e86595aaed8..c24389b31eb18ef9506f3abc2b994e1c21a8f501 100644
+--- a/src/gpu/xenos/vulkan/deferred_command_buffer.cpp
++++ b/src/gpu/xenos/vulkan/deferred_command_buffer.cpp
+@@ -30,19 +30,40 @@ DeferredCommandBuffer::DeferredCommandBuffer(const VulkanCommandProcessor& comma
+ 
+ void DeferredCommandBuffer::Reset() {
+   command_stream_.Clear();
++  hoisted_stream_.Clear();
++  write_stream_ = &command_stream_;
++}
++
++size_t DeferredCommandBuffer::CmdHoistPoint() {
++  REX_ASSERT(write_stream_ == &command_stream_);
++  auto& args = *reinterpret_cast<ArgsHoistedCommands*>(
++      WriteCommand(Command::kHoistedCommands, sizeof(ArgsHoistedCommands)));
++  args.begin = hoisted_stream_.Size();
++  args.end = args.begin;
++  return static_cast<size_t>(reinterpret_cast<const uintmax_t*>(&args) - command_stream_.Data());
++}
++
++void DeferredCommandBuffer::ExtendHoistPoint(size_t hoist_point) {
++  REX_ASSERT(hoist_point < command_stream_.Size());
++  auto& args = *reinterpret_cast<ArgsHoistedCommands*>(command_stream_.Data() + hoist_point);
++  REX_ASSERT(args.begin <= hoisted_stream_.Size());
++  args.end = hoisted_stream_.Size();
+ }
+ 
+ void DeferredCommandBuffer::Execute(VkCommandBuffer command_buffer) {
+ #if REXGPU_FINE_GRAINED_DRAW_SCOPES
+   REX_PROFILE_SCOPE("gpu");
+-#endif  // REXGPU_FINE_GRAINED_DRAW_SCOPES
++#endif  // XE_GPU_FINE_GRAINED_DRAW_SCOPES
+ 
++  ExecuteStream(command_buffer, command_stream_.Data(), command_stream_.Size());
++}
++
++void DeferredCommandBuffer::ExecuteStream(VkCommandBuffer command_buffer, const uintmax_t* stream,
++                                          size_t stream_remaining) {
+   const gpu::vulkan::VulkanDevice::Functions& dfn =
+       command_processor_.GetVulkanDevice()->GetFunctions();
+-  const uintmax_t* stream = command_stream_.Data();
+   std::vector<VkImageMemoryBarrier> image_barriers_with_sample_locations_;
+   std::vector<VkSampleLocationsInfoEXT> barrier_sample_locations_;
+-  size_t stream_remaining = command_stream_.Size();
+   while (stream_remaining) {
+     const CommandHeader& header = *reinterpret_cast<const CommandHeader*>(stream);
+     stream += kCommandHeaderSizeElements;
+@@ -385,6 +406,14 @@ void DeferredCommandBuffer::Execute(VkCommandBuffer command_buffer) {
+                                  rex::RoundUpPow2(sizeof(ArgsVkSetViewport), alignof(VkViewport))));
+       } break;
+ 
++      case Command::kHoistedCommands: {
++        auto& args = *reinterpret_cast<const ArgsHoistedCommands*>(stream);
++        if (args.end > args.begin) {
++          ExecuteStream(command_buffer, hoisted_stream_.Data() + args.begin,
++                        args.end - args.begin);
++        }
++      } break;
++
+       default:
+         REX_UNHANDLED_CASE(header.command);
+         break;
+@@ -528,7 +557,7 @@ void DeferredCommandBuffer::CmdVkBeginRendering(const VkRenderingInfo* rendering
+ }
+ 
+ void* DeferredCommandBuffer::WriteCommand(Command command, size_t arguments_size_bytes) {
+-  return command_stream_.Write(command, arguments_size_bytes);
++  return write_stream_->Write(command, arguments_size_bytes);
+ }
+ 
+ }  // namespace rex::gpu::vulkan
 diff --git a/src/gpu/xenos/vulkan/deferred_command_buffer.h b/src/gpu/xenos/vulkan/deferred_command_buffer.h
+index 6e5b347c01ef5b63846e8cc12dca44bf0173aaf5..e027cd9f57c454f38811eec4962a6e6186bfa879 100644
 --- a/src/gpu/xenos/vulkan/deferred_command_buffer.h
 +++ b/src/gpu/xenos/vulkan/deferred_command_buffer.h
-@@ -33,10 +33,28 @@
+@@ -33,10 +33,28 @@ class DeferredCommandBuffer {
    void Reset();
    void Execute(VkCommandBuffer command_buffer);
  
@@ -121,7 +372,7 @@ diff --git a/src/gpu/xenos/vulkan/deferred_command_buffer.h b/src/gpu/xenos/vulk
        VkSubpassContents contents,
        const VkSampleLocationsInfoEXT* sample_locations = nullptr,
        bool has_depth_attachment = false) {
-@@ -422,6 +440,7 @@
+@@ -422,6 +440,7 @@ class DeferredCommandBuffer {
      kVkSetStencilReference,
      kVkSetStencilWriteMask,
      kVkSetViewport,
@@ -129,7 +380,7 @@ diff --git a/src/gpu/xenos/vulkan/deferred_command_buffer.h b/src/gpu/xenos/vulk
    };
  
    using Stream = gpu::DeferredStream<Command>;
-@@ -631,6 +650,12 @@
+@@ -631,6 +650,12 @@ class DeferredCommandBuffer {
      u32 mask_reference;
    };
  
@@ -142,7 +393,7 @@ diff --git a/src/gpu/xenos/vulkan/deferred_command_buffer.h b/src/gpu/xenos/vulk
    struct ArgsVkSetViewport {
      u32 first_viewport;
      u32 viewport_count;
-@@ -639,11 +664,15 @@
+@@ -639,11 +664,15 @@ class DeferredCommandBuffer {
    };
  
    void* WriteCommand(Command command, size_t arguments_size_bytes);
@@ -158,10 +409,100 @@ diff --git a/src/gpu/xenos/vulkan/deferred_command_buffer.h b/src/gpu/xenos/vulk
  };
  
  }  // namespace rex::gpu::vulkan
+diff --git a/src/gpu/xenos/vulkan/shared_memory.cpp b/src/gpu/xenos/vulkan/shared_memory.cpp
+index 7b914607c8a0ed5121d0c3bbad493779286ebbe2..d80de3de42e31fd7529bfcf42552fa08134701b6 100644
+--- a/src/gpu/xenos/vulkan/shared_memory.cpp
++++ b/src/gpu/xenos/vulkan/shared_memory.cpp
+@@ -256,14 +256,32 @@ bool VulkanSharedMemory::UploadRanges(const std::vector<std::pair<u32, u32>>& up
+   if (upload_page_ranges.empty()) {
+     return true;
+   }
+-  // The ranges are sorted, so front and back bound the barrier.
+-  Use(Usage::kTransferDestination,
+-      std::make_pair(upload_page_ranges.front().first << GetPageSizeLog2(),
+-                     (upload_page_ranges.back().first + upload_page_ranges.back().second -
+-                      upload_page_ranges.front().first)
+-                         << GetPageSizeLog2()));
+-  command_processor_.SubmitBarriers(true);
+   DeferredCommandBuffer& command_buffer = command_processor_.GetDeferredCommandBuffer();
++  // In a render pass whose draws have not read these pages, copy before the render pass
++  // instead of ending it: between a barrier after everything that read the buffer before the
++  // render pass and one before the render pass's reads, which all the uploads hoisted before
++  // the same render pass share.
++  bool hoist = last_usage_ == Usage::kRead && !last_written_range_.second &&
++               command_processor_.CanHoistSharedMemoryUpload(upload_page_ranges);
++  if (hoist) {
++    command_processor_.BeginHoistedCommands();
++    u64 hoist_render_pass_serial = command_processor_.hoist_render_pass_serial();
++    if (hoist_render_pass_serial_ != hoist_render_pass_serial) {
++      hoist_render_pass_serial_ = hoist_render_pass_serial;
++      WriteUsageBarrier(Usage::kRead, Usage::kTransferDestination);
++    } else {
++      command_buffer.TruncateHoistedStream(hoist_closing_barrier_offset_);
++    }
++  } else {
++    // upload_page_ranges are sorted, use them to determine the range for the
++    // ordering barrier.
++    Use(Usage::kTransferDestination,
++        std::make_pair(upload_page_ranges.front().first << GetPageSizeLog2(),
++                       (upload_page_ranges.back().first + upload_page_ranges.back().second -
++                        upload_page_ranges.front().first)
++                           << GetPageSizeLog2()));
++    command_processor_.SubmitBarriers(true);
++  }
+   u64 submission_current = command_processor_.GetCurrentSubmission();
+   bool successful = true;
+   upload_regions_.clear();
+@@ -316,13 +334,42 @@ bool VulkanSharedMemory::UploadRanges(const std::vector<std::pair<u32, u32>>& up
+   if (!upload_regions_.empty()) {
+     REX_ASSERT(upload_buffer_previous != VK_NULL_HANDLE);
+     command_buffer.CmdVkCopyBuffer(upload_buffer_previous, buffer_,
+-                                   static_cast<u32>(upload_regions_.size()),
+-                                   upload_regions_.data());
++                                   static_cast<u32>(upload_regions_.size()), upload_regions_.data());
+     upload_regions_.clear();
+   }
++  if (hoist) {
++    hoist_closing_barrier_offset_ = command_buffer.hoisted_stream_size();
++    WriteUsageBarrier(Usage::kTransferDestination, Usage::kRead);
++    command_processor_.EndHoistedCommands();
++    // Another upload of these pages before this render pass would need a barrier between the
++    // two copies: let it end the render pass instead.
++    for (const std::pair<u32, u32>& upload_range : upload_page_ranges) {
++      command_processor_.MarkSharedMemoryReadInRenderPass(upload_range.first << GetPageSizeLog2(),
++                                                          upload_range.second << GetPageSizeLog2());
++    }
++  }
+   return successful;
+ }
+ 
++void VulkanSharedMemory::WriteUsageBarrier(Usage from, Usage to) {
++  VkPipelineStageFlags src_stage_mask, dst_stage_mask;
++  VkAccessFlags src_access_mask, dst_access_mask;
++  GetUsageMasks(from, src_stage_mask, src_access_mask);
++  GetUsageMasks(to, dst_stage_mask, dst_access_mask);
++  VkBufferMemoryBarrier barrier;
++  barrier.sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER;
++  barrier.pNext = nullptr;
++  barrier.srcAccessMask = src_access_mask;
++  barrier.dstAccessMask = dst_access_mask;
++  barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
++  barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
++  barrier.buffer = buffer_;
++  barrier.offset = 0;
++  barrier.size = VK_WHOLE_SIZE;
++  command_processor_.GetDeferredCommandBuffer().CmdVkPipelineBarrier(
++      src_stage_mask, dst_stage_mask, 0, 0, nullptr, 1, &barrier, 0, nullptr);
++}
++
+ void VulkanSharedMemory::GetUsageMasks(Usage usage, VkPipelineStageFlags& stage_mask,
+                                        VkAccessFlags& access_mask) const {
+   switch (usage) {
 diff --git a/src/gpu/xenos/vulkan/shared_memory.h b/src/gpu/xenos/vulkan/shared_memory.h
+index e3040bfa99b4586610be37ca7ab62c24afe28032..adb8525877bcb1ebceeb6e9febfa831c41352b1c 100644
 --- a/src/gpu/xenos/vulkan/shared_memory.h
 +++ b/src/gpu/xenos/vulkan/shared_memory.h
-@@ -53,14 +53,19 @@
+@@ -53,14 +53,19 @@ class VulkanSharedMemory : public SharedMemory {
  
    VkBuffer GetBuffer() const { return buffer_; }
  
@@ -182,7 +523,7 @@ diff --git a/src/gpu/xenos/vulkan/shared_memory.h b/src/gpu/xenos/vulkan/shared_
  
    VulkanCommandProcessor& command_processor_;
    VkPipelineStageFlags guest_shader_pipeline_stages_;
-@@ -73,6 +78,13 @@
+@@ -73,6 +78,13 @@ class VulkanSharedMemory : public SharedMemory {
    Usage last_usage_;
    std::pair<u32, u32> last_written_range_;
  
@@ -198,6 +539,7 @@ diff --git a/src/gpu/xenos/vulkan/shared_memory.h b/src/gpu/xenos/vulkan/shared_
  };
 diff --git a/src/gpu/xenos/vulkan/upload_hazard_tracker.h b/src/gpu/xenos/vulkan/upload_hazard_tracker.h
 new file mode 100644
+index 0000000000000000000000000000000000000000..5e6732c7789913cb708ed91ea13b15d7493108a8
 --- /dev/null
 +++ b/src/gpu/xenos/vulkan/upload_hazard_tracker.h
 @@ -0,0 +1,69 @@
@@ -270,329 +612,3 @@ new file mode 100644
 +};
 +
 +}  // namespace rex::gpu::vulkan
-diff --git a/src/gpu/xenos/primitive_processor.cpp b/src/gpu/xenos/primitive_processor.cpp
---- a/src/gpu/xenos/primitive_processor.cpp
-+++ b/src/gpu/xenos/primitive_processor.cpp
-@@ -156,6 +156,7 @@
- }
- 
- bool PrimitiveProcessor::Process(ProcessingResult& result_out) {
-+  last_guest_index_range_ = {};
-   REX_PROFILE_SCOPE("gpu");
- 
-   const xenos::RegisterFile& regs = register_file_;
-@@ -714,6 +715,8 @@
- 
-   if (cacheable.index_buffer_type == ProcessedIndexBufferType::kGuestDMA ||
-       cacheable.index_buffer_type == ProcessedIndexBufferType::kHostBuiltinForDMA) {
-+    // TODO(Triang3l): Shared memory request cache.
-+    last_guest_index_range_ = {guest_index_base, guest_index_buffer_needed_bytes};
-     if (!shared_memory_.RequestRange(guest_index_base, guest_index_buffer_needed_bytes)) {
-       REXGPU_FAIL(false,
-                   "PrimitiveProcessor: Failed to request index buffer 0x{:08X}, 0x{:X} "
-diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
---- a/src/gpu/xenos/vulkan/command_processor.cpp
-+++ b/src/gpu/xenos/vulkan/command_processor.cpp
-@@ -815,6 +815,7 @@
-     REXGPU_FAIL(false, "Failed to initialize shared memory");
-   }
- 
-+  hoist_read_pages_.Reset(SharedMemory::kBufferSize >> shared_memory_->GetPageSizeLog2());
-   primitive_processor_ = std::make_unique<VulkanPrimitiveProcessor>(
-       *register_file_, GetXenosSettings(), physical_memory_, write_watch_, *shared_memory_, *this);
-   if (!primitive_processor_->Initialize()) {
-@@ -2942,10 +2943,17 @@
-       deferred_command_buffer_.CmdVkEndRenderPass();
-     }
-     in_render_pass_ = false;
-+    hoist_render_pass_ = false;
-   }
- 
-   current_render_pass_ = use_dynamic_rendering ? VK_NULL_HANDLE : render_pass;
-   current_framebuffer_ = framebuffer;
-+
-+  // Shared memory uploads for the draws in this render pass may be recorded here, after the
-+  // barriers before it (CanHoistSharedMemoryUpload).
-+  hoist_point_ = deferred_command_buffer_.CmdHoistPoint();
-+  hoist_render_pass_serial_ = hoist_read_pages_.BeginPass();
-+  hoist_render_pass_ = true;
- 
-   if (use_dynamic_rendering) {
-     VkRenderingAttachmentInfo color_attachments[xenos::kMaxColorRenderTargets];
-@@ -3018,10 +3026,14 @@
-       deferred_command_buffer_.CmdVkEndRenderPass();
-     }
-     in_render_pass_ = false;
-+    hoist_render_pass_ = false;
-   }
- 
-   current_render_pass_ = use_dynamic_rendering ? VK_NULL_HANDLE : render_pass;
-   current_framebuffer_ = framebuffer;
-+  hoist_point_ = deferred_command_buffer_.CmdHoistPoint();
-+  hoist_render_pass_serial_ = hoist_read_pages_.BeginPass();
-+  hoist_render_pass_ = true;
- 
-   if (use_dynamic_rendering) {
-     VkRenderingAttachmentInfo color_attachment = {};
-@@ -3087,6 +3099,24 @@
-   in_render_pass_ = true;
- }
- 
-+bool VulkanCommandProcessor::CanHoistSharedMemoryUpload(
-+    const std::vector<std::pair<u32, u32>>& upload_page_ranges) const {
-+  if (!hoist_render_pass_ || !in_render_pass_) return false;
-+  for (const auto& range : upload_page_ranges) {
-+    if (hoist_read_pages_.Intersects(range.first, range.second)) return false;
-+  }
-+  return true;
-+}
-+
-+void VulkanCommandProcessor::MarkSharedMemoryReadInRenderPass(u32 start, u32 length) {
-+  if (!hoist_render_pass_ || !length || start >= SharedMemory::kBufferSize) return;
-+  length = std::min(length, SharedMemory::kBufferSize - start);
-+  u32 page_size_log2 = shared_memory_->GetPageSizeLog2();
-+  u32 page_first = start >> page_size_log2;
-+  u32 page_last = (start + length - 1) >> page_size_log2;
-+  hoist_read_pages_.Mark(page_first, page_last - page_first + 1);
-+}
-+
- void VulkanCommandProcessor::EndRenderPass() {
-   REX_ASSERT(submission_open_);
-   if (!in_render_pass_) {
-@@ -3100,6 +3130,7 @@
-   current_render_pass_ = VK_NULL_HANDLE;
-   current_framebuffer_ = nullptr;
-   in_render_pass_ = false;
-+  hoist_render_pass_ = false;
- }
- 
- VkDescriptorSet VulkanCommandProcessor::AllocateSingleTransientDescriptor(
-@@ -3899,6 +3930,37 @@
-       render_target_cache_->GetLastUpdateRenderPass(),
-       render_target_cache_->GetLastUpdateFramebuffer());
- 
-+  // What this draw reads from the shared memory: no upload into it can go before this render
-+  // pass any more (CanHoistSharedMemoryUpload).
-+  if (hoist_render_pass_) {
-+    for (const VulkanShader* shader : {static_cast<const VulkanShader*>(vertex_shader),
-+                                       static_cast<const VulkanShader*>(pixel_shader)}) {
-+      if (!shader) {
-+        continue;
-+      }
-+      const Shader::ConstantRegisterMap& constant_map = shader->GetConstantRegisterMap();
-+      for (u32 i = 0; i < rex::CountOf(constant_map.vertex_fetch_bitmap); ++i) {
-+        u32 vfetch_bits_remaining = constant_map.vertex_fetch_bitmap[i];
-+        u32 j;
-+        while (rex::bit_scan_forward(vfetch_bits_remaining, &j)) {
-+          vfetch_bits_remaining &= ~(static_cast<u32>(1) << j);
-+          xenos::VertexFetch vfetch_constant = regs.GetVertexFetch(i * 32 + j);
-+          vfetch_constant.address &= 0x07FFFFFF;
-+          MarkSharedMemoryReadInRenderPass(vfetch_constant.address << 2,
-+                                           vfetch_constant.size << 2);
-+        }
-+      }
-+    }
-+    std::pair<u32, u32> guest_index_range = primitive_processor_->last_guest_index_range();
-+    MarkSharedMemoryReadInRenderPass(guest_index_range.first, guest_index_range.second);
-+    if (memexport_writes_possible) {
-+      // Dynamic eA writes are not necessarily represented by the static ranges.
-+      // They must never be reordered with an upload, including partial overlaps.
-+      MarkSharedMemoryReadInRenderPass(0, SharedMemory::kBufferSize);
-+    }
-+  }
-+
-+  // Draw.
-   if (primitive_processing_result.index_buffer_type ==
-           PrimitiveProcessor::ProcessedIndexBufferType::kNone ||
-       shader_32bit_index_dma) {
-@@ -4903,6 +4965,7 @@
-     current_render_pass_ = VK_NULL_HANDLE;
-     current_framebuffer_ = nullptr;
-     in_render_pass_ = false;
-+    hoist_render_pass_ = false;
-     current_guest_graphics_pipeline_ = VK_NULL_HANDLE;
-     current_external_graphics_pipeline_ = VK_NULL_HANDLE;
-     current_external_compute_pipeline_ = VK_NULL_HANDLE;
-diff --git a/src/gpu/xenos/vulkan/deferred_command_buffer.cpp b/src/gpu/xenos/vulkan/deferred_command_buffer.cpp
---- a/src/gpu/xenos/vulkan/deferred_command_buffer.cpp
-+++ b/src/gpu/xenos/vulkan/deferred_command_buffer.cpp
-@@ -30,19 +30,40 @@
- 
- void DeferredCommandBuffer::Reset() {
-   command_stream_.Clear();
-+  hoisted_stream_.Clear();
-+  write_stream_ = &command_stream_;
-+}
-+
-+size_t DeferredCommandBuffer::CmdHoistPoint() {
-+  REX_ASSERT(write_stream_ == &command_stream_);
-+  auto& args = *reinterpret_cast<ArgsHoistedCommands*>(
-+      WriteCommand(Command::kHoistedCommands, sizeof(ArgsHoistedCommands)));
-+  args.begin = hoisted_stream_.Size();
-+  args.end = args.begin;
-+  return static_cast<size_t>(reinterpret_cast<const uintmax_t*>(&args) - command_stream_.Data());
-+}
-+
-+void DeferredCommandBuffer::ExtendHoistPoint(size_t hoist_point) {
-+  REX_ASSERT(hoist_point < command_stream_.Size());
-+  auto& args = *reinterpret_cast<ArgsHoistedCommands*>(command_stream_.Data() + hoist_point);
-+  REX_ASSERT(args.begin <= hoisted_stream_.Size());
-+  args.end = hoisted_stream_.Size();
- }
- 
- void DeferredCommandBuffer::Execute(VkCommandBuffer command_buffer) {
- #if REXGPU_FINE_GRAINED_DRAW_SCOPES
-   REX_PROFILE_SCOPE("gpu");
--#endif  // REXGPU_FINE_GRAINED_DRAW_SCOPES
--
-+#endif  // XE_GPU_FINE_GRAINED_DRAW_SCOPES
-+
-+  ExecuteStream(command_buffer, command_stream_.Data(), command_stream_.Size());
-+}
-+
-+void DeferredCommandBuffer::ExecuteStream(VkCommandBuffer command_buffer, const uintmax_t* stream,
-+                                          size_t stream_remaining) {
-   const gpu::vulkan::VulkanDevice::Functions& dfn =
-       command_processor_.GetVulkanDevice()->GetFunctions();
--  const uintmax_t* stream = command_stream_.Data();
-   std::vector<VkImageMemoryBarrier> image_barriers_with_sample_locations_;
-   std::vector<VkSampleLocationsInfoEXT> barrier_sample_locations_;
--  size_t stream_remaining = command_stream_.Size();
-   while (stream_remaining) {
-     const CommandHeader& header = *reinterpret_cast<const CommandHeader*>(stream);
-     stream += kCommandHeaderSizeElements;
-@@ -385,6 +406,14 @@
-                                  rex::RoundUpPow2(sizeof(ArgsVkSetViewport), alignof(VkViewport))));
-       } break;
- 
-+      case Command::kHoistedCommands: {
-+        auto& args = *reinterpret_cast<const ArgsHoistedCommands*>(stream);
-+        if (args.end > args.begin) {
-+          ExecuteStream(command_buffer, hoisted_stream_.Data() + args.begin,
-+                        args.end - args.begin);
-+        }
-+      } break;
-+
-       default:
-         REX_UNHANDLED_CASE(header.command);
-         break;
-@@ -528,7 +557,7 @@
- }
- 
- void* DeferredCommandBuffer::WriteCommand(Command command, size_t arguments_size_bytes) {
--  return command_stream_.Write(command, arguments_size_bytes);
-+  return write_stream_->Write(command, arguments_size_bytes);
- }
- 
- }  // namespace rex::gpu::vulkan
-diff --git a/src/gpu/xenos/vulkan/shared_memory.cpp b/src/gpu/xenos/vulkan/shared_memory.cpp
---- a/src/gpu/xenos/vulkan/shared_memory.cpp
-+++ b/src/gpu/xenos/vulkan/shared_memory.cpp
-@@ -256,14 +256,32 @@
-   if (upload_page_ranges.empty()) {
-     return true;
-   }
--  // The ranges are sorted, so front and back bound the barrier.
--  Use(Usage::kTransferDestination,
--      std::make_pair(upload_page_ranges.front().first << GetPageSizeLog2(),
--                     (upload_page_ranges.back().first + upload_page_ranges.back().second -
--                      upload_page_ranges.front().first)
--                         << GetPageSizeLog2()));
--  command_processor_.SubmitBarriers(true);
-   DeferredCommandBuffer& command_buffer = command_processor_.GetDeferredCommandBuffer();
-+  // In a render pass whose draws have not read these pages, copy before the render pass
-+  // instead of ending it: between a barrier after everything that read the buffer before the
-+  // render pass and one before the render pass's reads, which all the uploads hoisted before
-+  // the same render pass share.
-+  bool hoist = last_usage_ == Usage::kRead && !last_written_range_.second &&
-+               command_processor_.CanHoistSharedMemoryUpload(upload_page_ranges);
-+  if (hoist) {
-+    command_processor_.BeginHoistedCommands();
-+    u64 hoist_render_pass_serial = command_processor_.hoist_render_pass_serial();
-+    if (hoist_render_pass_serial_ != hoist_render_pass_serial) {
-+      hoist_render_pass_serial_ = hoist_render_pass_serial;
-+      WriteUsageBarrier(Usage::kRead, Usage::kTransferDestination);
-+    } else {
-+      command_buffer.TruncateHoistedStream(hoist_closing_barrier_offset_);
-+    }
-+  } else {
-+    // upload_page_ranges are sorted, use them to determine the range for the
-+    // ordering barrier.
-+    Use(Usage::kTransferDestination,
-+        std::make_pair(upload_page_ranges.front().first << GetPageSizeLog2(),
-+                       (upload_page_ranges.back().first + upload_page_ranges.back().second -
-+                        upload_page_ranges.front().first)
-+                           << GetPageSizeLog2()));
-+    command_processor_.SubmitBarriers(true);
-+  }
-   u64 submission_current = command_processor_.GetCurrentSubmission();
-   bool successful = true;
-   upload_regions_.clear();
-@@ -316,11 +334,40 @@
-   if (!upload_regions_.empty()) {
-     REX_ASSERT(upload_buffer_previous != VK_NULL_HANDLE);
-     command_buffer.CmdVkCopyBuffer(upload_buffer_previous, buffer_,
--                                   static_cast<u32>(upload_regions_.size()),
--                                   upload_regions_.data());
-+                                   static_cast<u32>(upload_regions_.size()), upload_regions_.data());
-     upload_regions_.clear();
-   }
-+  if (hoist) {
-+    hoist_closing_barrier_offset_ = command_buffer.hoisted_stream_size();
-+    WriteUsageBarrier(Usage::kTransferDestination, Usage::kRead);
-+    command_processor_.EndHoistedCommands();
-+    // Another upload of these pages before this render pass would need a barrier between the
-+    // two copies: let it end the render pass instead.
-+    for (const std::pair<u32, u32>& upload_range : upload_page_ranges) {
-+      command_processor_.MarkSharedMemoryReadInRenderPass(upload_range.first << GetPageSizeLog2(),
-+                                                          upload_range.second << GetPageSizeLog2());
-+    }
-+  }
-   return successful;
-+}
-+
-+void VulkanSharedMemory::WriteUsageBarrier(Usage from, Usage to) {
-+  VkPipelineStageFlags src_stage_mask, dst_stage_mask;
-+  VkAccessFlags src_access_mask, dst_access_mask;
-+  GetUsageMasks(from, src_stage_mask, src_access_mask);
-+  GetUsageMasks(to, dst_stage_mask, dst_access_mask);
-+  VkBufferMemoryBarrier barrier;
-+  barrier.sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER;
-+  barrier.pNext = nullptr;
-+  barrier.srcAccessMask = src_access_mask;
-+  barrier.dstAccessMask = dst_access_mask;
-+  barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-+  barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-+  barrier.buffer = buffer_;
-+  barrier.offset = 0;
-+  barrier.size = VK_WHOLE_SIZE;
-+  command_processor_.GetDeferredCommandBuffer().CmdVkPipelineBarrier(
-+      src_stage_mask, dst_stage_mask, 0, 0, nullptr, 1, &barrier, 0, nullptr);
- }
- 
- void VulkanSharedMemory::GetUsageMasks(Usage usage, VkPipelineStageFlags& stage_mask,
-diff --git a/src/gpu/xenos/host/deferred_stream.h b/src/gpu/xenos/host/deferred_stream.h
---- a/src/gpu/xenos/host/deferred_stream.h
-+++ b/src/gpu/xenos/host/deferred_stream.h
-@@ -15,6 +15,7 @@
- #include <vector>
- 
- #include <rex/types.h>
-+#include <rex/assert.h>
- 
- namespace rex::gpu {
- 
-@@ -42,7 +43,13 @@
-   /** Discards every command and keeps the capacity. */
-   void Clear() { stream_.clear(); }
- 
-+  uintmax_t* Data() { return stream_.data(); }
-   const uintmax_t* Data() const { return stream_.data(); }
-+
-+  void Truncate(size_t elements) {
-+    REX_ASSERT(elements <= stream_.size());
-+    stream_.resize(elements);
-+  }
- 
-   size_t Size() const { return stream_.size(); }
- 

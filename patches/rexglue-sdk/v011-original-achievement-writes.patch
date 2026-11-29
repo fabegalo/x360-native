@@ -1,4 +1,23 @@
+diff --git a/src/xam/app/xam_apps.h b/src/xam/app/xam_apps.h
+index 8348970be4adb8421c08ab4f5ceaf8f202cfce51..d83133e136b70fa1441df27a72404e65e775dea2 100644
+--- a/src/xam/app/xam_apps.h
++++ b/src/xam/app/xam_apps.h
+@@ -54,12 +54,11 @@ class XGIApp : public rex::xam::XAMApplet {
+    * @param title The kernel interfaces of the title the app serves.
+    * @param achievements The achievement manager of the title.
+    */
+-  XGIApp(const XAMKernelInterfaces& title, rex::xam::IAchievementManager& achievements);
++  explicit XGIApp(const XAMKernelInterfaces& title);
+ 
+   kernel::X_HRESULT DispatchMessageSync(u32 message, u32 buffer_ptr, u32 buffer_length) override;
+ 
+  private:
+-  rex::xam::IAchievementManager& achievements_;
+ };
+ 
+ /** XLiveBase app 0xFC, which serves online service queries such as the logon ID and NAT type. */
 diff --git a/src/xam/app/xgi_app.cpp b/src/xam/app/xgi_app.cpp
+index 4c2f3fbfd70b44d29cdf616672dc54bc0772a2e6..f0802fca7da518f7d9d57d94ce404b96ee2685a1 100644
 --- a/src/xam/app/xgi_app.cpp
 +++ b/src/xam/app/xgi_app.cpp
 @@ -19,6 +19,7 @@
@@ -9,7 +28,7 @@ diff --git a/src/xam/app/xgi_app.cpp b/src/xam/app/xgi_app.cpp
  #include <rex/xam/user_profile.h>
  
  namespace rex {
-@@ -28,8 +29,8 @@
+@@ -28,8 +29,8 @@ using namespace rex::kernel;
  namespace apps {
  using namespace rex::kernel;
  
@@ -20,7 +39,7 @@ diff --git a/src/xam/app/xgi_app.cpp b/src/xam/app/xgi_app.cpp
  
  kernel::X_HRESULT XGIApp::DispatchMessageSync(u32 message, u32 buffer_ptr, u32 buffer_length) {
    switch (message) {
-@@ -93,51 +94,38 @@
+@@ -93,51 +94,38 @@ kernel::X_HRESULT XGIApp::DispatchMessageSync(u32 message, u32 buffer_ptr, u32 b
        return kernel::X_E_SUCCESS;
      }
      case 0x000B0008: {
@@ -103,36 +122,8 @@ diff --git a/src/xam/app/xgi_app.cpp b/src/xam/app/xgi_app.cpp
      }
      case 0x000B0010: {
        REX_ASSERT(!buffer_length || buffer_length == 28);
-diff --git a/src/xam/app/xam_apps.h b/src/xam/app/xam_apps.h
---- a/src/xam/app/xam_apps.h
-+++ b/src/xam/app/xam_apps.h
-@@ -54,12 +54,11 @@
-    * @param title The kernel interfaces of the title the app serves.
-    * @param achievements The achievement manager of the title.
-    */
--  XGIApp(const XAMKernelInterfaces& title, rex::xam::IAchievementManager& achievements);
-+  explicit XGIApp(const XAMKernelInterfaces& title);
- 
-   kernel::X_HRESULT DispatchMessageSync(u32 message, u32 buffer_ptr, u32 buffer_length) override;
- 
-  private:
--  rex::xam::IAchievementManager& achievements_;
- };
- 
- /** XLiveBase app 0xFC, which serves online service queries such as the logon ID and NAT type. */
-diff --git a/src/xam/xam_state.cpp b/src/xam/xam_state.cpp
---- a/src/xam/xam_state.cpp
-+++ b/src/xam/xam_state.cpp
-@@ -69,7 +69,7 @@
-   user_profile_->SetProfileChangedCallback([this] { title_.notifier.BroadcastNotification(0xE, 1); });
-   achievement_manager_ = std::make_unique<AchievementManager>();
-   app_manager_->RegisterApp(std::make_unique<apps::XMPApp>(title_));
--  app_manager_->RegisterApp(std::make_unique<apps::XGIApp>(title_, *achievement_manager_));
-+  app_manager_->RegisterApp(std::make_unique<apps::XGIApp>(title_));
-   app_manager_->RegisterApp(std::make_unique<apps::XLiveBaseApp>(title_));
-   app_manager_->RegisterApp(std::make_unique<apps::XAMApp>(title_, *content_manager_));
-   g_current.store(this, std::memory_order_release);
 diff --git a/src/xam/xam_msg.cpp b/src/xam/xam_msg.cpp
+index 49edbf0629c671493593c8d6e33dc3b7017b4c57..7676153954d624655bf2266ed2867bd68adf92e4 100644
 --- a/src/xam/xam_msg.cpp
 +++ b/src/xam/xam_msg.cpp
 @@ -10,6 +10,7 @@
@@ -143,7 +134,7 @@ diff --git a/src/xam/xam_msg.cpp b/src/xam/xam_msg.cpp
  #include "xam/xam_ui.h"
  #include <rex/kernel/xboxkrnl.h>
  #include <rex/logging/log_category.h>
-@@ -58,6 +59,19 @@
+@@ -58,6 +59,19 @@ struct XMSGSTARTIOREQUEST_UNKNOWNARG {
  kernel::X_HRESULT XMsgStartIORequestEx(u32 app, u32 message, u32 overlapped_ptr, u32 buffer_ptr,
                                         u32 buffer_length,
                                         [[maybe_unused]] XMSGSTARTIOREQUEST_UNKNOWNARG* unknown) {
@@ -163,3 +154,16 @@ diff --git a/src/xam/xam_msg.cpp b/src/xam/xam_msg.cpp
    auto result =
        CurrentXAM().GetAppManager().DispatchMessageAsync(app, message, buffer_ptr, buffer_length);
    if (result == kernel::X_E_NOTFOUND) {
+diff --git a/src/xam/xam_state.cpp b/src/xam/xam_state.cpp
+index 72124762de9f2ecb4d13f7329f434ae6cdb6c3cc..376273af8dc6de81c3bcf3f1314cf4868fd66bed 100644
+--- a/src/xam/xam_state.cpp
++++ b/src/xam/xam_state.cpp
+@@ -69,7 +69,7 @@ XAMState::XAMState(const XAMKernelInterfaces& title) : title_(title), offline_ac
+   user_profile_->SetProfileChangedCallback([this] { title_.notifier.BroadcastNotification(0xE, 1); });
+   achievement_manager_ = std::make_unique<AchievementManager>();
+   app_manager_->RegisterApp(std::make_unique<apps::XMPApp>(title_));
+-  app_manager_->RegisterApp(std::make_unique<apps::XGIApp>(title_, *achievement_manager_));
++  app_manager_->RegisterApp(std::make_unique<apps::XGIApp>(title_));
+   app_manager_->RegisterApp(std::make_unique<apps::XLiveBaseApp>(title_));
+   app_manager_->RegisterApp(std::make_unique<apps::XAMApp>(title_, *content_manager_));
+   g_current.store(this, std::memory_order_release);

@@ -1,7 +1,58 @@
+diff --git a/src/gpu/xenos/d3d12/pipeline_cache.cpp b/src/gpu/xenos/d3d12/pipeline_cache.cpp
+index ab29d4fa23cf828fbc34cc34ef8f3b3af3c32997..ac2285f73bed68e9eef48d72f551f7420ac7c53c 100644
+--- a/src/gpu/xenos/d3d12/pipeline_cache.cpp
++++ b/src/gpu/xenos/d3d12/pipeline_cache.cpp
+@@ -842,6 +842,32 @@ DXBCShaderTranslator::Modification PipelineCache::GetCurrentPixelShaderModificat
+         modification.pixel.depth_stencil_mode = DepthStencilMode::kNoModifiers;
+       }
+     }
++    modification.pixel.rt0_blend_rgb_factor_for_premult =
++        xenos::BlendFactor::kOne;
++    modification.pixel.rt0_blend_a_factor_for_premult =
++        xenos::BlendFactor::kOne;
++
++    if (shader.IsColorTargetWritten(0)) {
++      auto blendcontrol = regs.Get<xenos::reg::RB_BLENDCONTROL>(
++          xenos::reg::RB_BLENDCONTROL::kRTRegisterIndices[0]);
++
++      // Pre-multiply by kSrcAlpha for MIN/MAX blend ops when dstFactor is ONE.
++      if ((blendcontrol.color_comb_fcn == xenos::BlendOp::kMin ||
++           blendcontrol.color_comb_fcn == xenos::BlendOp::kMax) &&
++          blendcontrol.color_srcblend == xenos::BlendFactor::kSrcAlpha &&
++          blendcontrol.color_destblend == xenos::BlendFactor::kOne) {
++        modification.pixel.rt0_blend_rgb_factor_for_premult =
++            xenos::BlendFactor::kSrcAlpha;
++      }
++
++      if ((blendcontrol.alpha_comb_fcn == xenos::BlendOp::kMin ||
++           blendcontrol.alpha_comb_fcn == xenos::BlendOp::kMax) &&
++          blendcontrol.alpha_srcblend == xenos::BlendFactor::kSrcAlpha &&
++          blendcontrol.alpha_destblend == xenos::BlendFactor::kOne) {
++        modification.pixel.rt0_blend_a_factor_for_premult =
++            xenos::BlendFactor::kSrcAlpha;
++      }
++    }
+   }
+ 
+   return modification;
+diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
+index 8ec398fcd5fe76f8421bd2a85b176739af8e890b..cf221be00db1782c275451d02f10be2c9f2a6e2e 100644
+--- a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
++++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
+@@ -99,6 +99,8 @@ ShaderModificationKey DXBCShaderTranslator::GetDefaultPixelShaderModification(
+   if (options_.unorm8_fixed16)
+     shader_modification.value |= Modification::kUnorm8Fixed16;
+   if (!options_.scaled_texture_offsets) shader_modification.value |= Modification::kScaledTextureOffsetsDisabled;
++  shader_modification.pixel.rt0_blend_rgb_factor_for_premult = xenos::BlendFactor::kOne;
++  shader_modification.pixel.rt0_blend_a_factor_for_premult = xenos::BlendFactor::kOne;
+   return shader_modification.value;
+ }
+ 
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
+index da4dba331f1ee672bbabdfca89358754118a68e2..7cd57255de63532f4939e64863e086d1cbbcb3a3 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-@@ -70,7 +70,7 @@
+@@ -70,7 +70,7 @@ class DXBCShaderTranslator : public ShaderTranslator {
       * Layout version in 0xYYYYMMDD form, increased on incompatible changes to invalidate pipeline
       * storage.
       */
@@ -10,7 +61,7 @@ diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pip
  
      // NOLINTNEXTLINE(performance-enum-size): packed key bit field, MSVC packs per type
      // Opt-in for backends that make every possible destination resident and
-@@ -128,13 +128,22 @@
+@@ -128,13 +128,22 @@ class DXBCShaderTranslator : public ShaderTranslator {
        u32 user_clip_plane_cull : 1;
        u32 vertex_kill_and : 1;
        u32 output_point_size : 1;
@@ -36,7 +87,7 @@ diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pip
        u32 interpolator_mask : xenos::kMaxInterpolators;
        u32 interpolators_centroid : xenos::kMaxInterpolators;
        u32 param_gen_enable : 1;
-@@ -146,10 +155,24 @@
+@@ -146,10 +155,24 @@ class DXBCShaderTranslator : public ShaderTranslator {
        u32 param_gen_point : 1;
        u32 dynamic_addressable_register_count : 8;
        // Non-ROV - depth / stencil output mode.
@@ -64,135 +115,11 @@ diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pip
        u32 : 16;
        u32 rov_sample_counts : 1;
      } pixel;
-diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
---- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
-+++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-@@ -32,7 +32,7 @@
-  public:
-   union Modification {
-     /** Pipeline storage version, incremented when the layout changes incompatibly. */
--    static constexpr u32 kVersion = 0x20261124;
-+    static constexpr u32 kVersion = 0x20261125;
- 
-     // NOLINTNEXTLINE(performance-enum-size): packed key bit field, MSVC packs per type
-     // Opt-in for backends that make every possible destination resident and
-@@ -75,18 +75,33 @@
-        * host vertex shader types.
-        */
-       u32 output_point_parameters : 1;
--      /** From SQ_PROGRAM_CNTL. */
-+      // Dynamically indexable register count from SQ_PROGRAM_CNTL.
-       u32 dynamic_addressable_register_count : 8;
-+      // Pipeline stage and input configuration.
-+      Shader::HostVertexShaderType host_vertex_shader_type
-+          : Shader::kHostVertexShaderTypeBitCount;
-+      // User clip plane count, number of clip planes enabled (0-6).
-       u32 user_clip_plane_count : 3;
-+      // If user_clip_plane_count is non-zero, whether they should be cull
-+      // distances instead of clip distances.
-       u32 user_clip_plane_cull : 1;
-+      // Vertex kill (oPts.z) with the "and" operator - the primitive is culled
-+      // only when all of its vertices request the kill, emulated with an extra
-+      // cull distance written after the user clip plane cull distances. The
-+      // "or" operator sets the position to NaN instead and needs no bit here.
-       u32 vertex_kill_and : 1;
--      /** PA_CL_CLIP_CNTL::ps_ucp_mode for point primitives. */
-+      // The tessellation mode for domain shaders, selecting the tessellation
-+      // evaluation shader spacing (Direct3D 12 sets it in the hull shaders, but
-+      // in SPIR-V the spacing lives in the domain shader). Discrete uses equal
-+      // spacing, continuous and adaptive use fractional even.
-+      u32 tessellation_mode : 2;
-+      u32 : 28;
-+      // Local point clip mode occupies high-word bits 10:11.
-+      u32 : 10;
-       u32 point_ps_ucp_mode : 2;
--      Shader::HostVertexShaderType host_vertex_shader_type : Shader::kHostVertexShaderTypeBitCount;
--      /** Domain host vertex shader types only. */
--      u32 tessellation_mode : 2;
-     } vertex;
-     struct PixelShaderModification {
-+      // uint32_t 0.
-       u32 interpolator_mask : xenos::kMaxInterpolators;
-       u32 interpolators_centroid : xenos::kMaxInterpolators;
-       /** From SQ_PROGRAM_CNTL. */
-@@ -97,9 +112,23 @@
-       u32 param_gen_point : 1;
-       // For host render targets - depth / stencil output mode.
-       DepthStencilMode depth_stencil_mode : 3;
-+      // For host render targets with MIN/MAX blend op - the source blend factor
-+      // to pre-multiply the shader output by (since Vulkan/D3D12 MIN/MAX
-+      // ignores blend factors, but Xbox 360 applies them). kOne means no
-+      // pre-multiply. Only RT0 is supported for now.
-+      xenos::BlendFactor rt0_blend_rgb_factor_for_premult : 5;
-+      xenos::BlendFactor rt0_blend_a_factor_for_premult : 5;
-+      // PsParamGen and the memexport dedup must act like there's no resolution
-+      // scaling. Doesn't affect fetch offsets, those follow texture scale, not
-+      // from the draw. This is only set when the draw is native because of a
-+      // set scale threshold (FBO only).
-+      u32 resolution_scale_native : 1;
-+      // For draws inside a hybrid occlusion query
-+      // (FBO + occlusion_query_full_counters)
-+      // Count coverage before the depth/stencil test in the ZPD counter.
-       u32 zpd_total : 1;
--      u32 : 14;
--      // Local counters occupy high-word bit 16, independently of Canary fields.
-+      u32 : 3;
-+      // Local counters are independent of the complete Canary low word.
-       u32 : 16;
-       u32 fsi_sample_counts : 1;
-     } pixel;
-diff --git a/src/gpu/xenos/d3d12/pipeline_cache.cpp b/src/gpu/xenos/d3d12/pipeline_cache.cpp
---- a/src/gpu/xenos/d3d12/pipeline_cache.cpp
-+++ b/src/gpu/xenos/d3d12/pipeline_cache.cpp
-@@ -836,6 +836,32 @@
-         modification.pixel.depth_stencil_mode = DepthStencilMode::kEarlyHint;
-       } else {
-         modification.pixel.depth_stencil_mode = DepthStencilMode::kNoModifiers;
-+      }
-+    }
-+    modification.pixel.rt0_blend_rgb_factor_for_premult =
-+        xenos::BlendFactor::kOne;
-+    modification.pixel.rt0_blend_a_factor_for_premult =
-+        xenos::BlendFactor::kOne;
-+
-+    if (shader.IsColorTargetWritten(0)) {
-+      auto blendcontrol = regs.Get<xenos::reg::RB_BLENDCONTROL>(
-+          xenos::reg::RB_BLENDCONTROL::kRTRegisterIndices[0]);
-+
-+      // Pre-multiply by kSrcAlpha for MIN/MAX blend ops when dstFactor is ONE.
-+      if ((blendcontrol.color_comb_fcn == xenos::BlendOp::kMin ||
-+           blendcontrol.color_comb_fcn == xenos::BlendOp::kMax) &&
-+          blendcontrol.color_srcblend == xenos::BlendFactor::kSrcAlpha &&
-+          blendcontrol.color_destblend == xenos::BlendFactor::kOne) {
-+        modification.pixel.rt0_blend_rgb_factor_for_premult =
-+            xenos::BlendFactor::kSrcAlpha;
-+      }
-+
-+      if ((blendcontrol.alpha_comb_fcn == xenos::BlendOp::kMin ||
-+           blendcontrol.alpha_comb_fcn == xenos::BlendOp::kMax) &&
-+          blendcontrol.alpha_srcblend == xenos::BlendFactor::kSrcAlpha &&
-+          blendcontrol.alpha_destblend == xenos::BlendFactor::kOne) {
-+        modification.pixel.rt0_blend_a_factor_for_premult =
-+            xenos::BlendFactor::kSrcAlpha;
-       }
-     }
-   }
-diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
---- a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
-+++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
-@@ -99,6 +99,8 @@
-   if (options_.unorm8_fixed16)
-     shader_modification.value |= Modification::kUnorm8Fixed16;
-   if (!options_.scaled_texture_offsets) shader_modification.value |= Modification::kScaledTextureOffsetsDisabled;
-+  shader_modification.pixel.rt0_blend_rgb_factor_for_premult = xenos::BlendFactor::kOne;
-+  shader_modification.pixel.rt0_blend_a_factor_for_premult = xenos::BlendFactor::kOne;
-   return shader_modification.value;
- }
- 
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
+index 705f169a2ab826a2511f1175b86e373e1a13f316..102ae56639129e8543d8116410143e7f5777673f 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
-@@ -1175,7 +1175,8 @@
+@@ -1175,7 +1175,8 @@ void DXBCShaderTranslator::ROVHandleAlphaBlendFactorCases(u32 src_temp, u32 dst_
  }
  
  void DXBCShaderTranslator::CompletePixelShaderWriteToRTVs() {
@@ -202,7 +129,7 @@ diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp b/src/gpu/xeno
    if (!shader_writes_color_targets) {
      return;
    }
-@@ -1186,21 +1187,167 @@
+@@ -1186,21 +1187,167 @@ void DXBCShaderTranslator::CompletePixelShaderWriteToRTVs() {
        continue;
      }
      u32 system_temp_color = system_temps_color_[i];
@@ -375,7 +302,7 @@ diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp b/src/gpu/xeno
      a_.OpMov(dxbc::Dest::O(i), dxbc::Src::R(system_temp_color));
    }
    PopSystemTemp();
-@@ -1716,14 +1863,123 @@
+@@ -1716,14 +1863,123 @@ void DXBCShaderTranslator::CompletePixelShaderWriteToROV() {
              a_.OpMax(color_temp_rgb_dest, color_temp_src, rt_clamp_vec_src.Select(0));
              a_.OpMin(color_temp_rgb_dest, color_temp_src, rt_clamp_vec_src.Select(2));
            }
@@ -392,8 +319,7 @@ diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp b/src/gpu/xeno
 +            // Extract the source color factor to temp.x.
 +            a_.OpAnd(temp_x_dest, rt_blend_factors_ops_src,
 +                     dxbc::Src::LU((1 << 5) - 1));
-             a_.OpIf(true, temp_x_src);
--            { a_.OpMax(color_temp_rgb_dest, dxbc::Src::R(system_temps_color_[i]), color_temp_src); }
++            a_.OpIf(true, temp_x_src);
 +            {
 +              a_.OpSwitch(temp_x_src);
 +              ROVHandleColorBlendFactorCases(system_temps_color_[i],
@@ -426,12 +352,11 @@ diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp b/src/gpu/xeno
 +              }
 +              a_.OpEndIf();
 +            }
-             a_.OpElse();
--            { a_.OpMin(color_temp_rgb_dest, dxbc::Src::R(system_temps_color_[i]), color_temp_src); }
++            a_.OpElse();
 +            {
 +              a_.OpMov(blend_src_temp_rgb_dest, dxbc::Src::LF(0.0f));
 +            }
-             a_.OpEndIf();
++            a_.OpEndIf();
 +            // Apply destination color factor for min/max.
 +            u32 blend_dest_temp = PushSystemTemp();
 +            dxbc::Dest blend_dest_temp_rgb_dest(
@@ -483,26 +408,28 @@ diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp b/src/gpu/xeno
 +            // Extract the color min (0) or max (1) bit to temp.x.
 +            a_.OpAnd(temp_x_dest, rt_blend_factors_ops_src,
 +                     dxbc::Src::LU(1 << 5));
-+            a_.OpIf(true, temp_x_src);
+             a_.OpIf(true, temp_x_src);
+-            { a_.OpMax(color_temp_rgb_dest, dxbc::Src::R(system_temps_color_[i]), color_temp_src); }
 +            {
 +              // MAX: color_temp.xyz = max(src * srcFactor, dst * dstFactor)
 +              a_.OpMax(color_temp_rgb_dest, blend_src_temp_src,
 +                       blend_dest_temp_src);
 +            }
-+            a_.OpElse();
+             a_.OpElse();
+-            { a_.OpMin(color_temp_rgb_dest, dxbc::Src::R(system_temps_color_[i]), color_temp_src); }
 +            {
 +              // MIN: color_temp.xyz = min(src * srcFactor, dst * dstFactor)
 +              a_.OpMin(color_temp_rgb_dest, blend_src_temp_src,
 +                       blend_dest_temp_src);
 +            }
-+            a_.OpEndIf();
+             a_.OpEndIf();
 +
 +            PopSystemTemp();  // blend_dest_temp
 +            PopSystemTemp();  // blend_src_temp
            }
            a_.OpEndIf();
  
-@@ -1793,18 +2049,111 @@
+@@ -1793,18 +2049,111 @@ void DXBCShaderTranslator::CompletePixelShaderWriteToROV() {
              a_.OpMax(color_temp_a_dest, color_temp_a_src, rt_clamp_vec_src.Select(1));
              a_.OpMin(color_temp_a_dest, color_temp_a_src, rt_clamp_vec_src.Select(3));
            }
@@ -552,11 +479,9 @@ diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp b/src/gpu/xeno
 +                a_.OpMin(temp_x_dest, temp_x_src, rt_clamp_vec_src.Select(3));
 +              }
 +              a_.OpEndIf();
-             }
-             a_.OpElse();
-             {
--              a_.OpMin(color_temp_a_dest, dxbc::Src::R(system_temps_color_[i], dxbc::Src::kWWWW),
--                       color_temp_a_src);
++            }
++            a_.OpElse();
++            {
 +              a_.OpMov(temp_x_dest, dxbc::Src::LF(0.0f));
 +            }
 +            a_.OpEndIf();
@@ -611,18 +536,21 @@ diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp b/src/gpu/xeno
 +            {
 +              // MAX: color_temp.w = max(src * srcFactor, dst * dstFactor)
 +              a_.OpMax(color_temp_a_dest, temp_x_src, temp_y_src);
-+            }
-+            a_.OpElse();
-+            {
+             }
+             a_.OpElse();
+             {
+-              a_.OpMin(color_temp_a_dest, dxbc::Src::R(system_temps_color_[i], dxbc::Src::kWWWW),
+-                       color_temp_a_src);
 +              // MIN: color_temp.w = min(src * srcFactor, dst * dstFactor)
 +              a_.OpMin(color_temp_a_dest, temp_x_src, temp_y_src);
              }
              a_.OpEndIf();
            }
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
+index e9df970926c9bf5436376130d66196940552dd18..2f4970669248717d5f85b8320b2fb771af35cfb9 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
-@@ -91,6 +91,8 @@
+@@ -91,6 +91,8 @@ ShaderModificationKey SPIRVShaderTranslator::GetDefaultPixelShaderModification(
    Modification shader_modification;
    shader_modification.pixel.dynamic_addressable_register_count = dynamic_addressable_register_count;
    if (!scaled_texture_offsets_) shader_modification.value |= Modification::kScaledTextureOffsetsDisabled;
@@ -631,10 +559,89 @@ diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp b/src/gpu/xenos/
    return shader_modification.value;
  }
  
+diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
+index 1f74a72040ea638d4506f41baa8054efff8027a6..57fe532b692cedf6c96990a4128045837a49a9c3 100644
+--- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
++++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
+@@ -32,7 +32,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+  public:
+   union Modification {
+     /** Pipeline storage version, incremented when the layout changes incompatibly. */
+-    static constexpr u32 kVersion = 0x20261124;
++    static constexpr u32 kVersion = 0x20261125;
+ 
+     // NOLINTNEXTLINE(performance-enum-size): packed key bit field, MSVC packs per type
+     // Opt-in for backends that make every possible destination resident and
+@@ -75,18 +75,33 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+        * host vertex shader types.
+        */
+       u32 output_point_parameters : 1;
+-      /** From SQ_PROGRAM_CNTL. */
++      // Dynamically indexable register count from SQ_PROGRAM_CNTL.
+       u32 dynamic_addressable_register_count : 8;
++      // Pipeline stage and input configuration.
++      Shader::HostVertexShaderType host_vertex_shader_type
++          : Shader::kHostVertexShaderTypeBitCount;
++      // User clip plane count, number of clip planes enabled (0-6).
+       u32 user_clip_plane_count : 3;
++      // If user_clip_plane_count is non-zero, whether they should be cull
++      // distances instead of clip distances.
+       u32 user_clip_plane_cull : 1;
++      // Vertex kill (oPts.z) with the "and" operator - the primitive is culled
++      // only when all of its vertices request the kill, emulated with an extra
++      // cull distance written after the user clip plane cull distances. The
++      // "or" operator sets the position to NaN instead and needs no bit here.
+       u32 vertex_kill_and : 1;
+-      /** PA_CL_CLIP_CNTL::ps_ucp_mode for point primitives. */
+-      u32 point_ps_ucp_mode : 2;
+-      Shader::HostVertexShaderType host_vertex_shader_type : Shader::kHostVertexShaderTypeBitCount;
+-      /** Domain host vertex shader types only. */
++      // The tessellation mode for domain shaders, selecting the tessellation
++      // evaluation shader spacing (Direct3D 12 sets it in the hull shaders, but
++      // in SPIR-V the spacing lives in the domain shader). Discrete uses equal
++      // spacing, continuous and adaptive use fractional even.
+       u32 tessellation_mode : 2;
++      u32 : 28;
++      // Local point clip mode occupies high-word bits 10:11.
++      u32 : 10;
++      u32 point_ps_ucp_mode : 2;
+     } vertex;
+     struct PixelShaderModification {
++      // uint32_t 0.
+       u32 interpolator_mask : xenos::kMaxInterpolators;
+       u32 interpolators_centroid : xenos::kMaxInterpolators;
+       /** From SQ_PROGRAM_CNTL. */
+@@ -97,9 +112,23 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+       u32 param_gen_point : 1;
+       // For host render targets - depth / stencil output mode.
+       DepthStencilMode depth_stencil_mode : 3;
++      // For host render targets with MIN/MAX blend op - the source blend factor
++      // to pre-multiply the shader output by (since Vulkan/D3D12 MIN/MAX
++      // ignores blend factors, but Xbox 360 applies them). kOne means no
++      // pre-multiply. Only RT0 is supported for now.
++      xenos::BlendFactor rt0_blend_rgb_factor_for_premult : 5;
++      xenos::BlendFactor rt0_blend_a_factor_for_premult : 5;
++      // PsParamGen and the memexport dedup must act like there's no resolution
++      // scaling. Doesn't affect fetch offsets, those follow texture scale, not
++      // from the draw. This is only set when the draw is native because of a
++      // set scale threshold (FBO only).
++      u32 resolution_scale_native : 1;
++      // For draws inside a hybrid occlusion query
++      // (FBO + occlusion_query_full_counters)
++      // Count coverage before the depth/stencil test in the ZPD counter.
+       u32 zpd_total : 1;
+-      u32 : 14;
+-      // Local counters occupy high-word bit 16, independently of Canary fields.
++      u32 : 3;
++      // Local counters are independent of the complete Canary low word.
+       u32 : 16;
+       u32 fsi_sample_counts : 1;
+     } pixel;
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
+index cb05adcb0f1308ef04322b420d077917d304b426..c38b850d8651b1c3463364316b1b4848d7e886ad 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
-@@ -1244,6 +1244,174 @@
+@@ -1244,6 +1244,174 @@ void SPIRVShaderTranslator::CompleteFragmentShaderInMain() {
            builder_->getBuildPoint()->addInstruction(std::move(color_rgba_shuffle_op));
          }
  
@@ -809,7 +816,7 @@ diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp b/src/gpu/xen
          builder_->createStore(color, color_variable);
        }
      }
-@@ -3241,9 +3409,10 @@
+@@ -3241,9 +3409,10 @@ spv::Id SPIRVShaderTranslator::FSIApplyAlphaBlendFactor(spv::Id value, spv::Id i
  
  spv::Id SPIRVShaderTranslator::FSIBlendColorOrAlphaWithUnclampedResult(
      spv::Id is_fixed_point, spv::Id clamp_min_value, spv::Id clamp_max_value,
@@ -823,7 +830,7 @@ diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp b/src/gpu/xen
    bool is_alpha = source_color_clamped == spv::NoResult;
    REX_ASSERT(
        !(!is_alpha && (dest_color == spv::NoResult || constant_color_clamped == spv::NoResult)));
-@@ -3251,122 +3420,117 @@
+@@ -3251,122 +3420,117 @@ spv::Id SPIRVShaderTranslator::FSIBlendColorOrAlphaWithUnclampedResult(
        !(is_alpha && (dest_color != spv::NoResult || constant_color_clamped != spv::NoResult)));
    spv::Id value_type = is_alpha ? type_float : type_float3;
  
@@ -1053,14 +1060,13 @@ diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp b/src/gpu/xen
  
  }  // namespace rex::gpu
 diff --git a/src/gpu/xenos/vulkan/pipeline_cache.cpp b/src/gpu/xenos/vulkan/pipeline_cache.cpp
+index 1a0c2da8026065fc29001b616d651e6aa9374728..eefbb183db7056702d575aac9ad88a4229946219 100644
 --- a/src/gpu/xenos/vulkan/pipeline_cache.cpp
 +++ b/src/gpu/xenos/vulkan/pipeline_cache.cpp
-@@ -811,6 +811,32 @@
-         modification.pixel.depth_stencil_mode = DepthStencilMode::kEarlyHint;
-       } else {
+@@ -816,6 +816,32 @@ SPIRVShaderTranslator::Modification VulkanPipelineCache::GetCurrentPixelShaderMo
          modification.pixel.depth_stencil_mode = DepthStencilMode::kNoModifiers;
-+      }
-+    }
+       }
+     }
 +    modification.pixel.rt0_blend_rgb_factor_for_premult =
 +        xenos::BlendFactor::kOne;
 +    modification.pixel.rt0_blend_a_factor_for_premult =
@@ -1085,6 +1091,8 @@ diff --git a/src/gpu/xenos/vulkan/pipeline_cache.cpp b/src/gpu/xenos/vulkan/pipe
 +          blend_control.alpha_destblend == xenos::BlendFactor::kOne) {
 +        modification.pixel.rt0_blend_a_factor_for_premult =
 +            xenos::BlendFactor::kSrcAlpha;
-       }
-     }
++      }
++    }
    }
+ 
+   return modification;

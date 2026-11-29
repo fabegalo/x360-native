@@ -1,10 +1,25 @@
-diff --git a/src/codegen/builder/vector.cpp b/src/codegen/builder/vector.cpp
---- a/src/codegen/builder/vector.cpp
-+++ b/src/codegen/builder/vector.cpp
-@@ -517,6 +517,18 @@
- }
+diff --git a/src/codegen/builder.h b/src/codegen/builder.h
+index f49e74d833bae87eecff40bf65cceb14d1419101..9f1b78c9ba3aa72175b40168d50606be4eb8b057 100644
+--- a/src/codegen/builder.h
++++ b/src/codegen/builder.h
+@@ -725,6 +725,8 @@ template <>
+ bool Build<PPC_INST_VAVGUB>(BuilderContext& ctx);
+ template <>
+ bool Build<PPC_INST_VAVGUH>(BuilderContext& ctx);
++template <>
++bool Build<PPC_INST_VAVGUW>(BuilderContext& ctx);
  
  template <>
+ bool Build<PPC_INST_VAND>(BuilderContext& ctx);
+diff --git a/src/codegen/builder/vector.cpp b/src/codegen/builder/vector.cpp
+index 692fe6304f2d858a81ae7ab244611a82aa1b99b4..a01b65f65a81518abde1e9861e1c7e9e83b27828 100644
+--- a/src/codegen/builder/vector.cpp
++++ b/src/codegen/builder/vector.cpp
+@@ -522,6 +522,18 @@ bool Build<PPC_INST_VAVGUB>(BuilderContext& ctx) {
+   return true;
+ }
+ 
++template <>
 +bool Build<PPC_INST_VAVGUW>(BuilderContext& ctx) {
 +  // Widen before adding; lane-local writes preserve vD aliases.
 +  for (int lane = 0; lane < 4; ++lane) {
@@ -16,26 +31,14 @@ diff --git a/src/codegen/builder/vector.cpp b/src/codegen/builder/vector.cpp
 +  return true;
 +}
 +
-+template <>
+ template <>
  bool Build<PPC_INST_VAVGUH>(BuilderContext& ctx) {
    ctx.EmitVecIntBinary("avg_epu16", "u16");
-   return true;
-diff --git a/src/codegen/builder.h b/src/codegen/builder.h
---- a/src/codegen/builder.h
-+++ b/src/codegen/builder.h
-@@ -723,6 +723,8 @@
- bool Build<PPC_INST_VAVGUB>(BuilderContext& ctx);
- template <>
- bool Build<PPC_INST_VAVGUH>(BuilderContext& ctx);
-+template <>
-+bool Build<PPC_INST_VAVGUW>(BuilderContext& ctx);
- 
- template <>
- bool Build<PPC_INST_VAND>(BuilderContext& ctx);
 diff --git a/src/codegen/instruction_dispatch.cpp b/src/codegen/instruction_dispatch.cpp
+index 4a98e5f6a2d99653fd9649bf81e678426e34d78e..0203da1165adc91ca52d21e361ec49f1e582a686 100644
 --- a/src/codegen/instruction_dispatch.cpp
 +++ b/src/codegen/instruction_dispatch.cpp
-@@ -434,6 +434,7 @@
+@@ -435,6 +435,7 @@ static const std::unordered_map<int, Builder>& GetDispatchTable() {
        {PPC_INST_VAVGSW, Build<PPC_INST_VAVGSW>},
        {PPC_INST_VAVGUB, Build<PPC_INST_VAVGUB>},
        {PPC_INST_VAVGUH, Build<PPC_INST_VAVGUH>},

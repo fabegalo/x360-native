@@ -1,39 +1,11 @@
-diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
---- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
-+++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-@@ -32,7 +32,7 @@
-  public:
-   union Modification {
-     /** Pipeline storage version, incremented when the layout changes incompatibly. */
--    static constexpr u32 kVersion = 0x13;
-+    static constexpr u32 kVersion = 0x14;
- 
-     // NOLINTNEXTLINE(performance-enum-size): packed key bit field, MSVC packs per type
-     enum class DepthStencilMode : u32 {
-@@ -1166,8 +1166,15 @@
-   spv::Id var_main_address_register_;
-   spv::Id var_main_previous_scalar_;
-   /** int, `base + index * stride` in dwords from the last vfetch_full, needed by vfetch_mini. */
-+  // `base + index * stride` in dwords from the last vfetch_full as it may be
-+  // needed by vfetch_mini - int.
-   spv::Id var_main_vfetch_address_;
-+  // Exclusive end (base + size) in dwords of the last vfetch_full's buffer, for
-+  // clamping out-of-bounds words to 0 in both it and its vfetch_mini - int.
-+  spv::Id var_main_vfetch_bound_;
-+  // float.
-   spv::Id var_main_tfetch_lod_;
-+  // float3.
-   spv::Id var_main_tfetch_gradients_h_;
-   spv::Id var_main_tfetch_gradients_v_;
-   spv::Id var_main_registers_;
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp
+index ddcf47398fd11fdd8da33139310667b7dac1fb38..65c3c15f634103c941b0c76946d78c627ae181f3 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp
-@@ -106,6 +106,40 @@
-               dxbc::Src::LI(first_word_buffer_offset * static_cast<i32>(sizeof(u32))));
+@@ -107,6 +107,40 @@ void DXBCShaderTranslator::ProcessVertexFetchInstruction(
      address_src = address_temp_src;
    }
-+
+ 
 +  // Words at or past the end of the fetch buffer must read as 0 (Xenia Canary
 +  // 9e9d3cdd3). The shared memory binding covers all of physical memory, so a
 +  // word out of bounds would load unrelated guest data where the hardware
@@ -67,24 +39,26 @@ diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp b/src/gpu/x
 +
 +  // Loading the FXC way, Load4.xyw becomes Load2 and Load - would be a
 +  // compromise between AMD, where there are load_dwordx2/3/4, and Nvidia, where
- 
++
    // Bounds are not checked, and Adreno 200 returns 0 for words out of bounds.
  
-@@ -160,6 +194,10 @@
-     }
+   // Load like FXC, as Load2 plus Load for xyw, which suits both AMD and Nvidia buffers.
+@@ -161,6 +195,10 @@ void DXBCShaderTranslator::ProcessVertexFetchInstruction(
    }
    a_.OpEndIf();
-+
+ 
 +  a_.OpAnd(dxbc::Dest::R(system_temp_result_, needed_words), dxbc::Src::R(system_temp_result_),
 +           dxbc::Src::R(word_mask_temp));
 +  PopSystemTemp(2);
- 
++
    dxbc::Src result_src(dxbc::Src::R(system_temp_result_));
  
+   {
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
+index a2cd826242d4f0a09eb0c5586df0892a730bfcd5..28e9def212eb1eda01d583c3dca843855f63ddb0 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
-@@ -474,8 +474,12 @@
+@@ -474,8 +474,12 @@ void SPIRVShaderTranslator::StartTranslation() {
      var_main_vfetch_address_ =
          builder_->createVariable(spv::NoPrecision, spv::StorageClassFunction, type_int,
                                   "xe_var_vfetch_address", const_int_0_);
@@ -99,7 +73,7 @@ diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp b/src/gpu/xenos/
      var_main_tfetch_gradients_h_ =
          builder_->createVariable(spv::NoPrecision, spv::StorageClassFunction, type_float3,
                                   "xe_var_tfetch_gradients_h", const_float3_0);
-@@ -720,6 +724,7 @@
+@@ -720,6 +724,7 @@ std::vector<u8> SPIRVShaderTranslator::CompleteTranslation() {
          builder_->createStore(const_int4_0_, var_main_loop_address_);
          builder_->createStore(const_float_0, var_main_previous_scalar_);
          builder_->createStore(const_int_0_, var_main_vfetch_address_);
@@ -107,10 +81,40 @@ diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp b/src/gpu/xenos/
          builder_->createStore(const_float_0, var_main_tfetch_lod_);
          builder_->createStore(const_float3_0, var_main_tfetch_gradients_h_);
          builder_->createStore(const_float3_0, var_main_tfetch_gradients_v_);
+diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
+index c5c269df6d93b2240459794336a68cf69f9d8d64..039d25b82eafc19c1f9eb99abcc34a9465863f01 100644
+--- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
++++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
+@@ -32,7 +32,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+  public:
+   union Modification {
+     /** Pipeline storage version, incremented when the layout changes incompatibly. */
+-    static constexpr u32 kVersion = 0x13;
++    static constexpr u32 kVersion = 0x14;
+ 
+     // NOLINTNEXTLINE(performance-enum-size): packed key bit field, MSVC packs per type
+     enum class DepthStencilMode : u32 {
+@@ -1159,8 +1159,15 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+   spv::Id var_main_address_register_;
+   spv::Id var_main_previous_scalar_;
+   /** int, `base + index * stride` in dwords from the last vfetch_full, needed by vfetch_mini. */
++  // `base + index * stride` in dwords from the last vfetch_full as it may be
++  // needed by vfetch_mini - int.
+   spv::Id var_main_vfetch_address_;
++  // Exclusive end (base + size) in dwords of the last vfetch_full's buffer, for
++  // clamping out-of-bounds words to 0 in both it and its vfetch_mini - int.
++  spv::Id var_main_vfetch_bound_;
++  // float.
+   spv::Id var_main_tfetch_lod_;
++  // float3.
+   spv::Id var_main_tfetch_gradients_h_;
+   spv::Id var_main_tfetch_gradients_v_;
+   spv::Id var_main_registers_;
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp
+index 9b4789300bc873e48edfa59a4e927754e766239c..80abd9ee1405fa673740a8a6d695f2bf6f049815 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp
-@@ -39,11 +39,34 @@
+@@ -39,11 +39,34 @@ void SPIRVShaderTranslator::ProcessVertexFetchInstruction(
    StartNewBlockIfTerminated();
  
    u32 fetch_constant_word_0_index = instr.operands[1].storage_index << 1;
@@ -145,7 +149,7 @@ diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp b/src/gpu/
      id_vector_temp_.clear();
      id_vector_temp_.push_back(const_int_0_);
      id_vector_temp_.push_back(builder_->makeIntConstant(int(fetch_constant_word_0_index >> 2)));
-@@ -56,7 +79,22 @@
+@@ -56,7 +79,22 @@ void SPIRVShaderTranslator::ProcessVertexFetchInstruction(
          spv::OpBitcast, type_int,
          builder_->createBinOp(spv::OpShiftRightLogical, type_uint, fetch_constant_word_0,
                                builder_->makeUintConstant(2)));
@@ -168,7 +172,7 @@ diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp b/src/gpu/
        spv::Id index =
            GetOperandComponents(LoadOperandStorage(instr.operands[0]), instr.operands[0], 0b0001);
        if (instr.attributes.is_index_rounded) {
-@@ -95,7 +133,15 @@
+@@ -95,7 +133,15 @@ void SPIRVShaderTranslator::ProcessVertexFetchInstruction(
                                             builder_->makeIntConstant(int(word_offset)));
      }
      word_composite_indices[word_index] = word_count;
@@ -185,7 +189,7 @@ diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp b/src/gpu/
    }
    spv::Id words;
    if (word_count > 1) {
-@@ -108,15 +154,8 @@
+@@ -108,15 +154,8 @@ void SPIRVShaderTranslator::ProcessVertexFetchInstruction(
      words = word_composite_constituents[0];
    }
  

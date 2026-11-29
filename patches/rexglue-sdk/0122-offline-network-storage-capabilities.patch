@@ -1,36 +1,23 @@
-diff --git a/src/xam/xam_net.cpp b/src/xam/xam_net.cpp
---- a/src/xam/xam_net.cpp
-+++ b/src/xam/xam_net.cpp
-@@ -1208,6 +1208,14 @@
- void NetDll_WSASetLastError_entry(u32 error_code) {
-   CurrentThread().SetLastError(error_code);
- }
-+
-+// This runtime has no cloud storage backend; do not advertise a remote device.
-+u32 XamNetworkStorageHasUserEnabledStorage_entry() { return 0; }
-+u32 XamNetworkStorageIsEnabledInLiveHive_entry() { return 0; }
-+u32 XamNetworkStorageIsSupportedContentType_entry() { return 0; }
-+u32 XamNetworkStorageIsUserInSync_entry() { return 0; }
-+u32 XamNetworkStorageUserHasPrivilege_entry() { return 0; }
-+u32 XamNetworkStorageShouldHideFromTitle_entry() { return 1; }
+diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
+index 3c95708457ff9d7d6674e1f9972193614cbe8589..e8bd8ecd344fb48bdf66baacf75e1e580f383d0c 100644
+--- a/src/kernel/xam/xam_forwards.cpp
++++ b/src/kernel/xam/xam_forwards.cpp
+@@ -364,3 +364,10 @@ REX_XAM_FORWARD(__imp__XamContentGetAttributesInternal)
+ REX_XAM_FORWARD(__imp__XamContentLaunchImageInternalEx)
  
- }  // namespace xam
- }  // namespace rex
-@@ -1263,3 +1271,10 @@
- REX_XAM_BODY(__imp__NetDll_WSASetLastError, rex::xam::NetDll_WSASetLastError_entry)
- 
- REX_XAM_BODY(__imp__NetDll_WSACancelOverlappedIO, rex::xam::NetDll_WSACancelOverlappedIO_entry)
+ REX_XAM_FORWARD(__imp__XNotifyBroadcast)
 +
-+REX_XAM_BODY(__imp__XamNetworkStorageHasUserEnabledStorage, rex::xam::XamNetworkStorageHasUserEnabledStorage_entry)
-+REX_XAM_BODY(__imp__XamNetworkStorageIsEnabledInLiveHive, rex::xam::XamNetworkStorageIsEnabledInLiveHive_entry)
-+REX_XAM_BODY(__imp__XamNetworkStorageIsSupportedContentType, rex::xam::XamNetworkStorageIsSupportedContentType_entry)
-+REX_XAM_BODY(__imp__XamNetworkStorageIsUserInSync, rex::xam::XamNetworkStorageIsUserInSync_entry)
-+REX_XAM_BODY(__imp__XamNetworkStorageUserHasPrivilege, rex::xam::XamNetworkStorageUserHasPrivilege_entry)
-+REX_XAM_BODY(__imp__XamNetworkStorageShouldHideFromTitle, rex::xam::XamNetworkStorageShouldHideFromTitle_entry)
++REX_XAM_FORWARD(__imp__XamNetworkStorageHasUserEnabledStorage)
++REX_XAM_FORWARD(__imp__XamNetworkStorageIsEnabledInLiveHive)
++REX_XAM_FORWARD(__imp__XamNetworkStorageIsSupportedContentType)
++REX_XAM_FORWARD(__imp__XamNetworkStorageIsUserInSync)
++REX_XAM_FORWARD(__imp__XamNetworkStorageUserHasPrivilege)
++REX_XAM_FORWARD(__imp__XamNetworkStorageShouldHideFromTitle)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
+index 63f02ff17cfae607824dffbec70d525eee195559..21fcb464296ee6a41b681286fa3389dd40bfd909 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -580,21 +580,21 @@
+@@ -580,21 +580,21 @@ REX_EXPORT_STUB(__imp__XamNetworkStorageGetTitleProperties);
  REX_EXPORT_STUB(__imp__XamNetworkStorageGetUserLastError);
  REX_EXPORT_STUB(__imp__XamNetworkStorageGetUserNetworkSyncTime);
  REX_EXPORT_STUB(__imp__XamNetworkStorageGetUserProperties);
@@ -58,24 +45,41 @@ diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
  REX_EXPORT_STUB(__imp__XamNetworkStorageUserNeedsToSync);
  REX_EXPORT_STUB(__imp__XamOfflineTimerForceQuery);
  REX_EXPORT_STUB(__imp__XamOfflineTimerGetContractData);
-diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
---- a/src/kernel/xam/xam_forwards.cpp
-+++ b/src/kernel/xam/xam_forwards.cpp
-@@ -364,3 +364,10 @@
- REX_XAM_FORWARD(__imp__XamContentLaunchImageInternalEx)
+diff --git a/src/xam/xam_net.cpp b/src/xam/xam_net.cpp
+index 68f0caa6626641dfd2c6e935fb5ec3ba4b377125..ad85b1a9972a391a699589e260a6d4b076447bfc 100644
+--- a/src/xam/xam_net.cpp
++++ b/src/xam/xam_net.cpp
+@@ -1224,6 +1224,14 @@ void NetDll_WSASetLastError_entry(u32 error_code) {
+   CurrentThread().SetLastError(error_code);
+ }
  
- REX_XAM_FORWARD(__imp__XNotifyBroadcast)
++// This runtime has no cloud storage backend; do not advertise a remote device.
++u32 XamNetworkStorageHasUserEnabledStorage_entry() { return 0; }
++u32 XamNetworkStorageIsEnabledInLiveHive_entry() { return 0; }
++u32 XamNetworkStorageIsSupportedContentType_entry() { return 0; }
++u32 XamNetworkStorageIsUserInSync_entry() { return 0; }
++u32 XamNetworkStorageUserHasPrivilege_entry() { return 0; }
++u32 XamNetworkStorageShouldHideFromTitle_entry() { return 1; }
 +
-+REX_XAM_FORWARD(__imp__XamNetworkStorageHasUserEnabledStorage)
-+REX_XAM_FORWARD(__imp__XamNetworkStorageIsEnabledInLiveHive)
-+REX_XAM_FORWARD(__imp__XamNetworkStorageIsSupportedContentType)
-+REX_XAM_FORWARD(__imp__XamNetworkStorageIsUserInSync)
-+REX_XAM_FORWARD(__imp__XamNetworkStorageUserHasPrivilege)
-+REX_XAM_FORWARD(__imp__XamNetworkStorageShouldHideFromTitle)
+ }  // namespace xam
+ }  // namespace rex
+ 
+@@ -1278,3 +1286,10 @@ REX_XAM_BODY(__imp__NetDll___WSAFDIsSet, rex::xam::NetDll___WSAFDIsSet_entry)
+ REX_XAM_BODY(__imp__NetDll_WSASetLastError, rex::xam::NetDll_WSASetLastError_entry)
+ 
+ REX_XAM_BODY(__imp__NetDll_WSACancelOverlappedIO, rex::xam::NetDll_WSACancelOverlappedIO_entry)
++
++REX_XAM_BODY(__imp__XamNetworkStorageHasUserEnabledStorage, rex::xam::XamNetworkStorageHasUserEnabledStorage_entry)
++REX_XAM_BODY(__imp__XamNetworkStorageIsEnabledInLiveHive, rex::xam::XamNetworkStorageIsEnabledInLiveHive_entry)
++REX_XAM_BODY(__imp__XamNetworkStorageIsSupportedContentType, rex::xam::XamNetworkStorageIsSupportedContentType_entry)
++REX_XAM_BODY(__imp__XamNetworkStorageIsUserInSync, rex::xam::XamNetworkStorageIsUserInSync_entry)
++REX_XAM_BODY(__imp__XamNetworkStorageUserHasPrivilege, rex::xam::XamNetworkStorageUserHasPrivilege_entry)
++REX_XAM_BODY(__imp__XamNetworkStorageShouldHideFromTitle, rex::xam::XamNetworkStorageShouldHideFromTitle_entry)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
+index f3891ec11b01abb145ecd1b1de645dabfb29bd79..ff89c4402cfc253a8ba4ea3dd310a319e8c5267a 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1237,3 +1237,16 @@
+@@ -1298,3 +1298,16 @@ REX_TEST_CASE("title return distinguishes dashboard, termination and explicit im
      else CHECK(loader.launch_path.empty());
    }
  }

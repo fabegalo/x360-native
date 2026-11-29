@@ -1,7 +1,8 @@
 diff --git a/include/rex/platform/file.h b/include/rex/platform/file.h
+index 27d89c943116f088baa827de5e690453c1b9eaf8..54a727a8d87a58ed145daccc90a5aef9a8aaa2eb 100644
 --- a/include/rex/platform/file.h
 +++ b/include/rex/platform/file.h
-@@ -114,6 +114,10 @@
+@@ -114,6 +114,10 @@ REX_API std::filesystem::path GetUserFolder();
  [[nodiscard]] REX_API Result<void> WriteHostFile(const std::filesystem::path& path,
                                                   std::span<const u8> data);
  
@@ -13,6 +14,7 @@ diff --git a/include/rex/platform/file.h b/include/rex/platform/file.h
  [[nodiscard]] REX_API Result<void> WriteHostFile(const std::filesystem::path& path,
                                                   std::string_view text);
 diff --git a/src/base/platform/file.cpp b/src/base/platform/file.cpp
+index 7d981a4fcd6fc4427f61c685f064e296e58f69ab..20ae34865f3f2d052ec8ea8d58fd95eff63546bb 100644
 --- a/src/base/platform/file.cpp
 +++ b/src/base/platform/file.cpp
 @@ -11,6 +11,11 @@
@@ -27,7 +29,7 @@ diff --git a/src/base/platform/file.cpp b/src/base/platform/file.cpp
  
  namespace rex::platform {
  
-@@ -111,6 +116,10 @@
+@@ -111,6 +116,10 @@ Result<std::vector<u8>> ReadHostFile(const std::filesystem::path& path, u64 offs
  }
  
  Result<void> WriteHostFile(const std::filesystem::path& path, std::span<const u8> data) {
@@ -38,7 +40,7 @@ diff --git a/src/base/platform/file.cpp b/src/base/platform/file.cpp
    std::error_code ec;
    if (path.has_parent_path()) {
      std::filesystem::create_directories(path.parent_path(), ec);
-@@ -120,22 +129,23 @@
+@@ -120,22 +129,23 @@ Result<void> WriteHostFile(const std::filesystem::path& path, std::span<const u8
    }
    std::filesystem::path temp = path;
    temp += ".tmp";
@@ -76,10 +78,24 @@ diff --git a/src/base/platform/file.cpp b/src/base/platform/file.cpp
      std::filesystem::remove(temp, ec);
      return Err(IOError("cannot replace", path));
    }
+diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
+index 0f717ea317b4ca7662d8a57ed8a5f3c0226c126b..d1bc335a3b1815b713d384eeb85e818cb9b8c5c8 100644
+--- a/src/xam/content_manager.cpp
++++ b/src/xam/content_manager.cpp
+@@ -365,7 +365,7 @@ Result<void> ContentManager::WriteContentHeaderFile(u64 xuid, kernel::XCONTENT_A
+     std::memcpy(header.data() + sizeof(kernel::XCONTENT_AGGREGATE_DATA), &license_mask,
+                 sizeof(license_mask));
+   }
+-  if (!platform::WriteHostFile(header_path, header)) {
++  if (!platform::WriteHostFile(header_path, header, true)) {
+     return Err(kernel::XResultError(kernel::X_ERROR_FILE_NOT_FOUND));
+   }
+   return Ok();
 diff --git a/tests/unit/filesystem/host_file_test.cpp b/tests/unit/filesystem/host_file_test.cpp
+index 17ab112b6b02ad22588f455ffdc521292f9efc50..36a7f90da8b36511810391189aca63314b3f4105 100644
 --- a/tests/unit/filesystem/host_file_test.cpp
 +++ b/tests/unit/filesystem/host_file_test.cpp
-@@ -225,3 +225,30 @@
+@@ -225,3 +225,30 @@ REX_TEST_CASE("OpenExisting of a missing file is kNotFound", "[filesystem][host]
    REQUIRE_FALSE(handle);
    CHECK(rex::filesystem::CodeOf(handle.error()) == rex::filesystem::FileSystemError::kNotFound);
  }
@@ -110,15 +126,3 @@ diff --git a/tests/unit/filesystem/host_file_test.cpp b/tests/unit/filesystem/ho
 +  CHECK(std::filesystem::is_directory(directory));
 +  CHECK_FALSE(std::filesystem::exists(temp.path / "existing-directory.tmp"));
 +}
-diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
---- a/src/xam/content_manager.cpp
-+++ b/src/xam/content_manager.cpp
-@@ -365,7 +365,7 @@
-     std::memcpy(header.data() + sizeof(kernel::XCONTENT_AGGREGATE_DATA), &license_mask,
-                 sizeof(license_mask));
-   }
--  if (!platform::WriteHostFile(header_path, header)) {
-+  if (!platform::WriteHostFile(header_path, header, true)) {
-     return Err(kernel::XResultError(kernel::X_ERROR_FILE_NOT_FOUND));
-   }
-   return Ok();

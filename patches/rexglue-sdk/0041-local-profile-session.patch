@@ -1,4 +1,27 @@
+diff --git a/include/rex/platform/file.h b/include/rex/platform/file.h
+index e644edf0c1049f82d70b8435df97356d4b4bf98e..27d89c943116f088baa827de5e690453c1b9eaf8 100644
+--- a/include/rex/platform/file.h
++++ b/include/rex/platform/file.h
+@@ -11,6 +11,7 @@
+ #pragma once
+ 
+ #include <filesystem>
++#include <cstdio>
+ #include <iosfwd>
+ #include <span>
+ #include <string>
+@@ -48,6 +49,9 @@ REX_API std::filesystem::path GetLibraryFolder();
+  */
+ REX_API std::filesystem::path GetUserFolder();
+ 
++/** Opens a host C stream without losing Unicode path names or binary mode flags. */
++[[nodiscard]] REX_API std::FILE* OpenFile(const std::filesystem::path& path, const char* mode);
++
+ /**
+  * Reports whether the application runs from a read only package.
+  *
 diff --git a/include/rex/xam/user_profile.h b/include/rex/xam/user_profile.h
+index 5ce75bfa38e2a3fcd156ea7ad060ad1e00cb2b6c..f70471a9c3a735041cd53582110d0a630faed655 100644
 --- a/include/rex/xam/user_profile.h
 +++ b/include/rex/xam/user_profile.h
 @@ -19,6 +19,7 @@
@@ -9,7 +32,7 @@ diff --git a/include/rex/xam/user_profile.h b/include/rex/xam/user_profile.h
  #include <unordered_map>
  #include <vector>
  #include <format>
-@@ -249,6 +250,8 @@
+@@ -249,6 +250,8 @@ class UserProfile {
  
    REX_XAM_API UserProfile();
  
@@ -18,24 +41,11 @@ diff --git a/include/rex/xam/user_profile.h b/include/rex/xam/user_profile.h
    /**
     * Sets the content manager that locates the title specific settings.
     *
-@@ -260,20 +263,22 @@
+@@ -260,20 +263,22 @@ class UserProfile {
      title_id_ = std::move(title_id);
    }
  
 -  u64 GetXUID() const { return xuid_; }
--
--  std::string GetName() const { return name_; }
--
--  /**
--   * @return Always 1.
--   */
--  u32 GetSigninState() const { return 1; }
--
--  /**
--   * Returns the profile type bits that the XUID query matches against its type mask. It is always
--   * 3.
--   */
--  u32 GetType() const { return 1 | 2; }
 +  struct Identity {
 +    u64 xuid = 0;
 +    std::string name;
@@ -46,16 +56,27 @@ diff --git a/include/rex/xam/user_profile.h b/include/rex/xam/user_profile.h
 +  std::string GetName() const { std::lock_guard lock(identity_mutex_); return identity_.name; }
 +  u32 GetSigninState() const { std::lock_guard lock(identity_mutex_); return identity_.signin_state; }
 +  u32 GetType() const { return GetSigninState() ? 1 : 0; }
-+
+ 
+-  std::string GetName() const { return name_; }
 +  // Single local account, slot zero. Disk errors never publish a new session.
 +  REX_XAM_API bool InitializeLocal(const std::filesystem::path& root);
 +  REX_XAM_API u32 CreateLocal(const std::string& name);
 +  REX_XAM_API u32 SetLocalSession(u64 xuid);
-+
+ 
+-  /**
+-   * @return Always 1.
+-   */
+-  u32 GetSigninState() const { return 1; }
+-
+-  /**
+-   * Returns the profile type bits that the XUID query matches against its type mask. It is always
+-   * 3.
+-   */
+-  u32 GetType() const { return 1 | 2; }
  
    /**
     * Adds a setting, replacing any with the same ID. A title specific setting is saved to disk when
-@@ -289,8 +294,12 @@
+@@ -289,8 +294,12 @@ class UserProfile {
    REX_XAM_API Setting* GetSetting(u32 setting_id);
  
   private:
@@ -70,7 +91,82 @@ diff --git a/include/rex/xam/user_profile.h b/include/rex/xam/user_profile.h
    std::vector<std::unique_ptr<Setting>> setting_list_;
    std::unordered_map<u32, Setting*> settings_;
    IContentManager* content_ = nullptr;
+diff --git a/src/base/platform/file.cpp b/src/base/platform/file.cpp
+index 5eb488c75a981acb09c5e7e43d6705041d509710..7d981a4fcd6fc4427f61c685f064e296e58f69ab 100644
+--- a/src/base/platform/file.cpp
++++ b/src/base/platform/file.cpp
+@@ -1,6 +1,8 @@
+ #include <rex/platform/file.h>
+ 
+ #include <algorithm>
++#include <cerrno>
++#include <cstring>
+ #include <format>
+ #include <fstream>
+ #include <ios>
+@@ -12,6 +14,19 @@
+ 
+ namespace rex::platform {
+ 
++std::FILE* OpenFile(const std::filesystem::path& path, const char* mode) {
++  if (!mode || !*mode) { errno = EINVAL; return nullptr; }
++#if REX_PLATFORM_WIN32
++  std::FILE* file = nullptr;
++  const std::wstring wide_mode(mode, mode + std::strlen(mode));
++  _wfopen_s(&file, path.c_str(), wide_mode.c_str());
++  return file;
++#else
++  return std::fopen(path.c_str(), mode);
++#endif
++}
++
++
+ namespace {
+ 
+ Error IOError(std::string_view what, const std::filesystem::path& path) {
+diff --git a/src/kernel/notification_broadcaster.cpp b/src/kernel/notification_broadcaster.cpp
+index 49a0069ac7a61de5d69dc46338137e263f6e2ebd..9d39569a4d0c46785c14111c4e9b32128563dd3d 100644
+--- a/src/kernel/notification_broadcaster.cpp
++++ b/src/kernel/notification_broadcaster.cpp
+@@ -34,8 +34,7 @@ void NotificationBroadcaster::RegisterNotifyListener(u32 address, NotifyListener
+     has_notified_startup_ = true;
+     listener.Enqueue(0x00000009, 1);
+     listener.Enqueue(0x00000009, 0);
+-    listener.Enqueue(0x0000000A, 1);
+-    listener.Enqueue(0x0000000A, 1);
++    // Sign-in changes follow successful durable profile transactions.
+     listener.Enqueue(0x00000012, 0);
+     listener.Enqueue(0x00000012, 0);
+     listener.Enqueue(0x00000013, 0);
+diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
+index e4a2f57144d3bcf04aae9319c3dc78f5d008c833..a878686ef8137f021961357c063eeeacf70222a4 100644
+--- a/src/kernel/xam/xam_forwards.cpp
++++ b/src/kernel/xam/xam_forwards.cpp
+@@ -264,3 +264,7 @@ REX_XAM_FORWARD(__imp__XamAllocSize)
+ REX_XAM_FORWARD(__imp__XMemAlloc)
+ 
+ REX_XAM_FORWARD(__imp__XMemFree)
++
++REX_XAM_FORWARD(__imp__XamUserLogon)
++
++REX_XAM_FORWARD(__imp__XamUserLogonEx)
+diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
+index 7503ff5af488480ae0afc425b7906d599e2e4339..6bb20083d548d36586edd64cf2ef087db1e8f40a 100644
+--- a/src/kernel/xam/xam_stub.cpp
++++ b/src/kernel/xam/xam_stub.cpp
+@@ -1491,8 +1491,8 @@ REX_EXPORT_STUB(__imp__XamUserIsPartial);
+ REX_EXPORT_STUB(__imp__XamUserIsPartialProfile);
+ REX_EXPORT_STUB(__imp__XamUserIsUnsafeProgrammingAllowed);
+ REX_EXPORT_STUB(__imp__XamUserLockLogonPreviewMode);
+-REX_EXPORT_STUB(__imp__XamUserLogon);
+-REX_EXPORT_STUB(__imp__XamUserLogonEx);
++
++
+ REX_EXPORT_STUB(__imp__XamUserLookupDevice);
+ REX_EXPORT_STUB(__imp__XamUserNuiBind);
+ REX_EXPORT_STUB(__imp__XamUserNuiEnableBiometric);
 diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
+index 96c44548acf36fe3a951f46f7d8952da1b90b178..e898f6285b2878f8e1940dc45e66584e9ea5f884 100644
 --- a/src/xam/user_profile.cpp
 +++ b/src/xam/user_profile.cpp
 @@ -10,6 +10,17 @@
@@ -106,7 +202,7 @@ diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
  
    // XPROFILE_GAMER_YAXIS_INVERSION
    AddSetting(std::make_unique<Int32Setting>(0x10040002, 0));
-@@ -34,7 +45,7 @@
+@@ -34,7 +45,7 @@ UserProfile::UserProfile() {
    // XPROFILE_GAMERCARD_REGION
    AddSetting(std::make_unique<Int32Setting>(0x10040005, 0));
    // XPROFILE_GAMERCARD_CRED
@@ -115,7 +211,7 @@ diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
    // XPROFILE_GAMERCARD_REP
    AddSetting(std::make_unique<FloatSetting>(0x5004000B, 0.0f));
    // XPROFILE_OPTION_VOICE_MUTED
-@@ -46,7 +57,7 @@
+@@ -46,7 +57,7 @@ UserProfile::UserProfile() {
    // XPROFILE_GAMERCARD_MOTTO
    AddSetting(std::make_unique<UnicodeSetting>(0x402C0011, u""));
    // XPROFILE_GAMERCARD_TITLES_PLAYED
@@ -124,7 +220,7 @@ diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
    // XPROFILE_GAMERCARD_ACHIEVEMENTS_EARNED
    AddSetting(std::make_unique<Int32Setting>(0x10040013, 0));
    // XPROFILE_GAMER_DIFFICULTY
-@@ -77,7 +88,9 @@
+@@ -77,7 +88,9 @@ UserProfile::UserProfile() {
    AddSetting(std::make_unique<Int32Setting>(0x10040039, 0));
  
    // XPROFILE_GAMERCARD_PICTURE_KEY
@@ -135,11 +231,10 @@ diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
  
    // XPROFILE_TITLE_SPECIFIC1
    AddSetting(std::make_unique<BinarySetting>(0x63E83FFF));
-@@ -86,6 +99,124 @@
-   // XPROFILE_TITLE_SPECIFIC3
+@@ -87,6 +100,124 @@ UserProfile::UserProfile() {
    AddSetting(std::make_unique<BinarySetting>(0x63E83FFD));
  }
-+
+ 
 +namespace {
 +bool ValidLocalName(const std::string& name) {
 +  // Initial local contract: printable ASCII, 1-15 bytes, no edge spaces.
@@ -257,13 +352,15 @@ diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
 +  return X_ERROR_SUCCESS;
 +}
 +
- 
++
  void UserProfile::AddSetting(std::unique_ptr<Setting> setting) {
    Setting* previous_setting = setting.get();
+   std::swap(settings_[setting->setting_id], previous_setting);
 diff --git a/src/xam/xam_state.cpp b/src/xam/xam_state.cpp
+index 3a4e42368cb0b617bfdb03ca6d1be9f9d8658410..0d201f52a8fc38cb451e11d03658f6797a78db7f 100644
 --- a/src/xam/xam_state.cpp
 +++ b/src/xam/xam_state.cpp
-@@ -56,6 +56,10 @@
+@@ -56,6 +56,10 @@ XAMState::XAMState(const XAMKernelInterfaces& title) : title_(title) {
    content_manager_ = std::make_unique<ContentManager>(title_, *user_profile_);
    user_profile_->SetContentManager(*content_manager_,
                                     [this] { return content_manager_->GetTitleID(); });
@@ -275,9 +372,10 @@ diff --git a/src/xam/xam_state.cpp b/src/xam/xam_state.cpp
    app_manager_->RegisterApp(std::make_unique<apps::XMPApp>(title_));
    app_manager_->RegisterApp(std::make_unique<apps::XGIApp>(title_, *achievement_manager_));
 diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
+index 9da1adb3e26da99313fe6deb9efd684936661c8b..ba638cc4d974ba0c6b104740c056c0308fa334f5 100644
 --- a/src/xam/xam_user.cpp
 +++ b/src/xam/xam_user.cpp
-@@ -43,21 +43,18 @@
+@@ -43,21 +43,18 @@ namespace xam {
  using namespace rex::kernel;
  
  i32 XamUserGetXUID_entry(u32 user_index, u32 type_mask, MappedU64 xuid_ptr) {
@@ -305,7 +403,7 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
      }
    } else {
      result = kernel::X_E_INVALIDARG;
-@@ -66,15 +63,29 @@
+@@ -66,15 +63,29 @@ i32 XamUserGetXUID_entry(u32 user_index, u32 type_mask, MappedU64 xuid_ptr) {
    return static_cast<i32>(result);
  }
  
@@ -343,7 +441,7 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
  }
  
  struct X_USER_SIGNIN_INFO {
-@@ -94,23 +105,23 @@
+@@ -94,23 +105,23 @@ i32 XamUserGetSigninInfo_entry(u32 user_index, [[maybe_unused]] u32 flags,
    }
  
    std::memset(info, 0, sizeof(X_USER_SIGNIN_INFO));
@@ -374,7 +472,7 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
      return kernel::X_E_NO_SUCH_USER;
    }
  
-@@ -125,7 +136,7 @@
+@@ -125,7 +136,7 @@ u32 XamUserGetGamerTag_entry(u32 user_index, MappedWString buffer, u32 buffer_le
      return kernel::X_E_INVALIDARG;
    }
  
@@ -383,7 +481,7 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
      return kernel::X_E_NO_SUCH_USER;
    }
  
-@@ -149,6 +160,7 @@
+@@ -149,6 +160,7 @@ u32 XamUserReadProfileSettingsEx([[maybe_unused]] u32 title_id, u32 user_index,
                                   be_u64* xuids, u32 setting_count, be_u32* setting_ids,
                                   [[maybe_unused]] u32 unk, be_u32* buffer_size_ptr, u8* buffer,
                                   kernel::XOVERLAPPED* overlapped) {
@@ -391,7 +489,7 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
    const bool by_xuid = xuid_count && xuids;
    const u32 xuid_entries = by_xuid ? xuid_count : 1;
  
-@@ -270,7 +282,7 @@
+@@ -270,7 +282,7 @@ u32 XamUserWriteProfileSettings_entry([[maybe_unused]] u32 title_id, u32 user_in
      return kernel::X_ERROR_INVALID_PARAMETER;
    }
  
@@ -400,7 +498,7 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
      if (overlapped) {
        CurrentTitle().overlapped_dispatcher.Complete(overlapped.GetGuestAddress(),
                                                      {.result = kernel::X_ERROR_NO_SUCH_USER});
-@@ -333,7 +345,7 @@
+@@ -333,7 +345,7 @@ u32 XamUserCheckPrivilege_entry(u32 user_index, [[maybe_unused]] u32 mask, Mappe
        return kernel::X_ERROR_INVALID_PARAMETER;
      }
  
@@ -409,7 +507,7 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
        return kernel::X_ERROR_NO_SUCH_USER;
      }
    }
-@@ -343,7 +355,7 @@
+@@ -343,7 +355,7 @@ u32 XamUserCheckPrivilege_entry(u32 user_index, [[maybe_unused]] u32 mask, Mappe
  }
  
  u32 XamUserContentRestrictionGetFlags_entry(u32 user_index, MappedU32 out_flags) {
@@ -418,7 +516,7 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
      return kernel::X_ERROR_NO_SUCH_USER;
    }
  
-@@ -353,7 +365,7 @@
+@@ -353,7 +365,7 @@ u32 XamUserContentRestrictionGetFlags_entry(u32 user_index, MappedU32 out_flags)
  
  u32 XamUserContentRestrictionGetRating_entry(u32 user_index, [[maybe_unused]] u32 unk1,
                                               MappedU32 out_unk2, MappedU32 out_unk3) {
@@ -427,7 +525,7 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
      return kernel::X_ERROR_NO_SUCH_USER;
    }
  
-@@ -377,17 +389,17 @@
+@@ -377,17 +389,17 @@ u32 XamUserContentRestrictionCheckAccess_entry([[maybe_unused]] u32 user_index,
  }
  
  u32 XamUserIsOnlineEnabled_entry([[maybe_unused]] u32 user_index) {
@@ -448,7 +546,7 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
  }
  
  u32 XamUserAreUsersFriends_entry(u32 user_index, [[maybe_unused]] u32 unk1,
-@@ -399,7 +411,7 @@
+@@ -399,7 +411,7 @@ u32 XamUserAreUsersFriends_entry(u32 user_index, [[maybe_unused]] u32 unk1,
    if (user_index >= 4) {
      result = kernel::X_ERROR_INVALID_PARAMETER;
    } else {
@@ -457,7 +555,7 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
        auto& user_profile = CurrentXAM().GetUserProfile();
        if (user_profile.GetSigninState() == 0) {
          result = kernel::X_ERROR_NOT_LOGGED_ON;
-@@ -807,3 +819,7 @@
+@@ -807,3 +819,7 @@ REX_XAM_BODY(__imp__XamReadTileToTexture, rex::xam::XamReadTileToTexture_entry)
  REX_XAM_BODY(__imp__XamWriteGamerTile, rex::xam::XamWriteGamerTile_entry)
  REX_XAM_BODY(__imp__XamSessionCreateHandle, rex::xam::XamSessionCreateHandle_entry)
  REX_XAM_BODY(__imp__XamSessionRefObjByHandle, rex::xam::XamSessionRefObjByHandle_entry)
@@ -465,45 +563,41 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
 +REX_XAM_BODY(__imp__XamUserLogon, rex::xam::XamUserLogon_entry)
 +
 +REX_XAM_BODY(__imp__XamUserLogonEx, rex::xam::XamUserLogonEx_entry)
-diff --git a/src/kernel/notification_broadcaster.cpp b/src/kernel/notification_broadcaster.cpp
---- a/src/kernel/notification_broadcaster.cpp
-+++ b/src/kernel/notification_broadcaster.cpp
-@@ -34,8 +34,7 @@
-     has_notified_startup_ = true;
-     listener.Enqueue(0x00000009, 1);
-     listener.Enqueue(0x00000009, 0);
--    listener.Enqueue(0x0000000A, 1);
--    listener.Enqueue(0x0000000A, 1);
-+    // Sign-in changes follow successful durable profile transactions.
-     listener.Enqueue(0x00000012, 0);
-     listener.Enqueue(0x00000012, 0);
-     listener.Enqueue(0x00000013, 0);
-diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
---- a/src/kernel/xam/xam_stub.cpp
-+++ b/src/kernel/xam/xam_stub.cpp
-@@ -1491,8 +1491,8 @@
- REX_EXPORT_STUB(__imp__XamUserIsPartialProfile);
- REX_EXPORT_STUB(__imp__XamUserIsUnsafeProgrammingAllowed);
- REX_EXPORT_STUB(__imp__XamUserLockLogonPreviewMode);
--REX_EXPORT_STUB(__imp__XamUserLogon);
--REX_EXPORT_STUB(__imp__XamUserLogonEx);
+diff --git a/tests/unit/base/host_file_io_test.cpp b/tests/unit/base/host_file_io_test.cpp
+index 61d3d492edd8ebe35bc903f8cfba5efafe586331..79a604230bf00c9cba7b45f469f204465678dd05 100644
+--- a/tests/unit/base/host_file_io_test.cpp
++++ b/tests/unit/base/host_file_io_test.cpp
+@@ -118,3 +118,28 @@ REX_TEST_CASE_METHOD(HostFileFixture, "ResolveEntryCase prefers the exact name o
+   CHECK(rex::platform::ResolveEntryCase(folder.path, "both").filename() == "both");
+   CHECK(rex::platform::ResolveEntryCase(folder.path, "Both").filename() == "Both");
+ }
 +
 +
- REX_EXPORT_STUB(__imp__XamUserLookupDevice);
- REX_EXPORT_STUB(__imp__XamUserNuiBind);
- REX_EXPORT_STUB(__imp__XamUserNuiEnableBiometric);
-diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
---- a/src/kernel/xam/xam_forwards.cpp
-+++ b/src/kernel/xam/xam_forwards.cpp
-@@ -264,3 +264,7 @@
- REX_XAM_FORWARD(__imp__XMemAlloc)
- 
- REX_XAM_FORWARD(__imp__XMemFree)
-+
-+REX_XAM_FORWARD(__imp__XamUserLogon)
-+
-+REX_XAM_FORWARD(__imp__XamUserLogonEx)
++REX_TEST_CASE("host C streams preserve Unicode names and binary byte values", "[base][host-file-mode]") {
++  rex::test::TempFolder folder("rex_host_mode_");
++  const auto path = folder.path / std::filesystem::path(u"perfil-\u65E5\u00E3.dat");
++  const std::vector<u8> expected{0, 10, 13, 26, 255};
++  {
++    auto* file = rex::platform::OpenFile(path, "wb");
++    REQUIRE(file != nullptr);
++    rex::ScopeGuard close([&] { std::fclose(file); });
++    REQUIRE(std::fwrite(expected.data(), 1, expected.size(), file) == expected.size());
++  }
++  {
++    auto* file = rex::platform::OpenFile(path, "rb");
++    REQUIRE(file != nullptr);
++    rex::ScopeGuard close([&] { std::fclose(file); });
++    std::vector<u8> actual(expected.size());
++    REQUIRE(std::fread(actual.data(), 1, actual.size(), file) == actual.size());
++    CHECK(actual == expected);
++    CHECK(std::fgetc(file) == EOF);
++  }
++  CHECK(rex::platform::OpenFile(path, nullptr) == nullptr);
++  CHECK(rex::platform::OpenFile(path, "") == nullptr);
++  CHECK(rex::platform::OpenFile(folder.path / "missing", "rb") == nullptr);
++}
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
+index 14137941950463476fd9173e2a76b4b97f2023a0..b28f75ed7bb4866e901eb9f3927b348004c4f641 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
 @@ -11,6 +11,9 @@
@@ -516,7 +610,7 @@ diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
  
  #include <rex/kernel/types/content.h>
  #include <rex/kernel/title_runtime.h>
-@@ -32,8 +35,22 @@
+@@ -34,8 +37,22 @@
  using rex::test::Caller;
  using rex::test::KernelFixture;
  
@@ -540,7 +634,7 @@ diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
    fixture.RunOnGuestThread([](Caller& c) {
      const u32 buffer = c.Alloc(260);
      CHECK(c.XAM("XamContentResolve", {0, c.Alloc(0x134), buffer, 260, 0, 0, 0}) ==
-@@ -42,7 +59,7 @@
+@@ -44,7 +61,7 @@ REX_TEST_CASE("XAM: a content resolve reports the content as not found", "[kerne
  }
  
  REX_TEST_CASE("XAM: a launch with no name ends the title", "[kernel][xam]") {
@@ -549,7 +643,7 @@ diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
    rex::kernel::ThreadState host_state(0, 0, 0, StateOf(fixture.GetRuntime()).GetAddressSpace(),
                                        &fixture.GetRuntime());
    rex::kernel::ThreadState* previous = rex::kernel::ThreadState::Get();
-@@ -74,7 +91,7 @@
+@@ -76,7 +93,7 @@ u32 ReadProfile(Caller& c, u32 user_index, u32 xuid_count, u32 xuids, u32 settin
  }  // namespace
  
  REX_TEST_CASE("XAM: a profile read writes 1 entry per XUID and setting", "[kernel][xam]") {
@@ -558,7 +652,7 @@ diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
    fixture.RunOnGuestThread([](Caller& c) {
      const u64 own = rex::xam::CurrentXAM().GetUserProfile().GetXUID();
      const u64 other = own + 1;
-@@ -99,7 +116,7 @@
+@@ -101,7 +118,7 @@ REX_TEST_CASE("XAM: a profile read writes 1 entry per XUID and setting", "[kerne
  }
  
  REX_TEST_CASE("XAM: an unknown profile setting reads as no value", "[kernel][xam]") {
@@ -567,7 +661,7 @@ diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
    fixture.RunOnGuestThread([](Caller& c) {
      const u32 setting_ids = c.Alloc(8);
      c.Store32(setting_ids, kKnownSetting);
-@@ -127,7 +144,7 @@
+@@ -129,7 +146,7 @@ bool HandleResolves(Caller& c, u32 handle) {
  }  // namespace
  
  REX_TEST_CASE("XAM: a session reference holds the session until its dereference", "[kernel][xam]") {
@@ -576,7 +670,7 @@ diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
    fixture.RunOnGuestThread([](Caller& c) {
      const u32 session = CreateSession(c);
      const u32 object_ptr = c.Alloc(4);
-@@ -143,7 +160,7 @@
+@@ -145,7 +162,7 @@ REX_TEST_CASE("XAM: a session reference holds the session until its dereference"
  }
  
  REX_TEST_CASE("XAM: a session dereference and close release the session", "[kernel][xam]") {
@@ -585,7 +679,7 @@ diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
    fixture.RunOnGuestThread([](Caller& c) {
      const u32 session = CreateSession(c);
      const u32 object_ptr = c.Alloc(4);
-@@ -156,7 +173,7 @@
+@@ -158,7 +175,7 @@ REX_TEST_CASE("XAM: a session dereference and close release the session", "[kern
  }
  
  REX_TEST_CASE("XAM: a session reference refuses a handle that is not a session", "[kernel][xam]") {
@@ -594,7 +688,7 @@ diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
    fixture.RunOnGuestThread([](Caller& c) {
      const u32 object_ptr = c.Alloc(4);
      CHECK(c.XAM("XamSessionRefObjByHandle", {0xF8001234, object_ptr}) ==
-@@ -171,7 +188,7 @@
+@@ -173,7 +190,7 @@ REX_TEST_CASE("XAM: a session reference refuses a handle that is not a session",
  }
  
  REX_TEST_CASE("XAM: a binary profile setting of size 0 is stored with no bytes", "[kernel][xam]") {
@@ -603,7 +697,7 @@ diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
    fixture.RunOnGuestThread([](Caller& c) {
      constexpr u32 kBinaryType = 6;
      const u32 entry = c.Alloc(kEntrySize);
-@@ -211,7 +228,7 @@
+@@ -213,7 +230,7 @@ u32 QueryVolumeDeviceType(Caller& c, const char* root, u32 result_ptr) {
  
  REX_TEST_CASE("XAM: opening content reads the license from the header of the package owner",
                "[kernel][xam]") {
@@ -612,7 +706,7 @@ diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
    fixture.RunOnGuestThread([](Caller& c) {
      constexpr u32 kHDD = 1;
      constexpr u32 kOtherTitleId = 0x52455831;
-@@ -237,7 +254,7 @@
+@@ -239,7 +256,7 @@ REX_TEST_CASE("XAM: a new title numbers its content devices from the first again
                "[kernel][xam]") {
    const auto device_of_first_package = [] {
      std::string device;
@@ -621,7 +715,7 @@ diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
      fixture.RunOnGuestThread([&device](Caller& c) {
        constexpr u32 kHDD = 1;
        const u64 xuid = rex::xam::CurrentXAM().GetUserProfile().GetXUID();
-@@ -262,7 +279,7 @@
+@@ -264,7 +281,7 @@ REX_TEST_CASE("XAM: a new title numbers its content devices from the first again
  
  REX_TEST_CASE("XAM: the volume device type of a content root is the type of its device",
                "[kernel][xam]") {
@@ -630,16 +724,16 @@ diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
    fixture.RunOnGuestThread([](Caller& c) {
      constexpr u32 kHDD = 1;
      constexpr u32 kTitleId = 0x52455831;
-@@ -297,7 +314,7 @@
+@@ -298,7 +315,7 @@ constexpr u32 kCertificateSize = 0x1A8;
+ }
  
- REX_TEST_CASE("xekeys: the console sign export returns 0 and leaves the output untouched",
-               "[kernel][crypt]") {
+ REX_TEST_CASE("xekeys: the console sign export fills a certificate", "[kernel][crypt]") {
 -  KernelFixture fixture;
 +  SignedInProfileFixture fixture;
    fixture.RunOnGuestThread([](Caller& c) {
      const u32 hash = c.Alloc(0x14);
-     const u32 output = c.Alloc(kOutputSize);
-@@ -321,7 +338,7 @@
+     const u32 certificate = c.Alloc(kCertificateSize);
+@@ -342,7 +359,7 @@ REX_TEST_CASE("KeBugCheckEx never returns and reports a bug check", "[kernel][bu
    static std::atomic<int> g_reported;
    g_returned = false;
    g_reported = -1;
@@ -648,7 +742,7 @@ diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
    auto exit_guard = fixture.GetRuntime().OnTitleExit(
        [](rex::kernel::TitleExitReason reason) { g_reported = static_cast<int>(reason); });
    fixture.RunUntilGuestThreadEnds([](Caller& c) {
-@@ -337,7 +354,7 @@
+@@ -358,7 +375,7 @@ REX_TEST_CASE("KeBugCheck never returns and reports a bug check", "[kernel][bugc
    static std::atomic<int> g_reported;
    g_returned = false;
    g_reported = -1;
@@ -657,8 +751,8 @@ diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
    auto exit_guard = fixture.GetRuntime().OnTitleExit(
        [](rex::kernel::TitleExitReason reason) { g_reported = static_cast<int>(reason); });
    fixture.RunUntilGuestThreadEnds([](Caller& c) {
-@@ -362,3 +379,93 @@
-     CHECK(static_cast<rex::u32>(mode.is_interlaced) == 0);
+@@ -423,3 +440,93 @@ REX_TEST_CASE("XAM: a resource locator is built from host order names", "[kernel
+     CHECK(ReadWide(c, buffer) == u"section://2A,foo#bar");
    });
  }
 +
@@ -750,89 +844,4 @@ diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
 +  CHECK(profile.GetSigninState() == 0);
 +  std::ifstream in(root / "profiles" / "local-v1.dat", std::ios::binary);
 +  CHECK(std::string(std::istreambuf_iterator<char>(in), {}) == "corrupt");
-+}
-diff --git a/include/rex/platform/file.h b/include/rex/platform/file.h
---- a/include/rex/platform/file.h
-+++ b/include/rex/platform/file.h
-@@ -11,6 +11,7 @@
- #pragma once
- 
- #include <filesystem>
-+#include <cstdio>
- #include <iosfwd>
- #include <span>
- #include <string>
-@@ -47,6 +48,9 @@
-  * @return Documents on Windows, the XDG data home on Linux and macOS.
-  */
- REX_API std::filesystem::path GetUserFolder();
-+
-+/** Opens a host C stream without losing Unicode path names or binary mode flags. */
-+[[nodiscard]] REX_API std::FILE* OpenFile(const std::filesystem::path& path, const char* mode);
- 
- /**
-  * Reports whether the application runs from a read only package.
-diff --git a/src/base/platform/file.cpp b/src/base/platform/file.cpp
---- a/src/base/platform/file.cpp
-+++ b/src/base/platform/file.cpp
-@@ -1,6 +1,8 @@
- #include <rex/platform/file.h>
- 
- #include <algorithm>
-+#include <cerrno>
-+#include <cstring>
- #include <format>
- #include <fstream>
- #include <ios>
-@@ -11,6 +13,19 @@
- #include <rex/string/text.h>
- 
- namespace rex::platform {
-+
-+std::FILE* OpenFile(const std::filesystem::path& path, const char* mode) {
-+  if (!mode || !*mode) { errno = EINVAL; return nullptr; }
-+#if REX_PLATFORM_WIN32
-+  std::FILE* file = nullptr;
-+  const std::wstring wide_mode(mode, mode + std::strlen(mode));
-+  _wfopen_s(&file, path.c_str(), wide_mode.c_str());
-+  return file;
-+#else
-+  return std::fopen(path.c_str(), mode);
-+#endif
-+}
-+
- 
- namespace {
- 
-diff --git a/tests/unit/base/host_file_io_test.cpp b/tests/unit/base/host_file_io_test.cpp
---- a/tests/unit/base/host_file_io_test.cpp
-+++ b/tests/unit/base/host_file_io_test.cpp
-@@ -118,3 +118,28 @@
-   CHECK(rex::platform::ResolveEntryCase(folder.path, "both").filename() == "both");
-   CHECK(rex::platform::ResolveEntryCase(folder.path, "Both").filename() == "Both");
- }
-+
-+
-+REX_TEST_CASE("host C streams preserve Unicode names and binary byte values", "[base][host-file-mode]") {
-+  rex::test::TempFolder folder("rex_host_mode_");
-+  const auto path = folder.path / std::filesystem::path(u"perfil-\u65E5\u00E3.dat");
-+  const std::vector<u8> expected{0, 10, 13, 26, 255};
-+  {
-+    auto* file = rex::platform::OpenFile(path, "wb");
-+    REQUIRE(file != nullptr);
-+    rex::ScopeGuard close([&] { std::fclose(file); });
-+    REQUIRE(std::fwrite(expected.data(), 1, expected.size(), file) == expected.size());
-+  }
-+  {
-+    auto* file = rex::platform::OpenFile(path, "rb");
-+    REQUIRE(file != nullptr);
-+    rex::ScopeGuard close([&] { std::fclose(file); });
-+    std::vector<u8> actual(expected.size());
-+    REQUIRE(std::fread(actual.data(), 1, actual.size(), file) == actual.size());
-+    CHECK(actual == expected);
-+    CHECK(std::fgetc(file) == EOF);
-+  }
-+  CHECK(rex::platform::OpenFile(path, nullptr) == nullptr);
-+  CHECK(rex::platform::OpenFile(path, "") == nullptr);
-+  CHECK(rex::platform::OpenFile(folder.path / "missing", "rb") == nullptr);
 +}

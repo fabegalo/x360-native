@@ -1,18 +1,8 @@
-diff --git a/src/codegen/function_types.h b/src/codegen/function_types.h
---- a/src/codegen/function_types.h
-+++ b/src/codegen/function_types.h
-@@ -273,6 +273,7 @@
-   u8 index_register;        /**< Register holding the switch index */
-   std::vector<u32> targets; /**< Resolved case targets, internal labels */
-   bool dispatch_by_target = false; /**< A finite CTR domain, not a table of slots. */
-+  u32 table_byte_length = 0; /**< Backing bytes actually consumed, before target filtering. */
- };
- 
- /** Internal jump awaiting resolution. */
 diff --git a/src/codegen/function_scanner.cpp b/src/codegen/function_scanner.cpp
+index 88446119bf04eb56dd4ee9a3f590db3b3f196316..ce5ba0f4beb2cb87d73c65fb78ab5e3261693c41 100644
 --- a/src/codegen/function_scanner.cpp
 +++ b/src/codegen/function_scanner.cpp
-@@ -661,6 +661,9 @@
+@@ -661,6 +661,9 @@ std::optional<JumpTable> DetectJumpTable(DecodedBinary& decoded, const Limits& l
      return std::nullopt;
    }
  
@@ -22,7 +12,20 @@ diff --git a/src/codegen/function_scanner.cpp b/src/codegen/function_scanner.cpp
    REXCG_TRACE("detectJumpTable: bctr=0x{:08X} table=0x{:08X} entries={} funcEnd=0x{:08X}",
                bctr_addr, table_addr, jt.targets.size(), func_end);
    return jt;
+diff --git a/src/codegen/function_types.h b/src/codegen/function_types.h
+index 4376704f6b27a0d21e53af3f5777615a56724c82..411db6b6e067de88b3342d6a4afc832460fb9977 100644
+--- a/src/codegen/function_types.h
++++ b/src/codegen/function_types.h
+@@ -273,6 +273,7 @@ struct JumpTable {
+   u8 index_register;        /**< Register holding the switch index */
+   std::vector<u32> targets; /**< Resolved case targets, internal labels */
+   bool dispatch_by_target = false; /**< A finite CTR domain, not a table of slots. */
++  u32 table_byte_length = 0; /**< Backing bytes actually consumed, before target filtering. */
+ };
+ 
+ /** Internal jump awaiting resolution. */
 diff --git a/src/codegen/phase_gapfill.cpp b/src/codegen/phase_gapfill.cpp
+index e91a4169164120d1ee5ca7b2581b17cc4be8750a..972025761e42ad43e47dedcd913411cf877f4d61 100644
 --- a/src/codegen/phase_gapfill.cpp
 +++ b/src/codegen/phase_gapfill.cpp
 @@ -11,6 +11,8 @@
@@ -34,7 +37,7 @@ diff --git a/src/codegen/phase_gapfill.cpp b/src/codegen/phase_gapfill.cpp
  
  #include <algorithm>
  #include <array>
-@@ -286,14 +288,201 @@
+@@ -296,14 +298,201 @@ void CleanupAbsorbedGapFills(CodegenContext& ctx) {
    }
  }
  

@@ -1,7 +1,8 @@
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_memexport.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator_memexport.cpp
+index c5039dda88ff7d74f1b0d36dd038706b5e70545c..d89f7cd86afa998fc44d76f5c0f291318612199d 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator_memexport.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator_memexport.cpp
-@@ -362,7 +362,7 @@
+@@ -362,7 +362,7 @@ void DXBCShaderTranslator::ExportToMemory(u8 export_em) {
          while (rex::bit_scan_forward(em_remaining, &em_index)) {
            em_remaining &= ~(static_cast<u8>(1) << em_index);
            u32 em = system_temps_memexport_data_[em_index];

@@ -1,15 +1,40 @@
+diff --git a/src/codegen/builder/context.cpp b/src/codegen/builder/context.cpp
+index 3abdb0bd14838505e1777c3081b90cfefe8ae88d..7d1e6b6d7004c3f6e2ff1387e187a645876da79c 100644
+--- a/src/codegen/builder/context.cpp
++++ b/src/codegen/builder/context.cpp
+@@ -299,7 +299,9 @@ u32 BuilderContext::ResolveJumpThunk(u32 address) const {
+ bool BuilderContext::EmitTailCall(u32 address) {
+   const auto& cfg = GetConfig();
+   address = ResolveJumpThunk(address);
+-  if (!CanTailCall() || address == cfg.longjmp_address || address == cfg.setjmp_address) {
++  if (!CanTailCall() || address == cfg.longjmp_address || address == cfg.setjmp_address ||
++      (emit_ctx.longjmp_addresses && emit_ctx.longjmp_addresses->contains(address)) ||
++      (emit_ctx.setjmp_addresses && emit_ctx.setjmp_addresses->contains(address))) {
+     return false;
+   }
+   const auto* target = FindCallTarget(base);
+@@ -319,12 +321,14 @@ void BuilderContext::EmitFunctionCall(u32 address) {
+   const auto& cfg = GetConfig();
+   address = ResolveJumpThunk(address);
+ 
+-  if (address == cfg.longjmp_address) {
++  if (address == cfg.longjmp_address ||
++      (emit_ctx.longjmp_addresses && emit_ctx.longjmp_addresses->contains(address))) {
+     Println("\tppc_longjmp({}.u32, {}.s32);", R(3), R(4));
+     return;
+   }
+ 
+-  if (address == cfg.setjmp_address) {
++  if (address == cfg.setjmp_address ||
++      (emit_ctx.setjmp_addresses && emit_ctx.setjmp_addresses->contains(address))) {
+     Println("\t{}", kSyncToCtx);
+     Println("\t{} = ctx;", Env());
+     Println("\t{}.s64 = ppc_setjmp({}.u32);", Temp(), R(3));
 diff --git a/src/codegen/codegen_context.h b/src/codegen/codegen_context.h
+index 3ac8f59dcb91b04b7f1f1591cb253d75a00e4911..1cbe613775e6c8282f6f658e1464347e9999f6e3 100644
 --- a/src/codegen/codegen_context.h
 +++ b/src/codegen/codegen_context.h
-@@ -13,6 +13,7 @@
- #include <filesystem>
- #include <memory>
- #include <unordered_map>
-+#include <unordered_set>
- #include <vector>
- 
- #include "analysis_error_log.h"
-@@ -71,6 +72,9 @@
+@@ -72,6 +72,9 @@ struct AnalysisState {
    AnalysisState& operator=(AnalysisState&&) noexcept(false) = default;
    ~AnalysisState() = default;
  
@@ -19,23 +44,38 @@ diff --git a/src/codegen/codegen_context.h b/src/codegen/codegen_context.h
    std::string format; /**< "xex" or "elf" */
    /** Guest address the image is loaded at, copied from the BinaryView base address. */
    u64 load_address = 0;
+diff --git a/src/codegen/codegen_writer.cpp b/src/codegen/codegen_writer.cpp
+index 75adff9a52a3758c8e75b0825e9a51c4c2187f76..6306d075e4f603cce87adc54ad24560cef4e0f5d 100644
+--- a/src/codegen/codegen_writer.cpp
++++ b/src/codegen/codegen_writer.cpp
+@@ -342,6 +342,8 @@ bool CodegenWriter::Write(bool force, u32 threads) {
+ 
+   EmitContext emit_ctx{GetBinary(), GetConfig(), GetGraph(), ctx_.GetLimits(),
+                        static_cast<u32>(GetAnalysisState().entry_point)};
++  emit_ctx.setjmp_addresses = &GetAnalysisState().setjmp_addresses;
++  emit_ctx.longjmp_addresses = &GetAnalysisState().longjmp_addresses;
+ 
+   REXCG_TRACE("Recompiling {} functions...", functions.size());
+ 
 diff --git a/src/codegen/function_types.h b/src/codegen/function_types.h
+index 411db6b6e067de88b3342d6a4afc832460fb9977..9517bb54e917d5599621c5276e8263583dd5897a 100644
 --- a/src/codegen/function_types.h
 +++ b/src/codegen/function_types.h
-@@ -59,6 +59,9 @@
- 
+@@ -60,6 +60,9 @@ struct EmitContext {
    /** Every classified MMIO site of the emitted functions, for the codegen report. */
    std::vector<MMIOReportSite>* mmio_sites = nullptr;
-+
+ 
 +  const std::unordered_set<u32>* setjmp_addresses = nullptr;
 +  const std::unordered_set<u32>* longjmp_addresses = nullptr;
- 
++
    /** Adds a function name to the referenced set, or does nothing when referenced is null. */
    void Reference(std::string_view name) const {
+     if (referenced)
 diff --git a/src/codegen/phase_register.cpp b/src/codegen/phase_register.cpp
+index 8ea56921e0a111c5a8b2dfb0f9c25b5ce60746a1..6961adc96ce83389069d0bb13e3a230230b60f3e 100644
 --- a/src/codegen/phase_register.cpp
 +++ b/src/codegen/phase_register.cpp
-@@ -587,6 +587,71 @@
+@@ -587,6 +587,71 @@ u32 FindRestoreHelper(const AnalysisState& state, const MillicodeEntry& entry) {
    return 0;
  }
  
@@ -107,7 +147,7 @@ diff --git a/src/codegen/phase_register.cpp b/src/codegen/phase_register.cpp
  /**
   * Registers imports, millicode helpers, config functions and PDATA functions. An __except handler
   * is inline and becomes a label.
-@@ -614,6 +679,8 @@
+@@ -614,6 +679,8 @@ u32 FindRestoreHelper(const AnalysisState& state, const MillicodeEntry& entry) {
    }
  
    DetectMillicodeRuns(binary, state);
@@ -116,46 +156,3 @@ diff --git a/src/codegen/phase_register.cpp b/src/codegen/phase_register.cpp
  
    {
      size_t import_count = 0;
-diff --git a/src/codegen/codegen_writer.cpp b/src/codegen/codegen_writer.cpp
---- a/src/codegen/codegen_writer.cpp
-+++ b/src/codegen/codegen_writer.cpp
-@@ -333,6 +333,8 @@
- 
-   EmitContext emit_ctx{GetBinary(), GetConfig(), GetGraph(), ctx_.GetLimits(),
-                        static_cast<u32>(GetAnalysisState().entry_point)};
-+  emit_ctx.setjmp_addresses = &GetAnalysisState().setjmp_addresses;
-+  emit_ctx.longjmp_addresses = &GetAnalysisState().longjmp_addresses;
- 
-   REXCG_TRACE("Recompiling {} functions...", functions.size());
- 
-diff --git a/src/codegen/builder/context.cpp b/src/codegen/builder/context.cpp
---- a/src/codegen/builder/context.cpp
-+++ b/src/codegen/builder/context.cpp
-@@ -269,7 +269,9 @@
- 
- bool BuilderContext::EmitTailCall(u32 address) {
-   const auto& cfg = GetConfig();
--  if (!CanTailCall() || address == cfg.longjmp_address || address == cfg.setjmp_address) {
-+  if (!CanTailCall() || address == cfg.longjmp_address || address == cfg.setjmp_address ||
-+      (emit_ctx.longjmp_addresses && emit_ctx.longjmp_addresses->contains(address)) ||
-+      (emit_ctx.setjmp_addresses && emit_ctx.setjmp_addresses->contains(address))) {
-     return false;
-   }
-   const auto* target = FindCallTarget(base);
-@@ -288,12 +290,14 @@
- void BuilderContext::EmitFunctionCall(u32 address) {
-   const auto& cfg = GetConfig();
- 
--  if (address == cfg.longjmp_address) {
-+  if (address == cfg.longjmp_address ||
-+      (emit_ctx.longjmp_addresses && emit_ctx.longjmp_addresses->contains(address))) {
-     Println("\tppc_longjmp({}.u32, {}.s32);", R(3), R(4));
-     return;
-   }
- 
--  if (address == cfg.setjmp_address) {
-+  if (address == cfg.setjmp_address ||
-+      (emit_ctx.setjmp_addresses && emit_ctx.setjmp_addresses->contains(address))) {
-     Println("\t{}", kSyncToCtx);
-     Println("\t{} = ctx;", Env());
-     Println("\t{}.s64 = ppc_setjmp({}.u32);", Temp(), R(3));

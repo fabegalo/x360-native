@@ -1,18 +1,8 @@
-diff --git a/src/gpu/xenos/d3d12/texture_cache.h b/src/gpu/xenos/d3d12/texture_cache.h
---- a/src/gpu/xenos/d3d12/texture_cache.h
-+++ b/src/gpu/xenos/d3d12/texture_cache.h
-@@ -67,6 +67,7 @@
-       /** mip_base_map limits fetching to mip_min_level, the maximum level is in the texture. */
-       u32 mip_min_level : 4;
-       u32 mip_base_map : 1;
-+      u32 force_bc_w_to_max : 1;
-     };
- 
-     SamplerParameters() : value(0) { REX_STATIC_ASSERT_SIZE(*this, sizeof(value)); }
 diff --git a/src/gpu/xenos/d3d12/texture_cache.cpp b/src/gpu/xenos/d3d12/texture_cache.cpp
+index 6c35d6f318f1e7c8e5fc2265dc854c6360c6866b..71bc1cc684ea8dbe9f74529ad01ae9ab56024be5 100644
 --- a/src/gpu/xenos/d3d12/texture_cache.cpp
 +++ b/src/gpu/xenos/d3d12/texture_cache.cpp
-@@ -894,6 +894,7 @@
+@@ -894,6 +894,7 @@ D3D12TextureCache::SamplerParameters D3D12TextureCache::GetSamplerParameters(
        xenos::ClampModeUsesBorder(parameters.clamp_y) ||
        xenos::ClampModeUsesBorder(parameters.clamp_z)) {
      parameters.border_color = fetch.border_color;
@@ -20,7 +10,7 @@ diff --git a/src/gpu/xenos/d3d12/texture_cache.cpp b/src/gpu/xenos/d3d12/texture
    } else {
      parameters.border_color = xenos::BorderColor::k_ABGR_Black;
    }
-@@ -1007,6 +1008,7 @@
+@@ -1007,6 +1008,7 @@ void D3D12TextureCache::WriteSampler(SamplerParameters parameters,
        desc.BorderColor[3] = 0.0f;
        break;
    }
@@ -28,21 +18,23 @@ diff --git a/src/gpu/xenos/d3d12/texture_cache.cpp b/src/gpu/xenos/d3d12/texture
    desc.MinLOD = static_cast<f32>(parameters.mip_min_level);
    if (parameters.mip_base_map) {
      desc.MaxLOD = desc.MinLOD;
-diff --git a/src/gpu/xenos/vulkan/texture_cache.h b/src/gpu/xenos/vulkan/texture_cache.h
---- a/src/gpu/xenos/vulkan/texture_cache.h
-+++ b/src/gpu/xenos/vulkan/texture_cache.h
-@@ -50,6 +50,7 @@
-       xenos::AnisoFilter aniso_filter : 3;
+diff --git a/src/gpu/xenos/d3d12/texture_cache.h b/src/gpu/xenos/d3d12/texture_cache.h
+index cb35482a94114420a84d2318a3471aa4f9728e86..691292139adb0fc14019da9f42a988c91b078cb8 100644
+--- a/src/gpu/xenos/d3d12/texture_cache.h
++++ b/src/gpu/xenos/d3d12/texture_cache.h
+@@ -67,6 +67,7 @@ class D3D12TextureCache final : public TextureCache {
+       /** mip_base_map limits fetching to mip_min_level, the maximum level is in the texture. */
        u32 mip_min_level : 4;
-       u32 mip_base_map : 1; /**< True when fetching is limited to mip_min_level. */
+       u32 mip_base_map : 1;
 +      u32 force_bc_w_to_max : 1;
      };
  
      SamplerParameters() : value(0) { REX_STATIC_ASSERT_SIZE(*this, sizeof(value)); }
 diff --git a/src/gpu/xenos/vulkan/texture_cache.cpp b/src/gpu/xenos/vulkan/texture_cache.cpp
+index 9ca150bc4fb220d438a2ededf00d83e7fa11a9ae..c2ec3a4d4f482c2356a13fb263b9f5cfe1e92bb1 100644
 --- a/src/gpu/xenos/vulkan/texture_cache.cpp
 +++ b/src/gpu/xenos/vulkan/texture_cache.cpp
-@@ -636,6 +636,7 @@
+@@ -636,6 +636,7 @@ VulkanTextureCache::SamplerParameters VulkanTextureCache::GetSamplerParameters(
        xenos::ClampModeUsesBorder(parameters.clamp_y) ||
        xenos::ClampModeUsesBorder(parameters.clamp_z)) {
      parameters.border_color = fetch.border_color;
@@ -50,7 +42,7 @@ diff --git a/src/gpu/xenos/vulkan/texture_cache.cpp b/src/gpu/xenos/vulkan/textu
    } else {
      parameters.border_color = xenos::BorderColor::k_ABGR_Black;
    }
-@@ -842,7 +843,8 @@
+@@ -842,7 +843,8 @@ VkSampler VulkanTextureCache::UseSampler(SamplerParameters parameters, bool& has
          sampler_custom_border_color_create_info.customBorderColor.float32[1] =
              parameters.border_color == xenos::BorderColor::k_ACBYCR_Black ? 0.0f : 0.5f;
          sampler_custom_border_color_create_info.customBorderColor.float32[2] = 0.5f;
@@ -60,7 +52,7 @@ diff --git a/src/gpu/xenos/vulkan/texture_cache.cpp b/src/gpu/xenos/vulkan/textu
          sampler_custom_border_color_create_info.format =
              vulkan_device->GetProperties().customBorderColorWithoutFormat
                  ? VK_FORMAT_UNDEFINED
-@@ -864,11 +866,15 @@
+@@ -864,11 +866,15 @@ VkSampler VulkanTextureCache::UseSampler(SamplerParameters parameters, bool& has
                  vulkan_device->GetProperties().maxCustomBorderColorSamplers);
            }
          }
@@ -78,3 +70,15 @@ diff --git a/src/gpu/xenos/vulkan/texture_cache.cpp b/src/gpu/xenos/vulkan/textu
        break;
    }
    VkSampler vulkan_sampler;
+diff --git a/src/gpu/xenos/vulkan/texture_cache.h b/src/gpu/xenos/vulkan/texture_cache.h
+index 170aa3cf247bf7fa430b487d2386f8faf8bce56e..b4195d8d5a110c725bdef02d2e00373f66ea84a6 100644
+--- a/src/gpu/xenos/vulkan/texture_cache.h
++++ b/src/gpu/xenos/vulkan/texture_cache.h
+@@ -50,6 +50,7 @@ class VulkanTextureCache final : public TextureCache {
+       xenos::AnisoFilter aniso_filter : 3;
+       u32 mip_min_level : 4;
+       u32 mip_base_map : 1; /**< True when fetching is limited to mip_min_level. */
++      u32 force_bc_w_to_max : 1;
+     };
+ 
+     SamplerParameters() : value(0) { REX_STATIC_ASSERT_SIZE(*this, sizeof(value)); }

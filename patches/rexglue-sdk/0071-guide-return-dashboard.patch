@@ -1,12 +1,34 @@
+diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
+index 4b8184337767662bc85a296f191760a07fb33d96..ffd8e438aac432d1e4b5306906c25ae7e15dd0fe 100644
+--- a/src/kernel/xam/xam_forwards.cpp
++++ b/src/kernel/xam/xam_forwards.cpp
+@@ -386,3 +386,5 @@ REX_XAM_FORWARD(__imp__XamNetworkStorageDeviceHasCacheFile)
+ REX_XAM_FORWARD(__imp__XamShowBrandedKeyboardUI)
+ 
+ REX_XAM_FORWARD(__imp__XamInputSetKeyboardTranslationHud)
++
++REX_XAM_FORWARD(__imp__XamLoaderRebootToDash)
+diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
+index 52d3d837df40a5c553cce4a6f88ea75fa9450951..a8fdbd6b08110031e91e67179fa95499eebb6929 100644
+--- a/src/kernel/xam/xam_stub.cpp
++++ b/src/kernel/xam/xam_stub.cpp
+@@ -532,7 +532,7 @@ REX_EXPORT_STUB(__imp__XamLoaderIsTitleTerminatePending);
+ REX_EXPORT_STUB(__imp__XamLoaderLaunchTitleEx);
+ REX_EXPORT_STUB(__imp__XamLoaderLaunchTitleForReason);
+ REX_EXPORT_STUB(__imp__XamLoaderLaunchTitleOnDvd);
+-REX_EXPORT_STUB(__imp__XamLoaderRebootToDash);
++
+ REX_EXPORT_STUB(__imp__XamLoaderRebootToServerDash);
+ REX_EXPORT_STUB(__imp__XamLoaderRegisterLaunchRequestCallback);
+ REX_EXPORT_STUB(__imp__XamLoaderSetClearCache);
 diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
+index 3904af34d17708e1695b7f2d38ad3eb00c4d9d8c..de7516ce33550b8e6f0dee37c590945c0c9c7714 100644
 --- a/src/xam/xam_info.cpp
 +++ b/src/xam/xam_info.cpp
-@@ -312,6 +312,26 @@
- 
-   // This function does not return.
+@@ -314,6 +314,26 @@ void XamLoaderLaunchTitle_entry(MappedString raw_name_ptr, u32 flags) {
    CurrentTitle().exit.TerminateTitle();
-+}
-+
+ }
+ 
 +u32 XamLoaderRebootToDash_entry(MappedVoid context) {
 +  constexpr u32 size = 1020;
 +  if (!CurrentTitle().heap.IsGuestRangeAccessible(context.GetGuestAddress(), size,
@@ -25,40 +47,22 @@ diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
 +      reason, user, loader.launch_flags, loader.launch_data.size());
 +  CurrentTitle().exit.TerminateTitle();
 +  return kernel::X_ERROR_SUCCESS;
- }
- 
++}
++
  void XamLoaderTerminateTitle_entry() {
-@@ -590,3 +610,5 @@
+   auto& loader_data = CurrentXAM().GetLoaderState();
+   loader_data.launch_path.clear();
+@@ -590,3 +610,5 @@ REX_XAM_BODY(__imp__XamEnableSystemAppInput, rex::xam::XamEnableSystemAppInput_e
  
  REX_XAM_BODY(__imp__XamAppLoad, rex::xam::XamAppLoad_entry)
  REX_XAM_BODY(__imp__XamAppRequestLoad, rex::xam::XamAppRequestLoad_entry)
 +
 +REX_XAM_BODY(__imp__XamLoaderRebootToDash, rex::xam::XamLoaderRebootToDash_entry)
-diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
---- a/src/kernel/xam/xam_stub.cpp
-+++ b/src/kernel/xam/xam_stub.cpp
-@@ -532,7 +532,7 @@
- REX_EXPORT_STUB(__imp__XamLoaderLaunchTitleEx);
- REX_EXPORT_STUB(__imp__XamLoaderLaunchTitleForReason);
- REX_EXPORT_STUB(__imp__XamLoaderLaunchTitleOnDvd);
--REX_EXPORT_STUB(__imp__XamLoaderRebootToDash);
-+
- REX_EXPORT_STUB(__imp__XamLoaderRebootToServerDash);
- REX_EXPORT_STUB(__imp__XamLoaderRegisterLaunchRequestCallback);
- REX_EXPORT_STUB(__imp__XamLoaderSetClearCache);
-diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
---- a/src/kernel/xam/xam_forwards.cpp
-+++ b/src/kernel/xam/xam_forwards.cpp
-@@ -386,3 +386,5 @@
- REX_XAM_FORWARD(__imp__XamShowBrandedKeyboardUI)
- 
- REX_XAM_FORWARD(__imp__XamInputSetKeyboardTranslationHud)
-+
-+REX_XAM_FORWARD(__imp__XamLoaderRebootToDash)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
+index dc6e36ced8102a669d662dc64809c77a603b2a4f..03711f7d289c58896412babb668b586bcac2ec43 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1826,3 +1826,35 @@
+@@ -1887,3 +1887,35 @@ REX_TEST_CASE("profile write validates the entire request and read preserves cor
      CHECK(profile.GetSetting(0x10040118)->load_failed);
    });
  }

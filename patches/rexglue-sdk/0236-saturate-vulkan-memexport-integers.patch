@@ -1,7 +1,8 @@
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_memexport.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator_memexport.cpp
+index 9024745d566183cf82571adbafeb29063b8b85d6..50a7f6667a419096f4a2335ef7dcc6a915aeb8e5 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator_memexport.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator_memexport.cpp
-@@ -216,10 +216,36 @@
+@@ -216,10 +216,36 @@ void SPIRVShaderTranslator::ExportToMemory(u8 export_em) {
                const_max_value);
          });
        }
@@ -39,7 +40,7 @@ diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_memexport.cpp b/src/
        for_each_em([&](u32 em_index) {
          em_signed[em_index] = builder_->createUnaryOp(
              spv::OpBitcast, type_uint_vectors[component_count - 1],
-@@ -262,10 +288,31 @@
+@@ -262,10 +288,31 @@ void SPIRVShaderTranslator::ExportToMemory(u8 export_em) {
                const_max_value);
          });
        }

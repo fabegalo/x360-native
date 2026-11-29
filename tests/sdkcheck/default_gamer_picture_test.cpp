@@ -123,5 +123,13 @@ TEST_CASE("Shared system resource locators keep the guest resource name",
   for (uint32_t i = 0; uint16_t c = rex::memory::load_and_swap<uint16_t>(base + block + 256 + 2 * i); ++i)
     locator.push_back(c);
   CHECK(locator == u"file://media:/shrdres.xzp#64_fffe07d10002000300010003.png");
+  // A missing optional resource name must not dereference a null guest pointer.
+  PPCContext empty{}; empty.r4.u64 = block + 256; empty.r5.u64 = 128;
+  __imp__XamBuildSharedSystemResourceLocator(empty, base);
+  CHECK(empty.r3.u32 == 0);
+  locator.clear();
+  for (uint32_t i = 0; uint16_t c = rex::memory::load_and_swap<uint16_t>(base + block + 256 + 2 * i); ++i)
+    locator.push_back(c);
+  CHECK(locator == u"file://media:/shrdres.xzp#");
   });
 }

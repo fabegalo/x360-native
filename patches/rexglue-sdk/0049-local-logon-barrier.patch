@@ -1,38 +1,18 @@
-diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
---- a/src/xam/xam_user.cpp
-+++ b/src/xam/xam_user.cpp
-@@ -65,6 +65,7 @@
+diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
+index 7a803ff3e11c00443a4f26c79764fc7c839849f1..7e746813155e9a7d9ca126fec4ae5738cfc6bd7e 100644
+--- a/src/kernel/xam/xam_forwards.cpp
++++ b/src/kernel/xam/xam_forwards.cpp
+@@ -324,3 +324,5 @@ REX_XAM_FORWARD(__imp__XamIsDataCenterMode)
+ REX_XAM_FORWARD(__imp__XamIsNuiAutomationEnabled)
  
- // Retail LogonEx expands four XUIDs to 392-byte entries; unsupported modes never partially apply.
- static u32 LocalLogon(MappedVoid users, u32 flags, u32 overlapped, u32 stride) {
-+  REXXAM_INFO("LocalLogon request flags={:08X} stride={} overlap={:08X}", flags, stride, overlapped);
-   if (!users) return static_cast<u32>(kernel::X_E_INVALIDARG);
-   const bool append = stride == 392 && flags == 0x120424;
-   if (flags && !(stride == 392 && (flags == 0x120420 || append)) &&
-@@ -107,6 +108,13 @@
- }
- u32 XamUserLogonEx_entry(MappedVoid users, u32 flags, u32 overlapped) {
-   return LocalLogon(users, flags, overlapped, 392);
-+}
+ REX_XAM_FORWARD(__imp__XamUserIsPartialProfile)
 +
-+u32 XamUserFlushLogonQueue_entry(u32 overlapped) {
-+  // Local logon commits synchronously; publish the original barrier completion.
-+  if (overlapped) CurrentTitle().overlapped_dispatcher.Complete(overlapped,
-+      {.result = 0, .extended_error = 0, .length = 0});
-+  return 0;
- }
- 
- u32 XamUserGetSigninState_entry(u32 user_index) {
-@@ -854,3 +862,5 @@
- REX_XAM_BODY(__imp__XamUserGetIndexFromXUID, rex::xam::XamUserGetIndexFromXUID_entry)
- 
- REX_XAM_BODY(__imp__XamUserGetDeviceId, rex::xam::XamUserGetDeviceId_entry)
-+
-+REX_XAM_BODY(__imp__XamUserFlushLogonQueue, rex::xam::XamUserFlushLogonQueue_entry)
++REX_XAM_FORWARD(__imp__XamUserFlushLogonQueue)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
+index ac7ec76cec6ada861ac811da07d17e3d4382363e..de99d4289fd2e6cb1860479566dbd9bef0e28cec 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1464,7 +1464,7 @@
+@@ -1464,7 +1464,7 @@ REX_EXPORT_STUB(__imp__XamUserAllowedToPostToSocialNetwork);
  REX_EXPORT_STUB(__imp__XamUserCreateAvatarAssetEnumerator);
  REX_EXPORT_STUB(__imp__XamUserCreatePlayerEnumerator);
  REX_EXPORT_STUB(__imp__XamUserCreateTitlesPlayedEnumerator);
@@ -41,19 +21,43 @@ diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
  REX_EXPORT_STUB(__imp__XamUserGetAge);
  REX_EXPORT_STUB(__imp__XamUserGetAgeGroup);
  REX_EXPORT_STUB(__imp__XamUserGetCachedUserFlags);
-diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
---- a/src/kernel/xam/xam_forwards.cpp
-+++ b/src/kernel/xam/xam_forwards.cpp
-@@ -324,3 +324,5 @@
- REX_XAM_FORWARD(__imp__XamIsNuiAutomationEnabled)
+diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
+index aafe0e7742587497db4f7b6c5b0feb1b279dad98..233faa9070efa253f852a02abfd7a41f4d9f5e82 100644
+--- a/src/xam/xam_user.cpp
++++ b/src/xam/xam_user.cpp
+@@ -65,6 +65,7 @@ i32 XamUserGetXUID_entry(u32 user_index, u32 type_mask, MappedU64 xuid_ptr) {
  
- REX_XAM_FORWARD(__imp__XamUserIsPartialProfile)
+ // Retail LogonEx expands four XUIDs to 392-byte entries; unsupported modes never partially apply.
+ static u32 LocalLogon(MappedVoid users, u32 flags, u32 overlapped, u32 stride) {
++  REXXAM_INFO("LocalLogon request flags={:08X} stride={} overlap={:08X}", flags, stride, overlapped);
+   if (!users) return static_cast<u32>(kernel::X_E_INVALIDARG);
+   const bool append = stride == 392 && flags == 0x120424;
+   if (flags && !(stride == 392 && (flags == 0x120420 || append)) &&
+@@ -109,6 +110,13 @@ u32 XamUserLogonEx_entry(MappedVoid users, u32 flags, u32 overlapped) {
+   return LocalLogon(users, flags, overlapped, 392);
+ }
+ 
++u32 XamUserFlushLogonQueue_entry(u32 overlapped) {
++  // Local logon commits synchronously; publish the original barrier completion.
++  if (overlapped) CurrentTitle().overlapped_dispatcher.Complete(overlapped,
++      {.result = 0, .extended_error = 0, .length = 0});
++  return 0;
++}
 +
-+REX_XAM_FORWARD(__imp__XamUserFlushLogonQueue)
+ u32 XamUserGetSigninState_entry(u32 user_index) {
+   return user_index == 0 ? CurrentXAM().GetUserProfile().GetSigninState() : 0;
+ }
+@@ -854,3 +862,5 @@ REX_XAM_BODY(__imp__XamUserGetUserIndexMask, rex::xam::XamUserGetUserIndexMask_e
+ REX_XAM_BODY(__imp__XamUserGetIndexFromXUID, rex::xam::XamUserGetIndexFromXUID_entry)
+ 
+ REX_XAM_BODY(__imp__XamUserGetDeviceId, rex::xam::XamUserGetDeviceId_entry)
++
++REX_XAM_BODY(__imp__XamUserFlushLogonQueue, rex::xam::XamUserFlushLogonQueue_entry)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
+index 98b7a6489e25f027a0c62506f8a24f0c76d6da0e..365f40812e9f264e9810529a549e24ed300a4cf4 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -692,3 +692,25 @@
+@@ -753,3 +753,25 @@ REX_TEST_CASE("public overlapped queries honor nonblocking requests and complete
      CHECK(caller.XAM("XamGetCurrentDemand", {0, 0}) == 0);
    });
  }

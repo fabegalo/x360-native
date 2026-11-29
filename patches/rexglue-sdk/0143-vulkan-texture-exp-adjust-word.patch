@@ -1,7 +1,8 @@
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp
+index 80abd9ee1405fa673740a8a6d695f2bf6f049815..cc14baa7b468c27b44ad6678672cfa05b5549b54 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp
-@@ -1308,15 +1308,12 @@
+@@ -1308,15 +1308,12 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
              builder_->createAccessChain(spv::StorageClassUniform, uniform_fetch_constants_,
                                          id_vector_temp_),
              spv::NoPrecision);
@@ -18,7 +19,7 @@ diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp b/src/gpu/
                                        builder_->makeUintConstant(10))),
              builder_->makeFloatConstant(1.0f / 32.0f));
          if (instr.attributes.use_register_lod) {
-@@ -1821,6 +1818,9 @@
+@@ -1911,6 +1908,9 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
            }
          }
  

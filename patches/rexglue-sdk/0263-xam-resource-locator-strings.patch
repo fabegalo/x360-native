@@ -1,43 +1,13 @@
 diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
+index e6e7d96b006b607d41d0dedc26cfa20bb6d965b5..5257c581d2d387744d833de1e3c68cd13626e89d 100644
 --- a/src/xam/xam_info.cpp
 +++ b/src/xam/xam_info.cpp
-@@ -168,9 +168,14 @@
-   return 0;
+@@ -153,7 +153,7 @@ void XamFormatDateStringRaw(PPCContext& ctx, u8* base) { FormatDashboardDateTime
+ void XamFormatTimeStringRaw(PPCContext& ctx, u8* base) { FormatDashboardDateTime(ctx, base, true); }
+ 
+ std::u16string HostText(const MappedWString& text) {
+-  return rex::memory::load_and_swap<std::u16string>(text.GetValue().data());
++  return text ? rex::memory::load_and_swap<std::u16string>(text.GetHostPtr()) : std::u16string();
  }
  
-+// Guest strings are big-endian; the locator is swapped once when copied out.
-+static std::u16string GuestWide(MappedWString text) {
-+  return text ? memory::load_and_swap<std::u16string>(text.GetHostPtr()) : std::u16string();
-+}
-+
- u32 XamBuildResourceLocator_entry(u64 module, MappedWString container, MappedWString resource,
-                                   MappedVoid buffer_ptr, u32 buffer_count) {
--  return BuildResourceLocator(module, container.GetValue(), resource.GetValue(), buffer_ptr,
-+  return BuildResourceLocator(module, GuestWide(container), GuestWide(resource), buffer_ptr,
-                               buffer_count);
- }
- 
-@@ -178,12 +183,12 @@
-                                            u32 buffer_count) {
-   // Resources resolve to local .xzp files extracted from xam.xex.
- 
--  return BuildResourceLocator(0, u"gamercrd", filename.GetValue(), buffer_ptr, buffer_count);
-+  return BuildResourceLocator(0, u"gamercrd", GuestWide(filename), buffer_ptr, buffer_count);
- }
- 
- u32 XamBuildSharedSystemResourceLocator_entry(MappedWString filename, MappedVoid buffer_ptr,
-                                               u32 buffer_count) {
--  return BuildResourceLocator(0, u"shrdres", filename.GetValue(), buffer_ptr, buffer_count);
-+  return BuildResourceLocator(0, u"shrdres", GuestWide(filename), buffer_ptr, buffer_count);
- }
- 
- u32 XamBuildLegacySystemResourceLocator_entry(MappedWString filename, MappedVoid buffer_ptr,
-@@ -193,7 +198,7 @@
- 
- u32 XamBuildXamResourceLocator_entry(MappedWString filename, MappedVoid buffer_ptr,
-                                      u32 buffer_count) {
--  return BuildResourceLocator(0, u"xam", filename.GetValue(), buffer_ptr, buffer_count);
-+  return BuildResourceLocator(0, u"xam", GuestWide(filename), buffer_ptr, buffer_count);
- }
- 
- u32 XamGetSystemVersion_entry() {
+ u32 BuildResourceLocator(u64 module, std::u16string_view container, std::u16string_view resource,

@@ -1,4 +1,66 @@
+diff --git a/src/gpu/xenos/pipeline/shader/spirv_builder.cpp b/src/gpu/xenos/pipeline/shader/spirv_builder.cpp
+index 48655371b9639c8569b025cf4f999c13a4a81491..1487652d8d9309e89f63e1545e51b93c72802109 100644
+--- a/src/gpu/xenos/pipeline/shader/spirv_builder.cpp
++++ b/src/gpu/xenos/pipeline/shader/spirv_builder.cpp
+@@ -9,7 +9,9 @@
+  * @modified    Tom Clay, 2026 - Adapted for ReXGlue runtime
+  */
+ 
++#include <algorithm>
+ #include <memory>
++#include <unordered_set>
+ #include <utility>
+ #include <vector>
+ 
+@@ -18,6 +20,31 @@
+ 
+ namespace rex::gpu {
+ 
++void SPIRVBuilder::RemoveUnreachableDecorations() {
++  std::unordered_set<spv::Id> omitted_definitions;
++  for (const auto* function_ : module.getFunctions()) {
++    std::unordered_set<const spv::Block*> emitted_blocks;
++    spv::inReadableOrder(function_->getEntryBlock(),
++        [&emitted_blocks](spv::Block* Block, spv::ReachReason, spv::Block*) {
++          emitted_blocks.insert(Block);
++        });
++    for (const auto* Block : function_->getBlocks()) {
++      if (emitted_blocks.contains(Block)) {
++        continue;
++      }
++      for (const auto& instruction : Block->getInstructions()) {
++        if (instruction->getResultId()) {
++          omitted_definitions.insert(instruction->getResultId());
++        }
++      }
++    }
++  }
++  decorations.erase(std::remove_if(decorations.begin(), decorations.end(),
++      [&omitted_definitions](const std::unique_ptr<spv::Instruction>& decoration) {
++        return omitted_definitions.contains(decoration->getIdOperand(0));
++      }), decorations.end());
++}
++
+ spv::Id SPIRVBuilder::CreateQuadOp(spv::Op op_code, spv::Id type_id, spv::Id operand1,
+                                    spv::Id operand2, spv::Id operand3, spv::Id operand4) {
+   if (generatingOpCodeForSpecConst) {
+diff --git a/src/gpu/xenos/pipeline/shader/spirv_builder.h b/src/gpu/xenos/pipeline/shader/spirv_builder.h
+index b9dbab9beeaf13aa03e74a80ccb8fd8229e9f84a..5bcd1e048aca11edff77687292a061da3c7e08da 100644
+--- a/src/gpu/xenos/pipeline/shader/spirv_builder.h
++++ b/src/gpu/xenos/pipeline/shader/spirv_builder.h
+@@ -30,6 +30,10 @@ class SPIRVBuilder : public spv::Builder {
+                spv::SpvBuildLogger* build_logger)
+       : spv::Builder(spv_version, user_number, build_logger) {}
+ 
++  // Remove metadata only for blocks omitted by glslang serialization. Keep
++  // structural continue / merge definitions even if they are unreachable.
++  void RemoveUnreachableDecorations();
++
+   using spv::Builder::createSelectionMerge;
+ 
+   spv::Id CreateQuadOp(spv::Op op_code, spv::Id type_id, spv::Id operand1, spv::Id operand2,
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
+index f01559cef6efaac98d9f55e3301f33736d5695f0..e0c1dec8653f095021bf4e6c53db459c2f99ebdd 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
 @@ -15,6 +15,7 @@
@@ -9,7 +71,7 @@ diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp b/src/gpu/xenos/
  #include <vector>
  
  #include <SPIRV/GLSL.std.450.h>
-@@ -1084,6 +1085,30 @@
+@@ -1084,6 +1085,30 @@ std::vector<u8> SPIRVShaderTranslator::CompleteTranslation() {
      function_main_->addBlock(main_loop_continue_);
      builder_->setBuildPoint(main_loop_continue_);
      if (has_main_switch) {
@@ -40,21 +102,22 @@ diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp b/src/gpu/xenos/
        // OpPhi, if added, must be the first in the block.
        // If labels were added, but not jumps (for example, due to the call
        // instruction not being implemented as of October 18, 2020), send an
-@@ -1203,6 +1228,10 @@
-                               static_cast<int>(texture_binding_count + i));
+@@ -1204,6 +1229,10 @@ std::vector<u8> SPIRVShaderTranslator::CompleteTranslation() {
      }
    }
-+
+ 
 +  // The serializer omits unreachable instructions. Remove their decorations
 +  // too, so metadata never references definitions absent from the module.
 +  builder_->RemoveUnreachableDecorations();
- 
++
    std::vector<unsigned int> module_uints;
    builder_->dump(module_uints);
+   std::vector<u8> module_bytes;
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
+index c388613712f0366913a31b949a014d93041a8eb6..0068004b2ee3e66ce1d1ea30cb8329070391def0 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-@@ -32,7 +32,7 @@
+@@ -32,7 +32,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
   public:
    union Modification {
      /** Pipeline storage version, incremented when the layout changes incompatibly. */
@@ -63,62 +126,3 @@ diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pi
  
      // NOLINTNEXTLINE(performance-enum-size): packed key bit field, MSVC packs per type
      enum class DepthStencilMode : u32 {
-diff --git a/src/gpu/xenos/pipeline/shader/spirv_builder.h b/src/gpu/xenos/pipeline/shader/spirv_builder.h
---- a/src/gpu/xenos/pipeline/shader/spirv_builder.h
-+++ b/src/gpu/xenos/pipeline/shader/spirv_builder.h
-@@ -29,6 +29,10 @@
-   SPIRVBuilder(unsigned int spv_version, unsigned int user_number,
-                spv::SpvBuildLogger* build_logger)
-       : spv::Builder(spv_version, user_number, build_logger) {}
-+
-+  // Remove metadata only for blocks omitted by glslang serialization. Keep
-+  // structural continue / merge definitions even if they are unreachable.
-+  void RemoveUnreachableDecorations();
- 
-   using spv::Builder::createSelectionMerge;
- 
-diff --git a/src/gpu/xenos/pipeline/shader/spirv_builder.cpp b/src/gpu/xenos/pipeline/shader/spirv_builder.cpp
---- a/src/gpu/xenos/pipeline/shader/spirv_builder.cpp
-+++ b/src/gpu/xenos/pipeline/shader/spirv_builder.cpp
-@@ -9,7 +9,9 @@
-  * @modified    Tom Clay, 2026 - Adapted for ReXGlue runtime
-  */
- 
-+#include <algorithm>
- #include <memory>
-+#include <unordered_set>
- #include <utility>
- #include <vector>
- 
-@@ -17,6 +19,31 @@
- #include "gpu/xenos/pipeline/shader/spirv_builder.h"
- 
- namespace rex::gpu {
-+
-+void SPIRVBuilder::RemoveUnreachableDecorations() {
-+  std::unordered_set<spv::Id> omitted_definitions;
-+  for (const auto* function_ : module.getFunctions()) {
-+    std::unordered_set<const spv::Block*> emitted_blocks;
-+    spv::inReadableOrder(function_->getEntryBlock(),
-+        [&emitted_blocks](spv::Block* Block, spv::ReachReason, spv::Block*) {
-+          emitted_blocks.insert(Block);
-+        });
-+    for (const auto* Block : function_->getBlocks()) {
-+      if (emitted_blocks.contains(Block)) {
-+        continue;
-+      }
-+      for (const auto& instruction : Block->getInstructions()) {
-+        if (instruction->getResultId()) {
-+          omitted_definitions.insert(instruction->getResultId());
-+        }
-+      }
-+    }
-+  }
-+  decorations.erase(std::remove_if(decorations.begin(), decorations.end(),
-+      [&omitted_definitions](const std::unique_ptr<spv::Instruction>& decoration) {
-+        return omitted_definitions.contains(decoration->getIdOperand(0));
-+      }), decorations.end());
-+}
- 
- spv::Id SPIRVBuilder::CreateQuadOp(spv::Op op_code, spv::Id type_id, spv::Id operand1,
-                                    spv::Id operand2, spv::Id operand3, spv::Id operand4) {

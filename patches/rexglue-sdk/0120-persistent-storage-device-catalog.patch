@@ -1,7 +1,30 @@
+diff --git a/include/rex/xam/content_manager.h b/include/rex/xam/content_manager.h
+index 771a1ec8f33affa15950b5f4978a456f9d3fe892..7922bcb396bb8e355d7a02e198628c3148a71bf7 100644
+--- a/include/rex/xam/content_manager.h
++++ b/include/rex/xam/content_manager.h
+@@ -39,6 +39,7 @@
+ #include <rex/result.h>
+ #include <rex/utility.h>
+ #include <rex/title.h>
++#include <rex/xam/device.h>
+ 
+ namespace rex::xam {
+ 
+@@ -73,6 +74,9 @@ struct InstalledPackage {
+ class IContentManager : public NonCopyable {
+  public:
+   virtual ~IContentManager() = default;
++  virtual std::optional<ContentDeviceInfo> GetDevice(u32 id) const = 0;
++  virtual std::vector<ContentDeviceInfo> GetDevices() const = 0;
++  virtual std::filesystem::path DeviceRoot(u32 id) const = 0;
+ 
+   /**
+    * Lists the content packages of a type.
 diff --git a/include/rex/xam/device.h b/include/rex/xam/device.h
+index aa287614345db43d60c691fd68884eb85195013d..bcf2755c377317c0ac369ae1af0669c939d72159 100644
 --- a/include/rex/xam/device.h
 +++ b/include/rex/xam/device.h
-@@ -45,6 +45,8 @@
+@@ -45,6 +45,8 @@ namespace rex::xam {
  enum class DeviceType : u8 {
    kHDD = 1,
    kODD = 4,
@@ -10,7 +33,7 @@ diff --git a/include/rex/xam/device.h b/include/rex/xam/device.h
  };
  
  enum class DummyDeviceID : u8 {
-@@ -52,20 +54,18 @@
+@@ -52,20 +54,18 @@ enum class DummyDeviceID : u8 {
    kODD = 2,
  };
  
@@ -41,31 +64,11 @@ diff --git a/include/rex/xam/device.h b/include/rex/xam/device.h
 +REX_XAM_API bool IsUnlinkedStoragePath(const std::filesystem::path& path);
  
  }  // namespace rex::xam
-diff --git a/include/rex/xam/content_manager.h b/include/rex/xam/content_manager.h
---- a/include/rex/xam/content_manager.h
-+++ b/include/rex/xam/content_manager.h
-@@ -39,6 +39,7 @@
- #include <rex/result.h>
- #include <rex/utility.h>
- #include <rex/title.h>
-+#include <rex/xam/device.h>
- 
- namespace rex::xam {
- 
-@@ -73,6 +74,9 @@
- class IContentManager : public NonCopyable {
-  public:
-   virtual ~IContentManager() = default;
-+  virtual std::optional<ContentDeviceInfo> GetDevice(u32 id) const = 0;
-+  virtual std::vector<ContentDeviceInfo> GetDevices() const = 0;
-+  virtual std::filesystem::path DeviceRoot(u32 id) const = 0;
- 
-   /**
-    * Lists the content packages of a type.
 diff --git a/include/rex/xam/title_lifecycle.h b/include/rex/xam/title_lifecycle.h
+index 926a24e3c5b47df7986db1cf96d69e9604564707..40e100f60c9468ec37aa25710ade74eff4707511 100644
 --- a/include/rex/xam/title_lifecycle.h
 +++ b/include/rex/xam/title_lifecycle.h
-@@ -98,7 +98,7 @@
+@@ -98,7 +98,7 @@ REX_DECLARE_INTERFACE(IXAMTitleLifecycle, 4)
    virtual void DetachTitle() = 0;
  };
  
@@ -74,29 +77,21 @@ diff --git a/include/rex/xam/title_lifecycle.h b/include/rex/xam/title_lifecycle
    virtual ~IXAMTitleServices() = default;
  
    /**
-diff --git a/src/xam/content_manager.h b/src/xam/content_manager.h
---- a/src/xam/content_manager.h
-+++ b/src/xam/content_manager.h
-@@ -90,6 +90,9 @@
-    */
-   ContentManager(const XAMTitle& title, rex::xam::UserProfile& user_profile);
-   ~ContentManager() override;
-+  std::optional<ContentDeviceInfo> GetDevice(u32 id) const override;
-+  std::vector<ContentDeviceInfo> GetDevices() const override;
-+  std::filesystem::path DeviceRoot(u32 id) const override;
-   void RetireStaleSaves();
-   static bool ValidName(std::string_view name);
-   u32 FlushContent(std::string_view root_name);
-@@ -188,6 +191,8 @@
-   XAMTitle title_;
-   std::atomic<int> device_count_{0};
-   std::filesystem::path root_path_;
-+  std::vector<ContentDeviceInfo> devices_;
-+  bool devices_valid_ = true;
-   rex::xam::UserProfile& user_profile_;
- 
-   mutable rex::platform::RankedMutex mutex_{rex::platform::LockRank::kLeaf};
+diff --git a/src/xam/app/xam_app.cpp b/src/xam/app/xam_app.cpp
+index d463386d5b39205817d5077f0d85dc8c2947c77e..bbff9c5768a5ebb150fcc6853c056a4c08a0b087 100644
+--- a/src/xam/app/xam_app.cpp
++++ b/src/xam/app/xam_app.cpp
+@@ -108,7 +108,7 @@ kernel::X_HRESULT XAMApp::DispatchMessageSync(u32 message, u32 buffer_ptr, u32 b
+                    static_cast<u32>(data->unk_48));
+       const auto device_id = content_.GetContentDeviceID(
+           std::string_view(data->unk_00, strnlen(data->unk_00, sizeof(data->unk_00))));
+-      const auto* device = device_id ? rex::xam::GetPlaceholderDevice(*device_id) : nullptr;
++      const auto device = device_id ? rex::xam::GetContentDeviceInfo(*device_id) : std::nullopt;
+       if (!device) {
+         return kernel::X_E_INVALIDARG;
+       }
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
+index ab13fc011b8c06b49997223a46c45af7d3208e28..eb9dcbe56e74e4e185014b4b8228097df28dde81 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
 @@ -12,6 +12,10 @@
@@ -169,7 +164,7 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
  ContentPackage::ContentPackage(filesystem::IFileSystem& file_system, u32 device_index,
                                 const std::string_view root_name,
                                 const kernel::XCONTENT_AGGREGATE_DATA& data,
-@@ -119,7 +175,64 @@
+@@ -119,7 +175,64 @@ constexpr std::string_view kGameUserContentDirName = "profile";
  ContentManager::ContentManager(const XAMTitle& title, rex::xam::UserProfile& user_profile)
      : title_(title),
        root_path_(platform::HostPath(title.content_data_root.empty() ? title.user_data_root : title.content_data_root)),
@@ -235,7 +230,7 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
  
  ContentManager::~ContentManager() = default;
  
-@@ -322,7 +435,7 @@
+@@ -322,7 +435,7 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContentAllTypes
  
  std::vector<u64> ContentManager::ListContentOwners(u32 device_id) {
    std::vector<u64> owners;
@@ -244,22 +239,34 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
    if (!device || device->device_type != DeviceType::kHDD) return owners;
    std::error_code error;
    std::filesystem::directory_iterator entry(root_path_, error), end;
-diff --git a/src/xam/app/xam_app.cpp b/src/xam/app/xam_app.cpp
---- a/src/xam/app/xam_app.cpp
-+++ b/src/xam/app/xam_app.cpp
-@@ -108,7 +108,7 @@
-                    static_cast<u32>(data->unk_48));
-       const auto device_id = content_.GetContentDeviceID(
-           std::string_view(data->unk_00, strnlen(data->unk_00, sizeof(data->unk_00))));
--      const auto* device = device_id ? rex::xam::GetPlaceholderDevice(*device_id) : nullptr;
-+      const auto device = device_id ? rex::xam::GetContentDeviceInfo(*device_id) : std::nullopt;
-       if (!device) {
-         return kernel::X_E_INVALIDARG;
-       }
+diff --git a/src/xam/content_manager.h b/src/xam/content_manager.h
+index 5cd761eef719bcae020751fd0c9cb939b4c0d7b9..b99723856adde524c01995888de8b689afb3e63e 100644
+--- a/src/xam/content_manager.h
++++ b/src/xam/content_manager.h
+@@ -90,6 +90,9 @@ class ContentManager final : public rex::xam::IContentManager {
+    */
+   ContentManager(const XAMTitle& title, rex::xam::UserProfile& user_profile);
+   ~ContentManager() override;
++  std::optional<ContentDeviceInfo> GetDevice(u32 id) const override;
++  std::vector<ContentDeviceInfo> GetDevices() const override;
++  std::filesystem::path DeviceRoot(u32 id) const override;
+   void RetireStaleSaves();
+   static bool ValidName(std::string_view name);
+   u32 FlushContent(std::string_view root_name);
+@@ -188,6 +191,8 @@ class ContentManager final : public rex::xam::IContentManager {
+   XAMTitle title_;
+   std::atomic<int> device_count_{0};
+   std::filesystem::path root_path_;
++  std::vector<ContentDeviceInfo> devices_;
++  bool devices_valid_ = true;
+   rex::xam::UserProfile& user_profile_;
+ 
+   mutable rex::platform::RankedMutex mutex_{rex::platform::LockRank::kLeaf};
 diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
+index 9f625feffdea2add5883bf3dc9ca8f6b85edca8a..735059b11c90de8ba14168e1f0b0bc43915f1663 100644
 --- a/src/xam/xam_content.cpp
 +++ b/src/xam/xam_content.cpp
-@@ -46,7 +46,7 @@
+@@ -46,7 +46,7 @@ u32 XamContentGetAttributesInternal_entry(MappedVoid content, MappedVoid attribu
    u32 result = kernel::X_ERROR_INVALID_PARAMETER;
    if (content && attributes) {
      const auto& data = *content.As<const kernel::XCONTENT_AGGREGATE_DATA*>();
@@ -268,7 +275,7 @@ diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
      if (!device) result = kernel::X_ERROR_DEVICE_NOT_CONNECTED;
      else if (device->device_type != rex::xam::DeviceType::kHDD) result = kernel::XResultFromWin32(50);
      else result = CurrentXAM().GetContentManager().GetContentAttributes(data, attributes.As<u8*>());
-@@ -64,7 +64,7 @@
+@@ -64,7 +64,7 @@ u32 XamContentGetMetaDataInternal_entry(MappedVoid content, MappedVoid metadata,
    if (content && metadata && title.heap.IsGuestRangeAccessible(content.GetGuestAddress(), sizeof(kernel::XCONTENT_AGGREGATE_DATA), kernel::kMemoryProtectRead) &&
        title.heap.IsGuestRangeAccessible(metadata.GetGuestAddress(), sizeof(filesystem::XContentMetadata), kernel::kMemoryProtectWrite)) {
      const auto& data = *content.As<const kernel::XCONTENT_AGGREGATE_DATA*>();
@@ -277,7 +284,7 @@ diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
      if (!device) result = kernel::X_ERROR_DEVICE_NOT_CONNECTED;
      else if (device->device_type != DeviceType::kHDD) result = kernel::XResultFromWin32(50);
      else result = CurrentXAM().GetContentManager().GetContentMetadata(data, metadata.As<u8*>());
-@@ -112,15 +112,15 @@
+@@ -112,15 +112,15 @@ u32 XamContentCreateEnumerator_entry(u32 user_index, u32 device_id,
    if (saved && (user_index != 0 || !identity.signin_state)) return kernel::X_ERROR_NO_SUCH_USER;
    const auto epoch = profile.GetStorageEpoch();
  
@@ -296,7 +303,7 @@ diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
      return kernel::X_ERROR_DEVICE_NOT_CONNECTED;
  
    if (buffer_size_ptr) {
-@@ -131,7 +131,7 @@
+@@ -131,7 +131,7 @@ u32 XamContentCreateEnumerator_entry(u32 user_index, u32 device_id,
  
    StaticItemList items(items_per_enumerate, sizeof(kernel::XCONTENT_DATA));
  
@@ -305,7 +312,7 @@ diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
      auto contents = CurrentXAM().GetContentManager().ListContent(
          std::to_underlying(rex::xam::DummyDeviceID::kHDD), xuid,
          static_cast<rex::kernel::XContentType>(content_type));
-@@ -151,7 +151,7 @@
+@@ -151,7 +151,7 @@ u32 XamContentCreateEnumerator_entry(u32 user_index, u32 device_id,
      }
    }
  
@@ -314,7 +321,7 @@ diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
  
    REXXAM_DEBUG("XamContentCreateEnumerator: added {} items to enumerator", items.GetItemCount());
  
-@@ -183,8 +183,8 @@
+@@ -183,8 +183,8 @@ u32 XamContentCreateEnumerator_entry(u32 user_index, u32 device_id,
  
  static kernel::X_RESULT ContentUser(u32 index, kernel::XCONTENT_AGGREGATE_DATA& data, u64& xuid) {
    if (!ContentManager::ValidName(data.GetFileName())) return kernel::X_ERROR_INVALID_PARAMETER;
@@ -325,7 +332,7 @@ diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
    if (data.content_type == kernel::XContentType::kSavedGame) {
      const auto identity = CurrentXAM().GetUserProfile().identity();
      if (index != 0 || !identity.signin_state) return kernel::X_ERROR_NO_SUCH_USER;
-@@ -604,7 +604,7 @@
+@@ -604,7 +604,7 @@ static u32 PrepareContentLaunch(std::string_view path, u64 file_size) {
  u32 XamContentLaunchImageInternalEx_entry(MappedVoid content, MappedString image, u32 flags) {
    if (!content) return kernel::X_ERROR_INVALID_PARAMETER;
    const auto& data = *content.As<const kernel::XCONTENT_AGGREGATE_DATA*>();
@@ -335,9 +342,10 @@ diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
    if (device->device_type != rex::xam::DeviceType::kHDD || flags) return kernel::XResultFromWin32(50);
    const std::string package(data.file_name_raw, std::find(data.file_name_raw, data.file_name_raw + 42, '\0'));
 diff --git a/src/xam/xam_content_aggregate.cpp b/src/xam/xam_content_aggregate.cpp
+index a36d9414ff95936b932e1021ebe8ea0729c6c2d1..0bfc02a59e1bf75aac104519dc1fa5ace71f631e 100644
 --- a/src/xam/xam_content_aggregate.cpp
 +++ b/src/xam/xam_content_aggregate.cpp
-@@ -97,8 +97,8 @@
+@@ -97,8 +97,8 @@ u32 XamContentAggregateCreateEnumerator_entry(u64 xuid, u32 device_id, u32 conte
                                                u32 title_filter, MappedU32 handle_out) try {
    REX_ASSERT(handle_out != nullptr);
  
@@ -349,6 +357,7 @@ diff --git a/src/xam/xam_content_aggregate.cpp b/src/xam/xam_content_aggregate.c
    }
  
 diff --git a/src/xam/xam_content_device.cpp b/src/xam/xam_content_device.cpp
+index 001972940f233d3e37fa5caf5d55a3f4a6c09ba2..e9012d1cd2539fdaa105723d44b064d1f71b2dcc 100644
 --- a/src/xam/xam_content_device.cpp
 +++ b/src/xam/xam_content_device.cpp
 @@ -20,6 +20,10 @@
@@ -362,7 +371,7 @@ diff --git a/src/xam/xam_content_device.cpp b/src/xam/xam_content_device.cpp
  #include "xam/enumerator_object.h"
  #include <rex/kernel/types/status.h>
  #include "xam/xam_bodies.h"
-@@ -29,52 +33,55 @@
+@@ -29,52 +33,55 @@ namespace xam {
  
  using namespace rex::kernel;
  
@@ -450,7 +459,7 @@ diff --git a/src/xam/xam_content_device.cpp b/src/xam/xam_content_device.cpp
      if (overlapped_ptr) {
        CurrentTitle().overlapped_dispatcher.Complete(
            overlapped_ptr.GetGuestAddress(), {.result = kernel::X_ERROR_FUNCTION_FAILED,
-@@ -107,10 +114,11 @@
+@@ -107,10 +114,11 @@ struct X_CONTENT_DEVICE_DATA {
  REX_STATIC_ASSERT_SIZE(X_CONTENT_DEVICE_DATA, 0x50);
  
  u32 XamContentGetDeviceData_entry(u32 device_id, GuestPtrT<X_CONTENT_DEVICE_DATA> device_data) {
@@ -464,7 +473,7 @@ diff --git a/src/xam/xam_content_device.cpp b/src/xam/xam_content_device.cpp
    device_data.Zero();
    device_data->device_id = static_cast<u32>(device_info->device_id);
    device_data->device_type = static_cast<u32>(device_info->device_type);
-@@ -124,7 +132,9 @@
+@@ -124,7 +132,9 @@ u32 XamContentGetDeviceData_entry(u32 device_id, GuestPtrT<X_CONTENT_DEVICE_DATA
  u32 XamContentCreateDeviceEnumerator_entry([[maybe_unused]] u32 content_type,
                                             [[maybe_unused]] u32 content_flags, u32 max_count,
                                             MappedU32 buffer_size_ptr, MappedU32 handle_out) {
@@ -475,7 +484,7 @@ diff --git a/src/xam/xam_content_device.cpp b/src/xam/xam_content_device.cpp
  
    if (buffer_size_ptr) {
      *buffer_size_ptr = sizeof(X_CONTENT_DEVICE_DATA) * max_count;
-@@ -132,7 +142,10 @@
+@@ -132,7 +142,10 @@ u32 XamContentCreateDeviceEnumerator_entry([[maybe_unused]] u32 content_type,
  
    StaticItemList items(max_count, sizeof(X_CONTENT_DEVICE_DATA));
  
@@ -487,7 +496,7 @@ diff --git a/src/xam/xam_content_device.cpp b/src/xam/xam_content_device.cpp
      auto device_data = items.Append<X_CONTENT_DEVICE_DATA>();
      REX_ASSERT(device_data != nullptr);
      if (device_data) {
-@@ -167,14 +180,6 @@
+@@ -167,14 +180,6 @@ u32 XamContentCreateDeviceEnumerator_entry([[maybe_unused]] u32 content_type,
  }  // namespace xam
  }  // namespace rex
  
@@ -503,6 +512,7 @@ diff --git a/src/xam/xam_content_device.cpp b/src/xam/xam_content_device.cpp
  REX_XAM_BODY(__imp__XamContentGetDeviceState, rex::xam::XamContentGetDeviceState_entry)
  REX_XAM_BODY(__imp__XamContentGetDeviceData, rex::xam::XamContentGetDeviceData_entry)
 diff --git a/tests/unit/kernel/enumerate_test.cpp b/tests/unit/kernel/enumerate_test.cpp
+index c014344e7cbd3d77252f3fc1814644ad62d2d308..51fb22f124af46e0f9021616b1d4c03dd2942759 100644
 --- a/tests/unit/kernel/enumerate_test.cpp
 +++ b/tests/unit/kernel/enumerate_test.cpp
 @@ -15,6 +15,8 @@
@@ -514,7 +524,7 @@ diff --git a/tests/unit/kernel/enumerate_test.cpp b/tests/unit/kernel/enumerate_
  
  #include <rex/kernel/title_runtime.h>
  #include "xam/enumerator_object.h"
-@@ -31,6 +33,11 @@
+@@ -31,6 +33,11 @@ using rex::test::Caller;
  using rex::test::KernelFixture;
  
  namespace {
@@ -526,7 +536,7 @@ diff --git a/tests/unit/kernel/enumerate_test.cpp b/tests/unit/kernel/enumerate_
  constexpr u32 kDeviceCount = 2;
  constexpr u32 kXAMApp = 0xFE;
  constexpr u32 kEnumerateAggregate = 0x0002000E;
-@@ -40,7 +47,7 @@
+@@ -40,7 +47,7 @@ constexpr u32 kShortBufferSize = 4;
  
  REX_TEST_CASE("enumerate: a buffer size smaller than 1 item still takes the full batch",
                "[kernel][enumerate]") {
@@ -535,7 +545,7 @@ diff --git a/tests/unit/kernel/enumerate_test.cpp b/tests/unit/kernel/enumerate_
    fixture.RunOnGuestThread([](Caller& c) {
      const u32 size_ptr = c.Alloc(4);
      const u32 handle_ptr = c.Alloc(4);
-@@ -60,7 +67,7 @@
+@@ -60,7 +67,7 @@ REX_TEST_CASE("enumerate: a buffer size smaller than 1 item still takes the full
  
  REX_TEST_CASE("enumerate: the aggregate message takes an item with a buffer size below 1 item",
                "[kernel][enumerate]") {
@@ -544,7 +554,7 @@ diff --git a/tests/unit/kernel/enumerate_test.cpp b/tests/unit/kernel/enumerate_
    fixture.RunOnGuestThread([](Caller& c) {
      rex::xam::StaticItemList items(1, kItemSize);
      std::memset(items.Append(), 0xAB, kItemSize);
-@@ -101,7 +108,7 @@
+@@ -101,7 +108,7 @@ REX_TEST_CASE("enumerate: the aggregate message takes an item with a buffer size
  
  REX_TEST_CASE("enumerate: ObDereferenceObject on an enumerator leaves its body and handle intact",
                "[kernel][enumerate]") {
@@ -553,7 +563,7 @@ diff --git a/tests/unit/kernel/enumerate_test.cpp b/tests/unit/kernel/enumerate_
    fixture.RunOnGuestThread([](Caller& c) {
      const u32 size_ptr = c.Alloc(4);
      const u32 handle_ptr = c.Alloc(4);
-@@ -136,7 +143,7 @@
+@@ -136,7 +143,7 @@ REX_TEST_CASE("enumerate: ObDereferenceObject on an enumerator leaves its body a
  
  REX_TEST_CASE("enumerate: the aggregate message writes a count of 0 when no item is left",
                "[kernel][enumerate]") {
@@ -562,7 +572,7 @@ diff --git a/tests/unit/kernel/enumerate_test.cpp b/tests/unit/kernel/enumerate_
    fixture.RunOnGuestThread([](Caller& c) {
      rex::kernel::X_HANDLE handle = 0;
      void* extra_buffer = nullptr;
-@@ -172,7 +179,7 @@
+@@ -172,7 +179,7 @@ REX_TEST_CASE("enumerate: the aggregate message writes a count of 0 when no item
  
  REX_TEST_CASE("enumerate: XamEnumerate with an invalid handle reports 0 items",
                "[kernel][enumerate]") {
@@ -571,7 +581,7 @@ diff --git a/tests/unit/kernel/enumerate_test.cpp b/tests/unit/kernel/enumerate_
    fixture.RunOnGuestThread([](Caller& c) {
      constexpr u32 kSentinel = 0x5A5A5A5A;
      const u32 items_ptr = c.Alloc(4);
-@@ -186,7 +193,7 @@
+@@ -186,7 +193,7 @@ REX_TEST_CASE("enumerate: XamEnumerate with an invalid handle reports 0 items",
  
  REX_TEST_CASE("enumerate: an overlapped enumeration of an empty enumerator fails with the HRESULT",
                "[kernel][enumerate]") {
@@ -580,7 +590,7 @@ diff --git a/tests/unit/kernel/enumerate_test.cpp b/tests/unit/kernel/enumerate_
    fixture.RunOnGuestThread([](Caller& c) {
      const u32 size_ptr = c.Alloc(4);
      const u32 handle_ptr = c.Alloc(4);
-@@ -236,7 +243,7 @@
+@@ -236,7 +243,7 @@ u32 PutStatsSpecs(Caller& c, std::initializer_list<std::pair<u32, u32>> specs) {
  
  REX_TEST_CASE("enumerate: a stats enumerator reports its buffer size and hands out the views",
                "[kernel][enumerate]") {
@@ -589,7 +599,7 @@ diff --git a/tests/unit/kernel/enumerate_test.cpp b/tests/unit/kernel/enumerate_
    fixture.RunOnGuestThread([](Caller& c) {
      const u32 specs = PutStatsSpecs(c, {{0x10, 3}, {0x20, 1}});
      const u32 size_ptr = c.Alloc(4);
-@@ -265,7 +272,7 @@
+@@ -265,7 +272,7 @@ REX_TEST_CASE("enumerate: a stats enumerator reports its buffer size and hands o
  
  REX_TEST_CASE("enumerate: a stats enumerator rejects arguments outside the documented limits",
                "[kernel][enumerate]") {
@@ -598,7 +608,7 @@ diff --git a/tests/unit/kernel/enumerate_test.cpp b/tests/unit/kernel/enumerate_
    fixture.RunOnGuestThread([](Caller& c) {
      const u32 specs = PutStatsSpecs(c, {{0x10, 3}});
      const u32 size_ptr = c.Alloc(4);
-@@ -292,7 +299,7 @@
+@@ -292,7 +299,7 @@ REX_TEST_CASE("enumerate: a stats enumerator rejects arguments outside the docum
  
  
  REX_TEST_CASE("enumerate: direct mode completes on the caller and preserves original error and count", "[kernel][xam][direct-enumeration]") {
@@ -607,7 +617,7 @@ diff --git a/tests/unit/kernel/enumerate_test.cpp b/tests/unit/kernel/enumerate_
    fixture.RunOnGuestThread([](Caller& c) {
      u32 handle = 0;
      int calls = 0;
-@@ -327,7 +334,7 @@
+@@ -327,7 +334,7 @@ REX_TEST_CASE("enumerate: direct mode completes on the caller and preserves orig
  
  
  REX_TEST_CASE("original enumerators validate the count output before advancing their cursor", "[kernel][xam][achievement-ui]") {

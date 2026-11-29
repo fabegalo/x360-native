@@ -1,7 +1,21 @@
+diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
+index 32949a80cd3e87fb872e5162895dd47fce0b555c..c388613712f0366913a31b949a014d93041a8eb6 100644
+--- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
++++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
+@@ -32,7 +32,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+  public:
+   union Modification {
+     /** Pipeline storage version, incremented when the layout changes incompatibly. */
+-    static constexpr u32 kVersion = 0x15;
++    static constexpr u32 kVersion = 0x16;
+ 
+     // NOLINTNEXTLINE(performance-enum-size): packed key bit field, MSVC packs per type
+     enum class DepthStencilMode : u32 {
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
+index 260204947ec321328fdebbd0068f7fa4a98d199e..5ba2c85f5de7e694541869076a393fd3660bf43e 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
-@@ -413,6 +413,9 @@
+@@ -413,6 +413,9 @@ void SPIRVShaderTranslator::CompleteFragmentShaderInMain() {
      spv::Id alpha_test_function = builder_->createTriOp(
          spv::OpBitFieldUExtract, type_uint, main_system_constant_flags_,
          builder_->makeUintConstant(kSysFlagAlphaPassIfLessShift), builder_->makeUintConstant(3));
@@ -11,23 +25,22 @@ diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp b/src/gpu/xen
      SPIRVBuilder::IfBuilder if_alpha_test_function_is_non_always(
          builder_->createBinOp(
              spv::OpINotEqual, type_bool, alpha_test_function,
-@@ -493,7 +496,14 @@
+@@ -493,7 +496,14 @@ void SPIRVShaderTranslator::CompleteFragmentShaderInMain() {
        }
      }
      if_alpha_test_function_is_non_always.MakeEndIf();
--
 +    if (edram_fragment_shader_interlock_ && !features_.demote_to_helper_invocation) {
 +      // ALWAYS skips the test. Its incoming sample mask must remain defined
 +      // when the conditional test did not produce a replacement value.
 +      fsi_sample_mask_in_rt_0_alpha_tests = if_alpha_test_function_is_non_always.CreateMergePhi(
 +          fsi_sample_mask_in_rt_0_alpha_tests, fsi_sample_mask_before_alpha_test);
 +    }
-+
+ 
 +    // Alpha to coverage.
      if (edram_fragment_shader_interlock_ || output_fragment_sample_mask_ != spv::NoResult) {
        id_vector_temp_.clear();
        id_vector_temp_.push_back(builder_->makeIntConstant(kSystemConstantAlphaToMask));
-@@ -501,6 +511,7 @@
+@@ -501,6 +511,7 @@ void SPIRVShaderTranslator::CompleteFragmentShaderInMain() {
            builder_->createAccessChain(spv::StorageClassUniform, uniform_system_constants_,
                                        id_vector_temp_),
            spv::NoPrecision);
@@ -35,7 +48,7 @@ diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp b/src/gpu/xen
        SPIRVBuilder::IfBuilder if_alpha_to_coverage_enabled(
            builder_->createBinOp(spv::OpINotEqual, type_bool, alpha_to_mask, const_uint_0_),
            spv::SelectionControlDontFlattenMask, *builder_);
-@@ -665,20 +676,26 @@
+@@ -665,20 +676,26 @@ void SPIRVShaderTranslator::CompleteFragmentShaderInMain() {
          }
        }
        if_alpha_to_coverage_enabled.MakeEndIf();
@@ -70,15 +83,3 @@ diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp b/src/gpu/xen
      }
    }
  
-diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
---- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
-+++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-@@ -32,7 +32,7 @@
-  public:
-   union Modification {
-     /** Pipeline storage version, incremented when the layout changes incompatibly. */
--    static constexpr u32 kVersion = 0x15;
-+    static constexpr u32 kVersion = 0x16;
- 
-     // NOLINTNEXTLINE(performance-enum-size): packed key bit field, MSVC packs per type
-     enum class DepthStencilMode : u32 {

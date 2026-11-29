@@ -1,7 +1,8 @@
 diff --git a/src/ppc/kernel_hook.cpp b/src/ppc/kernel_hook.cpp
+index fc3d3e6d1f40d7ab827f690bda709a7fad7d3a49..1f536b9c59e11f8bfdb8b370572ee060380aa8b5 100644
 --- a/src/ppc/kernel_hook.cpp
 +++ b/src/ppc/kernel_hook.cpp
-@@ -18,6 +18,8 @@
+@@ -20,6 +20,8 @@ const KernelHooks* GetHooks() {
  }
  
  void InvalidFunctionTrap(PPCContext& ctx, u8* /*base*/) {

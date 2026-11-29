@@ -1,12 +1,11 @@
 diff --git a/src/codegen/function_scanner.cpp b/src/codegen/function_scanner.cpp
+index ce5ba0f4beb2cb87d73c65fb78ab5e3261693c41..c7f4959c7ead64f32dfed98a6dffd0bb42ebdd87 100644
 --- a/src/codegen/function_scanner.cpp
 +++ b/src/codegen/function_scanner.cpp
-@@ -104,6 +104,55 @@
-   }
- 
+@@ -106,6 +106,55 @@ bool IsBlockTerminator(const DecodedInsn& insn, const CodeRegion& region,
    return false;
-+}
-+
+ }
+ 
 +std::optional<Bounds> SplitDefaultBounds(DecodedBinary& decoded, u32 branchAddress,
 +                                            u32 bctr, u8 index, u32 start) {
 +  using namespace rex::codegen::detail;
@@ -54,10 +53,12 @@ diff --git a/src/codegen/function_scanner.cpp b/src/codegen/function_scanner.cpp
 +    }
 +  }
 +  return Bounds{compare->D.UIMM() + 1, index, *fallback->branch_target, true};
- }
- 
++}
++
  /**
-@@ -135,8 +184,12 @@
+  * Scans back from a bctr for the bounds of its index register. The scan starts no lower than the
+  * function start and stops at an unconditional terminator, since earlier comparisons are
+@@ -135,8 +184,12 @@ Bounds ScanForBounds(DecodedBinary& decoded, const Limits& limits, u32 bctr_addr
      if (!insn)
        break;
  

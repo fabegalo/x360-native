@@ -1,7 +1,21 @@
+diff --git a/include/rex/xenos/texture.h b/include/rex/xenos/texture.h
+index d28d71aee53953c9835d2b50b273b4de11e2baea..65148af8b3309701e8f89c2129d83cbdc9d602f5 100644
+--- a/include/rex/xenos/texture.h
++++ b/include/rex/xenos/texture.h
+@@ -68,7 +68,7 @@ bool GetPackedMipOffset(u32 width, u32 height, u32 depth, xenos::TextureFormat f
+ /**
+  * Memory layout of a texture in guest memory.
+  *
+- * Array layers and levels are aligned to 4 KB and linear rows to 256 bytes. With packed mips,
++ * Array layers and levels are aligned to 4 KB. Linear rows align to max(256/block size, 32) blocks. With packed mips,
+  * levels whose width or height is 16 or less share one tail.
+  */
+ struct GuestTextureLayout {
 diff --git a/src/xenos/texture_layout.cpp b/src/xenos/texture_layout.cpp
+index 1d8e34b0ac2d74a6fabe9046d52dcd3737e262cf..2ac9ceafcf767bc2cd695b98427f901ebd62b264 100644
 --- a/src/xenos/texture_layout.cpp
 +++ b/src/xenos/texture_layout.cpp
-@@ -146,8 +146,8 @@
+@@ -146,8 +146,8 @@ bool GetPackedMipOffset(u32 width, u32 height, u32 depth, xenos::TextureFormat f
      }
      if (offset < 4) {
        u32 log2_depth = rex::log2_ceil(depth);
@@ -12,7 +26,7 @@ diff --git a/src/xenos/texture_layout.cpp b/src/xenos/texture_layout.cpp
        } else {
          z_blocks = 4;
        }
-@@ -193,6 +193,10 @@
+@@ -193,6 +193,10 @@ GuestTextureLayout GetGuestTextureLayout(xenos::DataDimension dimension,
      return layout;
    }
  
@@ -23,7 +37,7 @@ diff --git a/src/xenos/texture_layout.cpp b/src/xenos/texture_layout.cpp
    u32 max_level_for_dimensions =
        rex::log2_floor(std::max(std::max(width_texels, height_texels), depth));
    REX_ASSERT(max_level <= max_level_for_dimensions);
-@@ -242,22 +246,23 @@
+@@ -242,22 +246,23 @@ GuestTextureLayout GetGuestTextureLayout(xenos::DataDimension dimension,
      u32 z_layer_stride_texel_rows_unaligned;
      if (is_base) {
        row_pitch_texels_unaligned = base_pitch_texels_div_32 << 5;
@@ -53,7 +67,7 @@ diff --git a/src/xenos/texture_layout.cpp b/src/xenos/texture_layout.cpp
      level_layout.z_layer_stride_block_rows =
          dimension != xenos::DataDimension::k1D
              ? rex::RoundUpPow2(
-@@ -270,7 +275,9 @@
+@@ -270,7 +275,9 @@ GuestTextureLayout GetGuestTextureLayout(xenos::DataDimension dimension,
      u32 z_stride_bytes = level_layout.array_layer_stride_bytes;
      if (dimension == xenos::DataDimension::k3D) {
        level_layout.array_layer_stride_bytes *=
@@ -64,7 +78,7 @@ diff --git a/src/xenos/texture_layout.cpp b/src/xenos/texture_layout.cpp
      }
      level_layout.array_layer_stride_bytes = rex::RoundUpPow2(
          level_layout.array_layer_stride_bytes, xenos::kTextureSubresourceAlignmentBytes);
-@@ -321,7 +328,7 @@
+@@ -321,7 +328,7 @@ GuestTextureLayout GetGuestTextureLayout(xenos::DataDimension dimension,
        if (dimension == xenos::DataDimension::k3D) {
          level_layout.array_layer_data_extent_bytes = static_cast<u32>(GetTiledAddressUpperBound3D(
              level_layout.x_extent_blocks, level_layout.y_extent_blocks, level_layout.z_extent,
@@ -73,7 +87,7 @@ diff --git a/src/xenos/texture_layout.cpp b/src/xenos/texture_layout.cpp
        } else {
          level_layout.array_layer_data_extent_bytes =
              GetTiledAddressUpperBound2D(level_layout.x_extent_blocks, level_layout.y_extent_blocks,
-@@ -341,7 +348,7 @@
+@@ -341,7 +348,7 @@ GuestTextureLayout GetGuestTextureLayout(xenos::DataDimension dimension,
        layout.mip_offsets_bytes[level] = mip_offset_bytes;
        layout.mips_total_extent_bytes = std::max(
            layout.mips_total_extent_bytes, mip_offset_bytes + level_layout.level_data_extent_bytes);
@@ -82,15 +96,3 @@ diff --git a/src/xenos/texture_layout.cpp b/src/xenos/texture_layout.cpp
      }
    }
  
-diff --git a/include/rex/xenos/texture.h b/include/rex/xenos/texture.h
---- a/include/rex/xenos/texture.h
-+++ b/include/rex/xenos/texture.h
-@@ -68,7 +68,7 @@
- /**
-  * Memory layout of a texture in guest memory.
-  *
-- * Array layers and levels are aligned to 4 KB and linear rows to 256 bytes. With packed mips,
-+ * Array layers and levels are aligned to 4 KB. Linear rows align to max(256/block size, 32) blocks. With packed mips,
-  * levels whose width or height is 16 or less share one tail.
-  */
- struct GuestTextureLayout {

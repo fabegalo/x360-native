@@ -1,7 +1,98 @@
+diff --git a/include/rex/kernel/object/kernel_thread.h b/include/rex/kernel/object/kernel_thread.h
+index bb0d8a3267f642fbbcf78557dc2e9c47a75d8168..abfbc558f71229ed9aa30576b1effec80a12df55 100644
+--- a/include/rex/kernel/object/kernel_thread.h
++++ b/include/rex/kernel/object/kernel_thread.h
+@@ -62,6 +62,7 @@ class ICallingThread {
+   virtual ~ICallingThread() = default;
+ 
+   virtual u32 GetLastError() = 0;
++  virtual X_HANDLE GetHandle() const = 0;
+ 
+   virtual void SetLastError(u32 error_code) = 0;
+ 
+@@ -158,7 +159,7 @@ class REX_KERNEL_API KernelThread : public ICallingThread, public rex::NonCopyab
+   /**
+    * @return The handle, 0 before launch.
+    */
+-  X_HANDLE GetHandle() const { return handle_; }
++  X_HANDLE GetHandle() const override { return handle_; }
+ 
+   u32 GetGuestObject() const { return guest_object_ptr_; }
+ 
+diff --git a/include/rex/kernel/thread_registry.h b/include/rex/kernel/thread_registry.h
+index 821a8ff5cf36326533fb1037ed4c8ef4b7d26a01..772acd98494efc090d356b3b92e7b15bea0755ed 100644
+--- a/include/rex/kernel/thread_registry.h
++++ b/include/rex/kernel/thread_registry.h
+@@ -132,7 +132,7 @@ struct TaskThreadCallbacks {
+   rex::MoveOnlyFunction<void(X_HANDLE)> publish;
+ };
+ 
+-REX_DECLARE_INTERFACE(IThreadRegistry, 5)
++REX_DECLARE_INTERFACE(IThreadRegistry, 6)
+   virtual ~IThreadRegistry() = default;
+ 
+   /**
+@@ -240,10 +240,11 @@ struct CompletionOptions {
+   std::optional<u32> extended_error =
+       std::nullopt;                         /**< The extended error, empty for the result. */
+   std::optional<u32> length = std::nullopt; /**< The length, empty for the default of the result. */
++  bool preserve_context = false; /**< Complete on the requester recorded at submission. */
+ };
+ 
+ /** Completes overlapped operations. */
+-REX_DECLARE_INTERFACE(IOverlappedDispatcher, 1)
++REX_DECLARE_INTERFACE(IOverlappedDispatcher, 2)
+   virtual ~IOverlappedDispatcher() = default;
+ 
+   /**
+diff --git a/src/kernel/dispatcher.cpp b/src/kernel/dispatcher.cpp
+index b3b2f45df42e459c99ee32d169fa449829c9ca7a..69ae367720b3f4d55c5bddf85990f41546a9edc0 100644
+--- a/src/kernel/dispatcher.cpp
++++ b/src/kernel/dispatcher.cpp
+@@ -121,7 +121,7 @@ u32 Dispatcher::Observe(rex::MoveOnlyFunction<u32()> observe) {
+ 
+ void Dispatcher::Complete(u32 overlapped, const CompletionOptions& options) {
+   auto ptr = StateOf(runtime_).GetAddressSpace()->TranslateVirtual(overlapped);
+-  XOverlappedSetContext(ptr, KernelThread::GetCurrentThreadHandle());
++  if (!options.preserve_context) XOverlappedSetContext(ptr, KernelThread::GetCurrentThreadHandle());
+   CompleteOverlappedEx(overlapped, options.result, ExtendedError(options), Length(options));
+ }
+ 
+diff --git a/src/xam/app/xam_app.cpp b/src/xam/app/xam_app.cpp
+index ae58b916b56fcd1c011b093994340d759cbb965f..8a0be2341276c6db001ebc0377abd1be1d49b4c8 100644
+--- a/src/xam/app/xam_app.cpp
++++ b/src/xam/app/xam_app.cpp
+@@ -39,6 +39,7 @@ XAMApp::XAMApp(const XAMKernelInterfaces& title, rex::xam::IContentManager& cont
+ kernel::X_HRESULT XAMApp::DispatchMessageSync(u32 message, u32 buffer_ptr, u32 buffer_length) {
+   auto buffer = membase_.TranslateVirtual(buffer_ptr);
+   switch (message) {
++    case 0x0002100D:
+     case 0x0002100E:
+     case 0x00021015:
+     case 0x00021001:
+diff --git a/src/xam/xam_msg.cpp b/src/xam/xam_msg.cpp
+index 100236196507a62941bb99bdb2646cedd134f526..49edbf0629c671493593c8d6e33dc3b7017b4c57 100644
+--- a/src/xam/xam_msg.cpp
++++ b/src/xam/xam_msg.cpp
+@@ -99,9 +99,12 @@ u32 XMsgCancelIORequest_entry(GuestPtrT<kernel::XOVERLAPPED> overlapped_ptr, u32
+ 
+ u32 XMsgCompleteIORequest_entry(GuestPtrT<kernel::XOVERLAPPED> overlapped_ptr, u32 result,
+                                 u32 extended_error, u32 length) {
++  if (!overlapped_ptr || !CurrentTitle().heap.IsGuestRangeAccessible(overlapped_ptr.GetGuestAddress(),
++      sizeof(kernel::XOVERLAPPED), kernel::kMemoryProtectRead | kernel::kMemoryProtectWrite))
++    return kernel::X_ERROR_INVALID_PARAMETER;
+   CurrentTitle().overlapped_dispatcher.Complete(
+       overlapped_ptr.GetGuestAddress(),
+-      {.result = result, .extended_error = extended_error, .length = length});
++      {.result = result, .extended_error = extended_error, .length = length, .preserve_context = true});
+   return kernel::X_ERROR_SUCCESS;
+ }
+ 
 diff --git a/src/xam/xam_ui.cpp b/src/xam/xam_ui.cpp
+index 744fd185330c7edfa403b0351206ec7ef4cdff26..19c729f2f08ea67e765a03b8b6b4f3c1c3d9300a 100644
 --- a/src/xam/xam_ui.cpp
 +++ b/src/xam/xam_ui.cpp
-@@ -201,73 +201,104 @@
+@@ -201,73 +201,104 @@ u32 XamIsUIActive_entry() {
  
  namespace {
  
@@ -25,7 +116,10 @@ diff --git a/src/xam/xam_ui.cpp b/src/xam/xam_ui.cpp
 -        CurrentTitle().membase.TranslateVirtual(button_ptr));
 -    buttons.push_back(rex::string::ToUTF8(button));
 -  }
--
++static bool MessageBoxSpan(u32 address, u64 size, u32 access) {
++  return size && size <= UINT32_MAX && CurrentTitle().heap.IsGuestRangeAccessible(address, static_cast<u32>(size), access);
++}
+ 
 -  kernel::X_RESULT result;
 -  if (GetXAMSettings().headless->Get() || !HasWindow()) {
 -    auto run = [result_ptr, active_button]() -> kernel::X_RESULT {
@@ -41,12 +135,6 @@ diff --git a/src/xam/xam_ui.cpp b/src/xam/xam_ui.cpp
 -      return kernel::X_ERROR_SUCCESS;
 -    };
 -    result = XAMDispatchPrompt(std::move(config), close, overlapped.GetGuestAddress());
--  }
--  return result;
-+static bool MessageBoxSpan(u32 address, u64 size, u32 access) {
-+  return size && size <= UINT32_MAX && CurrentTitle().heap.IsGuestRangeAccessible(address, static_cast<u32>(size), access);
-+}
-+
 +static u32 SystemUICallerContext() {
 +  auto* caller = CurrentTitle().threads.GetCallingThread();
 +  return caller ? caller->GetHandle() : 0;
@@ -62,7 +150,8 @@ diff --git a/src/xam/xam_ui.cpp b/src/xam/xam_ui.cpp
 +    const auto value = memory::load_and_swap<uint16_t>(CurrentTitle().membase.TranslateVirtual<u8*>(uint32_t(at)));
 +    if (!value) break;
 +    memory::store_and_swap<uint16_t>(output + i * 2, value);
-+  }
+   }
+-  return result;
 +  return true;
  }
  
@@ -162,7 +251,7 @@ diff --git a/src/xam/xam_ui.cpp b/src/xam/xam_ui.cpp
  }
  
  u32 XamShowKeyboardUI_entry(u32 user_index, u32 flags, MappedWString default_text,
-@@ -353,6 +384,12 @@
+@@ -353,6 +384,12 @@ u32 XamShowDeviceSelectorUI_entry(u32 user_index, u32 content_type, u32 content_
                 static_cast<u32>(content_flags), static_cast<u64>(total_requested),
                 device_id_ptr.GetGuestAddress(), overlapped.GetGuestAddress());
    if (!device_id_ptr) return kernel::X_ERROR_INVALID_PARAMETER;
@@ -175,92 +264,8 @@ diff --git a/src/xam/xam_ui.cpp b/src/xam/xam_ui.cpp
    auto& ui = CurrentXAM().GetSystemUI();
    const auto session = ui.GetSystemUiSession();
    if (session.module && content_type == 0x10000 && content_flags == 0x40200) {
-diff --git a/src/xam/app/xam_app.cpp b/src/xam/app/xam_app.cpp
---- a/src/xam/app/xam_app.cpp
-+++ b/src/xam/app/xam_app.cpp
-@@ -39,6 +39,7 @@
- kernel::X_HRESULT XAMApp::DispatchMessageSync(u32 message, u32 buffer_ptr, u32 buffer_length) {
-   auto buffer = membase_.TranslateVirtual(buffer_ptr);
-   switch (message) {
-+    case 0x0002100D:
-     case 0x0002100E:
-     case 0x00021015:
-     case 0x00021001:
-diff --git a/include/rex/kernel/thread_registry.h b/include/rex/kernel/thread_registry.h
---- a/include/rex/kernel/thread_registry.h
-+++ b/include/rex/kernel/thread_registry.h
-@@ -132,7 +132,7 @@
-   rex::MoveOnlyFunction<void(X_HANDLE)> publish;
- };
- 
--REX_DECLARE_INTERFACE(IThreadRegistry, 3)
-+REX_DECLARE_INTERFACE(IThreadRegistry, 4)
-   virtual ~IThreadRegistry() = default;
- 
-   /**
-@@ -240,10 +240,11 @@
-   std::optional<u32> extended_error =
-       std::nullopt;                         /**< The extended error, empty for the result. */
-   std::optional<u32> length = std::nullopt; /**< The length, empty for the default of the result. */
-+  bool preserve_context = false; /**< Complete on the requester recorded at submission. */
- };
- 
- /** Completes overlapped operations. */
--REX_DECLARE_INTERFACE(IOverlappedDispatcher, 1)
-+REX_DECLARE_INTERFACE(IOverlappedDispatcher, 2)
-   virtual ~IOverlappedDispatcher() = default;
- 
-   /**
-diff --git a/include/rex/kernel/object/kernel_thread.h b/include/rex/kernel/object/kernel_thread.h
---- a/include/rex/kernel/object/kernel_thread.h
-+++ b/include/rex/kernel/object/kernel_thread.h
-@@ -61,6 +61,7 @@
-   virtual ~ICallingThread() = default;
- 
-   virtual u32 GetLastError() = 0;
-+  virtual X_HANDLE GetHandle() const = 0;
- 
-   virtual void SetLastError(u32 error_code) = 0;
- 
-@@ -155,7 +156,7 @@
-   /**
-    * @return The handle, 0 before launch.
-    */
--  X_HANDLE GetHandle() const { return handle_; }
-+  X_HANDLE GetHandle() const override { return handle_; }
- 
-   u32 GetGuestObject() const { return guest_object_ptr_; }
- 
-diff --git a/src/kernel/dispatcher.cpp b/src/kernel/dispatcher.cpp
---- a/src/kernel/dispatcher.cpp
-+++ b/src/kernel/dispatcher.cpp
-@@ -121,7 +121,7 @@
- 
- void Dispatcher::Complete(u32 overlapped, const CompletionOptions& options) {
-   auto ptr = StateOf(runtime_).GetAddressSpace()->TranslateVirtual(overlapped);
--  XOverlappedSetContext(ptr, KernelThread::GetCurrentThreadHandle());
-+  if (!options.preserve_context) XOverlappedSetContext(ptr, KernelThread::GetCurrentThreadHandle());
-   CompleteOverlappedEx(overlapped, options.result, ExtendedError(options), Length(options));
- }
- 
-diff --git a/src/xam/xam_msg.cpp b/src/xam/xam_msg.cpp
---- a/src/xam/xam_msg.cpp
-+++ b/src/xam/xam_msg.cpp
-@@ -99,9 +99,12 @@
- 
- u32 XMsgCompleteIORequest_entry(GuestPtrT<kernel::XOVERLAPPED> overlapped_ptr, u32 result,
-                                 u32 extended_error, u32 length) {
-+  if (!overlapped_ptr || !CurrentTitle().heap.IsGuestRangeAccessible(overlapped_ptr.GetGuestAddress(),
-+      sizeof(kernel::XOVERLAPPED), kernel::kMemoryProtectRead | kernel::kMemoryProtectWrite))
-+    return kernel::X_ERROR_INVALID_PARAMETER;
-   CurrentTitle().overlapped_dispatcher.Complete(
-       overlapped_ptr.GetGuestAddress(),
--      {.result = result, .extended_error = extended_error, .length = length});
-+      {.result = result, .extended_error = extended_error, .length = length, .preserve_context = true});
-   return kernel::X_ERROR_SUCCESS;
- }
- 
 diff --git a/tests/unit/ui/xam_prompt_test.cpp b/tests/unit/ui/xam_prompt_test.cpp
+index c5c5186014a0470d58fb149d72552f4b28f2b465..239c9ad4a33adc0e16d57a86ba3706adc322708d 100644
 --- a/tests/unit/ui/xam_prompt_test.cpp
 +++ b/tests/unit/ui/xam_prompt_test.cpp
 @@ -18,6 +18,7 @@
@@ -271,7 +276,7 @@ diff --git a/tests/unit/ui/xam_prompt_test.cpp b/tests/unit/ui/xam_prompt_test.c
  #include <rex/kernel/types/io.h>
  #include <rex/kernel/heap.h>
  #include <rex/kernel/object/kernel_thread.h>
-@@ -65,7 +66,7 @@
+@@ -65,7 +66,7 @@ rex::u32 CallMessageBox(rex::test::Caller& caller, rex::kernel::TitleRuntime& ru
    *status =
        caller.XAM("XamShowMessageBoxUI",
                   {0, title.empty() ? 0 : PutWide(caller, runtime, title),
@@ -280,7 +285,7 @@ diff --git a/tests/unit/ui/xam_prompt_test.cpp b/tests/unit/ui/xam_prompt_test.c
    return caller.Load32(result_ptr);
  }
  
-@@ -78,7 +79,7 @@
+@@ -78,7 +79,7 @@ rex::u32 CallMessageBoxEx(rex::test::Caller& caller, rex::kernel::TitleRuntime&
    caller.Store32(buttons, no);
    caller.Store32(buttons + 4, yes);
    *status = caller.XAM("XamShowMessageBoxUIEx", {0xFF, 0, PutWide(caller, runtime, text), 2,
@@ -289,7 +294,7 @@ diff --git a/tests/unit/ui/xam_prompt_test.cpp b/tests/unit/ui/xam_prompt_test.c
    return caller.Load32(result_ptr);
  }
  
-@@ -132,24 +133,6 @@
+@@ -132,24 +133,6 @@ void Type(rex::test::KernelFixture& fixture, char16_t character) {
    Frames(fixture, 2);
  }
  
@@ -314,37 +319,30 @@ diff --git a/tests/unit/ui/xam_prompt_test.cpp b/tests/unit/ui/xam_prompt_test.c
  
  void AttachUI(rex::test::KernelFixture& fixture) {
    rex::ui::IUISystem& ui = fixture.GetUI();
-@@ -179,25 +162,24 @@
+@@ -179,25 +162,24 @@ void WaitForGuest(rex::test::KernelFixture& fixture, const std::atomic<bool>& fi
  
  }  // namespace
  
 -REX_TEST_CASE("XamShowMessageBoxUI without a UI returns the focused button", "[ui][xam]") {
--  rex::test::KernelFixture fixture;
--  fixture.RunOnGuestThread([&](rex::test::Caller& caller) {
--    const rex::u32 result_ptr = caller.Alloc(4);
 +REX_TEST_CASE("XamShowMessageBoxUI never chooses a focused button without the original service", "[ui][xam]") {
-+  rex::test::KernelFixture fixture;
-+  fixture.RunOnGuestThread([&](rex::test::Caller& caller) {
+   rex::test::KernelFixture fixture;
+   fixture.RunOnGuestThread([&](rex::test::Caller& caller) {
+-    const rex::u32 result_ptr = caller.Alloc(4);
 +    const rex::u32 result_ptr = caller.Alloc(8);
      rex::u32 status = 0xFFFFFFFF;
 -    CHECK(CallMessageBox(caller, fixture.GetRuntime(), u"Pick", u"Body", 1, result_ptr, &status) ==
 -          1);
 -    CHECK(status == 0);
--  });
--}
--
--REX_TEST_CASE("XamShowMessageBoxUIEx without a UI returns the focused button", "[ui][xam]") {
--  rex::test::KernelFixture fixture;
--  fixture.RunOnGuestThread([&](rex::test::Caller& caller) {
--    const rex::u32 result_ptr = caller.Alloc(4);
 +    CHECK(CallMessageBox(caller, fixture.GetRuntime(), u"Pick", u"Body", 1, result_ptr, &status) == 0);
 +    CHECK(status == rex::kernel::X_ERROR_FUNCTION_FAILED);
-+  });
-+}
-+
+   });
+ }
+ 
+-REX_TEST_CASE("XamShowMessageBoxUIEx without a UI returns the focused button", "[ui][xam]") {
 +REX_TEST_CASE("XamShowMessageBoxUIEx preserves original-service errors", "[ui][xam]") {
-+  rex::test::KernelFixture fixture;
-+  fixture.RunOnGuestThread([&](rex::test::Caller& caller) {
+   rex::test::KernelFixture fixture;
+   fixture.RunOnGuestThread([&](rex::test::Caller& caller) {
+-    const rex::u32 result_ptr = caller.Alloc(4);
 +    const rex::u32 result_ptr = caller.Alloc(8);
      caller.Store32(result_ptr, 0xDEADBEEF);
      rex::u32 status = 0xFFFFFFFF;
@@ -355,7 +353,7 @@ diff --git a/tests/unit/ui/xam_prompt_test.cpp b/tests/unit/ui/xam_prompt_test.c
    });
  }
  
-@@ -213,33 +195,43 @@
+@@ -213,33 +195,43 @@ REX_TEST_CASE("XamShowKeyboardUI without a ui copies the default text", "[ui][xa
    });
  }
  
@@ -375,17 +373,6 @@ diff --git a/tests/unit/ui/xam_prompt_test.cpp b/tests/unit/ui/xam_prompt_test.c
 -      status = code;
 -    });
 -    finished = true;
--  });
--  WaitForDialog(fixture);
--  const rex::ui::WindowSize size{rex::test_ui::g_ui.width, rex::test_ui::g_ui.height};
--  for (rex::i32 y = static_cast<rex::i32>(size.height_px / 2) - 40;
--       y < static_cast<rex::i32>(size.height_px / 2) + 60 && fixture.GetUI().HasDialogs(); y += 3) {
--    Click(fixture, static_cast<rex::i32>(size.width_px / 2) + 18, y);
--  }
--  WaitForGuest(fixture, finished);
--  guest.join();
--  CHECK(status == 0);
--  CHECK(picked == 1);
 +REX_TEST_CASE("the original message-box service owns selection and public IO completion keeps the requester", "[ui][xam][message-box-request]") {
 +  rex::test::KernelFixture fixture;
 +  fixture.RunOnGuestThread([&](rex::test::Caller& caller) {
@@ -422,11 +409,21 @@ diff --git a/tests/unit/ui/xam_prompt_test.cpp b/tests/unit/ui/xam_prompt_test.c
 +    CHECK(caller.XAM("XMsgCompleteIORequest", {0x7F100000, 0, 0, 0}) == rex::kernel::X_ERROR_INVALID_PARAMETER);
 +    CHECK(caller.XAM("XMsgCompleteIORequest", {0, 0, 0, 0}) == rex::kernel::X_ERROR_INVALID_PARAMETER);
 +    ui.system_ui_request = {};
-+  });
+   });
+-  WaitForDialog(fixture);
+-  const rex::ui::WindowSize size{rex::test_ui::g_ui.width, rex::test_ui::g_ui.height};
+-  for (rex::i32 y = static_cast<rex::i32>(size.height_px / 2) - 40;
+-       y < static_cast<rex::i32>(size.height_px / 2) + 60 && fixture.GetUI().HasDialogs(); y += 3) {
+-    Click(fixture, static_cast<rex::i32>(size.width_px / 2) + 18, y);
+-  }
+-  WaitForGuest(fixture, finished);
+-  guest.join();
+-  CHECK(status == 0);
+-  CHECK(picked == 1);
  }
  
  REX_TEST_CASE("xam keyboard prompt returns typed text", "[ui][xam]") {
-@@ -270,3 +262,36 @@
+@@ -270,3 +262,36 @@ REX_TEST_CASE("xam keyboard prompt returns typed text", "[ui][xam]") {
    CHECK(completion == 0);
    CHECK(text == u"hi");
  }

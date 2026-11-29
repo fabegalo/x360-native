@@ -1,26 +1,18 @@
-diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
---- a/src/xam/xam_info.cpp
-+++ b/src/xam/xam_info.cpp
-@@ -457,6 +457,9 @@
-   REX_XAM_STUB("XamSwapDisc({})", static_cast<u32>(disc_number));
-   return kernel::X_STATUS_SUCCESS;
- }
-+
-+// Original retail console mode has no data-center flag.
-+u32 XamIsDataCenterMode_entry() { return 0; }
+diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
+index e230b9d06f8f7e69c2b25b8a91fb25389afc3b7a..edaeb18762a9fdf5d9312a62ff871d48e72d0e3b 100644
+--- a/src/kernel/xam/xam_forwards.cpp
++++ b/src/kernel/xam/xam_forwards.cpp
+@@ -318,3 +318,5 @@ REX_XAM_FORWARD(__imp__XamGetCurrentDemand)
+ REX_XAM_FORWARD(__imp__XGetOverlappedExtendedError)
  
- }  // namespace xam
- }  // namespace rex
-@@ -501,3 +504,5 @@
- REX_XAM_BODY(__imp__XMemAlloc, rex::xam::XMemAlloc_entry)
- 
- REX_XAM_BODY(__imp__XMemFree, rex::xam::XMemFree_entry)
+ REX_XAM_FORWARD(__imp__XGetOverlappedResult)
 +
-+REX_XAM_BODY(__imp__XamIsDataCenterMode, rex::xam::XamIsDataCenterMode_entry)
++REX_XAM_FORWARD(__imp__XamIsDataCenterMode)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
+index e0d79b6973e8ae7668ecb599bd91c56b40d14c07..f712043a365e3667ecae075bd7713c37f7e2bbaa 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -501,7 +501,7 @@
+@@ -501,7 +501,7 @@ REX_EXPORT_STUB(__imp__XamIsCounterMeasureActivated);
  REX_EXPORT_STUB(__imp__XamIsCurrentTitleDatacenterClient);
  REX_EXPORT_STUB(__imp__XamIsCurrentTitleDatacenterDash);
  REX_EXPORT_STUB(__imp__XamIsCurrentTitleIptv);
@@ -29,12 +21,23 @@ diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
  REX_EXPORT_STUB(__imp__XamIsDvrRecording);
  REX_EXPORT_STUB(__imp__XamIsIptvEnabled);
  REX_EXPORT_STUB(__imp__XamIsNatalPlaybackEnabled);
-diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
---- a/src/kernel/xam/xam_forwards.cpp
-+++ b/src/kernel/xam/xam_forwards.cpp
-@@ -318,3 +318,5 @@
- REX_XAM_FORWARD(__imp__XGetOverlappedExtendedError)
+diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
+index 5257c581d2d387744d833de1e3c68cd13626e89d..b946b70e34b6fd5bdbc06ab2c5ccd6eedc250ae7 100644
+--- a/src/xam/xam_info.cpp
++++ b/src/xam/xam_info.cpp
+@@ -458,6 +458,9 @@ u32 XamSwapDisc_entry(u32 disc_number) {
+   return kernel::X_STATUS_SUCCESS;
+ }
  
- REX_XAM_FORWARD(__imp__XGetOverlappedResult)
++// Original retail console mode has no data-center flag.
++u32 XamIsDataCenterMode_entry() { return 0; }
 +
-+REX_XAM_FORWARD(__imp__XamIsDataCenterMode)
+ }  // namespace xam
+ }  // namespace rex
+ 
+@@ -501,3 +504,5 @@ REX_XAM_BODY(__imp__XamAllocSize, rex::xam::XamAllocSize_entry)
+ REX_XAM_BODY(__imp__XMemAlloc, rex::xam::XMemAlloc_entry)
+ 
+ REX_XAM_BODY(__imp__XMemFree, rex::xam::XMemFree_entry)
++
++REX_XAM_BODY(__imp__XamIsDataCenterMode, rex::xam::XamIsDataCenterMode_entry)

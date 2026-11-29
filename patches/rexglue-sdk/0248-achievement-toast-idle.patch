@@ -1,42 +1,5 @@
-diff --git a/src/ui/overlay/achievement_toast.h b/src/ui/overlay/achievement_toast.h
---- a/src/ui/overlay/achievement_toast.h
-+++ b/src/ui/overlay/achievement_toast.h
-@@ -13,6 +13,7 @@
- #include <chrono>
- #include <deque>
- #include <mutex>
-+#include <memory>
- #include <optional>
- #include <rex/platform.h>
- #include <rex/types.h>
-@@ -33,6 +34,9 @@
- 
-   bool Draw(ImGuiIO& io) override;
- 
-+ protected:
-+  bool DrawAt(ImGuiIO& io, std::chrono::steady_clock::time_point now);
-+
-  private:
-   static constexpr f32 kDisplaySeconds = 4.5f;
- 
-@@ -43,8 +47,14 @@
-     std::optional<std::chrono::steady_clock::time_point> visible_since = {};
-   };
- 
--  mutable std::mutex mutex_;
--  std::deque<PendingToast> queue_;
-+  struct State {
-+    std::mutex mutex;
-+    std::deque<PendingToast> queue;
-+    AchievementToastDialog* owner = nullptr; // UI thread only.
-+    bool wake_pending = false;
-+  };
-+  std::shared_ptr<State> state_ = std::make_shared<State>();
-+  std::optional<ScopeGuard> registration_;
-   AchievementIconCache icon_cache_;
- };
- 
 diff --git a/src/ui/overlay/achievement_toast.cpp b/src/ui/overlay/achievement_toast.cpp
+index 2857538c12fa19bacfc27b016db0bafb3592a6b4..a715d31b6e41a2d27eeadef0edccc8c009b9205f 100644
 --- a/src/ui/overlay/achievement_toast.cpp
 +++ b/src/ui/overlay/achievement_toast.cpp
 @@ -8,43 +8,66 @@
@@ -119,10 +82,50 @@ diff --git a/src/ui/overlay/achievement_toast.cpp b/src/ui/overlay/achievement_t
    }
  
    f32 alpha = 1.0f;
+diff --git a/src/ui/overlay/achievement_toast.h b/src/ui/overlay/achievement_toast.h
+index b2a5b71f9b24243bebda3da37fbe6552d05c1b9b..4a6fba159ad9ad9084a12bbe44914c59a53fbea4 100644
+--- a/src/ui/overlay/achievement_toast.h
++++ b/src/ui/overlay/achievement_toast.h
+@@ -13,6 +13,7 @@
+ #include <chrono>
+ #include <deque>
+ #include <mutex>
++#include <memory>
+ #include <optional>
+ #include <rex/platform.h>
+ #include <rex/types.h>
+@@ -33,6 +34,9 @@ class AchievementToastDialog : public AchievementNotificationDialog {
+ 
+   bool Draw(ImGuiIO& io) override;
+ 
++ protected:
++  bool DrawAt(ImGuiIO& io, std::chrono::steady_clock::time_point now);
++
+  private:
+   static constexpr f32 kDisplaySeconds = 4.5f;
+ 
+@@ -43,8 +47,14 @@ class AchievementToastDialog : public AchievementNotificationDialog {
+     std::optional<std::chrono::steady_clock::time_point> visible_since = {};
+   };
+ 
+-  mutable std::mutex mutex_;
+-  std::deque<PendingToast> queue_;
++  struct State {
++    std::mutex mutex;
++    std::deque<PendingToast> queue;
++    AchievementToastDialog* owner = nullptr; // UI thread only.
++    bool wake_pending = false;
++  };
++  std::shared_ptr<State> state_ = std::make_shared<State>();
++  std::optional<ScopeGuard> registration_;
+   AchievementIconCache icon_cache_;
+ };
+ 
 diff --git a/src/ui/ui_event.cpp b/src/ui/ui_event.cpp
+index 89baa3f364ec3eb85751683759e59c839e3d367c..15926fd32604f039be5f1230ee42f76c5ed3d50a 100644
 --- a/src/ui/ui_event.cpp
 +++ b/src/ui/ui_event.cpp
-@@ -330,7 +330,6 @@
+@@ -342,7 +342,6 @@ void UISystem::State::CreateToast() {
      return;
    }
    toast = std::make_unique<ui::AchievementToastDialog>(*overlay_context);
@@ -131,9 +134,10 @@ diff --git a/src/ui/ui_event.cpp b/src/ui/ui_event.cpp
      std::lock_guard callback_lock(toast_mutex);
      if (toast) {
 diff --git a/tests/unit/ui/ui_system_test.cpp b/tests/unit/ui/ui_system_test.cpp
+index 8a73990f1ccb7844bd29fccdcc1a472782cf5d74..8dbac4ae9bfe55a9b8d23c73f567c647531bfd13 100644
 --- a/tests/unit/ui/ui_system_test.cpp
 +++ b/tests/unit/ui/ui_system_test.cpp
-@@ -35,6 +35,9 @@
+@@ -37,6 +37,9 @@
  
  #include "base/driver_context.h"
  #include "ui_harness.h"
@@ -143,7 +147,7 @@ diff --git a/tests/unit/ui/ui_system_test.cpp b/tests/unit/ui/ui_system_test.cpp
  
  using rex::test_ui::g_ui;
  using rex::test_ui::UIApp;
-@@ -720,3 +723,47 @@
+@@ -809,3 +812,47 @@ REX_TEST_CASE("embedded fullscreen shortcuts notify the persistent host without
    app.Shutdown();
  }
  #endif

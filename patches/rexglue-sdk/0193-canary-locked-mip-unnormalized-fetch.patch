@@ -1,19 +1,8 @@
-diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
---- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
-+++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-@@ -32,7 +32,7 @@
-  public:
-   union Modification {
-     /** Pipeline storage version, incremented when the layout changes incompatibly. */
--    static constexpr u32 kVersion = 0x12;
-+    static constexpr u32 kVersion = 0x13;
- 
-     // NOLINTNEXTLINE(performance-enum-size): packed key bit field, MSVC packs per type
-     enum class DepthStencilMode : u32 {
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp
+index 0034bc79bd068fb08c51ac52d26a901677db67c5..ddcf47398fd11fdd8da33139310667b7dac1fb38 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp
-@@ -737,8 +737,38 @@
+@@ -737,8 +737,38 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
      }
      if (size_needed_components & 0b0111) {
        // Fetch constants store the size minus 1.
@@ -52,10 +41,24 @@ diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp b/src/gpu/x
        a_.OpUToF(dxbc::Dest::R(size_and_is_3d_temp, size_needed_components & 0b0111),
                  dxbc::Src::R(size_and_is_3d_temp));
      }
+diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
+index e7a0941665788118ca69f5f397a20690de5019aa..c5c269df6d93b2240459794336a68cf69f9d8d64 100644
+--- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
++++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
+@@ -32,7 +32,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+  public:
+   union Modification {
+     /** Pipeline storage version, incremented when the layout changes incompatibly. */
+-    static constexpr u32 kVersion = 0x12;
++    static constexpr u32 kVersion = 0x13;
+ 
+     // NOLINTNEXTLINE(performance-enum-size): packed key bit field, MSVC packs per type
+     enum class DepthStencilMode : u32 {
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp
+index 8374d6ede51527953e4c0d842d99e45892d0252a..9b4789300bc873e48edfa59a4e927754e766239c 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp
-@@ -758,14 +758,60 @@
+@@ -758,14 +758,60 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
            }
          } break;
        }

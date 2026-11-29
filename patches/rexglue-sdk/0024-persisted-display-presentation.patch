@@ -1,7 +1,41 @@
+diff --git a/include/rex/gpu/graphics_system.h b/include/rex/gpu/graphics_system.h
+index c65bed4f65c15545224132b8f9ddec668f241e8e..8d3754922cde23075a3394dba42ee4b152ec991b 100644
+--- a/include/rex/gpu/graphics_system.h
++++ b/include/rex/gpu/graphics_system.h
+@@ -55,9 +55,13 @@ class REX_GPU_API GraphicsSettings final : public SettingOwner {
+  * Vd calls and GPU register accesses to a Xenos driver. With no driver a project that presents
+  * itself calls ReportFrame and UISystem::DrawOverlays from its own present.
+  */
+-REX_DECLARE_INTERFACE(IGraphicsSystem, 4)
++REX_DECLARE_INTERFACE(IGraphicsSystem, 5)
+   virtual GraphicsSettings& GetSettings() = 0;
+ 
++  /** Presents an original system texture with its RGB16 LUT; false when unavailable. */
++  virtual bool PresentSystemFrame(const u32* fetch, const u16* gamma) = 0;
++  /** Waits for the existing guest VBlank source, never fabricating a completion. */
++  virtual bool WaitForGuestVblank() = 0;
+   virtual bool HasDriver() const = 0;
+ 
+   /** Returns the name of the selected driver, with any resolved to d3d12 or vulkan, or none. */
+diff --git a/include/rex/gpu/xenos_graphics_driver.h b/include/rex/gpu/xenos_graphics_driver.h
+index e38eab6f47f6ecc04796554ef46320c9f9d79f46..38e9c95dd2156f5e6b46b399c7c85697c2a413ff 100644
+--- a/include/rex/gpu/xenos_graphics_driver.h
++++ b/include/rex/gpu/xenos_graphics_driver.h
+@@ -38,6 +38,9 @@ class IXenosGraphicsDriver : public IGraphicsDriver {
+    */
+   virtual void EnableReadPointerWriteBack(u32 address, u32 block_size_log2) = 0;
+ 
++  virtual bool PresentSystemFrame(const u32*, const u16*) { return false; }
++  virtual bool WaitForGuestVblank() { return false; }
++
+   /** Reads a GPU register for the guest. Any guest thread. */
+   virtual u32 ReadRegister(u32 index) = 0;
+ 
 diff --git a/include/rex/kernel/title_runtime.h b/include/rex/kernel/title_runtime.h
+index b1d128c59854135fd9270b09a57b6b00f8534fcf..fb7c297f2b914d183021292978d06a423f294fcb 100644
 --- a/include/rex/kernel/title_runtime.h
 +++ b/include/rex/kernel/title_runtime.h
-@@ -84,6 +84,13 @@
+@@ -85,6 +85,13 @@ namespace rex::kernel {
   */
  class REX_KERNEL_API TitleRuntime final : public rex::NonCopyable {
   public:
@@ -15,117 +49,11 @@ diff --git a/include/rex/kernel/title_runtime.h b/include/rex/kernel/title_runti
    /**
     * Creates an unloaded runtime.
     *
-diff --git a/src/kernel/title_state.h b/src/kernel/title_state.h
---- a/src/kernel/title_state.h
-+++ b/src/kernel/title_state.h
-@@ -121,6 +121,16 @@
- 
-   /** Unloads the title when it is loaded. */
-   ~TitleState();
-+  TitleRuntime::PersistedDisplay ExchangePersistedDisplay(TitleRuntime::PersistedDisplay next) {
-+    std::lock_guard lock(persisted_display_mutex_);
-+    auto previous = persisted_display_;
-+    persisted_display_ = next;
-+    return previous;
-+  }
-+  TitleRuntime::PersistedDisplay GetPersistedDisplay() const {
-+    std::lock_guard lock(persisted_display_mutex_);
-+    return persisted_display_;
-+  }
- 
-   /**
-    * Maps guest memory, mounts the game, loads default.xex and its modules, and reads content and
-@@ -385,6 +395,8 @@
-                                            const VideoMode& video_mode);
- 
-  private:
-+  mutable std::mutex persisted_display_mutex_;
-+  TitleRuntime::PersistedDisplay persisted_display_;
-   TitleRuntime& owner_;
-   const bool host_function_table_;
- 
-diff --git a/src/kernel/title_runtime.cpp b/src/kernel/title_runtime.cpp
---- a/src/kernel/title_runtime.cpp
-+++ b/src/kernel/title_runtime.cpp
-@@ -53,6 +53,10 @@
- 
- TitleRuntime::TitleRuntime(const ppc::PPCImage& image, bool host_function_table)
-     : state_(std::make_unique<kernel::TitleState>(*this, image, host_function_table)) {}
-+
-+TitleRuntime::PersistedDisplay TitleRuntime::GetPersistedDisplay() const {
-+  return state_->GetPersistedDisplay();
-+}
- 
- TitleRuntime::~TitleRuntime() {
-   state_->Unload();
-diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
---- a/src/kernel/title_state.cpp
-+++ b/src/kernel/title_state.cpp
-@@ -455,6 +455,7 @@
-   }
-   StopThreads();
-   chrono::FrameTiming::Reset();
-+  ExchangePersistedDisplay({});
-   system_commands_.callback.store(nullptr);
-   DetachSystems();
-   DestroySubsystems();
-diff --git a/src/kernel/xboxkrnl/xboxkrnl_video.cpp b/src/kernel/xboxkrnl/xboxkrnl_video.cpp
---- a/src/kernel/xboxkrnl/xboxkrnl_video.cpp
-+++ b/src/kernel/xboxkrnl/xboxkrnl_video.cpp
-@@ -395,22 +395,33 @@
- }
- 
- /**
-- * Allocates a block that the guest passes to MmFreePhysicalMemory(1, *unk1_ptr).
-- *
-- * @param unk0 Unused.
-- * @param unk1_ptr Receives the block address.
-- * @return Always 1.
-- */
--u32 VdPersistDisplay_entry([[maybe_unused]] u32 unk0, MappedU32 unk1_ptr) {
--  if (unk1_ptr) {
--    auto heap = kernel::GetCurrentState().GetAddressSpace()->LookupHeapByType(true, 16 * 1024);
--    u32 unk1_value;
--    heap->Alloc(64, 32, kernel::kMemoryAllocationReserve | kernel::kMemoryAllocationCommit,
--                kernel::kMemoryProtectNoAccess, false, &unk1_value);
--    *unk1_ptr = unk1_value;
--  }
--
--  return 1;
-+ * Exchanges the original system's completed guest display copy.
-+ *
-+ * @param descriptor Buffer, width, height and format; null releases ownership.
-+ * @param previous_buffer Receives the previous allocation for the guest to free.
-+ * @return 1 when either descriptor owns an image, 0 for empty or invalid input.
-+ */
-+u32 VdPersistDisplay_entry(MappedVoid descriptor, MappedU32 previous_buffer) {
-+  auto* memory = kernel::GetCurrentState().GetAddressSpace();
-+  if ((descriptor && !memory->IsGuestRangeAccessible(descriptor.GetGuestAddress(), 12, kernel::kMemoryProtectRead)) ||
-+      (previous_buffer && !memory->IsGuestRangeAccessible(previous_buffer.GetGuestAddress(), 4, kernel::kMemoryProtectWrite))) return 0;
-+  TitleRuntime::PersistedDisplay next{};
-+  if (descriptor) {
-+    const auto* bytes = descriptor.As<const u8*>();
-+    next.buffer = memory::load_and_swap<u32>(bytes);
-+    next.width = memory::load_and_swap<u16>(bytes + 4);
-+    next.height = memory::load_and_swap<u16>(bytes + 6);
-+    next.format = memory::load_and_swap<u32>(bytes + 8);
-+    if (next.buffer && (!next.width || !next.height || memory->GetPhysicalAddress(next.buffer) == UINT32_MAX)) {
-+      REXKRNL_ERROR("VdPersistDisplay: invalid display descriptor");
-+      return 0;
-+    }
-+  }
-+  const auto previous = kernel::GetCurrentState().ExchangePersistedDisplay(next);
-+  if (previous_buffer) *previous_buffer = previous.buffer;
-+  if (next.buffer) REXKRNL_DEBUG("VdPersistDisplay retained {:08X}, {}x{}, format={:08X}",
-+      next.buffer, next.width, next.height, next.format);
-+  return next.buffer || previous.buffer ? 1 : 0;
- }
- 
- u32 VdRetrainEDRAMWorker_entry([[maybe_unused]] u32 unk0) {
 diff --git a/include/rex/xam/system_ui.h b/include/rex/xam/system_ui.h
+index 99f0ecc8dfb3c877b10ab7b51fe7bbd19fec334a..4291053bb9662b5446c78bd8254b652f13814359 100644
 --- a/include/rex/xam/system_ui.h
 +++ b/include/rex/xam/system_ui.h
-@@ -65,6 +65,7 @@
+@@ -65,6 +65,7 @@ REX_XAM_API bool PollGuideButton(u32 user);
  class SystemUIState {
   public:
    std::atomic<u32> launch_request_callback{0}, launch_request_internal_flags{0};
@@ -133,56 +61,43 @@ diff --git a/include/rex/xam/system_ui.h b/include/rex/xam/system_ui.h
    SystemUiInputState input_ownership;
    std::function<void(u32)> capture_opening, capture_closing;
    // The original-system host selects and renders the original module.
-diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
---- a/src/xam/xam_content.cpp
-+++ b/src/xam/xam_content.cpp
-@@ -623,7 +623,10 @@
-       REXXAM_WARN("Failed to close rejected content launch: {}", closed.error().message);
-     return kernel::X_ERROR_FILE_NOT_FOUND;
-   }
--  const auto prepared = PrepareContentLaunch(path, entry->size);
-+  auto prepared = PrepareContentLaunch(path, entry->size);
-+  auto& ui = CurrentXAM().GetSystemUI();
-+  if (!prepared && (ui.launch_request_internal_flags.load() & 0x200) && ui.launch_display_transition)
-+    prepared = ui.launch_display_transition();
-   if (prepared != kernel::X_ERROR_SUCCESS) {
-     if (auto closed = manager.CloseContent("XSYSLAUNCH"); !closed)
-       REXXAM_WARN("Failed to close unprepared content launch: {}", closed.error().message);
-diff --git a/include/rex/gpu/graphics_system.h b/include/rex/gpu/graphics_system.h
---- a/include/rex/gpu/graphics_system.h
-+++ b/include/rex/gpu/graphics_system.h
-@@ -51,9 +51,13 @@
-  * Vd calls and GPU register accesses to a Xenos driver. With no driver a project that presents
-  * itself calls ReportFrame and UISystem::DrawOverlays from its own present.
-  */
--REX_DECLARE_INTERFACE(IGraphicsSystem, 2)
-+REX_DECLARE_INTERFACE(IGraphicsSystem, 3)
-   virtual GraphicsSettings& GetSettings() = 0;
+diff --git a/src/apu/sdl3/sdl3_audio_driver.cpp b/src/apu/sdl3/sdl3_audio_driver.cpp
+index c44cc4c3a1d5be62524f37cbf43ddfc6cc107e56..483dc31dc036687b1a532e192a77ef8839279346 100644
+--- a/src/apu/sdl3/sdl3_audio_driver.cpp
++++ b/src/apu/sdl3/sdl3_audio_driver.cpp
+@@ -99,6 +99,8 @@ Result<u32> SDL3AudioDriver::OpenDevice(u32 channels, AudioFill fill) {
  
-+  /** Presents an original system texture with its RGB16 LUT; false when unavailable. */
-+  virtual bool PresentSystemFrame(const u32* fetch, const u16* gamma) = 0;
-+  /** Waits for the existing guest VBlank source, never fabricating a completion. */
-+  virtual bool WaitForGuestVblank() = 0;
-   virtual bool HasDriver() const = 0;
+ void SDL3AudioDriver::CloseDevice() {
+   if (stream_) {
++    REXAPU_INFO("audio shutdown: {} source bytes queued; {} output bytes available",
++        SDL_GetAudioStreamQueued(stream_), SDL_GetAudioStreamAvailable(stream_));
+     // Detaching waits for a running pull callback, then prevents endless silence during flush.
+     if (!SDL_SetAudioStreamGetCallback(stream_, nullptr, nullptr)) {
+       REXAPU_WARN("audio shutdown: could not detach callback: {}", SDL_GetError());
+diff --git a/src/gpu/graphics_system.cpp b/src/gpu/graphics_system.cpp
+index 5e9ea22a37fa0f2b3767ee137a643f9378696890..2f389a033d39774f0b3b3cd6c14b82b6ca14dd6e 100644
+--- a/src/gpu/graphics_system.cpp
++++ b/src/gpu/graphics_system.cpp
+@@ -26,6 +26,14 @@ GraphicsSystem::~GraphicsSystem() {
+   Stop();
+ }
  
-   /** Returns the name of the selected driver, with any resolved to d3d12 or vulkan, or none. */
-diff --git a/include/rex/gpu/xenos_graphics_driver.h b/include/rex/gpu/xenos_graphics_driver.h
---- a/include/rex/gpu/xenos_graphics_driver.h
-+++ b/include/rex/gpu/xenos_graphics_driver.h
-@@ -38,6 +38,9 @@
-    */
-   virtual void EnableReadPointerWriteBack(u32 address, u32 block_size_log2) = 0;
- 
-+  virtual bool PresentSystemFrame(const u32*, const u16*) { return false; }
-+  virtual bool WaitForGuestVblank() { return false; }
++bool GraphicsSystem::PresentSystemFrame(const u32* fetch, const u16* gamma) {
++  return state_->xenos && state_->xenos->PresentSystemFrame(fetch, gamma);
++}
 +
-   /** Reads a GPU register for the guest. Any guest thread. */
-   virtual u32 ReadRegister(u32 index) = 0;
- 
++bool GraphicsSystem::WaitForGuestVblank() {
++  return state_->xenos && state_->xenos->WaitForGuestVblank();
++}
++
+ bool GraphicsSystem::HasDriver() const {
+   return state_->driver != nullptr;
+ }
 diff --git a/src/gpu/graphics_system.h b/src/gpu/graphics_system.h
+index e0c17a403f01e447b7c3eb8a4e317d66f3ae7505..3966f36afee030104e6001d8428858067c257d42 100644
 --- a/src/gpu/graphics_system.h
 +++ b/src/gpu/graphics_system.h
-@@ -34,6 +34,8 @@
+@@ -34,6 +34,8 @@ class GraphicsSystem final : public rex::gpu::IGraphicsSystem, public IGraphicsC
    ~GraphicsSystem() override;
  
    rex::gpu::GraphicsSettings& GetSettings() override { return settings_; }
@@ -191,123 +106,11 @@ diff --git a/src/gpu/graphics_system.h b/src/gpu/graphics_system.h
    bool HasDriver() const override;
    std::string GetDriverName() const override;
    void ReportFrame() override;
-diff --git a/src/gpu/graphics_system.cpp b/src/gpu/graphics_system.cpp
---- a/src/gpu/graphics_system.cpp
-+++ b/src/gpu/graphics_system.cpp
-@@ -24,6 +24,14 @@
- 
- GraphicsSystem::~GraphicsSystem() {
-   Stop();
-+}
-+
-+bool GraphicsSystem::PresentSystemFrame(const u32* fetch, const u16* gamma) {
-+  return state_->xenos && state_->xenos->PresentSystemFrame(fetch, gamma);
-+}
-+
-+bool GraphicsSystem::WaitForGuestVblank() {
-+  return state_->xenos && state_->xenos->WaitForGuestVblank();
- }
- 
- bool GraphicsSystem::HasDriver() const {
-diff --git a/src/gpu/xenos/xenos_graphics_driver_base.h b/src/gpu/xenos/xenos_graphics_driver_base.h
---- a/src/gpu/xenos/xenos_graphics_driver_base.h
-+++ b/src/gpu/xenos/xenos_graphics_driver_base.h
-@@ -80,6 +80,8 @@
-   [[nodiscard]] bool BeginPresent() override;
-   void EndPresent() override;
-   void RenderOverlays(ImDrawData& draw_data) override;
-+  bool PresentSystemFrame(const u32* fetch, const u16* gamma) override;
-+  bool WaitForGuestVblank() override;
-   void InitializeRingBuffer(u32 address, u32 size_log2) override;
-   void EnableReadPointerWriteBack(u32 address, u32 block_size_log2) override;
-   u32 ReadRegister(u32 index) override;
-@@ -169,6 +171,9 @@
-   ISettingsRegistry* settings_ = nullptr;
-   GraphicsSettings* graphics_settings_ = nullptr;
-   static inline GraphicsSettings* provided_settings = nullptr;
-+  std::mutex vblank_mutex_;
-+  std::condition_variable vblank_condition_;
-+  u64 vblank_sequence_ = 0, vblank_generation_ = 0;
-   std::atomic<bool> vsync_worker_running_;
-   ScopeGuard vsync_worker_thread_;
- 
-diff --git a/src/gpu/xenos/xenos_graphics_driver_base.cpp b/src/gpu/xenos/xenos_graphics_driver_base.cpp
---- a/src/gpu/xenos/xenos_graphics_driver_base.cpp
-+++ b/src/gpu/xenos/xenos_graphics_driver_base.cpp
-@@ -184,6 +184,7 @@
-   });
-   if (!thread) {
-     vsync_worker_running_ = false;
-+    vblank_condition_.notify_all();
-     return Err(ErrorCategory::kRuntime,
-                std::format("Unable to start the vsync thread, {}", thread.error().message));
-   }
-@@ -197,7 +198,12 @@
- }
- 
- void XenosGraphicsDriverBase::DetachTitle() {
--  vsync_worker_running_ = false;
-+  {
-+    std::lock_guard lock(vblank_mutex_);
-+    vsync_worker_running_ = false;
-+    ++vblank_generation_;
-+  }
-+  vblank_condition_.notify_all();
-   vsync_worker_thread_ = ScopeGuard();
- 
-   if (command_processor_) {
-@@ -297,7 +303,27 @@
-   }
- }
- 
-+bool XenosGraphicsDriverBase::PresentSystemFrame(const u32* fetch, const u16* gamma) {
-+  if (!fetch || !gamma || !command_processor_ || !GetHostPresenter()) return false;
-+  bool presented = false;
-+  command_processor_->CallInThreadAndWait([&] { presented = command_processor_->PresentSystemFrame(fetch, gamma); });
-+  return presented;
-+}
-+
-+bool XenosGraphicsDriverBase::WaitForGuestVblank() {
-+  std::unique_lock lock(vblank_mutex_);
-+  const auto previous = vblank_sequence_, generation = vblank_generation_;
-+  return vblank_condition_.wait_for(lock, std::chrono::seconds(2), [&] {
-+    return vblank_sequence_ != previous || vblank_generation_ != generation || !vsync_worker_running_;
-+  }) && vsync_worker_running_ && vblank_generation_ == generation && vblank_sequence_ != previous;
-+}
-+
- void XenosGraphicsDriverBase::MarkVblank() {
-+  {
-+    std::lock_guard lock(vblank_mutex_);
-+    ++vblank_sequence_;
-+  }
-+  vblank_condition_.notify_all();
-   if (command_processor_) {
-     command_processor_->IncrementCounter();
-   }
-diff --git a/src/gpu/xenos/command_processor.h b/src/gpu/xenos/command_processor.h
---- a/src/gpu/xenos/command_processor.h
-+++ b/src/gpu/xenos/command_processor.h
-@@ -137,6 +137,8 @@
-   virtual void Shutdown();
- 
-   void CallInThread(rex::MoveOnlyFunction<void()> fn);
-+  // Worker only: the existing scanout path, without guest completion increments.
-+  bool PresentSystemFrame(const u32* fetch, const u16* gamma);
- 
-   /**
-    * Runs a function on the worker and waits for it. It runs on the calling thread when that is the
-@@ -185,6 +187,7 @@
-   void ExecutePacket(u32 ptr, u32 count);
- 
-  protected:
-+  bool last_swap_succeeded_ = false;
-   /** Value in an occlusion query result that marks it finished. */
-   static constexpr u32 kQueryFinished = std::byteswap(0xFFFFFEEDu);
- 
 diff --git a/src/gpu/xenos/command_processor.cpp b/src/gpu/xenos/command_processor.cpp
+index 6e362fd77d1e7d581882e7d2ebd20fc1e111d423..dfacf8917e2ce527d40c2da46a13bc1e289ec9c7 100644
 --- a/src/gpu/xenos/command_processor.cpp
 +++ b/src/gpu/xenos/command_processor.cpp
-@@ -941,6 +941,28 @@
+@@ -944,6 +944,28 @@ bool CommandProcessor::ExecutePacketType3_INTERRUPT(memory::RingBuffer* reader,
    return true;
  }
  
@@ -336,10 +139,32 @@ diff --git a/src/gpu/xenos/command_processor.cpp b/src/gpu/xenos/command_process
  bool CommandProcessor::ExecutePacketType3_XE_SWAP(memory::RingBuffer* reader,
                                                    [[maybe_unused]] u32 packet, u32 count) {
    REX_PROFILE_SCOPE("gpu");
+diff --git a/src/gpu/xenos/command_processor.h b/src/gpu/xenos/command_processor.h
+index 98a20b3ee22d1c33428b2f9a4bce13ebf69839cd..a57e7a752bec46c926d2f4a9e528a69769149257 100644
+--- a/src/gpu/xenos/command_processor.h
++++ b/src/gpu/xenos/command_processor.h
+@@ -137,6 +137,8 @@ class REX_GPU_XENOS_API CommandProcessor : public rex::NonCopyable {
+   virtual void Shutdown();
+ 
+   void CallInThread(rex::MoveOnlyFunction<void()> fn);
++  // Worker only: the existing scanout path, without guest completion increments.
++  bool PresentSystemFrame(const u32* fetch, const u16* gamma);
+ 
+   /**
+    * Runs a function on the worker and waits for it. It runs on the calling thread when that is the
+@@ -185,6 +187,7 @@ class REX_GPU_XENOS_API CommandProcessor : public rex::NonCopyable {
+   void ExecutePacket(u32 ptr, u32 count);
+ 
+  protected:
++  bool last_swap_succeeded_ = false;
+   /** Value in an occlusion query result that marks it finished. */
+   static constexpr u32 kQueryFinished = std::byteswap(0xFFFFFEEDu);
+ 
 diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
+index f9a92976f5bf9a61c61ba9c8b8df76a9e00b80b0..14e46dce3a91c2777918178a9aa76ac8e2be212b 100644
 --- a/src/gpu/xenos/d3d12/command_processor.cpp
 +++ b/src/gpu/xenos/d3d12/command_processor.cpp
-@@ -1877,6 +1877,7 @@
+@@ -1878,6 +1878,7 @@ ID3D12Resource* D3D12CommandProcessor::ComposeDisplayOverlay(
  
  void D3D12CommandProcessor::IssueSwap([[maybe_unused]] u32 frontbuffer_ptr, u32 frontbuffer_width,
                                        u32 frontbuffer_height) {
@@ -347,7 +172,7 @@ diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/com
    REX_PROFILE_SCOPE("gpu");
    vertex_buffers_in_sync_[0] = 0;
    vertex_buffers_in_sync_[1] = 0;
-@@ -1966,7 +1967,7 @@
+@@ -1968,7 +1969,7 @@ void D3D12CommandProcessor::IssueSwap([[maybe_unused]] u32 frontbuffer_ptr, u32
    swap_texture_resource = ComposeDisplayOverlay(swap_texture_resource, swap_texture_srv_desc,
        guest_output_width, guest_output_height, display_width, display_height);
  
@@ -357,9 +182,10 @@ diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/com
        [this, &swap_texture_srv_desc, frontbuffer_format, swap_texture_resource, guest_output_width,
         guest_output_height](gpu::Presenter::GuestOutputRefreshContext& context) -> bool {
 diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
+index fd78188d2bb49a91b87847f26d45a1acabca1226..44b557535c782efd2e159105da5433f4e9d21e4d 100644
 --- a/src/gpu/xenos/vulkan/command_processor.cpp
 +++ b/src/gpu/xenos/vulkan/command_processor.cpp
-@@ -2464,6 +2464,7 @@
+@@ -2465,6 +2465,7 @@ void main() {
  
  void VulkanCommandProcessor::IssueSwap([[maybe_unused]] u32 frontbuffer_ptr, u32 frontbuffer_width,
                                         u32 frontbuffer_height) {
@@ -367,7 +193,7 @@ diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/c
    REX_PROFILE_SCOPE("gpu");
    vertex_buffers_in_sync_[0] = 0;
    vertex_buffers_in_sync_[1] = 0;
-@@ -2606,7 +2607,7 @@
+@@ -2608,7 +2609,7 @@ void VulkanCommandProcessor::IssueSwap([[maybe_unused]] u32 frontbuffer_ptr, u32
      return;
    }
  
@@ -376,22 +202,212 @@ diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/c
        guest_output_width, guest_output_height, display_width, display_height,
        [this, guest_output_width, guest_output_height, frontbuffer_format, swap_texture_view,
         swap_post_effect,
-diff --git a/src/apu/sdl3/sdl3_audio_driver.cpp b/src/apu/sdl3/sdl3_audio_driver.cpp
---- a/src/apu/sdl3/sdl3_audio_driver.cpp
-+++ b/src/apu/sdl3/sdl3_audio_driver.cpp
-@@ -99,6 +99,8 @@
+diff --git a/src/gpu/xenos/xenos_graphics_driver_base.cpp b/src/gpu/xenos/xenos_graphics_driver_base.cpp
+index 1d76b2609a9cb3edaab91dad2f35b1c01a9b583d..4d0a2d8e9893b3d27e1439d0bcda7081d2250253 100644
+--- a/src/gpu/xenos/xenos_graphics_driver_base.cpp
++++ b/src/gpu/xenos/xenos_graphics_driver_base.cpp
+@@ -187,6 +187,7 @@ Result<void> XenosGraphicsDriverBase::AttachTitle(const TitleInfo& info, IPhysic
+   });
+   if (!thread) {
+     vsync_worker_running_ = false;
++    vblank_condition_.notify_all();
+     return Err(ErrorCategory::kRuntime,
+                std::format("Unable to start the vsync thread, {}", thread.error().message));
+   }
+@@ -200,7 +201,12 @@ Result<void> XenosGraphicsDriverBase::AttachTitle(const TitleInfo& info, IPhysic
+ }
  
- void SDL3AudioDriver::CloseDevice() {
-   if (stream_) {
-+    REXAPU_INFO("audio shutdown: {} source bytes queued; {} output bytes available",
-+        SDL_GetAudioStreamQueued(stream_), SDL_GetAudioStreamAvailable(stream_));
-     // Detaching waits for a running pull callback, then prevents endless silence during flush.
-     if (!SDL_SetAudioStreamGetCallback(stream_, nullptr, nullptr)) {
-       REXAPU_WARN("audio shutdown: could not detach callback: {}", SDL_GetError());
+ void XenosGraphicsDriverBase::DetachTitle() {
+-  vsync_worker_running_ = false;
++  {
++    std::lock_guard lock(vblank_mutex_);
++    vsync_worker_running_ = false;
++    ++vblank_generation_;
++  }
++  vblank_condition_.notify_all();
+   vsync_worker_thread_ = ScopeGuard();
+ 
+   if (command_processor_) {
+@@ -300,7 +306,27 @@ void XenosGraphicsDriverBase::DispatchInterruptCallback(u32 source, u32 cpu) {
+   }
+ }
+ 
++bool XenosGraphicsDriverBase::PresentSystemFrame(const u32* fetch, const u16* gamma) {
++  if (!fetch || !gamma || !command_processor_ || !GetHostPresenter()) return false;
++  bool presented = false;
++  command_processor_->CallInThreadAndWait([&] { presented = command_processor_->PresentSystemFrame(fetch, gamma); });
++  return presented;
++}
++
++bool XenosGraphicsDriverBase::WaitForGuestVblank() {
++  std::unique_lock lock(vblank_mutex_);
++  const auto previous = vblank_sequence_, generation = vblank_generation_;
++  return vblank_condition_.wait_for(lock, std::chrono::seconds(2), [&] {
++    return vblank_sequence_ != previous || vblank_generation_ != generation || !vsync_worker_running_;
++  }) && vsync_worker_running_ && vblank_generation_ == generation && vblank_sequence_ != previous;
++}
++
+ void XenosGraphicsDriverBase::MarkVblank() {
++  {
++    std::lock_guard lock(vblank_mutex_);
++    ++vblank_sequence_;
++  }
++  vblank_condition_.notify_all();
+   if (command_processor_) {
+     command_processor_->IncrementCounter();
+   }
+diff --git a/src/gpu/xenos/xenos_graphics_driver_base.h b/src/gpu/xenos/xenos_graphics_driver_base.h
+index 4892b3eb7bf43a0b62fea0ad4746743cf499fc00..be23d8cfde974fd3da629370e7c469c4badd4e19 100644
+--- a/src/gpu/xenos/xenos_graphics_driver_base.h
++++ b/src/gpu/xenos/xenos_graphics_driver_base.h
+@@ -80,6 +80,8 @@ class REX_GPU_XENOS_API XenosGraphicsDriverBase : public IXenosGraphicsDriver,
+   [[nodiscard]] bool BeginPresent() override;
+   void EndPresent() override;
+   void RenderOverlays(ImDrawData& draw_data) override;
++  bool PresentSystemFrame(const u32* fetch, const u16* gamma) override;
++  bool WaitForGuestVblank() override;
+   void InitializeRingBuffer(u32 address, u32 size_log2) override;
+   void EnableReadPointerWriteBack(u32 address, u32 block_size_log2) override;
+   u32 ReadRegister(u32 index) override;
+@@ -169,6 +171,9 @@ class REX_GPU_XENOS_API XenosGraphicsDriverBase : public IXenosGraphicsDriver,
+   ISettingsRegistry* settings_ = nullptr;
+   GraphicsSettings* graphics_settings_ = nullptr;
+   static inline GraphicsSettings* provided_settings = nullptr;
++  std::mutex vblank_mutex_;
++  std::condition_variable vblank_condition_;
++  u64 vblank_sequence_ = 0, vblank_generation_ = 0;
+   std::atomic<bool> vsync_worker_running_;
+   ScopeGuard vsync_worker_thread_;
+ 
+diff --git a/src/kernel/title_runtime.cpp b/src/kernel/title_runtime.cpp
+index 2dcde54ed452f21bd024b30ebe0dd8ddfdd51ff1..fe97751861b7729a1d8bfaccef36718bf2fdc60e 100644
+--- a/src/kernel/title_runtime.cpp
++++ b/src/kernel/title_runtime.cpp
+@@ -54,6 +54,10 @@ TitleRuntime::TitleRuntime(const ppc::PPCImage& image) : TitleRuntime(image, fal
+ TitleRuntime::TitleRuntime(const ppc::PPCImage& image, bool host_function_table)
+     : state_(std::make_unique<kernel::TitleState>(*this, image, host_function_table)) {}
+ 
++TitleRuntime::PersistedDisplay TitleRuntime::GetPersistedDisplay() const {
++  return state_->GetPersistedDisplay();
++}
++
+ TitleRuntime::~TitleRuntime() {
+   state_->Unload();
+   state_.reset();
+diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
+index 744ad202ede539b27d7cee07cde8e3a1ac2ef976..eeae1e74873fa1f5990e7b056b56dedb98a8fa80 100644
+--- a/src/kernel/title_state.cpp
++++ b/src/kernel/title_state.cpp
+@@ -456,6 +456,7 @@ void TitleState::Shutdown() {
+   }
+   StopThreads();
+   chrono::FrameTiming::Reset();
++  ExchangePersistedDisplay({});
+   system_commands_.callback.store(nullptr);
+   DetachSystems();
+   DestroySubsystems();
+diff --git a/src/kernel/title_state.h b/src/kernel/title_state.h
+index a72e3fb8d2347cba8d89525efba4506c6de7febe..986df2655ce3acbdfafd673428246a15161ecc95 100644
+--- a/src/kernel/title_state.h
++++ b/src/kernel/title_state.h
+@@ -125,6 +125,16 @@ class TitleState : public ITitleExit,
+ 
+   /** Unloads the title when it is loaded. */
+   ~TitleState();
++  TitleRuntime::PersistedDisplay ExchangePersistedDisplay(TitleRuntime::PersistedDisplay next) {
++    std::lock_guard lock(persisted_display_mutex_);
++    auto previous = persisted_display_;
++    persisted_display_ = next;
++    return previous;
++  }
++  TitleRuntime::PersistedDisplay GetPersistedDisplay() const {
++    std::lock_guard lock(persisted_display_mutex_);
++    return persisted_display_;
++  }
+ 
+   /**
+    * Maps guest memory, mounts the game, loads default.xex and its modules, and reads content and
+@@ -397,6 +407,8 @@ class TitleState : public ITitleExit,
+                                            const VideoMode& video_mode);
+ 
+  private:
++  mutable std::mutex persisted_display_mutex_;
++  TitleRuntime::PersistedDisplay persisted_display_;
+   TitleRuntime& owner_;
+   const bool host_function_table_;
+ 
+diff --git a/src/kernel/xboxkrnl/xboxkrnl_video.cpp b/src/kernel/xboxkrnl/xboxkrnl_video.cpp
+index 7f5d32edf391884579077bfe2c8116c31c41a9de..9247457ea3979956749ca4980e5ef5522961d02c 100644
+--- a/src/kernel/xboxkrnl/xboxkrnl_video.cpp
++++ b/src/kernel/xboxkrnl/xboxkrnl_video.cpp
+@@ -395,22 +395,33 @@ u32 VdIsHSIOTrainingSucceeded_entry() {
+ }
+ 
+ /**
+- * Allocates a block that the guest passes to MmFreePhysicalMemory(1, *unk1_ptr).
++ * Exchanges the original system's completed guest display copy.
+  *
+- * @param unk0 Unused.
+- * @param unk1_ptr Receives the block address.
+- * @return Always 1.
++ * @param descriptor Buffer, width, height and format; null releases ownership.
++ * @param previous_buffer Receives the previous allocation for the guest to free.
++ * @return 1 when either descriptor owns an image, 0 for empty or invalid input.
+  */
+-u32 VdPersistDisplay_entry([[maybe_unused]] u32 unk0, MappedU32 unk1_ptr) {
+-  if (unk1_ptr) {
+-    auto heap = kernel::GetCurrentState().GetAddressSpace()->LookupHeapByType(true, 16 * 1024);
+-    u32 unk1_value;
+-    heap->Alloc(64, 32, kernel::kMemoryAllocationReserve | kernel::kMemoryAllocationCommit,
+-                kernel::kMemoryProtectNoAccess, false, &unk1_value);
+-    *unk1_ptr = unk1_value;
++u32 VdPersistDisplay_entry(MappedVoid descriptor, MappedU32 previous_buffer) {
++  auto* memory = kernel::GetCurrentState().GetAddressSpace();
++  if ((descriptor && !memory->IsGuestRangeAccessible(descriptor.GetGuestAddress(), 12, kernel::kMemoryProtectRead)) ||
++      (previous_buffer && !memory->IsGuestRangeAccessible(previous_buffer.GetGuestAddress(), 4, kernel::kMemoryProtectWrite))) return 0;
++  TitleRuntime::PersistedDisplay next{};
++  if (descriptor) {
++    const auto* bytes = descriptor.As<const u8*>();
++    next.buffer = memory::load_and_swap<u32>(bytes);
++    next.width = memory::load_and_swap<u16>(bytes + 4);
++    next.height = memory::load_and_swap<u16>(bytes + 6);
++    next.format = memory::load_and_swap<u32>(bytes + 8);
++    if (next.buffer && (!next.width || !next.height || memory->GetPhysicalAddress(next.buffer) == UINT32_MAX)) {
++      REXKRNL_ERROR("VdPersistDisplay: invalid display descriptor");
++      return 0;
++    }
+   }
+-
+-  return 1;
++  const auto previous = kernel::GetCurrentState().ExchangePersistedDisplay(next);
++  if (previous_buffer) *previous_buffer = previous.buffer;
++  if (next.buffer) REXKRNL_DEBUG("VdPersistDisplay retained {:08X}, {}x{}, format={:08X}",
++      next.buffer, next.width, next.height, next.format);
++  return next.buffer || previous.buffer ? 1 : 0;
+ }
+ 
+ u32 VdRetrainEDRAMWorker_entry([[maybe_unused]] u32 unk0) {
+diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
+index 8da5d15104b05bae17e535b754681221ded18cd2..9f625feffdea2add5883bf3dc9ca8f6b85edca8a 100644
+--- a/src/xam/xam_content.cpp
++++ b/src/xam/xam_content.cpp
+@@ -623,7 +623,10 @@ u32 XamContentLaunchImageInternalEx_entry(MappedVoid content, MappedString image
+       REXXAM_WARN("Failed to close rejected content launch: {}", closed.error().message);
+     return kernel::X_ERROR_FILE_NOT_FOUND;
+   }
+-  const auto prepared = PrepareContentLaunch(path, entry->size);
++  auto prepared = PrepareContentLaunch(path, entry->size);
++  auto& ui = CurrentXAM().GetSystemUI();
++  if (!prepared && (ui.launch_request_internal_flags.load() & 0x200) && ui.launch_display_transition)
++    prepared = ui.launch_display_transition();
+   if (prepared != kernel::X_ERROR_SUCCESS) {
+     if (auto closed = manager.CloseContent("XSYSLAUNCH"); !closed)
+       REXXAM_WARN("Failed to close unprepared content launch: {}", closed.error().message);
 diff --git a/tests/unit/gpu/null_command_processor_test.cpp b/tests/unit/gpu/null_command_processor_test.cpp
+index ae86faed6b5699565237c7c4fc4ddc097df52e02..5445ddb00f79b50201cbbc03af5127b1da5bebf0 100644
 --- a/tests/unit/gpu/null_command_processor_test.cpp
 +++ b/tests/unit/gpu/null_command_processor_test.cpp
-@@ -66,9 +66,18 @@
+@@ -94,9 +94,18 @@ REX_TEST_CASE_METHOD(Fixture, "Enabling the read pointer write back stores the r
  namespace {
  class RingProcessor final : public rex::gpu::CommandProcessor {
   public:
@@ -411,7 +427,7 @@ diff --git a/tests/unit/gpu/null_command_processor_test.cpp b/tests/unit/gpu/nul
    void Seed() {
      CallInThreadAndWait([&] {
        primary_buffer_ptr_ = 0x1000; primary_buffer_size_ = 0x100;
-@@ -122,3 +131,62 @@
+@@ -150,3 +159,62 @@ REX_TEST_CASE_METHOD(Fixture, "ring replacement resets the producer, consumer an
    processor.CallInThreadAndWait([&] { calls.fetch_add(1); });
    CHECK(calls.load() == 129);
  }

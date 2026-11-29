@@ -1,31 +1,8 @@
-diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
---- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-+++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-@@ -69,7 +69,7 @@
-      * Layout version in 0xYYYYMMDD form, increased on incompatible changes to invalidate pipeline
-      * storage.
-      */
--    static constexpr u32 kVersion = 0x20260226;
-+    static constexpr u32 kVersion = 0x20261023;
- 
-     // NOLINTNEXTLINE(performance-enum-size): packed key bit field, MSVC packs per type
-     enum class DepthStencilMode : u32 {
-diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
---- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
-+++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-@@ -32,7 +32,7 @@
-  public:
-   union Modification {
-     /** Pipeline storage version, incremented when the layout changes incompatibly. */
--    static constexpr u32 kVersion = 12;
-+    static constexpr u32 kVersion = 0x11;
- 
-     // NOLINTNEXTLINE(performance-enum-size): packed key bit field, MSVC packs per type
-     enum class DepthStencilMode : u32 {
 diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipeline/render_target/cache.cpp
+index 4f14f1870284705852819bfc5771cb5be9c55c67..201170ec6b0b3855fec23f88c1a89cc99f72e40c 100644
 --- a/src/gpu/xenos/pipeline/render_target/cache.cpp
 +++ b/src/gpu/xenos/pipeline/render_target/cache.cpp
-@@ -75,8 +75,13 @@
+@@ -75,8 +75,13 @@ void RenderTargetCache::GetPSIColorClampsAndKeepMasks(xenos::ColorRenderTargetFo
      } break;
      case xenos::ColorRenderTargetFormat::k_16_16:
      case xenos::ColorRenderTargetFormat::k_16_16_16_16:
@@ -40,10 +17,24 @@ diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipe
        if (!(write_mask & 0b0001)) {
          keep_mask_low |= 0xFFFFu;
        }
+diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
+index 0c2ddae89df42907d0500e29db845b64c07a1e91..f01f53d182282e73039ccef4b6f5ed2411a0cace 100644
+--- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
++++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
+@@ -69,7 +69,7 @@ class DXBCShaderTranslator : public ShaderTranslator {
+      * Layout version in 0xYYYYMMDD form, increased on incompatible changes to invalidate pipeline
+      * storage.
+      */
+-    static constexpr u32 kVersion = 0x20260226;
++    static constexpr u32 kVersion = 0x20261023;
+ 
+     // NOLINTNEXTLINE(performance-enum-size): packed key bit field, MSVC packs per type
+     enum class DepthStencilMode : u32 {
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
+index ee4104c4f361bda0277e59dccfd48796ad5807b6..e0d6120fee73762cb483c1115547940cbd351d13 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
-@@ -588,8 +588,10 @@
+@@ -588,8 +588,10 @@ void DXBCShaderTranslator::ROVUnpackColor(u32 rt_index, u32 packed_temp, u32 pac
      dxbc::Dest color_components_dest(dxbc::Dest::R(color_temp, i ? 0b1111 : 0b0011));
      a_.OpIBFE(color_components_dest, dxbc::Src::LU(16), dxbc::Src::LU(0, 16, 0, 16),
                dxbc::Src::R(packed_temp, 0b01010000 + packed_temp_components * 0b01010101));
@@ -55,7 +46,7 @@ diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp b/src/gpu/xeno
      a_.OpBreak();
    }
  
-@@ -626,8 +628,6 @@
+@@ -626,8 +628,6 @@ void DXBCShaderTranslator::ROVPackPreClampedColor(u32 rt_index, u32 color_temp,
    dxbc::Src packed_src_low(dxbc::Src::R(packed_temp).Select(packed_temp_components));
    dxbc::Dest temp1_dest(dxbc::Dest::R(temp1, 1 << temp1_component));
    dxbc::Src temp1_src(dxbc::Src::R(temp1).Select(temp1_component));
@@ -64,7 +55,7 @@ diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp b/src/gpu/xeno
  
    a_.OpMov(dxbc::Dest::R(packed_temp, 1 << (packed_temp_components + 1)), dxbc::Src::LU(0));
  
-@@ -697,12 +697,14 @@
+@@ -697,12 +697,14 @@ void DXBCShaderTranslator::ROVPackPreClampedColor(u32 rt_index, u32 color_temp,
          RenderTargetCache::AddPSIColorFormatFlags(i ? xenos::ColorRenderTargetFormat::k_16_16_16_16
                                                      : xenos::ColorRenderTargetFormat::k_16_16)));
      for (u32 j = 0; j < (static_cast<u32>(2) << i); ++j) {
@@ -83,10 +74,24 @@ diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp b/src/gpu/xeno
        a_.OpFToI((j & 1) ? temp1_dest : packed_dest_half, temp1_src);
        if (j & 1) {
          a_.OpBFI(packed_dest_half, dxbc::Src::LU(16), dxbc::Src::LU(16), temp1_src,
+diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
+index 362bf01d969e7ae7fa9ca871ade09126e6f23249..e5b6dab248572a7b973bbd0986d1b40384aca9e8 100644
+--- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
++++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
+@@ -32,7 +32,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+  public:
+   union Modification {
+     /** Pipeline storage version, incremented when the layout changes incompatibly. */
+-    static constexpr u32 kVersion = 12;
++    static constexpr u32 kVersion = 0x11;
+ 
+     // NOLINTNEXTLINE(performance-enum-size): packed key bit field, MSVC packs per type
+     enum class DepthStencilMode : u32 {
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
+index 83a498b1aae0fa9b92316c02bfd4c3e8e53f9b06..bd3429550e068662970c6782cb1df1928fa6e8ef 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
-@@ -2215,11 +2215,13 @@
+@@ -2215,11 +2215,13 @@ std::array<spv::Id, 2> SPIRVShaderTranslator::FSIClampAndPackColor(spv::Id color
      builder_->setBuildPoint(&block_format_16);
      id_vector_temp_.clear();
      id_vector_temp_.resize(4, builder_->makeFloatConstant(-32.0f));
@@ -103,7 +108,7 @@ diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp b/src/gpu/xen
      spv::Id color_scaled = builder_->CreateNoContractionBinOp(
          spv::OpVectorTimesScalar, type_float4,
          builder_->CreateTriBuiltinCall(
-@@ -2227,18 +2229,13 @@
+@@ -2227,18 +2229,13 @@ std::array<spv::Id, 2> SPIRVShaderTranslator::FSIClampAndPackColor(spv::Id color
              builder_->createTriOp(spv::OpSelect, type_float4,
                                    builder_->createUnaryOp(spv::OpIsNan, type_bool4, color_float4),
                                    const_float4_0, color_float4),
@@ -129,7 +134,7 @@ diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp b/src/gpu/xen
      spv::Id color_uint4 = builder_->createUnaryOp(
          spv::OpBitcast, type_uint4,
          builder_->createUnaryOp(spv::OpConvertFToS, type_int4, color_offset));
-@@ -2478,8 +2475,8 @@
+@@ -2478,8 +2475,8 @@ std::array<spv::Id, 4> SPIRVShaderTranslator::FSIUnpackColor(std::array<spv::Id,
    std::array<spv::Block*, 2> block_format_16_end;
    {
      spv::Id component_width = builder_->makeUintConstant(16);
@@ -140,7 +145,7 @@ diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp b/src/gpu/xen
      for (u32 i = 0; i < 2; ++i) {
        builder_->setBuildPoint(i ? &block_format_16_16_16_16 : &block_format_16_16);
        std::array<spv::Id, 2> color_packed_signed;
-@@ -2495,8 +2492,6 @@
+@@ -2495,8 +2492,6 @@ std::array<spv::Id, 4> SPIRVShaderTranslator::FSIUnpackColor(std::array<spv::Id,
                                        color_packed_signed[j >> 1],
                                        builder_->makeUintConstant(16 * (j & 1)), component_width)),
              component_scale);
@@ -150,9 +155,10 @@ diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp b/src/gpu/xen
        }
        builder_->createBranch(&block_format_merge);
 diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
+index 6b4bbb6298d3ecb2c53251b6d5b5c567ea40495b..fc7a0a3bb3d75e473d408530478cd27fde30c2c4 100644
 --- a/src/gpu/xenos/vulkan/command_processor.cpp
 +++ b/src/gpu/xenos/vulkan/command_processor.cpp
-@@ -5848,17 +5848,12 @@
+@@ -5862,17 +5862,12 @@ void VulkanCommandProcessor::UpdateSystemConstantValues(
    for (u32 i = 0; i < xenos::kMaxColorRenderTargets; ++i) {
      xenos::reg::RB_COLOR_INFO color_info = color_infos[i];
      // Exponent bias is in bits 20:25 of RB_COLOR_INFO.
@@ -177,9 +183,10 @@ diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/c
      system_constants_.color_exp_bias[i] = color_exp_bias_scale;
      if (edram_fragment_shader_interlock) {
 diff --git a/src/gpu/xenos/vulkan/render_target_cache.cpp b/src/gpu/xenos/vulkan/render_target_cache.cpp
+index fc283ce213ef3be7e0bce82f900b4dc840015539..65df69e91fdd4fccaa7c8e35ab049797a32552df 100644
 --- a/src/gpu/xenos/vulkan/render_target_cache.cpp
 +++ b/src/gpu/xenos/vulkan/render_target_cache.cpp
-@@ -1055,7 +1055,8 @@
+@@ -1055,7 +1055,8 @@ bool VulkanRenderTargetCache::Resolve(IPhysicalMemory& memory, VulkanSharedMemor
    if (!draw_state::GetResolveInfo(GetXenosSettings(), GetRegisterFile(), memory,
                                    GetDrawResolutionScaleX(), GetDrawResolutionScaleY(),
                                    IsFixedRG16TruncatedToMinus1To1(),

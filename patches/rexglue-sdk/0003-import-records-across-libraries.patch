@@ -1,7 +1,55 @@
+diff --git a/src/codegen/analysis_error_log.h b/src/codegen/analysis_error_log.h
+index 8f295e682841f420e4d757dd46a7ccacc46c2452..8e0b2b14f6c7440c082a6a359aacbd950da2c763 100644
+--- a/src/codegen/analysis_error_log.h
++++ b/src/codegen/analysis_error_log.h
+@@ -25,6 +25,7 @@ class AnalysisErrorLog {
+     kUnresolvedCall, /**< A branch target that no function contains. */
+     kMillicode,      /**< A branch into a millicode run off its entries, or a config
+                           function at a millicode entry. */
++    kImportWithoutThunk, /**< A function value slot without callable guest code. */
+   };
+ 
+   /** An analysis failure with its addresses and message. */
+diff --git a/src/codegen/analyze.cpp b/src/codegen/analyze.cpp
+index 6df0fcdbeac543652a875e629dd675ee84a70c1e..cb8bea827cf5c5379ce98e7c33e1f2151387a428 100644
+--- a/src/codegen/analyze.cpp
++++ b/src/codegen/analyze.cpp
+@@ -84,6 +84,8 @@ const char* AnalysisErrorLog::CategoryName(Category cat) {
+       return "UnresolvedCall";
+     case Category::kMillicode:
+       return "Millicode";
++    case Category::kImportWithoutThunk:
++      return "ImportWithoutThunk";
+     default:
+       return "Unknown";
+   }
+diff --git a/src/codegen/phase_register.cpp b/src/codegen/phase_register.cpp
+index 6ce80e3a6106a121f44f0a8ca5466835ab65bb38..8ea56921e0a111c5a8b2dfb0f9c25b5ce60746a1 100644
+--- a/src/codegen/phase_register.cpp
++++ b/src/codegen/phase_register.cpp
+@@ -646,10 +646,14 @@ u32 FindRestoreHelper(const AnalysisState& state, const MillicodeEntry& entry) {
+         }
+       }
+ 
++      // Address 0 terminates PPCFuncMappings; it must never become an import entry.
++      if (!sym.address) {
++        ctx.errors.Add(AnalysisErrorLog::Category::kImportWithoutThunk, 0,
++                       std::format("import {} has a value slot and no thunk", sym.name));
++        continue;
++      }
++
+       if (resolved_name.empty() && !export_module) {
+-        if (sym.address == 0) {
+-          continue;
+-        }
+         resolved_name = std::format("sub_{:X}", sym.address);
+         state.module_imports[sym.address] = {lib_name, ordinal};
+         module_import_count++;
 diff --git a/src/filesystem/xex.cpp b/src/filesystem/xex.cpp
+index 5fb6e1bc5e545c66fc2d34d458546e567ed93ffb..f268826d396af83b1dcc420eca8449c77051d996 100644
 --- a/src/filesystem/xex.cpp
 +++ b/src/filesystem/xex.cpp
-@@ -281,7 +281,8 @@
+@@ -281,7 +281,8 @@ Result<void> XEXImage::ReadImports() {
    }
    constexpr u32 kLibraryHeaderSize = 0x28;
    u32 offset = table_size + 12;
@@ -12,9 +60,10 @@ diff --git a/src/filesystem/xex.cpp b/src/filesystem/xex.cpp
        return FormatError<void>("XEX import library is out of range");
      }
 diff --git a/src/kernel/xex_module.cpp b/src/kernel/xex_module.cpp
+index a9e2b13bd7cf4bcd0b1e16ad1bd196d41d973860..d1bb9be21eb884c144d1f6f2df38671ca9ea9cd0 100644
 --- a/src/kernel/xex_module.cpp
 +++ b/src/kernel/xex_module.cpp
-@@ -372,6 +372,38 @@
+@@ -372,6 +372,38 @@ bool XEXModule::SetupLibraryImports(std::string_view name,
      }
    }
  
@@ -53,47 +102,3 @@ diff --git a/src/kernel/xex_module.cpp b/src/kernel/xex_module.cpp
    std::vector<u16> ordinals;
    ordinals.reserve(import_map.size());
    for (const auto& [ordinal, import_info] : import_map) {
-diff --git a/src/codegen/analysis_error_log.h b/src/codegen/analysis_error_log.h
---- a/src/codegen/analysis_error_log.h
-+++ b/src/codegen/analysis_error_log.h
-@@ -25,6 +25,7 @@
-     kUnresolvedCall, /**< A branch target that no function contains. */
-     kMillicode,      /**< A branch into a millicode run off its entries, or a config
-                           function at a millicode entry. */
-+    kImportWithoutThunk, /**< A function value slot without callable guest code. */
-   };
- 
-   /** An analysis failure with its addresses and message. */
-diff --git a/src/codegen/analyze.cpp b/src/codegen/analyze.cpp
---- a/src/codegen/analyze.cpp
-+++ b/src/codegen/analyze.cpp
-@@ -82,6 +82,8 @@
-       return "UnresolvedCall";
-     case Category::kMillicode:
-       return "Millicode";
-+    case Category::kImportWithoutThunk:
-+      return "ImportWithoutThunk";
-     default:
-       return "Unknown";
-   }
-diff --git a/src/codegen/phase_register.cpp b/src/codegen/phase_register.cpp
---- a/src/codegen/phase_register.cpp
-+++ b/src/codegen/phase_register.cpp
-@@ -646,10 +646,14 @@
-         }
-       }
- 
-+      // Address 0 terminates PPCFuncMappings; it must never become an import entry.
-+      if (!sym.address) {
-+        ctx.errors.Add(AnalysisErrorLog::Category::kImportWithoutThunk, 0,
-+                       std::format("import {} has a value slot and no thunk", sym.name));
-+        continue;
-+      }
-+
-       if (resolved_name.empty() && !export_module) {
--        if (sym.address == 0) {
--          continue;
--        }
-         resolved_name = std::format("sub_{:X}", sym.address);
-         state.module_imports[sym.address] = {lib_name, ordinal};
-         module_import_count++;

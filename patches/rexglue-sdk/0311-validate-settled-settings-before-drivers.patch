@@ -1,11 +1,11 @@
 diff --git a/include/rex/app/app.h b/include/rex/app/app.h
+index affc5b95613bfe7a9fb2ff51935145c274511d7d..70f4d1bac4abad3bb9e8a644d30673f58664a731 100644
 --- a/include/rex/app/app.h
 +++ b/include/rex/app/app.h
-@@ -170,6 +170,14 @@
-    * Returns the command line actions this program accepts, such as --version. The default has none.
+@@ -171,6 +171,14 @@ class REX_APP_API App : public SettingOwner {
     */
    virtual std::span<const CLIAction> GetActions() const;
-+
+ 
 +  /**
 +   * Runs after config, environment and CLI values settle, before driver selection and startup
 +   * settings freeze. Validate inputs or derive paths here. Skipped for an early shutdown action.
@@ -13,24 +13,26 @@ diff --git a/include/rex/app/app.h b/include/rex/app/app.h
 +   */
 +  [[nodiscard]] virtual Result<void> OnSettingsLoaded(SettingsRegistry& settings);
 +
- 
++
    /**
     * Init, after the command line is read, once for each action given. A shutdown or restart
+    * requested here ends startup once the log file is open, before any driver module loads.
 diff --git a/src/app/app.cpp b/src/app/app.cpp
+index 8ec3c0181afeeffc0dfacfb6a425172f7e3c4bd2..1a60a7de8f50932bc11b587696e24507ebf19c5a 100644
 --- a/src/app/app.cpp
 +++ b/src/app/app.cpp
-@@ -252,6 +252,10 @@
- void App::OnModules(std::vector<std::string>&) {}
+@@ -255,6 +255,10 @@ void App::OnModules(std::vector<std::string>&) {}
  
  void App::OnRegisterModules(std::vector<IModule*>&) {}
-+
+ 
 +Result<void> App::OnSettingsLoaded(SettingsRegistry&) {
 +  return Ok();
 +}
- 
++
  Result<void> App::OnInit() {
    return Ok();
-@@ -403,6 +407,12 @@
+ }
+@@ -405,6 +409,12 @@ Result<void> App::Init(const CLIArgList& args) {
      }
      settings_control.ApplyEnvironment();
  

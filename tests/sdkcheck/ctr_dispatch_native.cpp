@@ -12,7 +12,8 @@ int main() {
   if (!app.Start()) return 1;
   const PPCFuncMapping functions[] = {
       {0x82010000, xstart}, {0x8201003C, sub_8201003C}, {0, nullptr}};
-  const rex::ppc::PPCImage image{0x82010000, 0x200, 0x82000000, 0x20000, functions};
+  const rex::ppc::PPCImage image{.code_base=0x82010000, .code_size=0x200,
+      .image_base=0x82000000, .image_size=0x20000, .func_mappings=functions};
   rex::kernel::TitleRuntime runtime(image, true);
   if (!runtime.GetTitlePaths().game_root.Set(X360N_CTR_FIXTURE) ||
       !runtime.GetTitlePaths().entry.Set("test.xex") || !runtime.Load()) return 1;

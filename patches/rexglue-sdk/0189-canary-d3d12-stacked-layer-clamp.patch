@@ -1,7 +1,8 @@
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp
+index adce88c05a1ae521f52c53084bfabfc5eddf999e..0034bc79bd068fb08c51ac52d26a901677db67c5 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp
-@@ -850,7 +850,12 @@
+@@ -850,7 +850,12 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
          normalized_components_with_offsets & ~normalized_components_with_scaled_offsets;
      u32 normalized_components_without_offsets =
          normalized_components & ~normalized_components_with_offsets;
@@ -14,7 +15,7 @@ diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp b/src/gpu/x
        REX_ASSERT(normalized_components != 0);
        REX_ASSERT((size_needed_components & normalized_components) == normalized_components);
        if (normalized_components_with_offsets) {
-@@ -884,22 +889,47 @@
+@@ -884,22 +889,47 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
          a_.OpDiv(dxbc::Dest::R(coord_and_sampler_temp, normalized_components & 0b011),
                   dxbc::Src::R(coord_and_sampler_temp), dxbc::Src::R(size_and_is_3d_temp));
          if (instr.dimension == xenos::FetchOpDimension::k3DOrStacked) {
@@ -67,7 +68,7 @@ diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp b/src/gpu/x
          }
        }
      } else {
-@@ -943,15 +973,39 @@
+@@ -943,15 +973,39 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
            a_.OpMAd(dxbc::Dest::R(coord_and_sampler_temp, 0b0100),
                     coord_operand.SelectFromSwizzled(2),
                     dxbc::Src::R(size_and_is_3d_temp, dxbc::Src::kZZZZ), dxbc::Src::LF(offsets[2]));

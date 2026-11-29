@@ -1,113 +1,21 @@
-diff --git a/src/gpu/xenos/vulkan/command_processor.h b/src/gpu/xenos/vulkan/command_processor.h
---- a/src/gpu/xenos/vulkan/command_processor.h
-+++ b/src/gpu/xenos/vulkan/command_processor.h
-@@ -11,14 +11,18 @@
+diff --git a/src/gpu/xenos/host/deferred_stream.h b/src/gpu/xenos/host/deferred_stream.h
+index a177a1a947caa89912547cae89963a3da9afc7b2..cd073210845726a27a357c39cf47c6c9ab7d4c5c 100644
+--- a/src/gpu/xenos/host/deferred_stream.h
++++ b/src/gpu/xenos/host/deferred_stream.h
+@@ -43,6 +43,8 @@ class DeferredStream {
+   /** Discards every command and keeps the capacity. */
+   void Clear() { stream_.clear(); }
  
- #pragma once
- 
-+#include <rex/platform/thread.h>
- #include "gpu/xenos/vulkan/upload_hazard_tracker.h"
- #include "gpu/xenos/readback_resolve_key.h"
- #include <array>
-+#include <atomic>
- #include <climits>
-+#include <condition_variable>
- #include <cstdint>
- #include <deque>
- #include <functional>
- #include <memory>
-+#include <mutex>
- #include <string>
- #include <string_view>
- #include <unordered_map>
-@@ -333,6 +337,24 @@
-     u32 bind_count;
-   };
- 
-+  // Threaded submission (vulkan_threaded_submission): EndSubmission hands the closed
-+  // submission to a thread that records its deferred commands into the Vulkan command buffer
-+  // and submits it, while the command processor goes on with the next packets. Before, that
-+  // replay (mostly driver time) ran on the command processor thread at every submission.
-+  struct SubmissionJob {
-+    u64 submission;
-+    DeferredCommandBuffer::Streams streams;
-+    CommandBuffer command_buffer;
-+    VkFence fence;
-+    std::vector<VkSemaphore> wait_semaphores;
-+    std::vector<VkPipelineStageFlags> wait_stage_masks;
-+  };
-+  void SubmissionThread();
-+  // Waits until the submission thread has submitted everything up to `submission` (or
-+  // failed to).
-+  void AwaitSubmissionThread(u64 submission);
-+  void ShutdownSubmissionThread();
++  void Swap(std::vector<uintmax_t>& other) { stream_.swap(other); }
 +
-   union TextureDescriptorSetLayoutKey {
-     u32 key;
-     struct {
-@@ -570,6 +592,20 @@
-   std::vector<CommandBuffer> command_buffers_writable_;
-   std::deque<std::pair<u64, CommandBuffer>> command_buffers_submitted_;
-   DeferredCommandBuffer deferred_command_buffer_;
-+
-+  // Threaded submission (SubmissionJob). A submission's fence may only be waited for once the
-+  // thread has submitted it (submission_thread_submitted_).
-+  std::unique_ptr<rex::platform::Thread> submission_thread_;
-+  std::mutex submission_thread_mutex_;
-+  std::condition_variable submission_thread_request_cond_;
-+  std::condition_variable submission_thread_done_cond_;
-+  std::deque<SubmissionJob> submission_thread_jobs_;
-+  std::vector<DeferredCommandBuffer::Streams> submission_thread_free_streams_;
-+  bool submission_thread_shutdown_ = false;
-+  // The last submission the thread has handled (submitted, or failed to).
-+  std::atomic<u64> submission_thread_submitted_{0};
-+  std::atomic<bool> submission_thread_failed_{false};
-+  std::atomic<bool> submission_thread_device_lost_{false};
- 
-   std::vector<VkSparseMemoryBind> sparse_memory_binds_;
-   std::vector<SparseBufferBind> sparse_buffer_binds_;
-diff --git a/src/gpu/xenos/vulkan/deferred_command_buffer.h b/src/gpu/xenos/vulkan/deferred_command_buffer.h
---- a/src/gpu/xenos/vulkan/deferred_command_buffer.h
-+++ b/src/gpu/xenos/vulkan/deferred_command_buffer.h
-@@ -32,6 +32,25 @@
- 
-   void Reset();
-   void Execute(VkCommandBuffer command_buffer);
-+
-+  // The recorded commands, taken out for another thread to execute (threaded submission).
-+  struct Streams {
-+    std::vector<uintmax_t> main;
-+    std::vector<uintmax_t> hoisted;
-+  };
-+  // Swaps the recorded commands with `streams` (normally empty ones, whose allocations are
-+  // reused) and starts recording anew.
-+  void TakeStreams(Streams& streams) {
-+    command_stream_.Swap(streams.main);
-+    hoisted_stream_.Swap(streams.hoisted);
-+    Reset();
-+  }
-+  // Executes commands taken with TakeStreams. Touches nothing else in the deferred command
-+  // buffer, so it may run on another thread while new commands are recorded.
-+  void ExecuteStreams(VkCommandBuffer command_buffer, const Streams& streams) const {
-+    ExecuteStream(command_buffer, streams.main.data(), streams.main.size(),
-+                  streams.hoisted.data());
-+  }
- 
-   // Hoisting: commands recorded later but executed earlier, at a hoist point written into the
-   // stream before (the shared memory uploads that VulkanSharedMemory moves before the current
-@@ -665,7 +684,7 @@
- 
-   void* WriteCommand(Command command, size_t arguments_size_bytes);
-   void ExecuteStream(VkCommandBuffer command_buffer, const uintmax_t* Stream,
--                     size_t stream_remaining);
-+                     size_t stream_remaining, const uintmax_t* hoisted_stream_) const;
- 
-   const VulkanCommandProcessor& command_processor_;
+   uintmax_t* Data() { return stream_.data(); }
+   const uintmax_t* Data() const { return stream_.data(); }
  
 diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
+index 2df59a71daf3befc3f8aec52c1b5c31ef413e1c9..70e06efe96e9820b1069747decec6b932aa65125 100644
 --- a/src/gpu/xenos/vulkan/command_processor.cpp
 +++ b/src/gpu/xenos/vulkan/command_processor.cpp
-@@ -1748,13 +1748,149 @@
+@@ -1749,13 +1749,149 @@ bool VulkanCommandProcessor::SetupContext() {
    occlusion_query_resources_available_ = InitializeOcclusionQueryResources();
  
    // Not to expose uninitialized memory.
@@ -129,8 +37,8 @@ diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/c
 +
 +
    return true;
-+}
-+
+ }
+ 
 +void VulkanCommandProcessor::SubmissionThread() {
 +  const gpu::vulkan::VulkanDevice* const vulkan_device = GetVulkanDevice();
 +  const gpu::vulkan::VulkanDevice::Functions& dfn = vulkan_device->GetFunctions();
@@ -249,15 +157,15 @@ diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/c
 +  }
 +  submission_thread_jobs_.clear();
 +  submission_thread_free_streams_.clear();
- }
- 
++}
++
  void VulkanCommandProcessor::ShutdownContext() {
    AwaitAllQueueOperationsCompletion();
 +  ShutdownSubmissionThread();
    InvalidateAllVertexBufferResidency();
    ShutdownOcclusionQueryResources();
  
-@@ -2752,9 +2888,15 @@
+@@ -2754,10 +2890,16 @@ void VulkanCommandProcessor::IssueSwap([[maybe_unused]] u32 frontbuffer_ptr, u32
          }
  
          // Everything submits before the image returns to the presenter, release barrier included.
@@ -269,12 +177,13 @@ diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/c
 +        AwaitSubmissionThread(GetCurrentSubmission() - 1);
 +        return !submission_thread_failed_.load(std::memory_order_acquire);
        });
-+
-+  // End the frame even if did not present for any reason (the image refresher
  
++  // End the frame even if did not present for any reason (the image refresher
++
    // The frame ends even without presenting, otherwise per frame resources leak.
    EndSubmission(true);
-@@ -3951,7 +4093,8 @@
+ }
+@@ -3957,7 +4099,8 @@ bool VulkanCommandProcessor::IssueDraw(xenos::PrimitiveType prim_type, u32 index
          }
        }
      }
@@ -284,7 +193,7 @@ diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/c
      MarkSharedMemoryReadInRenderPass(guest_index_range.first, guest_index_range.second);
      if (memexport_writes_possible) {
        // Dynamic eA writes are not necessarily represented by the static ranges.
-@@ -4797,7 +4940,29 @@
+@@ -4803,6 +4946,26 @@ void VulkanCommandProcessor::CheckSubmissionFenceAndDeviceLoss(u64 await_submiss
  
    size_t fences_total = submissions_in_flight_fences_.size();
    size_t fences_awaited = 0;
@@ -309,12 +218,9 @@ diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/c
 +                                                     : 0));
 +  }
    if (await_submission > submission_completed_) {
-+    // Await in a blocking way if requested.
-+    // TODO(Triang3l): Await only one fence. "Fence signal operations that are
-     VkResult wait_result =
-         dfn.vkWaitForFences(device, static_cast<u32>(await_submission - submission_completed_),
-                             submissions_in_flight_fences_.data(), VK_TRUE, UINT64_MAX);
-@@ -5127,7 +5292,14 @@
+     // Waiting on many fences in one call fails on some drivers, so wait in chunks.
+     constexpr size_t kFenceWaitChunkSize = 32;
+@@ -5141,7 +5304,14 @@ bool VulkanCommandProcessor::EndSubmission(bool is_swap) {
  
      uniform_buffer_pool_->FlushWrites();
  
@@ -329,7 +235,7 @@ diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/c
        sparse_buffer_bind_infos_temp_.clear();
        sparse_buffer_bind_infos_temp_.reserve(sparse_buffer_binds_.size());
        for (const SparseBufferBind& sparse_buffer_bind : sparse_buffer_binds_) {
-@@ -5176,58 +5348,95 @@
+@@ -5190,58 +5360,95 @@ bool VulkanCommandProcessor::EndSubmission(bool is_swap) {
  
      REX_ASSERT(!command_buffers_writable_.empty());
      CommandBuffer command_buffer = command_buffers_writable_.back();
@@ -473,10 +379,80 @@ diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/c
      }
      u64 submission_current = GetCurrentSubmission();
      current_submission_wait_stage_masks_.clear();
+diff --git a/src/gpu/xenos/vulkan/command_processor.h b/src/gpu/xenos/vulkan/command_processor.h
+index 31ffcbc3c793021b0443568889bb87f507f2de24..83c4addc237d528860ad216ffc7ab768f2860c46 100644
+--- a/src/gpu/xenos/vulkan/command_processor.h
++++ b/src/gpu/xenos/vulkan/command_processor.h
+@@ -11,14 +11,18 @@
+ 
+ #pragma once
+ 
++#include <rex/platform/thread.h>
+ #include "gpu/xenos/vulkan/upload_hazard_tracker.h"
+ #include "gpu/xenos/readback_resolve_key.h"
+ #include <array>
++#include <atomic>
+ #include <climits>
++#include <condition_variable>
+ #include <cstdint>
+ #include <deque>
+ #include <functional>
+ #include <memory>
++#include <mutex>
+ #include <string>
+ #include <string_view>
+ #include <unordered_map>
+@@ -333,6 +337,24 @@ class VulkanCommandProcessor : public CommandProcessor {
+     u32 bind_count;
+   };
+ 
++  // Threaded submission (vulkan_threaded_submission): EndSubmission hands the closed
++  // submission to a thread that records its deferred commands into the Vulkan command buffer
++  // and submits it, while the command processor goes on with the next packets. Before, that
++  // replay (mostly driver time) ran on the command processor thread at every submission.
++  struct SubmissionJob {
++    u64 submission;
++    DeferredCommandBuffer::Streams streams;
++    CommandBuffer command_buffer;
++    VkFence fence;
++    std::vector<VkSemaphore> wait_semaphores;
++    std::vector<VkPipelineStageFlags> wait_stage_masks;
++  };
++  void SubmissionThread();
++  // Waits until the submission thread has submitted everything up to `submission` (or
++  // failed to).
++  void AwaitSubmissionThread(u64 submission);
++  void ShutdownSubmissionThread();
++
+   union TextureDescriptorSetLayoutKey {
+     u32 key;
+     struct {
+@@ -571,6 +593,20 @@ class VulkanCommandProcessor : public CommandProcessor {
+   std::deque<std::pair<u64, CommandBuffer>> command_buffers_submitted_;
+   DeferredCommandBuffer deferred_command_buffer_;
+ 
++  // Threaded submission (SubmissionJob). A submission's fence may only be waited for once the
++  // thread has submitted it (submission_thread_submitted_).
++  std::unique_ptr<rex::platform::Thread> submission_thread_;
++  std::mutex submission_thread_mutex_;
++  std::condition_variable submission_thread_request_cond_;
++  std::condition_variable submission_thread_done_cond_;
++  std::deque<SubmissionJob> submission_thread_jobs_;
++  std::vector<DeferredCommandBuffer::Streams> submission_thread_free_streams_;
++  bool submission_thread_shutdown_ = false;
++  // The last submission the thread has handled (submitted, or failed to).
++  std::atomic<u64> submission_thread_submitted_{0};
++  std::atomic<bool> submission_thread_failed_{false};
++  std::atomic<bool> submission_thread_device_lost_{false};
++
+   std::vector<VkSparseMemoryBind> sparse_memory_binds_;
+   std::vector<SparseBufferBind> sparse_buffer_binds_;
+   /** Filled from SparseBufferBind on submission because pBinds must point into a stable vector. */
 diff --git a/src/gpu/xenos/vulkan/deferred_command_buffer.cpp b/src/gpu/xenos/vulkan/deferred_command_buffer.cpp
+index c24389b31eb18ef9506f3abc2b994e1c21a8f501..89c12e2d8bb96e2ebbc960476e88a153f92ed0d6 100644
 --- a/src/gpu/xenos/vulkan/deferred_command_buffer.cpp
 +++ b/src/gpu/xenos/vulkan/deferred_command_buffer.cpp
-@@ -55,11 +55,13 @@
+@@ -55,11 +55,13 @@ void DeferredCommandBuffer::Execute(VkCommandBuffer command_buffer) {
    REX_PROFILE_SCOPE("gpu");
  #endif  // XE_GPU_FINE_GRAINED_DRAW_SCOPES
  
@@ -492,7 +468,7 @@ diff --git a/src/gpu/xenos/vulkan/deferred_command_buffer.cpp b/src/gpu/xenos/vu
    const gpu::vulkan::VulkanDevice::Functions& dfn =
        command_processor_.GetVulkanDevice()->GetFunctions();
    std::vector<VkImageMemoryBarrier> image_barriers_with_sample_locations_;
-@@ -409,8 +411,8 @@
+@@ -409,8 +411,8 @@ void DeferredCommandBuffer::ExecuteStream(VkCommandBuffer command_buffer, const
        case Command::kHoistedCommands: {
          auto& args = *reinterpret_cast<const ArgsHoistedCommands*>(stream);
          if (args.end > args.begin) {
@@ -503,15 +479,42 @@ diff --git a/src/gpu/xenos/vulkan/deferred_command_buffer.cpp b/src/gpu/xenos/vu
          }
        } break;
  
-diff --git a/src/gpu/xenos/host/deferred_stream.h b/src/gpu/xenos/host/deferred_stream.h
---- a/src/gpu/xenos/host/deferred_stream.h
-+++ b/src/gpu/xenos/host/deferred_stream.h
-@@ -43,6 +43,8 @@
-   /** Discards every command and keeps the capacity. */
-   void Clear() { stream_.clear(); }
+diff --git a/src/gpu/xenos/vulkan/deferred_command_buffer.h b/src/gpu/xenos/vulkan/deferred_command_buffer.h
+index e027cd9f57c454f38811eec4962a6e6186bfa879..99de7671e96f99f59e67a3b1e6dc6243f7a67743 100644
+--- a/src/gpu/xenos/vulkan/deferred_command_buffer.h
++++ b/src/gpu/xenos/vulkan/deferred_command_buffer.h
+@@ -33,6 +33,25 @@ class DeferredCommandBuffer {
+   void Reset();
+   void Execute(VkCommandBuffer command_buffer);
  
-+  void Swap(std::vector<uintmax_t>& other) { stream_.swap(other); }
++  // The recorded commands, taken out for another thread to execute (threaded submission).
++  struct Streams {
++    std::vector<uintmax_t> main;
++    std::vector<uintmax_t> hoisted;
++  };
++  // Swaps the recorded commands with `streams` (normally empty ones, whose allocations are
++  // reused) and starts recording anew.
++  void TakeStreams(Streams& streams) {
++    command_stream_.Swap(streams.main);
++    hoisted_stream_.Swap(streams.hoisted);
++    Reset();
++  }
++  // Executes commands taken with TakeStreams. Touches nothing else in the deferred command
++  // buffer, so it may run on another thread while new commands are recorded.
++  void ExecuteStreams(VkCommandBuffer command_buffer, const Streams& streams) const {
++    ExecuteStream(command_buffer, streams.main.data(), streams.main.size(),
++                  streams.hoisted.data());
++  }
 +
-   uintmax_t* Data() { return stream_.data(); }
-   const uintmax_t* Data() const { return stream_.data(); }
+   // Hoisting: commands recorded later but executed earlier, at a hoist point written into the
+   // stream before (the shared memory uploads that VulkanSharedMemory moves before the current
+   // render pass instead of ending it). The hoisted commands go to a second stream; a hoist
+@@ -665,7 +684,7 @@ class DeferredCommandBuffer {
+ 
+   void* WriteCommand(Command command, size_t arguments_size_bytes);
+   void ExecuteStream(VkCommandBuffer command_buffer, const uintmax_t* Stream,
+-                     size_t stream_remaining);
++                     size_t stream_remaining, const uintmax_t* hoisted_stream_) const;
+ 
+   const VulkanCommandProcessor& command_processor_;
  

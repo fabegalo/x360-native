@@ -1,4 +1,5 @@
 diff --git a/include/rex/xam/user_profile.h b/include/rex/xam/user_profile.h
+index 7bbc89827df89d58cd4af70c3507c7c0f0a7ce7d..63dcb827b8db584a076b78ff377cdbecb701f98a 100644
 --- a/include/rex/xam/user_profile.h
 +++ b/include/rex/xam/user_profile.h
 @@ -20,6 +20,7 @@
@@ -9,7 +10,7 @@ diff --git a/include/rex/xam/user_profile.h b/include/rex/xam/user_profile.h
  #include <unordered_map>
  #include <vector>
  #include <format>
-@@ -282,6 +283,7 @@
+@@ -282,6 +283,7 @@ class UserProfile {
    REX_XAM_API std::vector<Identity> local_profiles() const;
    REX_XAM_API Identity FindLocal(u64 xuid) const;
    REX_XAM_API u32 SetLocalSession(u64 xuid);
@@ -17,7 +18,7 @@ diff --git a/include/rex/xam/user_profile.h b/include/rex/xam/user_profile.h
  
  
    /**
-@@ -300,6 +302,7 @@
+@@ -300,6 +302,7 @@ class UserProfile {
   private:
    mutable std::mutex identity_mutex_;
    Identity identity_;
@@ -25,77 +26,11 @@ diff --git a/include/rex/xam/user_profile.h b/include/rex/xam/user_profile.h
    std::vector<Identity> profiles_;
    std::filesystem::path profile_path_;
    bool storage_ready_ = false;
-diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
---- a/src/xam/user_profile.cpp
-+++ b/src/xam/user_profile.cpp
-@@ -276,7 +276,7 @@
- 
- u32 UserProfile::SetLocalSession(u64 xuid) {
-   auto settings_lock = LockSettings();
--  std::lock_guard lock(identity_mutex_);
-+  std::unique_lock lock(identity_mutex_);
-   if (!identity_.xuid) return xuid ? X_ERROR_NO_SUCH_USER : X_ERROR_SUCCESS;
-   auto next = profiles_;
-   auto it = std::find_if(next.begin(), next.end(),
-@@ -288,6 +288,7 @@
-   it->signin_state = state;
-   const auto selected = *it;
-   if (!PersistProfiles(next, selected)) return X_ERROR_FUNCTION_FAILED;
-+  storage_epoch_.fetch_add(1, std::memory_order_acq_rel);
-   const bool changed_identity = identity_.xuid != selected.xuid;
-   profiles_ = std::move(next);
-   identity_ = selected;
-@@ -301,7 +302,9 @@
-       }
-     }
-   }
--  if (session_changed_) session_changed_();
-+  const auto changed = session_changed_;
-+  lock.unlock();
-+  if (changed) changed();
-   return X_ERROR_SUCCESS;
- }
- 
-diff --git a/src/xam/content_manager.h b/src/xam/content_manager.h
---- a/src/xam/content_manager.h
-+++ b/src/xam/content_manager.h
-@@ -58,7 +58,7 @@
-  public:
-   ContentPackage(filesystem::IFileSystem& file_system, u32 device_index,
-                  const std::string_view root_name, const kernel::XCONTENT_AGGREGATE_DATA& data,
--                 const std::filesystem::path& package_path);
-+                 const std::filesystem::path& package_path, u64 storage_epoch);
-   ~ContentPackage();
- 
-   void LoadPackageLicenseMask(const std::filesystem::path& header_path);
-@@ -68,6 +68,7 @@
-   const std::filesystem::path& GetPackagePath() const { return package_path_; }
- 
-   u32 GetPackageLicense() const { return license_; }
-+  u64 GetStorageEpoch() const { return storage_epoch_; }
- 
-  private:
-   filesystem::IFileSystem& file_system_;
-@@ -76,6 +77,7 @@
-   std::filesystem::path package_path_;
-   kernel::XCONTENT_AGGREGATE_DATA content_data_;
-   u32 license_ = 0;
-+  u64 storage_epoch_ = 0;
- };
- 
- class ContentManager final : public rex::xam::IContentManager {
-@@ -86,6 +88,7 @@
-    */
-   ContentManager(const XAMTitle& title, rex::xam::UserProfile& user_profile);
-   ~ContentManager() override;
-+  void RetireStaleSaves();
- 
-   std::vector<kernel::XCONTENT_AGGREGATE_DATA> ListContent(u32 device_id, u64 xuid,
-                                                            rex::kernel::XContentType content_type,
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
+index f4c53d21b89bd6ef3a9f867071869cb4d07c1933..dd8238ea1c1ef18732f6ab80a3a66b7fb93965bd 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
-@@ -49,8 +49,8 @@
+@@ -49,8 +49,8 @@ namespace rex::xam {
  ContentPackage::ContentPackage(filesystem::IFileSystem& file_system, u32 device_index,
                                 const std::string_view root_name,
                                 const kernel::XCONTENT_AGGREGATE_DATA& data,
@@ -106,7 +41,7 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
    device_path_ = std::format("\\Device\\Content\\{0}\\", device_index);
    content_data_ = data;
  
-@@ -62,6 +62,8 @@
+@@ -62,6 +62,8 @@ ContentPackage::ContentPackage(filesystem::IFileSystem& file_system, u32 device_
    entry.type = folder ? filesystem::ProviderType::kHostDirectory : filesystem::ProviderType::kSTFS;
    entry.source = package_path;
    entry.flags = folder ? filesystem::MountFlags::kWritable : filesystem::MountFlags::kNone;
@@ -115,11 +50,10 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
    if (auto mounted = fs->Mount(entry); !mounted) {
      REXSYS_WARN("content package '{}' is not mounted, {}", rex::string::PathToUTF8(package_path),
                  mounted.error().message);
-@@ -113,6 +115,15 @@
-     : title_(title), root_path_(title.user_data_root), user_profile_(user_profile) {}
+@@ -114,6 +116,15 @@ ContentManager::ContentManager(const XAMTitle& title, rex::xam::UserProfile& use
  
  ContentManager::~ContentManager() = default;
-+
+ 
 +void ContentManager::RetireStaleSaves() {
 +  std::lock_guard lock(mutex_);
 +  const auto epoch = user_profile_.GetStorageEpoch();
@@ -128,10 +62,11 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
 +           item.second->GetStorageEpoch() != epoch;
 +  });
 +}
- 
++
  std::filesystem::path ContentManager::ResolvePackageRoot(u64 xuid,
                                                           rex::kernel::XContentType content_type,
-@@ -260,7 +271,7 @@
+                                                          u32 title_id) const {
+@@ -260,7 +271,7 @@ std::unique_ptr<ContentPackage> ContentManager::ResolvePackage(
      package_path = *source;
    }
    auto package = std::make_unique<ContentPackage>(title_.file_system, ++device_count_, root_name,
@@ -140,7 +75,7 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
    return package;
  }
  
-@@ -371,6 +382,7 @@
+@@ -371,6 +382,7 @@ Result<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ReadContentHeaderFile(
  
  Result<void> ContentManager::CreateContent(const std::string_view root_name, u64 xuid,
                                             const kernel::XCONTENT_AGGREGATE_DATA& data) {
@@ -148,7 +83,7 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
    {
      std::lock_guard lock(mutex_);
      if (open_packages_.count(string::StringKeyIgnoreCase(root_name))) {
-@@ -400,6 +412,7 @@
+@@ -400,6 +412,7 @@ Result<void> ContentManager::CreateContent(const std::string_view root_name, u64
  
  Result<u32> ContentManager::OpenContent(const std::string_view root_name, u64 xuid,
                                          const kernel::XCONTENT_AGGREGATE_DATA& data) {
@@ -156,7 +91,7 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
    {
      std::lock_guard lock(mutex_);
      if (open_packages_.count(string::StringKeyIgnoreCase(root_name))) {
-@@ -433,6 +446,7 @@
+@@ -433,6 +446,7 @@ Result<u32> ContentManager::OpenContent(const std::string_view root_name, u64 xu
  
  Result<void> ContentManager::CloseContent(const std::string_view root_name) {
    std::string open_root_name;
@@ -164,22 +99,91 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
    {
      std::lock_guard lock(mutex_);
      auto it = open_packages_.find(string::StringKeyIgnoreCase(root_name));
-@@ -440,8 +454,9 @@
+@@ -440,8 +454,9 @@ Result<void> ContentManager::CloseContent(const std::string_view root_name) {
        return Err(kernel::XResultError(kernel::X_ERROR_FILE_NOT_FOUND));
      }
      open_root_name = it->first.GetView();
--  }
--  CloseOpenedFilesFromContent(open_root_name);
 +    saved = it->second->GetPackageContentData().content_type == kernel::XContentType::kSavedGame;
-+  }
+   }
+-  CloseOpenedFilesFromContent(open_root_name);
 +  if (!saved) CloseOpenedFilesFromContent(open_root_name);
    DetachPackage(open_root_name);
    return Ok();
  }
+diff --git a/src/xam/content_manager.h b/src/xam/content_manager.h
+index 2e8557bc5f75faed21df1fc3cb91a9e9e6e4627d..b2904bd82d9f576dedf174b2337126a00d4be562 100644
+--- a/src/xam/content_manager.h
++++ b/src/xam/content_manager.h
+@@ -58,7 +58,7 @@ class ContentPackage {
+  public:
+   ContentPackage(filesystem::IFileSystem& file_system, u32 device_index,
+                  const std::string_view root_name, const kernel::XCONTENT_AGGREGATE_DATA& data,
+-                 const std::filesystem::path& package_path);
++                 const std::filesystem::path& package_path, u64 storage_epoch);
+   ~ContentPackage();
+ 
+   void LoadPackageLicenseMask(const std::filesystem::path& header_path);
+@@ -68,6 +68,7 @@ class ContentPackage {
+   const std::filesystem::path& GetPackagePath() const { return package_path_; }
+ 
+   u32 GetPackageLicense() const { return license_; }
++  u64 GetStorageEpoch() const { return storage_epoch_; }
+ 
+  private:
+   filesystem::IFileSystem& file_system_;
+@@ -76,6 +77,7 @@ class ContentPackage {
+   std::filesystem::path package_path_;
+   kernel::XCONTENT_AGGREGATE_DATA content_data_;
+   u32 license_ = 0;
++  u64 storage_epoch_ = 0;
+ };
+ 
+ class ContentManager final : public rex::xam::IContentManager {
+@@ -86,6 +88,7 @@ class ContentManager final : public rex::xam::IContentManager {
+    */
+   ContentManager(const XAMTitle& title, rex::xam::UserProfile& user_profile);
+   ~ContentManager() override;
++  void RetireStaleSaves();
+ 
+   std::vector<kernel::XCONTENT_AGGREGATE_DATA> ListContent(u32 device_id, u64 xuid,
+                                                            rex::kernel::XContentType content_type,
+diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
+index 2ac7f32591c4461a9ee06356fb83615d4ece2dce..847b9b0c18a08659828cb1773fb6ede0d99c4767 100644
+--- a/src/xam/user_profile.cpp
++++ b/src/xam/user_profile.cpp
+@@ -276,7 +276,7 @@ u32 UserProfile::CreateLocal(const std::string& name, u64* created_xuid) {
+ 
+ u32 UserProfile::SetLocalSession(u64 xuid) {
+   auto settings_lock = LockSettings();
+-  std::lock_guard lock(identity_mutex_);
++  std::unique_lock lock(identity_mutex_);
+   if (!identity_.xuid) return xuid ? X_ERROR_NO_SUCH_USER : X_ERROR_SUCCESS;
+   auto next = profiles_;
+   auto it = std::find_if(next.begin(), next.end(),
+@@ -288,6 +288,7 @@ u32 UserProfile::SetLocalSession(u64 xuid) {
+   it->signin_state = state;
+   const auto selected = *it;
+   if (!PersistProfiles(next, selected)) return X_ERROR_FUNCTION_FAILED;
++  storage_epoch_.fetch_add(1, std::memory_order_acq_rel);
+   const bool changed_identity = identity_.xuid != selected.xuid;
+   profiles_ = std::move(next);
+   identity_ = selected;
+@@ -301,7 +302,9 @@ u32 UserProfile::SetLocalSession(u64 xuid) {
+       }
+     }
+   }
+-  if (session_changed_) session_changed_();
++  const auto changed = session_changed_;
++  lock.unlock();
++  if (changed) changed();
+   return X_ERROR_SUCCESS;
+ }
+ 
 diff --git a/src/xam/xam_state.cpp b/src/xam/xam_state.cpp
+index 0d201f52a8fc38cb451e11d03658f6797a78db7f..40fd3eeab67e3de2d1c9e35a1caf7ee0877985fa 100644
 --- a/src/xam/xam_state.cpp
 +++ b/src/xam/xam_state.cpp
-@@ -59,7 +59,10 @@
+@@ -59,7 +59,10 @@ XAMState::XAMState(const XAMKernelInterfaces& title) : title_(title) {
    if (!user_profile_->InitializeLocal(title_.user_data_root)) {
      REXSYS_ERROR("Local profile store unavailable or invalid; keeping user signed out");
    }
@@ -192,9 +196,10 @@ diff --git a/src/xam/xam_state.cpp b/src/xam/xam_state.cpp
    app_manager_->RegisterApp(std::make_unique<apps::XMPApp>(title_));
    app_manager_->RegisterApp(std::make_unique<apps::XGIApp>(title_, *achievement_manager_));
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
+index 551401f3e6bd034128adfe9fefb191a67f196b28..bdeea297403ff21a647955adf36c4cf2b6ce5538 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1442,3 +1442,47 @@
+@@ -1503,3 +1503,47 @@ REX_TEST_CASE("user preferences use the original XGI bit-mask contract and compl
      CHECK(c.Load32(output) == 0xCAFEBABE);
    });
  }

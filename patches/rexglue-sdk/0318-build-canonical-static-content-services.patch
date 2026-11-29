@@ -1,16 +1,17 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
+index f47891bc48480242a192f2f189384269c79b91aa..21c364cff4d0c04f429f362a57eaa49ad9fee21c 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -43,6 +43,8 @@
-   set_property(GLOBAL PROPERTY USE_FOLDERS ON)
+@@ -44,6 +44,8 @@ if (PROJECT_IS_TOP_LEVEL)
  endif ()
  set(CMAKE_FOLDER "sdk")
-+
-+option(REXGLUE_CONTENT_ONLY "Build static base and filesystem services for content tools" OFF)
  
++option(REXGLUE_CONTENT_ONLY "Build static base and filesystem services for content tools" OFF)
++
  option(REXGLUE_BUILD_TESTS "Build unit tests" ${PROJECT_IS_TOP_LEVEL})
  option(REXGLUE_BUILD_PPC_TESTS "Build PPC instruction tests" OFF)
-@@ -282,6 +284,11 @@
+ option(REXGLUE_ENABLE_SANITIZERS "Enable UndefinedBehaviorSanitizer" OFF)
+@@ -288,6 +290,11 @@ if (REXGLUE_BUILD_TESTS)
    list(APPEND CMAKE_MODULE_PATH "${REXGLUE_ROOT}/thirdparty/catch2/extras")
  endif ()
  
@@ -22,7 +23,7 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
  # Third party dependencies (vendored sources only)
  add_subdirectory(thirdparty)
  
-@@ -297,6 +304,10 @@
+@@ -303,6 +310,10 @@ add_compile_options(
  )
  
  add_subdirectory(src/base)
@@ -33,86 +34,23 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
  add_subdirectory(src/xenos)
  add_subdirectory(src/ppc)
  add_subdirectory(src/filesystem)
-diff --git a/thirdparty/CMakeLists.txt b/thirdparty/CMakeLists.txt
---- a/thirdparty/CMakeLists.txt
-+++ b/thirdparty/CMakeLists.txt
-@@ -45,7 +45,11 @@
-     sdl3
- )
- 
--list(APPEND REQUIRED_SUBMODULES glslang)
-+if (REXGLUE_CONTENT_ONLY)
-+  set(REQUIRED_SUBMODULES libmspack excrypt tomlplusplus simde xxHash spdlog imgui)
-+else ()
-+  list(APPEND REQUIRED_SUBMODULES glslang)
-+endif ()
- 
- if (REXGLUE_ENABLE_TRACY)
-   list(APPEND REQUIRED_SUBMODULES tracy)
-@@ -56,7 +60,9 @@
- endif ()
- 
- foreach (submodule ${REQUIRED_SUBMODULES})
--  if (NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${submodule}/.git")
-+  # Content packaging exports verified Git trees without per-dependency Git metadata.
-+  if ((NOT REXGLUE_CONTENT_ONLY AND NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${submodule}/.git")
-+      OR NOT IS_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/${submodule}")
-     message(
-       FATAL_ERROR
-         "Git submodule '${submodule}' is not initialized.\n"
-@@ -99,12 +105,21 @@
- 
- # libmspack - LZX decompression for XEX images (lzxd.c only)
- set(MSPACK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/libmspack/libmspack/mspack")
--add_library(mspack STATIC ${MSPACK_DIR}/lzxd.c)
-+if (REXGLUE_CONTENT_ONLY)
-+  # Keep the LGPL decoder separately replaceable in static desktop distributions.
-+  set(REX_MSPACK_TARGET x360n-mspack)
-+  add_library(${REX_MSPACK_TARGET} SHARED ${MSPACK_DIR}/lzxd.c)
-+  add_library(mspack ALIAS ${REX_MSPACK_TARGET})
-+  set_target_properties(${REX_MSPACK_TARGET} PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
-+else ()
-+  set(REX_MSPACK_TARGET mspack)
-+  add_library(${REX_MSPACK_TARGET} STATIC ${MSPACK_DIR}/lzxd.c)
-+endif ()
- target_include_directories(
--  mspack PUBLIC $<BUILD_INTERFACE:${MSPACK_DIR}> $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
-+  ${REX_MSPACK_TARGET} PUBLIC $<BUILD_INTERFACE:${MSPACK_DIR}> $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
- )
- # Suppress warnings in third-party C code
--target_compile_options(mspack PRIVATE -w)
-+target_compile_options(${REX_MSPACK_TARGET} PRIVATE -w)
- 
- # ExCrypt - XeCrypt compatible primitives (git submodule, built from the sources it ships)
- set(EXCRYPT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/excrypt/src")
-@@ -143,6 +158,7 @@
- endif ()
- target_compile_options(excrypt PRIVATE -w)
- 
-+if (NOT REXGLUE_CONTENT_ONLY)
- # TLSF - two level segregated fit allocator (used by GuestAllocator)
- add_library(tlsf STATIC tlsf/tlsf.c)
- target_include_directories(
-@@ -150,6 +166,7 @@
-               $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
- )
- target_compile_options(tlsf PRIVATE -w)
-+endif ()
- 
- # xxHash - extremely fast non-cryptographic hash (git submodule)
- set(XXHASH_BUILD_XXHSUM OFF)
-@@ -172,6 +189,10 @@
- set(SPDLOG_SYSTEM_INCLUDES ON)
- add_subdirectory(spdlog)
- target_compile_options(spdlog PRIVATE -w)
-+
-+if (REXGLUE_CONTENT_ONLY)
-+  return()
-+endif ()
- 
- # disasm - PowerPC disassembler (existing local library)
- add_subdirectory(disasm)
+diff --git a/include/rex/platform.h b/include/rex/platform.h
+index e86a6af2cb208a11d70e97a956e7894b2130c15e..7fab663c3bc348757a56204ad3cf46d2f5097d1a 100644
+--- a/include/rex/platform.h
++++ b/include/rex/platform.h
+@@ -167,7 +167,9 @@
+  * REX_API void Break();
+  * @endcode
+  */
+-#if REX_PLATFORM_WIN32
++#if defined(REX_STATIC_BASE)
++#define REX_API
++#elif REX_PLATFORM_WIN32
+ #if defined(REX_BUILDING_BASE)
+ #define REX_API __declspec(dllexport)
+ #else
 diff --git a/src/base/CMakeLists.txt b/src/base/CMakeLists.txt
+index 45cfead13aa2a323dcb701ae139e155a8c1fd3fb..94d94095eaf5e9012c63cb5f7fe572f81030a4d5 100644
 --- a/src/base/CMakeLists.txt
 +++ b/src/base/CMakeLists.txt
 @@ -1,4 +1,9 @@
@@ -127,9 +65,10 @@ diff --git a/src/base/CMakeLists.txt b/src/base/CMakeLists.txt
  # Each group below names the target it moves to when the library splits.
  
 diff --git a/src/filesystem/CMakeLists.txt b/src/filesystem/CMakeLists.txt
+index 36e71a16e028cc0037ec928ad786bd69dbf4d2b4..8df1fabb25cfc23da585c86f5f55aa8932a2405d 100644
 --- a/src/filesystem/CMakeLists.txt
 +++ b/src/filesystem/CMakeLists.txt
-@@ -37,7 +37,12 @@
+@@ -37,7 +37,12 @@ target_link_libraries(
    PRIVATE excrypt mspack
  )
  
@@ -143,24 +82,11 @@ diff --git a/src/filesystem/CMakeLists.txt b/src/filesystem/CMakeLists.txt
  add_library(rex::filesystem ALIAS rexfilesystem)
  rex_target_headers(rexfilesystem DIRS filesystem)
  rexglue_link_host_allocator(rexfilesystem)
-diff --git a/include/rex/platform.h b/include/rex/platform.h
---- a/include/rex/platform.h
-+++ b/include/rex/platform.h
-@@ -167,7 +167,9 @@
-  * REX_API void Break();
-  * @endcode
-  */
--#if REX_PLATFORM_WIN32
-+#if defined(REX_STATIC_BASE)
-+#define REX_API
-+#elif REX_PLATFORM_WIN32
- #if defined(REX_BUILDING_BASE)
- #define REX_API __declspec(dllexport)
- #else
 diff --git a/src/filesystem/xex.cpp b/src/filesystem/xex.cpp
+index 25e3b3eaccb69156ce99477a143cb20de3afce4a..2d0f360eef5cea68a127eb7bb67d58b6b47b0a06 100644
 --- a/src/filesystem/xex.cpp
 +++ b/src/filesystem/xex.cpp
-@@ -54,14 +54,26 @@
+@@ -54,14 +54,26 @@ XEXSettings& XEXOptions() {
  }
  
  const Key& MasterKey(XEXKey key) {
@@ -187,3 +113,83 @@ diff --git a/src/filesystem/xex.cpp b/src/filesystem/xex.cpp
    std::ifstream in{string::to_path(path)};
    if (!in) return Err<Key>(ErrorCategory::kCrypto, "Local XEX key file cannot be opened");
    const std::string wanted = key == XEXKey::kRetailXEX1 ? "xex1-retail" : "xex1-devkit";
+diff --git a/thirdparty/CMakeLists.txt b/thirdparty/CMakeLists.txt
+index ab4ecb271e7c30d0d76ea3918f19e3e515817a8e..77922c493a5ddea81565254150540d3900247072 100644
+--- a/thirdparty/CMakeLists.txt
++++ b/thirdparty/CMakeLists.txt
+@@ -45,7 +45,11 @@ set(REQUIRED_SUBMODULES
+     sdl3
+ )
+ 
+-list(APPEND REQUIRED_SUBMODULES glslang)
++if (REXGLUE_CONTENT_ONLY)
++  set(REQUIRED_SUBMODULES libmspack excrypt tomlplusplus simde xxHash spdlog imgui)
++else ()
++  list(APPEND REQUIRED_SUBMODULES glslang)
++endif ()
+ 
+ if (REXGLUE_ENABLE_TRACY)
+   list(APPEND REQUIRED_SUBMODULES tracy)
+@@ -56,7 +60,9 @@ if (REXGLUE_BUILD_TESTS)
+ endif ()
+ 
+ foreach (submodule ${REQUIRED_SUBMODULES})
+-  if (NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${submodule}/.git")
++  # Content packaging exports verified Git trees without per-dependency Git metadata.
++  if ((NOT REXGLUE_CONTENT_ONLY AND NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${submodule}/.git")
++      OR NOT IS_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/${submodule}")
+     message(
+       FATAL_ERROR
+         "Git submodule '${submodule}' is not initialized.\n"
+@@ -99,12 +105,21 @@ target_include_directories(
+ 
+ # libmspack - LZX decompression for XEX images (lzxd.c only)
+ set(MSPACK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/libmspack/libmspack/mspack")
+-add_library(mspack STATIC ${MSPACK_DIR}/lzxd.c)
++if (REXGLUE_CONTENT_ONLY)
++  # Keep the LGPL decoder separately replaceable in static desktop distributions.
++  set(REX_MSPACK_TARGET x360n-mspack)
++  add_library(${REX_MSPACK_TARGET} SHARED ${MSPACK_DIR}/lzxd.c)
++  add_library(mspack ALIAS ${REX_MSPACK_TARGET})
++  set_target_properties(${REX_MSPACK_TARGET} PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
++else ()
++  set(REX_MSPACK_TARGET mspack)
++  add_library(${REX_MSPACK_TARGET} STATIC ${MSPACK_DIR}/lzxd.c)
++endif ()
+ target_include_directories(
+-  mspack PUBLIC $<BUILD_INTERFACE:${MSPACK_DIR}> $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
++  ${REX_MSPACK_TARGET} PUBLIC $<BUILD_INTERFACE:${MSPACK_DIR}> $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+ )
+ # Suppress warnings in third-party C code
+-target_compile_options(mspack PRIVATE -w)
++target_compile_options(${REX_MSPACK_TARGET} PRIVATE -w)
+ 
+ # ExCrypt - XeCrypt compatible primitives (git submodule, built from the sources it ships)
+ set(EXCRYPT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/excrypt/src")
+@@ -143,6 +158,7 @@ if (CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
+ endif ()
+ target_compile_options(excrypt PRIVATE -w)
+ 
++if (NOT REXGLUE_CONTENT_ONLY)
+ # TLSF - two level segregated fit allocator (used by GuestAllocator)
+ add_library(tlsf STATIC tlsf/tlsf.c)
+ target_include_directories(
+@@ -150,6 +166,7 @@ target_include_directories(
+               $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+ )
+ target_compile_options(tlsf PRIVATE -w)
++endif ()
+ 
+ # xxHash - extremely fast non-cryptographic hash (git submodule)
+ set(XXHASH_BUILD_XXHSUM OFF)
+@@ -173,6 +190,10 @@ set(SPDLOG_SYSTEM_INCLUDES ON)
+ add_subdirectory(spdlog)
+ target_compile_options(spdlog PRIVATE -w)
+ 
++if (REXGLUE_CONTENT_ONLY)
++  return()
++endif ()
++
+ # disasm - PowerPC disassembler (existing local library)
+ add_subdirectory(disasm)
+ # Suppress warnings in disasm

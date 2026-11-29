@@ -1,7 +1,24 @@
+diff --git a/src/xam/xam_enum.cpp b/src/xam/xam_enum.cpp
+index bf619e42587789ee3a51546147bc26260befc8ed..dedff0da9fa8f2e6871cbcf183eeccc4a978f570 100644
+--- a/src/xam/xam_enum.cpp
++++ b/src/xam/xam_enum.cpp
+@@ -194,7 +194,10 @@ u32 EnumerateItems(u32 handle, u32 flags, MappedVoid buffer_ptr, u32 buffer_size
+   const auto* header = CurrentTitle().membase.TranslateVirtual<const X_KENUMERATOR*>(enumerator.GetGuestAddress());
+   if (header->app_id == 0xFB &&
+       (header->open_message == 0xB000A || header->open_message == 0xB0050) &&
+-      flags != 0 && flags != 2) return kernel::X_ERROR_INVALID_PARAMETER;
++      flags != 0 && flags != 2) {
++    REXXAM_DEBUG("Achievement/title enumerate message={:05X} rejected flags={:X}", u32(header->open_message), flags);
++    return kernel::X_ERROR_INVALID_PARAMETER;
++  }
+ 
+   const bool achievement = header->app_id == 0xFB &&
+       (header->open_message == 0xB000A || header->open_message == 0xB0050);
 diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
+index 04cf95dc12fd453392a3989c64ccab64a4f7bd17..50865d0d06b2f31b8f5f87a9b7f107ce58eb75c2 100644
 --- a/src/xam/xam_user.cpp
 +++ b/src/xam/xam_user.cpp
-@@ -199,7 +199,7 @@
+@@ -199,7 +199,7 @@ struct X_USER_READ_PROFILE_SETTINGS {
  };
  REX_STATIC_ASSERT_SIZE(X_USER_READ_PROFILE_SETTINGS, 8);
  
@@ -10,7 +27,7 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
                                   be_u64* xuids, u32 setting_count, be_u32* setting_ids,
                                   [[maybe_unused]] u32 unk, be_u32* buffer_size_ptr, u8* buffer,
                                   kernel::XOVERLAPPED* overlapped) {
-@@ -289,9 +289,53 @@
+@@ -289,9 +289,53 @@ u32 XamUserReadProfileSettingsEx([[maybe_unused]] u32 title_id, u32 user_index,
    auto& user_profile = CurrentXAM().GetUserProfile();
  
    if (!valid(buffer, needed_size, kMemoryProtectWrite)) return kernel::X_ERROR_INVALID_PARAMETER;
@@ -64,7 +81,7 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
        const auto* setting = user_profile.GetSetting(setting_ids[n]);
        if (setting && setting->load_failed) {
          if (overlapped) {
-@@ -316,8 +360,8 @@
+@@ -316,8 +360,8 @@ u32 XamUserReadProfileSettingsEx([[maybe_unused]] u32 title_id, u32 user_index,
      for (u32 n = 0; n < setting_count; ++n) {
        u32 setting_id = setting_ids[n];
        rex::xam::UserProfile::Setting* setting =
@@ -75,7 +92,7 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
          REX_XAM_STUB("XamUserReadProfileSettingsEx setting {:08X}", setting_id);
        }
  
-@@ -330,7 +374,12 @@
+@@ -330,7 +374,12 @@ u32 XamUserReadProfileSettingsEx([[maybe_unused]] u32 title_id, u32 user_index,
        }
        out_setting->setting_id = setting_id;
  
@@ -89,7 +106,7 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
          setting->WriteTo(&out_setting->data, &out_stream);
        } else {
          out_setting->data.type = static_cast<u8>(UserProfile::Setting::Type::kUnset);
-@@ -817,7 +866,7 @@
+@@ -817,7 +866,7 @@ class AchievementItemList {
    size_t current_item_ = 0;
  };
  
@@ -98,7 +115,7 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
                                               u32 offset, u32 count, MappedU32 buffer_size_ptr,
                                               MappedU32 handle_ptr) {
    // Original 17559 81670190 never validates flags; flags & 7 selects strings.
-@@ -886,6 +935,12 @@
+@@ -886,6 +935,12 @@ u32 XamUserCreateAchievementEnumerator_entry(u32 title_id, u32 user_index, u64 x
    return X_ERROR_SUCCESS;
  }
  
@@ -111,7 +128,7 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
  // X_XDBF_GPD_TITLE_PLAYED (40 bytes), followed by WCHAR title_name[64].
  // Layout documented by Xenia Canary xam/xdbf/gpd_info.h and xenumerator.h.
  struct X_OFFLINE_TITLE_PLAYED {
-@@ -898,7 +953,7 @@
+@@ -898,7 +953,7 @@ struct X_OFFLINE_TITLE_PLAYED {
  };
  REX_STATIC_ASSERT_SIZE(X_OFFLINE_TITLE_PLAYED, 168);
  
@@ -120,7 +137,7 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
                                                u32 offset, u32 count,
                                                MappedU32 buffer_size, MappedU32 handle) {
    if (!count || count > UINT32_MAX / sizeof(X_OFFLINE_TITLE_PLAYED) || user_index >= 4 ||
-@@ -958,6 +1013,12 @@
+@@ -958,6 +1013,12 @@ u32 XamUserCreateTitlesPlayedEnumerator_entry([[maybe_unused]] u32 title_id, u32
    return X_ERROR_SUCCESS;
  }
  
@@ -133,18 +150,3 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
  namespace {
  
  constexpr u32 kStatsMaxRows = 100;
-diff --git a/src/xam/xam_enum.cpp b/src/xam/xam_enum.cpp
---- a/src/xam/xam_enum.cpp
-+++ b/src/xam/xam_enum.cpp
-@@ -194,7 +194,10 @@
-   const auto* header = CurrentTitle().membase.TranslateVirtual<const X_KENUMERATOR*>(enumerator.GetGuestAddress());
-   if (header->app_id == 0xFB &&
-       (header->open_message == 0xB000A || header->open_message == 0xB0050) &&
--      flags != 0 && flags != 2) return kernel::X_ERROR_INVALID_PARAMETER;
-+      flags != 0 && flags != 2) {
-+    REXXAM_DEBUG("Achievement/title enumerate message={:05X} rejected flags={:X}", u32(header->open_message), flags);
-+    return kernel::X_ERROR_INVALID_PARAMETER;
-+  }
- 
-   const bool achievement = header->app_id == 0xFB &&
-       (header->open_message == 0xB000A || header->open_message == 0xB0050);

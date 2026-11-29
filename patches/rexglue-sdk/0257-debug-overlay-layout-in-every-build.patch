@@ -1,7 +1,8 @@
 diff --git a/src/ui/overlay/debug_overlay.h b/src/ui/overlay/debug_overlay.h
+index 9d253e38b6f9bb7873eef51ab145231df5e4629a..a584ebb636a4edd4149b39b0959ed5a76aa97dc7 100644
 --- a/src/ui/overlay/debug_overlay.h
 +++ b/src/ui/overlay/debug_overlay.h
-@@ -28,11 +28,10 @@
+@@ -28,11 +28,10 @@ class DebugOverlayDialog : public DialogBase {
  
   private:
    const ModuleOverlayContext& context_;

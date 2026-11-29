@@ -1,7 +1,8 @@
 diff --git a/include/rex/xam/user_profile.h b/include/rex/xam/user_profile.h
+index 2207d2c2bb6c8c6b95baa4a59e8dbc7d2a70589e..f1dd3904958fa44d087310162881c8cd5875efa8 100644
 --- a/include/rex/xam/user_profile.h
 +++ b/include/rex/xam/user_profile.h
-@@ -284,6 +284,8 @@
+@@ -284,6 +284,8 @@ class UserProfile {
    REX_XAM_API std::vector<Identity> local_profiles() const;
    REX_XAM_API Identity FindLocal(u64 xuid) const;
    REX_XAM_API u32 SetLocalSession(u64 xuid);
@@ -10,7 +11,31 @@ diff --git a/include/rex/xam/user_profile.h b/include/rex/xam/user_profile.h
    u64 GetStorageEpoch() const { return storage_epoch_.load(std::memory_order_acquire); }
  
  
+diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
+index ffd8e438aac432d1e4b5306906c25ae7e15dd0fe..30ffeeda78df666e5832ec9e6ecbd38aa982509e 100644
+--- a/src/kernel/xam/xam_forwards.cpp
++++ b/src/kernel/xam/xam_forwards.cpp
+@@ -388,3 +388,5 @@ REX_XAM_FORWARD(__imp__XamShowBrandedKeyboardUI)
+ REX_XAM_FORWARD(__imp__XamInputSetKeyboardTranslationHud)
+ 
+ REX_XAM_FORWARD(__imp__XamLoaderRebootToDash)
++
++REX_XAM_FORWARD(__imp__XamProfileDelete)
+diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
+index a8fdbd6b08110031e91e67179fa95499eebb6929..81756a73463916359963aea175147999ae6007ca 100644
+--- a/src/kernel/xam/xam_stub.cpp
++++ b/src/kernel/xam/xam_stub.cpp
+@@ -646,7 +646,7 @@ REX_EXPORT_STUB(__imp__XamProfileClose);
+ REX_EXPORT_STUB(__imp__XamProfileControlPec);
+ 
+ 
+-REX_EXPORT_STUB(__imp__XamProfileDelete);
++
+ 
+ 
+ REX_EXPORT_STUB(__imp__XamProfileGetCachedWindowsLiveEmail);
 diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
+index 9307f17bc3c5e2f0aaee7e9e2c27269f07285a99..e7af79c7fd3c1885718726d35c2ab01d0d2fce77 100644
 --- a/src/xam/user_profile.cpp
 +++ b/src/xam/user_profile.cpp
 @@ -16,6 +16,7 @@
@@ -21,7 +46,7 @@ diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
  #include <rex/platform.h>
  #if REX_PLATFORM_WIN32
  #include <windows.h>
-@@ -261,9 +262,14 @@
+@@ -261,9 +262,14 @@ bool UserProfile::InitializeLocal(const std::filesystem::path& root) {
      if (size < 20 || std::memcmp(record.data(), "X360LP02", 8)) return false;
      count = (static_cast<u32>(record[8]) << 24) | (static_cast<u32>(record[9]) << 16) |
              (static_cast<u32>(record[10]) << 8) | record[11];
@@ -37,7 +62,7 @@ diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
    } else if (size != 33 || std::memcmp(record.data(), "X360LP01", 8)) return false;
    std::vector<Identity> loaded;
    unsigned signed_in = 0;
-@@ -295,7 +301,7 @@
+@@ -295,7 +301,7 @@ bool UserProfile::PersistProfiles(const std::vector<Identity>& next, const Ident
    std::error_code error;
    std::filesystem::create_directories(profile_path_.parent_path(), error);
    if (error) { REXSYS_ERROR("Local profile directory: {}", error.message()); return false; }
@@ -46,13 +71,10 @@ diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
    const auto destination = profile_path_.parent_path() / (version2 ? "local-v2.dat" : "local-v1.dat");
    std::vector<u8> record(version2 ? 20 + next.size() * 25 : 33, 0);
    std::memcpy(record.data(), version2 ? "X360LP02" : "X360LP01", 8);
-@@ -370,6 +376,59 @@
-   profiles_ = std::move(next);
-   identity_ = std::move(selected);
-   if (created_xuid) *created_xuid = xuid;
-+  return X_ERROR_SUCCESS;
-+}
-+
+@@ -373,6 +379,59 @@ u32 UserProfile::CreateLocal(const std::string& name, u64* created_xuid) {
+   return X_ERROR_SUCCESS;
+ }
+ 
 +u32 UserProfile::RemoveLocal(u64 xuid) {
 +  auto settings_lock = LockSettings();
 +  std::unique_lock lock(identity_mutex_);
@@ -103,56 +125,40 @@ diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
 +  const auto changed = session_changed_;
 +  lock.unlock();
 +  if (signed_out && changed) changed();
-   return X_ERROR_SUCCESS;
- }
- 
-diff --git a/src/xam/xam_enum.cpp b/src/xam/xam_enum.cpp
---- a/src/xam/xam_enum.cpp
-+++ b/src/xam/xam_enum.cpp
-@@ -154,6 +154,12 @@
-   *handle = *added;
-   REXXAM_INFO("Local profile created name={} xuid={:016X} result={}", name, operation->xuid, operation->result);
-   return 0;
++  return X_ERROR_SUCCESS;
 +}
 +
+ u32 UserProfile::SetLocalSession(u64 xuid) {
+   auto settings_lock = LockSettings();
+   std::unique_lock lock(identity_mutex_);
+diff --git a/src/xam/xam_enum.cpp b/src/xam/xam_enum.cpp
+index 923810fb733666c94005e324815e6dcdc1d6442e..79768fc6e85b0807e28e550769993ccce795325d 100644
+--- a/src/xam/xam_enum.cpp
++++ b/src/xam/xam_enum.cpp
+@@ -156,6 +156,12 @@ u32 XamProfileCreate_entry(u32 flags, MappedU32 device, u64 input_xuid,
+   return 0;
+ }
+ 
 +u32 XamProfileDelete_entry(u32 device, u64 xuid) {
 +  const auto result = device > 1 ? kernel::X_ERROR_DEVICE_NOT_CONNECTED
 +      : CurrentXAM().GetUserProfile().RemoveLocal(xuid);
 +  return static_cast<u32>(kernel::XHRESULTFromWin32(result));
- }
- 
++}
++
  u32 XamProfileGetCreationStatus_entry(u32 handle, MappedU64 xuid) {
-@@ -286,3 +292,5 @@
+   if (!xuid) return kernel::X_E_INVALIDARG;
+   auto operation = CurrentTitle().objects.Get<ProfileCreation>(handle);
+@@ -286,3 +292,5 @@ REX_XAM_BODY(__imp__XamProfileLoadAccountInfo, rex::xam::XamProfileLoadAccountIn
  REX_XAM_BODY(__imp__XamProfileCreate, rex::xam::XamProfileCreate_entry)
  
  REX_XAM_BODY(__imp__XamProfileGetCreationStatus, rex::xam::XamProfileGetCreationStatus_entry)
 +
 +REX_XAM_BODY(__imp__XamProfileDelete, rex::xam::XamProfileDelete_entry)
-diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
---- a/src/kernel/xam/xam_stub.cpp
-+++ b/src/kernel/xam/xam_stub.cpp
-@@ -646,7 +646,7 @@
- REX_EXPORT_STUB(__imp__XamProfileControlPec);
- 
- 
--REX_EXPORT_STUB(__imp__XamProfileDelete);
-+
- 
- 
- REX_EXPORT_STUB(__imp__XamProfileGetCachedWindowsLiveEmail);
-diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
---- a/src/kernel/xam/xam_forwards.cpp
-+++ b/src/kernel/xam/xam_forwards.cpp
-@@ -388,3 +388,5 @@
- REX_XAM_FORWARD(__imp__XamInputSetKeyboardTranslationHud)
- 
- REX_XAM_FORWARD(__imp__XamLoaderRebootToDash)
-+
-+REX_XAM_FORWARD(__imp__XamProfileDelete)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
+index 03711f7d289c58896412babb668b586bcac2ec43..52810568af95cf0ce726a5d822d6fb0ac54d9a56 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1858,3 +1858,67 @@
+@@ -1919,3 +1919,67 @@ REX_TEST_CASE("Guide dashboard return preserves the complete original context an
      CHECK(loader.launch_data == expected);
    }
  }

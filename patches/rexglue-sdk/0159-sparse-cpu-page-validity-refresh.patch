@@ -1,22 +1,8 @@
-diff --git a/src/gpu/xenos/shared_memory.h b/src/gpu/xenos/shared_memory.h
---- a/src/gpu/xenos/shared_memory.h
-+++ b/src/gpu/xenos/shared_memory.h
-@@ -191,6 +191,11 @@
-   std::vector<u64> system_page_flags_valid_;
-   std::vector<u64> system_page_flags_valid_and_gpu_written_;
-   u32 num_system_page_flags_ = 0;
-+  // Words containing CPU-uploaded pages since the last frame refresh. Keep the
-+  // original refresh policy, but avoid copying untouched validity words and
-+  // invalidating all cached bindings when no valid page actually changes.
-+  std::vector<u32> cpu_validity_refresh_words_;
-+  std::vector<u8> cpu_validity_refresh_queued_;
- 
-   struct GlobalWatch {
-     GlobalWatchCallback callback;
 diff --git a/src/gpu/xenos/shared_memory.cpp b/src/gpu/xenos/shared_memory.cpp
+index f831fb69b9c9b2eff983a937899b04859b8bea7b..e2f7ff3f6065d95d5e8a529e78825c48f21a4a50 100644
 --- a/src/gpu/xenos/shared_memory.cpp
 +++ b/src/gpu/xenos/shared_memory.cpp
-@@ -37,6 +37,9 @@
+@@ -37,6 +37,9 @@ void SharedMemory::InitializeCommon() {
    num_system_page_flags_ = ((kBufferSize >> page_size_log2_) + 63) / 64;
    system_page_flags_valid_.assign(num_system_page_flags_, 0);
    system_page_flags_valid_and_gpu_written_.assign(num_system_page_flags_, 0);
@@ -26,7 +12,7 @@ diff --git a/src/gpu/xenos/shared_memory.cpp b/src/gpu/xenos/shared_memory.cpp
  
    write_listener_ = write_watch_.AddWriteListener(*this);
    write_listener_registered_ = true;
-@@ -84,11 +87,19 @@
+@@ -84,11 +87,19 @@ void SharedMemory::ShutdownCommon() {
    system_page_flags_valid_and_gpu_written_.clear();
    system_page_flags_valid_and_gpu_written_.shrink_to_fit();
    num_system_page_flags_ = 0;
@@ -46,7 +32,7 @@ diff --git a/src/gpu/xenos/shared_memory.cpp b/src/gpu/xenos/shared_memory.cpp
    std::fill(system_page_flags_valid_.begin(), system_page_flags_valid_.end(), static_cast<u64>(0));
    std::fill(system_page_flags_valid_and_gpu_written_.begin(),
              system_page_flags_valid_and_gpu_written_.end(), static_cast<u64>(0));
-@@ -98,10 +109,20 @@
+@@ -98,10 +109,20 @@ void SharedMemory::InvalidateAllPages() {
  void SharedMemory::SetSystemPageFlagsValidWithGPUDataWritten() {
    auto lock = AcquireLock();
  
@@ -71,7 +57,7 @@ diff --git a/src/gpu/xenos/shared_memory.cpp b/src/gpu/xenos/shared_memory.cpp
  }
  
  void SharedMemory::ClearCache() {
-@@ -294,6 +315,10 @@
+@@ -318,6 +339,10 @@ void SharedMemory::MarkRangeValid(u32 start, u32 length, bool written_by_gpu) {
        system_page_flags_valid_[i] |= valid_bits;
        u64& gpu_written = system_page_flags_valid_and_gpu_written_[i];
        gpu_written = written_by_gpu ? (gpu_written | valid_bits) : (gpu_written & ~valid_bits);
@@ -82,3 +68,19 @@ diff --git a/src/gpu/xenos/shared_memory.cpp b/src/gpu/xenos/shared_memory.cpp
      }
    }
  
+diff --git a/src/gpu/xenos/shared_memory.h b/src/gpu/xenos/shared_memory.h
+index 8841a96a7051164288ba0d74baff1f5dd939998c..cec09d23cd80e1a406616de585d025ebbbcdc57a 100644
+--- a/src/gpu/xenos/shared_memory.h
++++ b/src/gpu/xenos/shared_memory.h
+@@ -213,6 +213,11 @@ class REX_GPU_XENOS_API SharedMemory : public rex::NonCopyable, public IPhysical
+   std::vector<u64> system_page_flags_valid_;
+   std::vector<u64> system_page_flags_valid_and_gpu_written_;
+   u32 num_system_page_flags_ = 0;
++  // Words containing CPU-uploaded pages since the last frame refresh. Keep the
++  // original refresh policy, but avoid copying untouched validity words and
++  // invalidating all cached bindings when no valid page actually changes.
++  std::vector<u32> cpu_validity_refresh_words_;
++  std::vector<u8> cpu_validity_refresh_queued_;
+ 
+   struct GlobalWatch {
+     GlobalWatchCallback callback;

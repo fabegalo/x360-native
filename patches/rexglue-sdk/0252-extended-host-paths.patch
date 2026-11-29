@@ -1,20 +1,75 @@
 diff --git a/include/rex/platform/file.h b/include/rex/platform/file.h
+index 54a727a8d87a58ed145daccc90a5aef9a8aaa2eb..a75559acbda89ad70c94a76740a856076215ba37 100644
 --- a/include/rex/platform/file.h
 +++ b/include/rex/platform/file.h
-@@ -24,6 +24,12 @@
- #include <rex/types.h>
+@@ -25,6 +25,12 @@
  
  namespace rex::platform {
-+
+ 
 +/** Absolute extended-length Windows spelling for host IO; unchanged on other hosts. */
 +REX_API std::filesystem::path HostPath(const std::filesystem::path& path);
 +/** Display/ancestor spelling without a Windows extended-length prefix. */
 +REX_API std::filesystem::path OrdinaryPath(const std::filesystem::path& path);
 +
- 
++
  /**
   * @return The absolute path, or empty when the host does not report it.
+  */
+diff --git a/src/app/title_app.cpp b/src/app/title_app.cpp
+index 142eab6417a8541d4564b40a1ffca46878b21660..e83b07629ba5c324914838b4b314e6744a1a74f0 100644
+--- a/src/app/title_app.cpp
++++ b/src/app/title_app.cpp
+@@ -122,7 +122,7 @@ Result<void> TitleApp::LaunchTitle() {
+   if (game_root.empty()) {
+     return failure("--game_data_root was not provided");
+   }
+-  if (!std::filesystem::is_directory(game_root)) {
++  if (!std::filesystem::is_directory(platform::HostPath(game_root))) {
+     return failure(std::format("--game_data_root {} does not exist", game_root.string()));
+   }
+ 
+diff --git a/src/base/log_file.cpp b/src/base/log_file.cpp
+index 95380a678081482b8c82e2adbf5a1aeea22f501c..0386af517f38f42d77260cd8e4944a8f43ed6bde 100644
+--- a/src/base/log_file.cpp
++++ b/src/base/log_file.cpp
+@@ -107,7 +107,7 @@ std::filesystem::path ResolveLogFile(const LogFileConfig& config) {
+   if (!config.path.empty()) {
+     return config.path;
+   }
+-  const std::filesystem::path folder = config.folder.empty() ? DefaultLogFolder() : config.folder;
++  const auto folder = platform::HostPath(config.folder.empty() ? DefaultLogFolder() : config.folder);
+   const std::string name =
+       config.name.empty() ? platform::GetExecutablePath().stem().string() : config.name;
+   std::error_code ec;
+diff --git a/src/base/log_sink.cpp b/src/base/log_sink.cpp
+index 3273b44bbd473ebbbb4fe83302954990a1a439ed..496caf82781f76c94d5c70f87e19492d3dad60bd 100644
+--- a/src/base/log_sink.cpp
++++ b/src/base/log_sink.cpp
+@@ -15,6 +15,7 @@
+ #include <utility>
+ 
+ #include "base/logger.h"
++#include <rex/platform/file.h>
+ 
+ namespace rex::log {
+ 
+@@ -102,10 +103,11 @@ std::string FormatLine(const Message& message, const LineFormat& format) {
+ Result<std::unique_ptr<LogFileSink>> LogFileSink::Open(const std::filesystem::path& path,
+                                                        LineFormat format) {
+   std::error_code ec;
+-  if (path.has_parent_path()) {
+-    std::filesystem::create_directories(path.parent_path(), ec);
++  const auto host_path = platform::HostPath(path);
++  if (host_path.has_parent_path()) {
++    std::filesystem::create_directories(host_path.parent_path(), ec);
+   }
+-  std::ofstream file(path, std::ios::out | std::ios::app | std::ios::binary);
++  std::ofstream file(host_path, std::ios::out | std::ios::app | std::ios::binary);
+   if (!file) {
+     return Err<std::unique_ptr<LogFileSink>>(
+         ErrorCategory::kIO, std::format("log file {} could not be opened", path.string()));
 diff --git a/src/base/platform/file.cpp b/src/base/platform/file.cpp
+index 20ae34865f3f2d052ec8ea8d58fd95eff63546bb..6e2726cd25d6440d762cb96f4b5556911bf7d392 100644
 --- a/src/base/platform/file.cpp
 +++ b/src/base/platform/file.cpp
 @@ -19,12 +19,38 @@
@@ -58,9 +113,10 @@ diff --git a/src/base/platform/file.cpp b/src/base/platform/file.cpp
  #else
    return std::fopen(path.c_str(), mode);
 diff --git a/src/filesystem/host_provider.cpp b/src/filesystem/host_provider.cpp
+index 8169a89e8a5d696100fd607ec50838625b6c218f..ecf568da2fb2406ea999a362f4107d0bd198e5a8 100644
 --- a/src/filesystem/host_provider.cpp
 +++ b/src/filesystem/host_provider.cpp
-@@ -90,17 +90,19 @@
+@@ -96,17 +96,19 @@ class HostStream final : public NodeStream {
  HostProvider::HostProvider(Key, MountEntry entry) : Provider(std::move(entry)) {}
  
  Result<std::unique_ptr<Provider>> HostProvider::Create(const MountEntry& entry) {
@@ -77,15 +133,15 @@ diff --git a/src/filesystem/host_provider.cpp b/src/filesystem/host_provider.cpp
            std::format("host folder '{}' does not exist", string::PathToUTF8(entry.source))));
      }
 -    std::filesystem::create_directories(entry.source, ec);
--  }
--  auto root = std::make_unique<HostNode>(*provider, nullptr, std::string(), entry.source);
 +    std::filesystem::create_directories(mounted.source, ec);
-+  }
+   }
+-  auto root = std::make_unique<HostNode>(*provider, nullptr, std::string(), entry.source);
 +  auto root = std::make_unique<HostNode>(*provider, nullptr, std::string(), mounted.source);
    root->Populate();
    provider->root_ = std::move(root);
    return std::unique_ptr<Provider>(std::move(provider));
 diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
+index cfc2c74815267bdb63750a346fc2ec19e8a61a2c..f674d549e9322e388b26f7aa7823abdb5d01dd39 100644
 --- a/src/kernel/title_state.cpp
 +++ b/src/kernel/title_state.cpp
 @@ -3,6 +3,7 @@
@@ -96,7 +152,7 @@ diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
  #include <rex/chrono/frame_timing.h>
  #include <rex/filesystem/mount.h>
  #include <rex/filesystem/file_system.h>
-@@ -103,14 +104,14 @@
+@@ -104,12 +105,12 @@ TitleState::~TitleState() {
  
  void TitleState::ResolveRoots() {
    const TitlePaths& paths = GetTitlePaths();
@@ -106,16 +162,14 @@ diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
        paths.game_writable.Get() ? filesystem::MountFlags::kWritable : filesystem::MountFlags::kNone;
 -  user_data_root_ = REX_PATHS().user_root.Get();
 -  update_data_root_ = paths.update_root.Get();
+-  metadata_root_ = paths.metadata_root.Get();
 +  user_data_root_ = platform::HostPath(REX_PATHS().user_root.Get());
 +  update_data_root_ = platform::HostPath(paths.update_root.Get());
-   metadata_root_ = paths.metadata_root.GetLayer() == SettingLayer::kDefault
-                        ? std::filesystem::path()
--                       : paths.metadata_root.Get();
-+                       : platform::HostPath(paths.metadata_root.Get());
++  metadata_root_ = platform::HostPath(paths.metadata_root.Get());
  }
  
  filesystem::IFileSystem* TitleState::GetFileSystem() const {
-@@ -808,7 +809,7 @@
+@@ -822,7 +823,7 @@ Result<void> TitleState::CreateXAM() {
      user_data_root = std::filesystem::absolute(user_data_root);
    }
    auto content_root = GetTitlePaths().content_root.Get();
@@ -125,9 +179,10 @@ diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
    xam_managers_ = GetKernelServices()->managers;
    if (auto attached = xam_->AttachTitle(rex::xam::XAMKernelInterfaces{
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
+index a0deaf659eccce475e8b9dfeb27c7d619d91345f..ab13fc011b8c06b49997223a46c45af7d3208e28 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
-@@ -118,7 +118,7 @@
+@@ -118,7 +118,7 @@ constexpr std::string_view kGameUserContentDirName = "profile";
  
  ContentManager::ContentManager(const XAMTitle& title, rex::xam::UserProfile& user_profile)
      : title_(title),
@@ -137,9 +192,10 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
  
  ContentManager::~ContentManager() = default;
 diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
+index ddbc217f93804a65c9c35d481aac301375cee149..9307f17bc3c5e2f0aaee7e9e2c27269f07285a99 100644
 --- a/src/xam/user_profile.cpp
 +++ b/src/xam/user_profile.cpp
-@@ -232,8 +232,9 @@
+@@ -232,8 +232,9 @@ bool UserProfile::InitializeLocal(const std::filesystem::path& root) {
    profiles_.clear();
    storage_ready_ = false;
    if (root.empty()) return false;
@@ -151,57 +207,8 @@ diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
    std::error_code error;
    const bool version2 = std::filesystem::exists(v2, error);
    if (error) return false;
-diff --git a/src/app/title_app.cpp b/src/app/title_app.cpp
---- a/src/app/title_app.cpp
-+++ b/src/app/title_app.cpp
-@@ -122,7 +122,7 @@
-   if (game_root.empty()) {
-     return failure("--game_data_root was not provided");
-   }
--  if (!std::filesystem::is_directory(game_root)) {
-+  if (!std::filesystem::is_directory(platform::HostPath(game_root))) {
-     return failure(std::format("--game_data_root {} does not exist", game_root.string()));
-   }
- 
-diff --git a/src/base/log_file.cpp b/src/base/log_file.cpp
---- a/src/base/log_file.cpp
-+++ b/src/base/log_file.cpp
-@@ -107,7 +107,7 @@
-   if (!config.path.empty()) {
-     return config.path;
-   }
--  const std::filesystem::path folder = config.folder.empty() ? DefaultLogFolder() : config.folder;
-+  const auto folder = platform::HostPath(config.folder.empty() ? DefaultLogFolder() : config.folder);
-   const std::string name =
-       config.name.empty() ? platform::GetExecutablePath().stem().string() : config.name;
-   std::error_code ec;
-diff --git a/src/base/log_sink.cpp b/src/base/log_sink.cpp
---- a/src/base/log_sink.cpp
-+++ b/src/base/log_sink.cpp
-@@ -15,6 +15,7 @@
- #include <utility>
- 
- #include "base/logger.h"
-+#include <rex/platform/file.h>
- 
- namespace rex::log {
- 
-@@ -102,10 +103,11 @@
- Result<std::unique_ptr<LogFileSink>> LogFileSink::Open(const std::filesystem::path& path,
-                                                        LineFormat format) {
-   std::error_code ec;
--  if (path.has_parent_path()) {
--    std::filesystem::create_directories(path.parent_path(), ec);
-+  const auto host_path = platform::HostPath(path);
-+  if (host_path.has_parent_path()) {
-+    std::filesystem::create_directories(host_path.parent_path(), ec);
-   }
--  std::ofstream file(path, std::ios::out | std::ios::app | std::ios::binary);
-+  std::ofstream file(host_path, std::ios::out | std::ios::app | std::ios::binary);
-   if (!file) {
-     return Err<std::unique_ptr<LogFileSink>>(
-         ErrorCategory::kIO, std::format("log file {} could not be opened", path.string()));
 diff --git a/tests/unit/base/host_paths_test.cpp b/tests/unit/base/host_paths_test.cpp
+index c12b20e294dd912a9260aa9827e9e4b0d7a4f4e4..be6d0b2a26ff4a934a18c521cdb8ffdd147bf0a7 100644
 --- a/tests/unit/base/host_paths_test.cpp
 +++ b/tests/unit/base/host_paths_test.cpp
 @@ -21,6 +21,8 @@
@@ -213,7 +220,7 @@ diff --git a/tests/unit/base/host_paths_test.cpp b/tests/unit/base/host_paths_te
  
  #if !REX_PLATFORM_WIN32
  #include <sys/stat.h>
-@@ -226,3 +228,39 @@
+@@ -226,3 +228,39 @@ REX_TEST_CASE("Names that only look like device names are kept", "[base][paths]"
  REX_TEST_CASE("Bytes of a multi byte character pass through unchanged", "[base][paths]") {
    CHECK(rex::platform::SanitizeFolderName("caf\xc3\xa9") == "caf\xc3\xa9");
  }
@@ -253,43 +260,11 @@ diff --git a/tests/unit/base/host_paths_test.cpp b/tests/unit/base/host_paths_te
 +  sink->reset();
 +  CHECK(std::filesystem::is_regular_file(HostPath(log)));
 +}
-diff --git a/tests/unit/xam/achievement_manager_test.cpp b/tests/unit/xam/achievement_manager_test.cpp
---- a/tests/unit/xam/achievement_manager_test.cpp
-+++ b/tests/unit/xam/achievement_manager_test.cpp
-@@ -19,6 +19,7 @@
- #include <vector>
- 
- #include "rex_test.h"
-+#include <rex/platform/file.h>
- 
- #include <rex/kernel/title_runtime.h>
- #include <rex/kernel/title_paths.h>
-@@ -196,10 +197,10 @@
-     rex::test::LoadedTitle loaded(
-         {}, false, [&] { REQUIRE(rex::kernel::GetTitlePaths().game_root.Set(game_root)); });
-     rex::kernel::TitleRuntime& runtime = loaded.runtime;
--    CHECK(StateOf(runtime).FindMetadataPath("achievements.toml") == local_metadata);
-+    CHECK(StateOf(runtime).FindMetadataPath("achievements.toml") == rex::platform::HostPath(local_metadata));
- 
-     std::filesystem::remove(local_metadata);
--    CHECK(StateOf(runtime).FindMetadataPath("achievements.toml") == parent_metadata);
-+    CHECK(StateOf(runtime).FindMetadataPath("achievements.toml") == rex::platform::HostPath(parent_metadata));
-   }
- 
-   {
-@@ -208,7 +209,7 @@
-       REQUIRE(rex::kernel::GetTitlePaths().metadata_root.Set(temp.path / "custom"));
-     });
-     rex::kernel::TitleRuntime& runtime = loaded.runtime;
--    CHECK(StateOf(runtime).FindMetadataPath("achievements.toml") == explicit_metadata);
-+    CHECK(StateOf(runtime).FindMetadataPath("achievements.toml") == rex::platform::HostPath(explicit_metadata));
-     CHECK_FALSE(StateOf(runtime).FindMetadataPath("missing.toml"));
-   }
- }
 diff --git a/tests/unit/kernel/title_runtime_test.cpp b/tests/unit/kernel/title_runtime_test.cpp
+index a47dcbabf520a8b960240c371e43f5775e305999..cf47fae2a61ff8d9b3b5621af65e9b8838fd1bbb 100644
 --- a/tests/unit/kernel/title_runtime_test.cpp
 +++ b/tests/unit/kernel/title_runtime_test.cpp
-@@ -731,3 +731,19 @@
+@@ -731,3 +731,19 @@ REX_TEST_CASE("successive runtimes use the same console hard drive without movin
    }
    CHECK(std::filesystem::is_directory(disk.path / "0000000000000000/12345678/000D0000/shared-package"));
  }
@@ -309,3 +284,37 @@ diff --git a/tests/unit/kernel/title_runtime_test.cpp b/tests/unit/kernel/title_
 +  CHECK(runtime.GetFileSystem().Stat("game:\\default.xex").has_value());
 +  runtime.Unload();
 +}
+diff --git a/tests/unit/xam/achievement_manager_test.cpp b/tests/unit/xam/achievement_manager_test.cpp
+index 0f9b30259fd231e3a6f5f4c764b7d547388efb51..e823e04248dcf85e736a039426c4367c02f546ee 100644
+--- a/tests/unit/xam/achievement_manager_test.cpp
++++ b/tests/unit/xam/achievement_manager_test.cpp
+@@ -19,6 +19,7 @@
+ #include <vector>
+ 
+ #include "rex_test.h"
++#include <rex/platform/file.h>
+ 
+ #include <rex/kernel/title_runtime.h>
+ #include <rex/kernel/title_paths.h>
+@@ -196,10 +197,10 @@ REX_TEST_CASE("runtime metadata root overrides legacy metadata discovery", "[xam
+     rex::test::LoadedTitle loaded(
+         {}, false, [&] { REQUIRE(rex::kernel::GetTitlePaths().game_root.Set(game_root)); });
+     rex::kernel::TitleRuntime& runtime = loaded.runtime;
+-    CHECK(StateOf(runtime).FindMetadataPath("achievements.toml") == local_metadata);
++    CHECK(StateOf(runtime).FindMetadataPath("achievements.toml") == rex::platform::HostPath(local_metadata));
+ 
+     std::filesystem::remove(local_metadata);
+-    CHECK(StateOf(runtime).FindMetadataPath("achievements.toml") == parent_metadata);
++    CHECK(StateOf(runtime).FindMetadataPath("achievements.toml") == rex::platform::HostPath(parent_metadata));
+   }
+ 
+   {
+@@ -208,7 +209,7 @@ REX_TEST_CASE("runtime metadata root overrides legacy metadata discovery", "[xam
+       REQUIRE(rex::kernel::GetTitlePaths().metadata_root.Set(temp.path / "custom"));
+     });
+     rex::kernel::TitleRuntime& runtime = loaded.runtime;
+-    CHECK(StateOf(runtime).FindMetadataPath("achievements.toml") == explicit_metadata);
++    CHECK(StateOf(runtime).FindMetadataPath("achievements.toml") == rex::platform::HostPath(explicit_metadata));
+     CHECK_FALSE(StateOf(runtime).FindMetadataPath("missing.toml"));
+   }
+ }

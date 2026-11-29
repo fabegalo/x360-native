@@ -1,7 +1,8 @@
 diff --git a/include/rex/xenos/texture.h b/include/rex/xenos/texture.h
+index 65148af8b3309701e8f89c2129d83cbdc9d602f5..132e53ef575a6cd1e61c91e99a750920a615b880 100644
 --- a/include/rex/xenos/texture.h
 +++ b/include/rex/xenos/texture.h
-@@ -238,6 +238,11 @@
+@@ -238,6 +238,11 @@ namespace rex::xenos {
   */
  inline xenos::TextureFormat GetBaseFormat(xenos::TextureFormat texture_format) {
    switch (texture_format) {
@@ -14,9 +15,10 @@ diff --git a/include/rex/xenos/texture.h b/include/rex/xenos/texture.h
        return xenos::TextureFormat::k_16_FLOAT;
      case xenos::TextureFormat::k_16_16_EXPAND:
 diff --git a/src/gpu/xenos/d3d12/texture_cache.cpp b/src/gpu/xenos/d3d12/texture_cache.cpp
+index 6b7ac13e14154c667b11745b430e20f1dd19f53f..6c35d6f318f1e7c8e5fc2265dc854c6360c6866b 100644
 --- a/src/gpu/xenos/d3d12/texture_cache.cpp
 +++ b/src/gpu/xenos/d3d12/texture_cache.cpp
-@@ -116,7 +116,7 @@
+@@ -116,7 +116,7 @@ const D3D12TextureCache::HostFormat D3D12TextureCache::kHostFormats[64] = {
       kLoadShaderIndexUnknown, false, DXGI_FORMAT_UNKNOWN, kLoadShaderIndexUnknown,
       xenos::REXGPU_SWIZZLE_RRRR},
      // k_8_B
@@ -25,7 +27,7 @@ diff --git a/src/gpu/xenos/d3d12/texture_cache.cpp b/src/gpu/xenos/d3d12/texture
       kLoadShaderIndexUnknown, false, DXGI_FORMAT_UNKNOWN, kLoadShaderIndexUnknown,
       xenos::REXGPU_SWIZZLE_RRRR},
      // k_8_8
-@@ -136,9 +136,9 @@
+@@ -136,9 +136,9 @@ const D3D12TextureCache::HostFormat D3D12TextureCache::kHostFormats[64] = {
       kLoadShaderIndexUnknown, false, DXGI_FORMAT_UNKNOWN, kLoadShaderIndexUnknown,
       xenos::REXGPU_SWIZZLE_RGGG},
      // k_8_8_8_8_A
@@ -38,37 +40,11 @@ diff --git a/src/gpu/xenos/d3d12/texture_cache.cpp b/src/gpu/xenos/d3d12/texture
      // k_4_4_4_4
      {DXGI_FORMAT_B4G4R4A4_UNORM, DXGI_FORMAT_B4G4R4A4_UNORM, kLoadShaderIndexRGBA4ToBGRA4,
       DXGI_FORMAT_UNKNOWN, kLoadShaderIndexUnknown, false, DXGI_FORMAT_UNKNOWN,
-diff --git a/src/gpu/xenos/vulkan/texture_cache.cpp b/src/gpu/xenos/vulkan/texture_cache.cpp
---- a/src/gpu/xenos/vulkan/texture_cache.cpp
-+++ b/src/gpu/xenos/vulkan/texture_cache.cpp
-@@ -138,7 +138,10 @@
-      xenos::REXGPU_SWIZZLE_RRRR,
-      true},
-     // k_8_B
--    {{kLoadShaderIndexUnknown}, {kLoadShaderIndexUnknown}, xenos::REXGPU_SWIZZLE_RRRR},
-+    {{kLoadShaderIndex8bpb, VK_FORMAT_R8_UNORM},
-+     {kLoadShaderIndex8bpb, VK_FORMAT_R8_SNORM},
-+     xenos::REXGPU_SWIZZLE_RRRR,
-+     true},
-     // k_8_8
-     {{kLoadShaderIndex16bpb, VK_FORMAT_R8G8_UNORM},
-      {kLoadShaderIndex16bpb, VK_FORMAT_R8G8_SNORM},
-@@ -155,7 +158,10 @@
-     // k_16_16_EDRAM, not usable as a texture, has -32...32 range.
-     {{kLoadShaderIndexUnknown}, {kLoadShaderIndexUnknown}, xenos::REXGPU_SWIZZLE_RGGG},
-     // k_8_8_8_8_A
--    {{kLoadShaderIndexUnknown}, {kLoadShaderIndexUnknown}, xenos::REXGPU_SWIZZLE_RGBA},
-+    {{kLoadShaderIndex32bpb, VK_FORMAT_R8G8B8A8_UNORM},
-+     {kLoadShaderIndex32bpb, VK_FORMAT_R8G8B8A8_SNORM},
-+     xenos::REXGPU_SWIZZLE_RGBA,
-+     true},
-     // k_4_4_4_4, components swapped in the load shader.
-     {{kLoadShaderIndexRGBA4ToARGB4, VK_FORMAT_B4G4R4A4_UNORM_PACK16},
-      {kLoadShaderIndexUnknown},
 diff --git a/src/gpu/xenos/draw_state.cpp b/src/gpu/xenos/draw_state.cpp
+index 05f3d154c932ddfdc36d42d50ee6d7d942bafeaa..98b99055148c075fc3f040cc9df76fba745ffe02 100644
 --- a/src/gpu/xenos/draw_state.cpp
 +++ b/src/gpu/xenos/draw_state.cpp
-@@ -367,18 +367,6 @@
+@@ -367,18 +367,6 @@ void AddMemExportRanges(const xenos::RegisterFile& regs, const Shader& shader,
        REXGPU_ERROR("Unsupported memexport format {}", format_info.name);
        continue;
      }
@@ -87,7 +63,7 @@ diff --git a/src/gpu/xenos/draw_state.cpp b/src/gpu/xenos/draw_state.cpp
      u32 stream_size_bytes = stream.index_count * (format_info.bits_per_pixel >> 3);
      bool range_reused = false;
      for (MemExportRange& range : ranges_out) {
-@@ -603,24 +591,16 @@
+@@ -603,24 +591,16 @@ bool GetResolveInfo(const XenosSettings& settings, const xenos::RegisterFile& re
      dest_format = DepthRenderTargetToTextureFormat(rb_depth_info.depth_format);
    } else {
      dest_format = static_cast<xenos::TextureFormat>(rb_copy_dest_info.copy_dest_format);
@@ -115,3 +91,31 @@ diff --git a/src/gpu/xenos/draw_state.cpp b/src/gpu/xenos/draw_state.cpp
      }
    }
  
+diff --git a/src/gpu/xenos/vulkan/texture_cache.cpp b/src/gpu/xenos/vulkan/texture_cache.cpp
+index ca2a4156657b447efadefe4cbb95976c8fd5632e..9ca150bc4fb220d438a2ededf00d83e7fa11a9ae 100644
+--- a/src/gpu/xenos/vulkan/texture_cache.cpp
++++ b/src/gpu/xenos/vulkan/texture_cache.cpp
+@@ -138,7 +138,10 @@ const VulkanTextureCache::HostFormatPair VulkanTextureCache::kBestHostFormats[64
+      xenos::REXGPU_SWIZZLE_RRRR,
+      true},
+     // k_8_B
+-    {{kLoadShaderIndexUnknown}, {kLoadShaderIndexUnknown}, xenos::REXGPU_SWIZZLE_RRRR},
++    {{kLoadShaderIndex8bpb, VK_FORMAT_R8_UNORM},
++     {kLoadShaderIndex8bpb, VK_FORMAT_R8_SNORM},
++     xenos::REXGPU_SWIZZLE_RRRR,
++     true},
+     // k_8_8
+     {{kLoadShaderIndex16bpb, VK_FORMAT_R8G8_UNORM},
+      {kLoadShaderIndex16bpb, VK_FORMAT_R8G8_SNORM},
+@@ -155,7 +158,10 @@ const VulkanTextureCache::HostFormatPair VulkanTextureCache::kBestHostFormats[64
+     // k_16_16_EDRAM, not usable as a texture, has -32...32 range.
+     {{kLoadShaderIndexUnknown}, {kLoadShaderIndexUnknown}, xenos::REXGPU_SWIZZLE_RGGG},
+     // k_8_8_8_8_A
+-    {{kLoadShaderIndexUnknown}, {kLoadShaderIndexUnknown}, xenos::REXGPU_SWIZZLE_RGBA},
++    {{kLoadShaderIndex32bpb, VK_FORMAT_R8G8B8A8_UNORM},
++     {kLoadShaderIndex32bpb, VK_FORMAT_R8G8B8A8_SNORM},
++     xenos::REXGPU_SWIZZLE_RGBA,
++     true},
+     // k_4_4_4_4, components swapped in the load shader.
+     {{kLoadShaderIndexRGBA4ToARGB4, VK_FORMAT_B4G4R4A4_UNORM_PACK16},
+      {kLoadShaderIndexUnknown},

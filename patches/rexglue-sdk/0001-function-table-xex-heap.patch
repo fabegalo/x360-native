@@ -1,46 +1,48 @@
+diff --git a/include/rex/kernel/heap.h b/include/rex/kernel/heap.h
+index 6dc141242328816afa7fcf9cccf323d81c471b39..ee4e659403f8c6c88ffa4cc3706bd3c8ed7859e4 100644
+--- a/include/rex/kernel/heap.h
++++ b/include/rex/kernel/heap.h
+@@ -796,6 +796,12 @@ class REX_KERNEL_API GuestAddressSpace : public ISystemHeap {
+    * @param code_base The first guest address of the code.
+    */
+   bool InitializeFunctionTable(u32 code_base, u32 code_size, u32 table_base);
++
++  /** Reports whether guest function-table allocations remain, under their owning lock. */
++  bool HasAnyFunctionTable() const {
++    std::lock_guard lock(function_tables_mutex_);
++    return !function_tables_.empty();
++  }
+   /**
+    * Removes the function table of a module and releases its pages.
+    *
 diff --git a/src/kernel/memory.cpp b/src/kernel/memory.cpp
+index e57ca18076478640b7a2c24d8cd83dc5754f936b..60aacd9a3ab6f9348b0799d0565a90da148f85ae 100644
 --- a/src/kernel/memory.cpp
 +++ b/src/kernel/memory.cpp
-@@ -776,26 +776,72 @@
- }
+@@ -784,23 +784,65 @@ void GuestAddressSpace::PlotProfile() {
  
- bool GuestAddressSpace::InitializeFunctionTable(u32 code_base, u32 code_size, u32 image_base,
--                                                u32 image_size) {
-+                                     u32 image_size) {
+ bool GuestAddressSpace::InitializeFunctionTable(u32 code_base, u32 code_size, u32 table_base) {
    constexpr u32 kThunkReserveSize = kernel::FunctionDispatcher::kThunkReserveSize;
--  u32 table_base = image_base + image_size;
 -  u32 table_size = (code_size + kThunkReserveSize) * 2;
--
--  REXSYS_DEBUG(
--      "Initializing function table at {:08X}, size {:08X} for code {:08X}-{:08X} "
--      "(+{:08X} thunk reserve)",
--      table_base, table_size, code_base, code_base + code_size, kThunkReserveSize);
--
--  if (!heaps_.v80000000.AllocFixed(
--          table_base, table_size, 0x10000,
--          kernel::kMemoryAllocationReserve | kernel::kMemoryAllocationCommit,
--          kernel::kMemoryProtectRead | kernel::kMemoryProtectWrite)) {
--    REXSYS_FAIL(false, "Failed to allocate function table at {:08X}", table_base);
 +  // x360-native patch 0001 (patches/rexglue-sdk/0001-function-table-xex-heap.patch).
-+  // The table stays at image_base + image_size: generated code hard-codes that
-+  // address (REX_LOOKUP_FUNC). It used to be allocated in v80000000 only, which
-+  // rejects images in the v90000000 XEX heap; now it goes to the XEX heap that
-+  // holds its whole range, and the range is checked (64-bit arithmetic, heap
-+  // bounds, the heap's page alignment, overlap with existing tables).
-+  const u64 table_begin = u64(image_base) + image_size;
++  // Keep the configured table base and validate the entire range in its owning XEX heap.
++  const u64 table_begin = table_base;
 +  const u64 table_bytes = (u64(code_size) + kThunkReserveSize) * 2;
 +  const u64 table_end = table_begin + table_bytes;  // exclusive
 +  const u64 code_end = u64(code_base) + code_size + kThunkReserveSize;
 +  if (code_size == 0 || table_end > 0x100000000ull || code_end > 0x100000000ull) {
 +    REXSYS_ERROR(
-+        "Function table rejected: code {:08X}+{:08X} / image {:08X}+{:08X} is empty or "
++        "Function table rejected: code {:08X}+{:08X} / table {:08X} is empty or "
 +        "exceeds the 32-bit guest space",
-+        code_base, code_size, image_base, image_size);
++        code_base, code_size, table_base);
 +    return false;
 +  }
-+  const u32 table_base = u32(table_begin);
 +  const u32 table_size = u32(table_bytes);
-+
+ 
+-  REXSYS_DEBUG(
+-      "Initializing function table at {:08X}, size {:08X} for code {:08X}-{:08X} "
+-      "(+{:08X} thunk reserve)",
+-      table_base, table_size, code_base, code_base + code_size, kThunkReserveSize);
 +  BaseHeap* heap = LookupHeap(table_base);
 +  if (!heap || heap->GetHeapType() != HeapType::kGuestXEX ||
 +      table_end > u64(heap->GetHeapBase()) + heap->GetHeapSize()) {
@@ -54,7 +56,12 @@ diff --git a/src/kernel/memory.cpp b/src/kernel/memory.cpp
 +        table_base, heap->GetPageSize(), heap->GetHeapBase());
 +    return false;
 +  }
-+
+ 
+-  if (!heaps_.v80000000.AllocFixed(
+-          table_base, table_size, 0x10000,
+-          kernel::kMemoryAllocationReserve | kernel::kMemoryAllocationCommit,
+-          kernel::kMemoryProtectRead | kernel::kMemoryProtectWrite)) {
+-    REXSYS_FAIL(false, "Failed to allocate function table at {:08X}", table_base);
 +  std::lock_guard lock(function_tables_mutex_);
 +  for (const auto& e : function_tables_) {
 +    const u64 e_table_end =
@@ -89,7 +96,7 @@ diff --git a/src/kernel/memory.cpp b/src/kernel/memory.cpp
    function_tables_.push_back({
        .table_base = table_base,
        .code_base = code_base,
-@@ -829,7 +875,13 @@
+@@ -834,7 +876,13 @@ bool GuestAddressSpace::DestroyFunctionTable(u32 code_base) {
    REXSYS_DEBUG("Destroying function table at {:08X}, size {:08X} for code {:08X}-{:08X}",
                 table_base, table_size, logged_code_base, logged_code_base + logged_code_size);
  
@@ -104,19 +111,3 @@ diff --git a/src/kernel/memory.cpp b/src/kernel/memory.cpp
    return true;
  }
  
-diff --git a/include/rex/kernel/heap.h b/include/rex/kernel/heap.h
---- a/include/rex/kernel/heap.h
-+++ b/include/rex/kernel/heap.h
-@@ -789,6 +789,12 @@
-    * @param code_base The first guest address of the code.
-    */
-   bool InitializeFunctionTable(u32 code_base, u32 code_size, u32 image_base, u32 image_size);
-+
-+  /** Reports whether guest function-table allocations remain, under their owning lock. */
-+  bool HasAnyFunctionTable() const {
-+    std::lock_guard lock(function_tables_mutex_);
-+    return !function_tables_.empty();
-+  }
-   /**
-    * Removes the function table of a module and releases its pages.
-    *

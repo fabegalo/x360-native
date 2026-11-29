@@ -1,4 +1,28 @@
+diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
+index 0006a569a612bd66cd331f90b209b349b4722f93..033d23144975af34fa08e4be638088ac57b41e6d 100644
+--- a/src/kernel/xam/xam_forwards.cpp
++++ b/src/kernel/xam/xam_forwards.cpp
+@@ -255,3 +255,5 @@ REX_XAM_FORWARD(__imp__XamLookupCommonStringByIndex)
+ REX_XAM_FORWARD(__imp__XamVoiceSetMicArrayIdleUsers)
+ 
+ REX_XAM_FORWARD(__imp__XCustomGetBannerImage)
++
++REX_XAM_FORWARD(__imp__XamInputGetDeviceStats)
+diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
+index 9624d9c270d63a654aca558c8408e96316d29f9a..9179784f2e9bc1aa17f4ea368152ddd1afe2ff35 100644
+--- a/src/kernel/xam/xam_stub.cpp
++++ b/src/kernel/xam/xam_stub.cpp
+@@ -1093,7 +1093,7 @@ REX_EXPORT_STUB(__imp__XamContentGetLocalizedDeviceData);
+ REX_EXPORT_STUB(__imp__XamContentRemoveCacheDevice);
+ REX_EXPORT_STUB(__imp__XamInputControl);
+ REX_EXPORT_STUB(__imp__XamInputEnableAutobind);
+-REX_EXPORT_STUB(__imp__XamInputGetDeviceStats);
++
+ REX_EXPORT_STUB(__imp__XamInputGetFailedConnectionOrBind);
+ REX_EXPORT_STUB(__imp__XamInputGetKeyLocks);
+ REX_EXPORT_STUB(__imp__XamInputGetKeystrokeHud);
 diff --git a/src/xam/xam_input.cpp b/src/xam/xam_input.cpp
+index 1d672e7b7ef4a50c778b03262b0422d2d1cd363d..14007d35d8a9505c069616a9f095d6411e5f2317 100644
 --- a/src/xam/xam_input.cpp
 +++ b/src/xam/xam_input.cpp
 @@ -28,6 +28,11 @@
@@ -13,30 +37,9 @@ diff --git a/src/xam/xam_input.cpp b/src/xam/xam_input.cpp
  using namespace rex::kernel;
  
  using rex::xam::X_INPUT_CAPABILITIES;
-@@ -205,3 +210,5 @@
+@@ -205,3 +210,5 @@ REX_XAM_BODY(__imp__XamInputSetState, rex::xam::XamInputSetState_entry)
  REX_XAM_BODY(__imp__XamInputGetKeystroke, rex::xam::XamInputGetKeystroke_entry)
  REX_XAM_BODY(__imp__XamInputGetKeystrokeEx, rex::xam::XamInputGetKeystrokeEx_entry)
  REX_XAM_BODY(__imp__XamUserGetDeviceContext, rex::xam::XamUserGetDeviceContext_entry)
 +
 +REX_XAM_BODY(__imp__XamInputGetDeviceStats, rex::xam::XamInputGetDeviceStats_entry)
-diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
---- a/src/kernel/xam/xam_stub.cpp
-+++ b/src/kernel/xam/xam_stub.cpp
-@@ -1093,7 +1093,7 @@
- REX_EXPORT_STUB(__imp__XamContentRemoveCacheDevice);
- REX_EXPORT_STUB(__imp__XamInputControl);
- REX_EXPORT_STUB(__imp__XamInputEnableAutobind);
--REX_EXPORT_STUB(__imp__XamInputGetDeviceStats);
-+
- REX_EXPORT_STUB(__imp__XamInputGetFailedConnectionOrBind);
- REX_EXPORT_STUB(__imp__XamInputGetKeyLocks);
- REX_EXPORT_STUB(__imp__XamInputGetKeystrokeHud);
-diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
---- a/src/kernel/xam/xam_forwards.cpp
-+++ b/src/kernel/xam/xam_forwards.cpp
-@@ -255,3 +255,5 @@
- REX_XAM_FORWARD(__imp__XamVoiceSetMicArrayIdleUsers)
- 
- REX_XAM_FORWARD(__imp__XCustomGetBannerImage)
-+
-+REX_XAM_FORWARD(__imp__XamInputGetDeviceStats)

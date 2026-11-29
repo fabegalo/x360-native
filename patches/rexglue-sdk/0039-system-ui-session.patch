@@ -1,7 +1,8 @@
 diff --git a/include/rex/xam/system_ui.h b/include/rex/xam/system_ui.h
+index fb00aa1667a132931191f1e38533c94b4c1768fa..e914f940cff17df91c11cc46909195ee2906ddd5 100644
 --- a/include/rex/xam/system_ui.h
 +++ b/include/rex/xam/system_ui.h
-@@ -22,6 +22,48 @@
+@@ -22,6 +22,48 @@ class SystemUIState {
   public:
    // The original-system host selects and renders the original module.
    std::function<u32(u32, u32, u32)> system_ui_request;
@@ -50,7 +51,7 @@ diff --git a/include/rex/xam/system_ui.h b/include/rex/xam/system_ui.h
    struct SystemApp { u32 module, slot, callback, resource_id; };
    u32 RegisterSystemApp(SystemApp app) {
      if (!app.module || !app.callback) return 1627;
-@@ -44,6 +86,7 @@
+@@ -44,6 +86,7 @@ class SystemUIState {
      return it->second;
    }
   private:
@@ -58,107 +59,11 @@ diff --git a/include/rex/xam/system_ui.h b/include/rex/xam/system_ui.h
    std::mutex system_apps_mutex_;
    std::unordered_map<u32, SystemApp> system_apps_;
  };
-diff --git a/src/xam/xam_input.cpp b/src/xam/xam_input.cpp
---- a/src/xam/xam_input.cpp
-+++ b/src/xam/xam_input.cpp
-@@ -46,6 +46,11 @@
-   return CurrentXAM().GetInput();
- }
- 
-+bool SystemUiOwnsInput(u32 user) {
-+  const auto ui = CurrentXAM().GetSystemUI().GetSystemUiSession();
-+  return ui.visible && ui.user == user;
-+}
-+
- u32 NormalizeUser(u32 user_index, u32 flags) {
-   if ((user_index & 0xFF) == 0xFF || (flags & rex::xam::kXInputFlagAnyUser)) {
-     return 0;
-@@ -126,6 +131,10 @@
-   if (!input || actual_user_index >= rex::hid::IInputSystem::kMaxUsers) {
-     return kernel::X_ERROR_DEVICE_NOT_CONNECTED;
-   }
-+  if (SystemUiOwnsInput(actual_user_index)) {
-+    if (input_state) *input_state = {};
-+    return kernel::X_ERROR_SUCCESS;
-+  }
-   auto result = input->GetState(actual_user_index);
-   if (!result) {
-     return ToInputResult(result.error());
-@@ -163,6 +172,7 @@
-   if (!keystroke) {
-     return kernel::X_ERROR_BAD_ARGUMENTS;
-   }
-+  if (SystemUiOwnsInput(NormalizeUser(user, flags))) return kernel::X_ERROR_EMPTY;
-   X_INPUT_KEYSTROKE* out = keystroke;
-   rex::hid::IInputSystem* input = GetInput();
-   if (!input) {
-@@ -196,6 +206,15 @@
-   } else {
-     return static_cast<i32>(kernel::X_E_DEVICE_NOT_CONNECTED);
-   }
-+}
-+
-+u32 XamInputGetKeystrokeHud_entry(u32 user, GuestPtrT<X_INPUT_KEYSTROKE> stroke) {
-+  if (!stroke) return kernel::X_ERROR_BAD_ARGUMENTS;
-+  const auto ui = CurrentXAM().GetSystemUI().GetSystemUiSession();
-+  if (!ui.visible || !ui.input_enabled || user != ui.user) return kernel::X_ERROR_EMPTY;
-+  auto* input = GetInput();
-+  if (!input) return kernel::X_ERROR_DEVICE_NOT_CONNECTED;
-+  return TakeInputKeystroke(*input, user, 1, *stroke);
- }
- 
- }  // namespace xam
-@@ -212,3 +231,5 @@
- REX_XAM_BODY(__imp__XamUserGetDeviceContext, rex::xam::XamUserGetDeviceContext_entry)
- 
- REX_XAM_BODY(__imp__XamInputGetDeviceStats, rex::xam::XamInputGetDeviceStats_entry)
-+
-+REX_XAM_BODY(__imp__XamInputGetKeystrokeHud, rex::xam::XamInputGetKeystrokeHud_entry)
-diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
---- a/src/kernel/xam/xam_stub.cpp
-+++ b/src/kernel/xam/xam_stub.cpp
-@@ -122,7 +122,7 @@
- REX_EXPORT_STUB(__imp__GetProcessHeap);
- REX_EXPORT_STUB(__imp__GetSystemTime);
- 
--REX_EXPORT_STUB(__imp__GetTickCount);
-+
- REX_EXPORT_STUB(__imp__GetTimeZoneInformation);
- REX_EXPORT_STUB(__imp__InjectConnectionServerNotification);
- REX_EXPORT_STUB(__imp__IsBadReadPtr);
-@@ -290,8 +290,8 @@
- REX_EXPORT_STUB(__imp__XamAppRequestLoad);
- REX_EXPORT_STUB(__imp__XamAppRequestLoadEx);
- REX_EXPORT_STUB(__imp__XamAppSetTestOption);
--REX_EXPORT_STUB(__imp__XamAppUnloadSelf);
--REX_EXPORT_STUB(__imp__XamAppUnloadStack);
-+
-+
- REX_EXPORT_STUB(__imp__XamAppUnrequestLoad);
- 
- REX_EXPORT_STUB(__imp__XamAskUserForCSVDrainagePermission);
-@@ -388,7 +388,7 @@
- REX_EXPORT_STUB(__imp__XamDownloadMarketplaceStoresList);
- REX_EXPORT_STUB(__imp__XamDownloadSingleItem);
- REX_EXPORT_STUB(__imp__XamEnableOverdraw);
--REX_EXPORT_STUB(__imp__XamEnableSystemAppInput);
-+
- REX_EXPORT_STUB(__imp__XamEtxFlushLogs);
- REX_EXPORT_STUB(__imp__XamExecuteChallenge);
- REX_EXPORT_STUB(__imp__XamExecutingOnBehalfOfTitle);
-@@ -1096,7 +1096,7 @@
- 
- REX_EXPORT_STUB(__imp__XamInputGetFailedConnectionOrBind);
- REX_EXPORT_STUB(__imp__XamInputGetKeyLocks);
--REX_EXPORT_STUB(__imp__XamInputGetKeystrokeHud);
-+
- REX_EXPORT_STUB(__imp__XamInputGetKeystrokeHudEx);
- REX_EXPORT_STUB(__imp__XamInputGetUserVibrationLevel);
- REX_EXPORT_STUB(__imp__XamInputNonControllerGetRaw);
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
+index 2d0ef6550d6beaf6ae9e4847b0ffb79d737584be..5a0be73e330eb1777c4497e31569067b7b420396 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -332,3 +332,13 @@
+@@ -332,3 +332,13 @@ REX_XAM_FORWARD(__imp__XamRegisterSysApp)
  REX_XAM_FORWARD(__imp__XamUnregisterSysApp)
  
  REX_XAM_FORWARD(__imp__XamShowGamerCardUI)
@@ -172,10 +77,53 @@ diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
 +REX_XAM_FORWARD(__imp__XamAppUnloadStack)
 +
 +REX_XAM_FORWARD(__imp__XamEnableSystemAppInput)
+diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
+index c7f4d5e22bf6f2f288df24cac391e849afdfffc8..27bf9dda8f5e43230679a47201d5c71bc5724ebb 100644
+--- a/src/kernel/xam/xam_stub.cpp
++++ b/src/kernel/xam/xam_stub.cpp
+@@ -122,7 +122,7 @@ REX_EXPORT_STUB(__imp__GetOverlappedResult);
+ REX_EXPORT_STUB(__imp__GetProcessHeap);
+ REX_EXPORT_STUB(__imp__GetSystemTime);
+ 
+-REX_EXPORT_STUB(__imp__GetTickCount);
++
+ REX_EXPORT_STUB(__imp__GetTimeZoneInformation);
+ REX_EXPORT_STUB(__imp__InjectConnectionServerNotification);
+ REX_EXPORT_STUB(__imp__IsBadReadPtr);
+@@ -290,8 +290,8 @@ REX_EXPORT_STUB(__imp__XamAppReportError);
+ REX_EXPORT_STUB(__imp__XamAppRequestLoad);
+ REX_EXPORT_STUB(__imp__XamAppRequestLoadEx);
+ REX_EXPORT_STUB(__imp__XamAppSetTestOption);
+-REX_EXPORT_STUB(__imp__XamAppUnloadSelf);
+-REX_EXPORT_STUB(__imp__XamAppUnloadStack);
++
++
+ REX_EXPORT_STUB(__imp__XamAppUnrequestLoad);
+ 
+ REX_EXPORT_STUB(__imp__XamAskUserForCSVDrainagePermission);
+@@ -388,7 +388,7 @@ REX_EXPORT_STUB(__imp__XamDownloadInSingleItemMode);
+ REX_EXPORT_STUB(__imp__XamDownloadMarketplaceStoresList);
+ REX_EXPORT_STUB(__imp__XamDownloadSingleItem);
+ REX_EXPORT_STUB(__imp__XamEnableOverdraw);
+-REX_EXPORT_STUB(__imp__XamEnableSystemAppInput);
++
+ REX_EXPORT_STUB(__imp__XamEtxFlushLogs);
+ REX_EXPORT_STUB(__imp__XamExecuteChallenge);
+ REX_EXPORT_STUB(__imp__XamExecutingOnBehalfOfTitle);
+@@ -1096,7 +1096,7 @@ REX_EXPORT_STUB(__imp__XamInputEnableAutobind);
+ 
+ REX_EXPORT_STUB(__imp__XamInputGetFailedConnectionOrBind);
+ REX_EXPORT_STUB(__imp__XamInputGetKeyLocks);
+-REX_EXPORT_STUB(__imp__XamInputGetKeystrokeHud);
++
+ REX_EXPORT_STUB(__imp__XamInputGetKeystrokeHudEx);
+ REX_EXPORT_STUB(__imp__XamInputGetUserVibrationLevel);
+ REX_EXPORT_STUB(__imp__XamInputNonControllerGetRaw);
 diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
+index 97a896b9828cf5739d745db5a0c35a7140b05f68..8ab56cec560b108ec34a31790cd70eea91db8115 100644
 --- a/src/xam/xam_info.cpp
 +++ b/src/xam/xam_info.cpp
-@@ -21,6 +21,7 @@
+@@ -22,6 +22,7 @@
  #include <rex/memory/mapped_ptr.h>
  #include <rex/kernel/module.h>
  #include <rex/types.h>
@@ -183,12 +131,10 @@ diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
  #include <rex/string/text.h>
  #include <rex/string/path.h>
  #include <rex/kernel/title_runtime.h>
-@@ -475,6 +476,16 @@
- }
- u32 XamUnregisterSysApp_entry(u32 module, u32 slot, [[maybe_unused]] u32 resource_id) {
+@@ -477,6 +478,16 @@ u32 XamUnregisterSysApp_entry(u32 module, u32 slot, [[maybe_unused]] u32 resourc
    return CurrentXAM().GetSystemUI().UnregisterSystemApp(module, slot);
-+}
-+
+ }
+ 
 +u32 GetTickCount_entry() { return rex::Clock::GetGuestUptimeMillis(); }
 +u32 XamAppUnloadSelf_entry() { return CurrentXAM().GetSystemUI().RequestSystemUiClose() ? 0 : 1627; }
 +u32 XamAppUnloadStack_entry(u32 flags) {
@@ -197,10 +143,12 @@ diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
 +}
 +u32 XamEnableSystemAppInput_entry(u32 user, u32 enable) {
 +  return CurrentXAM().GetSystemUI().EnableSystemUiInput(user, enable != 0) ? 0 : 1627;
- }
- 
++}
++
  }  // namespace xam
-@@ -530,3 +541,11 @@
+ }  // namespace rex
+ 
+@@ -530,3 +541,11 @@ REX_XAM_BODY(__imp__XamUserIsPartialProfile, rex::xam::XamUserIsPartialProfile_e
  REX_XAM_BODY(__imp__XamRegisterSysApp, rex::xam::XamRegisterSysApp_entry)
  
  REX_XAM_BODY(__imp__XamUnregisterSysApp, rex::xam::XamUnregisterSysApp_entry)
@@ -212,10 +160,68 @@ diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
 +REX_XAM_BODY(__imp__XamAppUnloadStack, rex::xam::XamAppUnloadStack_entry)
 +
 +REX_XAM_BODY(__imp__XamEnableSystemAppInput, rex::xam::XamEnableSystemAppInput_entry)
+diff --git a/src/xam/xam_input.cpp b/src/xam/xam_input.cpp
+index 14007d35d8a9505c069616a9f095d6411e5f2317..1ecbde1ea893dccfe9fabc23baa8ffc6a58f573e 100644
+--- a/src/xam/xam_input.cpp
++++ b/src/xam/xam_input.cpp
+@@ -46,6 +46,11 @@ rex::hid::IInputSystem* GetInput() {
+   return CurrentXAM().GetInput();
+ }
+ 
++bool SystemUiOwnsInput(u32 user) {
++  const auto ui = CurrentXAM().GetSystemUI().GetSystemUiSession();
++  return ui.visible && ui.user == user;
++}
++
+ u32 NormalizeUser(u32 user_index, u32 flags) {
+   if ((user_index & 0xFF) == 0xFF || (flags & rex::xam::kXInputFlagAnyUser)) {
+     return 0;
+@@ -126,6 +131,10 @@ u32 XamInputGetState_entry(u32 user_index, u32 flags, GuestPtrT<X_INPUT_STATE> i
+   if (!input || actual_user_index >= rex::hid::IInputSystem::kMaxUsers) {
+     return kernel::X_ERROR_DEVICE_NOT_CONNECTED;
+   }
++  if (SystemUiOwnsInput(actual_user_index)) {
++    if (input_state) *input_state = {};
++    return kernel::X_ERROR_SUCCESS;
++  }
+   auto result = input->GetState(actual_user_index);
+   if (!result) {
+     return ToInputResult(result.error());
+@@ -163,6 +172,7 @@ u32 GetKeystroke(u32& user, u32 flags, GuestPtrT<X_INPUT_KEYSTROKE> keystroke) {
+   if (!keystroke) {
+     return kernel::X_ERROR_BAD_ARGUMENTS;
+   }
++  if (SystemUiOwnsInput(NormalizeUser(user, flags))) return kernel::X_ERROR_EMPTY;
+   X_INPUT_KEYSTROKE* out = keystroke;
+   rex::hid::IInputSystem* input = GetInput();
+   if (!input) {
+@@ -198,6 +208,15 @@ i32 XamUserGetDeviceContext_entry(u32 user_index, [[maybe_unused]] u32 unk, Mapp
+   }
+ }
+ 
++u32 XamInputGetKeystrokeHud_entry(u32 user, GuestPtrT<X_INPUT_KEYSTROKE> stroke) {
++  if (!stroke) return kernel::X_ERROR_BAD_ARGUMENTS;
++  const auto ui = CurrentXAM().GetSystemUI().GetSystemUiSession();
++  if (!ui.visible || !ui.input_enabled || user != ui.user) return kernel::X_ERROR_EMPTY;
++  auto* input = GetInput();
++  if (!input) return kernel::X_ERROR_DEVICE_NOT_CONNECTED;
++  return TakeInputKeystroke(*input, user, 1, *stroke);
++}
++
+ }  // namespace xam
+ }  // namespace rex
+ 
+@@ -212,3 +231,5 @@ REX_XAM_BODY(__imp__XamInputGetKeystrokeEx, rex::xam::XamInputGetKeystrokeEx_ent
+ REX_XAM_BODY(__imp__XamUserGetDeviceContext, rex::xam::XamUserGetDeviceContext_entry)
+ 
+ REX_XAM_BODY(__imp__XamInputGetDeviceStats, rex::xam::XamInputGetDeviceStats_entry)
++
++REX_XAM_BODY(__imp__XamInputGetKeystrokeHud, rex::xam::XamInputGetKeystrokeHud_entry)
 diff --git a/src/xam/xam_ui.cpp b/src/xam/xam_ui.cpp
+index ccb10f2c9987a6a6d8f6d717404069db55d0dd59..d9b0d23397b51d897de489f9aff73200e731404d 100644
 --- a/src/xam/xam_ui.cpp
 +++ b/src/xam/xam_ui.cpp
-@@ -196,7 +196,7 @@
+@@ -196,7 +196,7 @@ kernel::X_RESULT XAMDispatchHeadless(const std::function<kernel::X_RESULT()>& ru
  }
  
  u32 XamIsUIActive_entry() {

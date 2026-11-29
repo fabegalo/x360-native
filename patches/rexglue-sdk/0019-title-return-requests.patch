@@ -1,5 +1,6 @@
 diff --git a/include/rex/xam/loader_state.h b/include/rex/xam/loader_state.h
 new file mode 100644
+index 0000000000000000000000000000000000000000..96346b019433b01ca1f914f6246d5040cc535103
 --- /dev/null
 +++ b/include/rex/xam/loader_state.h
 @@ -0,0 +1,24 @@
@@ -27,7 +28,69 @@ new file mode 100644
 +};
 +
 +}  // namespace rex::xam
+diff --git a/include/rex/xam/title_lifecycle.h b/include/rex/xam/title_lifecycle.h
+index 52bcaed953107ef608099f4d2b6baa77fb9bc2e8..a9ecc712a2b16152181d377ed2e5ee11fc85c71e 100644
+--- a/include/rex/xam/title_lifecycle.h
++++ b/include/rex/xam/title_lifecycle.h
+@@ -43,6 +43,7 @@ class IUISystem;
+ 
+ namespace rex::xam {
+ 
++struct XAMLoaderState;
+ class SystemUIState;
+ class UserProfile;
+ class IAchievementManager;
+@@ -96,7 +97,7 @@ REX_DECLARE_INTERFACE(IXAMTitleLifecycle, 3)
+   virtual void DetachTitle() = 0;
+ };
+ 
+-REX_DECLARE_INTERFACE(IXAMTitleServices, 3)
++REX_DECLARE_INTERFACE(IXAMTitleServices, 4)
+   virtual ~IXAMTitleServices() = default;
+ 
+   /**
+@@ -107,6 +108,7 @@ REX_DECLARE_INTERFACE(IXAMTitleServices, 3)
+   /** Title-owned services, valid between AttachTitle and DetachTitle. */
+   [[nodiscard]] virtual SystemUIState& GetSystemUI() = 0;
+   [[nodiscard]] virtual UserProfile& GetUserProfile() = 0;
++  [[nodiscard]] virtual XAMLoaderState& GetLoaderState() = 0;
+ 
+   /**
+    * @return The manager, valid between AttachTitle and DetachTitle.
+diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
+index 8ab56cec560b108ec34a31790cd70eea91db8115..62b01fe384596cc66e8679b75d8533394cbc23dc 100644
+--- a/src/xam/xam_info.cpp
++++ b/src/xam/xam_info.cpp
+@@ -288,6 +288,7 @@ void XamLoaderLaunchTitle_entry(MappedString raw_name_ptr, u32 flags) {
+   {
+     auto& loader_data = CurrentXAM().GetLoaderState();
+     loader_data.launch_flags = flags;
++    loader_data.exit_request = XAMLoaderState::ExitRequest::None;
+ 
+     if (raw_name_ptr) {
+       std::string path(raw_name_ptr.GetValue());
+@@ -303,6 +304,8 @@ void XamLoaderLaunchTitle_entry(MappedString raw_name_ptr, u32 flags) {
+         loader_data.launch_path = path;
+       }
+     } else {
++      loader_data.launch_path.clear();
++      loader_data.exit_request = XAMLoaderState::ExitRequest::Dashboard;
+       REXXAM_INFO("The title exits to the dashboard");
+     }
+   }
+@@ -312,6 +315,10 @@ void XamLoaderLaunchTitle_entry(MappedString raw_name_ptr, u32 flags) {
+ }
+ 
+ void XamLoaderTerminateTitle_entry() {
++  auto& loader_data = CurrentXAM().GetLoaderState();
++  loader_data.launch_path.clear();
++  loader_data.launch_flags = 0;
++  loader_data.exit_request = XAMLoaderState::ExitRequest::Terminate;
+   // This function does not return.
+   CurrentTitle().exit.TerminateTitle();
+ }
 diff --git a/src/xam/xam_state.h b/src/xam/xam_state.h
+index d5fba867664e294b15b0fa7b2b092304e268c9f4..b804dd923a82e95a0fcd11aa10abf8be7e97a5ad 100644
 --- a/src/xam/xam_state.h
 +++ b/src/xam/xam_state.h
 @@ -26,6 +26,7 @@
@@ -38,7 +101,7 @@ diff --git a/src/xam/xam_state.h b/src/xam/xam_state.h
  #include "xam/xam_title.h"
  #include <rex/xam/user_profile.h>
  #include <rex/xam/system_ui.h>
-@@ -42,13 +43,6 @@
+@@ -42,13 +43,6 @@ class IUISystem;
  
  namespace rex::xam {
  
@@ -52,49 +115,11 @@ diff --git a/src/xam/xam_state.h b/src/xam/xam_state.h
  
  class XAMState;
  
-diff --git a/include/rex/xam/title_lifecycle.h b/include/rex/xam/title_lifecycle.h
---- a/include/rex/xam/title_lifecycle.h
-+++ b/include/rex/xam/title_lifecycle.h
-@@ -43,6 +43,7 @@
- 
- namespace rex::xam {
- 
-+struct XAMLoaderState;
- class SystemUIState;
- class UserProfile;
- class IAchievementManager;
-@@ -96,7 +97,7 @@
-   virtual void DetachTitle() = 0;
- };
- 
--REX_DECLARE_INTERFACE(IXAMTitleServices, 3)
-+REX_DECLARE_INTERFACE(IXAMTitleServices, 4)
-   virtual ~IXAMTitleServices() = default;
- 
-   /**
-@@ -107,6 +108,7 @@
-   /** Title-owned services, valid between AttachTitle and DetachTitle. */
-   [[nodiscard]] virtual SystemUIState& GetSystemUI() = 0;
-   [[nodiscard]] virtual UserProfile& GetUserProfile() = 0;
-+  [[nodiscard]] virtual XAMLoaderState& GetLoaderState() = 0;
- 
-   /**
-    * @return The manager, valid between AttachTitle and DetachTitle.
-diff --git a/src/xam/xam_title_lifecycle.h b/src/xam/xam_title_lifecycle.h
---- a/src/xam/xam_title_lifecycle.h
-+++ b/src/xam/xam_title_lifecycle.h
-@@ -35,6 +35,7 @@
-   [[nodiscard]] IContentManager& GetContentManager() override;
-   [[nodiscard]] SystemUIState& GetSystemUI() override;
-   [[nodiscard]] UserProfile& GetUserProfile() override;
-+  [[nodiscard]] XAMLoaderState& GetLoaderState() override;
-   [[nodiscard]] IAchievementManager& GetAchievementManager() override;
-   [[nodiscard]] u32 GetTitleID() const override;
-   [[nodiscard]] std::unique_ptr<filesystem::IXDBFTitleData> GetTitleXDBF() const override;
 diff --git a/src/xam/xam_title_lifecycle.cpp b/src/xam/xam_title_lifecycle.cpp
+index e66d11624102a7297a86d66fd53e7b626a1eb3d2..2f8608835fd6d23dd60da2512994975352a4da46 100644
 --- a/src/xam/xam_title_lifecycle.cpp
 +++ b/src/xam/xam_title_lifecycle.cpp
-@@ -54,6 +54,7 @@
+@@ -54,6 +54,7 @@ void XAMTitleLifecycle::DetachTitle() {
  
  SystemUIState& XAMTitleLifecycle::GetSystemUI() { return state_->GetSystemUI(); }
  UserProfile& XAMTitleLifecycle::GetUserProfile() { return state_->GetUserProfile(); }
@@ -102,41 +127,23 @@ diff --git a/src/xam/xam_title_lifecycle.cpp b/src/xam/xam_title_lifecycle.cpp
  
  IContentManager& XAMTitleLifecycle::GetContentManager() {
    return state_->GetContentManager();
-diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
---- a/src/xam/xam_info.cpp
-+++ b/src/xam/xam_info.cpp
-@@ -288,6 +288,7 @@
-   {
-     auto& loader_data = CurrentXAM().GetLoaderState();
-     loader_data.launch_flags = flags;
-+    loader_data.exit_request = XAMLoaderState::ExitRequest::None;
- 
-     if (raw_name_ptr) {
-       std::string path(raw_name_ptr.GetValue());
-@@ -303,6 +304,8 @@
-         loader_data.launch_path = path;
-       }
-     } else {
-+      loader_data.launch_path.clear();
-+      loader_data.exit_request = XAMLoaderState::ExitRequest::Dashboard;
-       REXXAM_INFO("The title exits to the dashboard");
-     }
-   }
-@@ -312,6 +315,10 @@
- }
- 
- void XamLoaderTerminateTitle_entry() {
-+  auto& loader_data = CurrentXAM().GetLoaderState();
-+  loader_data.launch_path.clear();
-+  loader_data.launch_flags = 0;
-+  loader_data.exit_request = XAMLoaderState::ExitRequest::Terminate;
-   // This function does not return.
-   CurrentTitle().exit.TerminateTitle();
- }
+diff --git a/src/xam/xam_title_lifecycle.h b/src/xam/xam_title_lifecycle.h
+index 6a82b92fe6a101e70172d8e318d00e31cae40f70..03d067464c9791a7684fad204f216aa2b1688840 100644
+--- a/src/xam/xam_title_lifecycle.h
++++ b/src/xam/xam_title_lifecycle.h
+@@ -35,6 +35,7 @@ class XAMTitleLifecycle final : public IXAMTitleLifecycle, public IXAMTitleServi
+   [[nodiscard]] IContentManager& GetContentManager() override;
+   [[nodiscard]] SystemUIState& GetSystemUI() override;
+   [[nodiscard]] UserProfile& GetUserProfile() override;
++  [[nodiscard]] XAMLoaderState& GetLoaderState() override;
+   [[nodiscard]] IAchievementManager& GetAchievementManager() override;
+   [[nodiscard]] u32 GetTitleID() const override;
+   [[nodiscard]] std::unique_ptr<filesystem::IXDBFTitleData> GetTitleXDBF() const override;
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
+index f74af5d50bbedf2709434969c0992e380cd88cd8..f3891ec11b01abb145ecd1b1de645dabfb29bd79 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1210,3 +1210,30 @@
+@@ -1271,3 +1271,30 @@ REX_TEST_CASE("profile setting sizing precedes account lookup for both exports",
      }
    });
  }

@@ -1,34 +1,8 @@
-diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
---- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-+++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-@@ -81,6 +81,9 @@
-     static constexpr u64 kMemExportDisabled = static_cast<u64>(1) << 61;
-     // Boolean accumulation cannot wrap back to invisible after 2^32 samples.
-     static constexpr u64 kNativeVisibilityQuery = static_cast<u64>(1) << 60;
-+    // Native hybrid: retain ROV depth/stencil and export quantized color 0
-+    // and surviving sample coverage to a host render target (opaque only).
-+    static constexpr u64 kNativeHardwareColor = static_cast<u64>(1) << 59;
-     // Native opt-in for PA_SU_SC_MODE_CNTL.persp_corr_dis.
-     static constexpr u64 kInterpolatorNoPerspective = static_cast<u64>(1) << 62;
- 
-@@ -655,7 +658,12 @@
-   }
-   bool IsDXBCDomainShader() const {
-     return IsVertexShader() && Shader::IsHostVertexShaderTypeDomain(
--                                   GetDXBCShaderModification().vertex.host_vertex_shader_type);
-+                                     GetDXBCShaderModification().vertex.host_vertex_shader_type);
-+  }
-+
-+  bool IsNativeHardwareColor() const {
-+    return edram_rov_used_ && IsPixelShader() &&
-+           (GetDXBCShaderModification().value & Modification::kNativeHardwareColor);
-   }
- 
-   bool IsForceEarlyDepthStencilGlobalFlagEnabled() const {
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
+index 9ed38081fd532ddc3039ce32445ed9e233ac8e0d..6bc502e3b5263daf1f4b561f9884ed924c802972 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
-@@ -467,7 +467,13 @@
+@@ -467,7 +467,13 @@ void DXBCShaderTranslator::StartVertexOrDomainShader() {
  }
  
  void DXBCShaderTranslator::StartPixelShader() {
@@ -42,21 +16,20 @@ diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp b/src/gpu/xenos/p
      StartPixelShaderLoadROVParameters();
  
      if (IsROVDepthStencilEarly()) {
-@@ -2552,9 +2558,10 @@
+@@ -2552,9 +2558,10 @@ void DXBCShaderTranslator::WriteOutputSignature() {
        semantic_offset += dxbc::AppendAlignedString(shader_object_, "XEPSIZE");
      }
    } else if (IsPixelShader()) {
 -    if (!edram_rov_used_) {
 -      u32 color_targets_written = GetCurrentShader().GetWritesColorTargets();
--
 +    if (!edram_rov_used_ || IsNativeHardwareColor()) {
 +      u32 color_targets_written = IsNativeHardwareColor() ? 1 : GetCurrentShader().GetWritesColorTargets();
-+
+ 
 +      // Color render targets (SV_Target#).
        size_t target_position = SIZE_MAX;
        u32 color_targets_written_count = rex::BitCount(color_targets_written);
        if (color_targets_written) {
-@@ -2590,8 +2597,9 @@
+@@ -2590,8 +2597,9 @@ void DXBCShaderTranslator::WriteOutputSignature() {
          coverage.never_writes_mask = 0b1110;
        }
  
@@ -67,7 +40,7 @@ diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp b/src/gpu/xenos/p
          depth_position = shader_object_.size();
          shader_object_.resize(shader_object_.size() + kParameterDwords);
          ++parameter_count;
-@@ -2907,12 +2915,16 @@
+@@ -2907,12 +2915,16 @@ void DXBCShaderTranslator::WriteShaderCode() {
            dxbc::SystemValueName::kIsFrontFace);
      }
      if (edram_rov_used_) {
@@ -87,7 +60,7 @@ diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp b/src/gpu/xenos/p
        for (u32 i = 0; i < xenos::kMaxColorRenderTargets; ++i) {
          if (color_targets_written & (static_cast<u32>(1) << i)) {
            ao_.OpDclOutput(dxbc::Dest::O(i));
-@@ -2921,7 +2933,8 @@
+@@ -2921,7 +2933,8 @@ void DXBCShaderTranslator::WriteShaderCode() {
        if ((color_targets_written & 0b1) && !global_flag_force_early_depth_stencil) {
          ao_.OpDclOutput(dxbc::Dest::OMask());
        }
@@ -97,10 +70,39 @@ diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp b/src/gpu/xenos/p
          if (!shader_writes_depth && GetDXBCShaderModification().pixel.depth_stencil_mode ==
                                          Modification::DepthStencilMode::kFloat24Truncating) {
            ao_.OpDclOutput(dxbc::Dest::ODepthLE());
+diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
+index bca9ae0d44638fc6ee16f13199548aabb8aacda5..40244638c36439c742b9a65a96800d771ccf00a1 100644
+--- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
++++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
+@@ -81,6 +81,9 @@ class DXBCShaderTranslator : public ShaderTranslator {
+     static constexpr u64 kMemExportDisabled = static_cast<u64>(1) << 61;
+     // Boolean accumulation cannot wrap back to invisible after 2^32 samples.
+     static constexpr u64 kNativeVisibilityQuery = static_cast<u64>(1) << 60;
++    // Native hybrid: retain ROV depth/stencil and export quantized color 0
++    // and surviving sample coverage to a host render target (opaque only).
++    static constexpr u64 kNativeHardwareColor = static_cast<u64>(1) << 59;
+     // Native opt-in for PA_SU_SC_MODE_CNTL.persp_corr_dis.
+     static constexpr u64 kInterpolatorNoPerspective = static_cast<u64>(1) << 62;
+ 
+@@ -655,7 +658,12 @@ class DXBCShaderTranslator : public ShaderTranslator {
+   }
+   bool IsDXBCDomainShader() const {
+     return IsVertexShader() && Shader::IsHostVertexShaderTypeDomain(
+-                                   GetDXBCShaderModification().vertex.host_vertex_shader_type);
++                                     GetDXBCShaderModification().vertex.host_vertex_shader_type);
++  }
++
++  bool IsNativeHardwareColor() const {
++    return edram_rov_used_ && IsPixelShader() &&
++           (GetDXBCShaderModification().value & Modification::kNativeHardwareColor);
+   }
+ 
+   bool IsForceEarlyDepthStencilGlobalFlagEnabled() const {
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
+index 6618aa655fb9e19def20d214eeeb39d4c99016d2..35b4968e43540fe4d54fff4e7eb193c816763402 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
-@@ -1270,6 +1270,46 @@
+@@ -1270,6 +1270,46 @@ void DXBCShaderTranslator::CompletePixelShaderWriteToROV() {
      a_.OpRetC(false, temp_x_src);
    }
  

@@ -1,7 +1,8 @@
 diff --git a/include/rex/filesystem/file_system_factory.h b/include/rex/filesystem/file_system_factory.h
+index 9fde6d1e8f580c938153c9a1c079c95ea4753109..572425a93312a018ee737deb9cfaa1e8f6ea4652 100644
 --- a/include/rex/filesystem/file_system_factory.h
 +++ b/include/rex/filesystem/file_system_factory.h
-@@ -28,7 +28,7 @@
+@@ -28,7 +28,7 @@ class IContainerImage;
  struct XContentPackageHeader;
  
  /** Creates file systems and parsers. Its objects must be destroyed before the module unloads. */
@@ -10,7 +11,7 @@ diff --git a/include/rex/filesystem/file_system_factory.h b/include/rex/filesyst
  /**
   * Creates an empty mount table.
   *
-@@ -76,6 +76,12 @@
+@@ -76,6 +76,12 @@ REX_DECLARE_INTERFACE(IFileSystemFactory, 7)
    [[nodiscard]] virtual int DecompressLZX(std::span<const u8> input, std::span<u8> output,
                                          u32 window_size, std::span<const u8> window_data) = 0;
  
@@ -24,9 +25,10 @@ diff --git a/include/rex/filesystem/file_system_factory.h b/include/rex/filesyst
     * Finds an optional header entry in a raw XEX header.
     *
 diff --git a/src/filesystem/filesystem_module.h b/src/filesystem/filesystem_module.h
+index 53198099d84f4b43c860b135cf4cb3b2d4747f79..2c27288a45ab7b85c7ca4e93a6089fff5cf1ac78 100644
 --- a/src/filesystem/filesystem_module.h
 +++ b/src/filesystem/filesystem_module.h
-@@ -93,6 +93,10 @@
+@@ -93,6 +93,10 @@ class FileSystemModule final : public IModule, public IFileSystemFactory {
      return detail::LZXDecompress(input, output, window_size, window_data);
    }
  
@@ -38,9 +40,10 @@ diff --git a/src/filesystem/filesystem_module.h b/src/filesystem/filesystem_modu
                                                      kernel::XEXHeaderKey key) override {
      return FindOptHeaderEntry(header, key);
 diff --git a/tests/unit/filesystem/filesystem_module_test.cpp b/tests/unit/filesystem/filesystem_module_test.cpp
+index 9506403518c80888b90becf1b9c4ef5e5645d1cf..3a8a9e050affd85a194cee5c42a311a170394b2c 100644
 --- a/tests/unit/filesystem/filesystem_module_test.cpp
 +++ b/tests/unit/filesystem/filesystem_module_test.cpp
-@@ -52,3 +52,30 @@
+@@ -52,3 +52,30 @@ REX_TEST_CASE("The file system factory creates the container parsers", "[filesys
        files->FindXEXOptHeader(std::span<const rex::u8>{}, rex::kernel::kXEXHeaderEntryPoint));
    CHECK_FALSE(files->OpenXDBF(nullptr, 0)->IsValid());
  }

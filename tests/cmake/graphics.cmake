@@ -115,7 +115,7 @@ target_include_directories(x360n_memexport_readback_probe PRIVATE ${X360_REXGLUE
 target_include_directories(x360n_memexport_readback_probe PRIVATE ${X360_REXGLUE_DIR}/src)
 target_compile_definitions(x360n_memexport_readback_probe PRIVATE X360N_PROBE_HAS_VULKAN=$<BOOL:${REXGLUE_USE_VULKAN}>)
 if(REXGLUE_USE_VULKAN)
-  target_link_libraries(x360n_memexport_readback_probe PRIVATE Vulkan::Headers)
+  target_link_libraries(x360n_memexport_readback_probe PRIVATE rex-vulkan-headers)
 endif()
 target_link_libraries(x360n_memexport_readback_probe PRIVATE ${X360N_SDK_LIBRARIES})
 target_compile_definitions(x360n_memexport_readback_probe PRIVATE REX_GPU_XENOS_STATIC)

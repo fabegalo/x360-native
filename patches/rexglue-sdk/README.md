@@ -1,11 +1,14 @@
 # Local patches to ReXGlue SDK
 
-The active chain targets stable **v0.11.0**, commit
-`a3e1d82678ca20d68d4837a8e9ee4652ff073745`. All 279 original patches are
-accounted for: 271 are ported into 253 ordered rebased entries, and eight are
+The active chain targets stable **v0.12.0**, commit
+`80d48f47ea2e68a5edcc8aec8ba758d8de07fefe`. All 279 original patches are
+accounted for: 270 are ported into 252 ordered rebased entries, and nine are
 superseded by verified upstream implementations (0002, 0004, 0007, 0029,
-0126, 0127, 0212, 0251). The lock contains 281 entries, including 28 migration
-patches alongside the shared regressions and combined ports. Each entry records original patch hashes,
+0126, 0127, 0212, 0251, 0281). The lock contains 285 entries: those 252 ports,
+27 retained v0.11 migration entries and six v0.12 integration entries.
+Official pinned VulkanMemoryAllocator replaces the former private-header
+patch 0307; its dependency and license evidence remain in the lock.
+Each rebased entry records its v0.11 predecessor and original patch hashes,
 its own hash, per-step input hashes and final source hashes. Upstream
 replacement proofs are recorded in `rexglue_sdk.upstream_equivalents`.
 The sections below retain historical rationale; active names and order

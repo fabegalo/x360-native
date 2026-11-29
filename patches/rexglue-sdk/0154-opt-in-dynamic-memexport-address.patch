@@ -1,22 +1,8 @@
-diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
---- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-+++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-@@ -72,6 +72,11 @@
-     static constexpr u32 kVersion = 0x20261121;
- 
-     // NOLINTNEXTLINE(performance-enum-size): packed key bit field, MSVC packs per type
-+    // Opt-in for backends that make every possible destination resident and
-+    // synchronize writes when eA is computed rather than a known stream MAD.
-+    // Bit 63 is outside both stage layouts. Zero preserves existing bytecode.
-+    static constexpr u64 kMemExportDynamicAddress = static_cast<u64>(1) << 63;
-+
-     enum class DepthStencilMode : u32 {
-       kNoModifiers,
-       /**
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
+index 8bfc900bcc3d78b5cbc8e15cc0253a435a1bebd3..15187d8ed133da8bdc7d6cef39475a6e4dbd02ef 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
-@@ -1167,7 +1167,8 @@
+@@ -1167,7 +1167,8 @@ void DXBCShaderTranslator::StoreResult(const InstructionResult& result, const dx
        dest = dxbc::Dest::R(system_temp_point_size_edge_flag_kill_vertex_);
        break;
      case InstructionStorageTarget::kExportAddress:
@@ -26,10 +12,11 @@ diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp b/src/gpu/xenos/p
          return;
        }
        if (!GetCurrentShader().GetMemExportEMWritten()) {
-diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
---- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
-+++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-@@ -35,6 +35,11 @@
+diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
+index c7840da9638ee56e0596a0a7c44a441133066e3a..ef79393ba8ef1359a7e2fe3c83cb253cd85a8e8a 100644
+--- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
++++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
+@@ -72,6 +72,11 @@ class DXBCShaderTranslator : public ShaderTranslator {
      static constexpr u32 kVersion = 0x20261121;
  
      // NOLINTNEXTLINE(performance-enum-size): packed key bit field, MSVC packs per type
@@ -42,9 +29,10 @@ diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pi
        kNoModifiers,
        /**
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
+index 0bb0815167ab8df592d3dae30c97299907c00696..1ca5f9d6872b5a2f69af4408487c45ac56aedfd4 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
-@@ -3423,7 +3423,8 @@
+@@ -3423,7 +3423,8 @@ void SPIRVShaderTranslator::StoreResult(const InstructionResult& result, spv::Id
        is_clamped = true;
      } break;
      case InstructionStorageTarget::kExportAddress: {
@@ -54,7 +42,7 @@ diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp b/src/gpu/xenos/
          return;
        }
        if (!GetCurrentShader().GetMemExportEMWritten()) {
-@@ -3830,9 +3831,20 @@
+@@ -3830,9 +3831,20 @@ void SPIRVShaderTranslator::StoreUint32ToSharedMemory(spv::Id value, spv::Id add
  
    if (!binding_count_log2) {
      id_vector_temp_.clear();
@@ -76,3 +64,19 @@ diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp b/src/gpu/xenos/
      return;
    }
  
+diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
+index 5da7c0d4b684f5626d0772b3baee1994ae1112b0..f505dac51e506bdc8e1aa98bcb77a5b355cc0be8 100644
+--- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
++++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
+@@ -35,6 +35,11 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+     static constexpr u32 kVersion = 0x20261121;
+ 
+     // NOLINTNEXTLINE(performance-enum-size): packed key bit field, MSVC packs per type
++    // Opt-in for backends that make every possible destination resident and
++    // synchronize writes when eA is computed rather than a known stream MAD.
++    // Bit 63 is outside both stage layouts. Zero preserves existing bytecode.
++    static constexpr u64 kMemExportDynamicAddress = static_cast<u64>(1) << 63;
++
+     enum class DepthStencilMode : u32 {
+       kNoModifiers,
+       /**

@@ -1,63 +1,8 @@
-diff --git a/src/xam/content_manager.h b/src/xam/content_manager.h
---- a/src/xam/content_manager.h
-+++ b/src/xam/content_manager.h
-@@ -12,6 +12,9 @@
- #pragma once
- 
- #include <atomic>
-+#include <functional>
-+#include <condition_variable>
-+#include <unordered_set>
- #include <filesystem>
- #include <memory>
- #include <optional>
-@@ -94,6 +97,13 @@
-   std::optional<ContentDeviceInfo> GetDevice(u32 id) const override;
-   std::vector<ContentDeviceInfo> GetDevices() const override;
-   std::filesystem::path DeviceRoot(u32 id) const override;
-+  using TransferProgress = std::function<bool(u64, u64, bool)>;
-+  enum class TransferStage { Prepared, PackagePublished, HeaderPublished, SourcePrepared, SourcePackageRetired, SourceHeaderRetired, SourceRetired };
-+  using TransferCheckpoint = std::function<void(TransferStage)>;
-+  u32 TransferContent(u64 xuid, const kernel::XCONTENT_AGGREGATE_DATA& source,
-+      u32 destination_device, u64 destination_xuid, bool move,
-+      const TransferProgress& progress = {}, bool* destination_committed = nullptr,
-+      const TransferCheckpoint& checkpoint = {}, bool* source_removed = nullptr);
-   void RetireStaleSaves();
-   static bool ValidName(std::string_view name);
-   u32 FlushContent(std::string_view root_name);
-@@ -194,6 +204,17 @@
-   std::filesystem::path root_path_;
-   std::vector<ContentDeviceInfo> devices_;
-   bool devices_valid_ = true;
-+  mutable std::mutex staging_mutex_, recovery_mutex_;
-+  mutable std::unordered_map<std::filesystem::path, u32> active_transfers_;
-+  mutable std::unordered_set<u32> recovered_devices_;
-+  std::atomic<u64> transfer_sequence_{0};
-+  u32 RecoverTransferStagingLocked(const ContentDeviceInfo& device) const;
-+  u32 RecoverTransferStaging(const ContentDeviceInfo& device) const;
-+  bool SignedInProfile(const kernel::XCONTENT_AGGREGATE_DATA& data) const;
-+  u32 RetireContent(const ContentDeviceInfo& device, const kernel::XCONTENT_AGGREGATE_DATA& data,
-+      const std::filesystem::path& package, const std::filesystem::path& header,
-+      const TransferCheckpoint& checkpoint, bool& removed, bool require_package);
-+
-   std::unordered_map<u32, std::shared_ptr<std::recursive_mutex>> volume_locks_;
-   rex::xam::UserProfile& user_profile_;
- 
-diff --git a/include/rex/xam/user_profile.h b/include/rex/xam/user_profile.h
---- a/include/rex/xam/user_profile.h
-+++ b/include/rex/xam/user_profile.h
-@@ -271,6 +271,7 @@
-     u64 xuid = 0;
-     std::string name;
-     u32 signin_state = 0;
-+    u32 device_id = 1;
-   };
-   REX_XAM_API Identity identity() const;
-   u64 GetXUID() const { std::lock_guard lock(identity_mutex_); return identity_.xuid; }
 diff --git a/include/rex/xam/title_lifecycle.h b/include/rex/xam/title_lifecycle.h
+index 40e100f60c9468ec37aa25710ade74eff4707511..366a6e6405b8a0842ba557b65a9a801330fa9737 100644
 --- a/include/rex/xam/title_lifecycle.h
 +++ b/include/rex/xam/title_lifecycle.h
-@@ -98,7 +98,7 @@
+@@ -98,7 +98,7 @@ REX_DECLARE_INTERFACE(IXAMTitleLifecycle, 4)
    virtual void DetachTitle() = 0;
  };
  
@@ -66,7 +11,20 @@ diff --git a/include/rex/xam/title_lifecycle.h b/include/rex/xam/title_lifecycle
    virtual ~IXAMTitleServices() = default;
  
    /**
+diff --git a/include/rex/xam/user_profile.h b/include/rex/xam/user_profile.h
+index f4d038acef2f610c77fee105b17c86ac2629e341..b3fcc9135870a9f34a5fe66cefd5f0ffcd4aefbc 100644
+--- a/include/rex/xam/user_profile.h
++++ b/include/rex/xam/user_profile.h
+@@ -271,6 +271,7 @@ class UserProfile {
+     u64 xuid = 0;
+     std::string name;
+     u32 signin_state = 0;
++    u32 device_id = 1;
+   };
+   REX_XAM_API Identity identity() const;
+   u64 GetXUID() const { std::lock_guard lock(identity_mutex_); return identity_.xuid; }
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
+index db397fb3eaec628dbf62c70ec0e50f986a22d77e..b10f00c3f2c5ab33e91898d2e9ae9649402bffb9 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
 @@ -12,6 +12,7 @@
@@ -85,7 +43,7 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
  
  bool IsUnlinkedStoragePath(const std::filesystem::path& path) {
    if (path.empty()) return false;
-@@ -234,10 +236,497 @@
+@@ -234,10 +236,497 @@ ContentManager::ContentManager(const XAMTitle& title, rex::xam::UserProfile& use
    }
  }
  
@@ -583,27 +541,57 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
    auto snapshot = *it;
    if (QueryContentDeviceSpace(snapshot)) return std::nullopt;
    return snapshot;
-diff --git a/tests/unit/kernel/kernel_fixture.h b/tests/unit/kernel/kernel_fixture.h
---- a/tests/unit/kernel/kernel_fixture.h
-+++ b/tests/unit/kernel/kernel_fixture.h
-@@ -135,10 +135,12 @@
-    * @param audio_driver The audio driver to select, or empty for none.
-    * @param ui_driver The UI driver to select, or empty for none.
-    * @param input_driver The input driver to select, or empty for none.
-+   * @param content_root Caller-owned synthetic root for restart tests; never removed by the fixture.
-    */
-   explicit KernelFixture(const std::function<void(const std::filesystem::path&)>& populate = {},
-                          std::vector<IModule*> providers = {}, std::string audio_driver = {},
--                         std::string ui_driver = {}, std::string input_driver = {});
-+                         std::string ui_driver = {}, std::string input_driver = {},
-+                         const std::filesystem::path& content_root = {});
-   ~KernelFixture();
+diff --git a/src/xam/content_manager.h b/src/xam/content_manager.h
+index b61e40d859414d4bf6e83d1c699e9ff575b01427..3b228cd473a79e037a2f0363ae713aee86f135ae 100644
+--- a/src/xam/content_manager.h
++++ b/src/xam/content_manager.h
+@@ -12,6 +12,9 @@
+ #pragma once
  
-   rex::kernel::TitleRuntime& GetRuntime();
+ #include <atomic>
++#include <functional>
++#include <condition_variable>
++#include <unordered_set>
+ #include <filesystem>
+ #include <memory>
+ #include <optional>
+@@ -94,6 +97,13 @@ class ContentManager final : public rex::xam::IContentManager {
+   std::optional<ContentDeviceInfo> GetDevice(u32 id) const override;
+   std::vector<ContentDeviceInfo> GetDevices() const override;
+   std::filesystem::path DeviceRoot(u32 id) const override;
++  using TransferProgress = std::function<bool(u64, u64, bool)>;
++  enum class TransferStage { Prepared, PackagePublished, HeaderPublished, SourcePrepared, SourcePackageRetired, SourceHeaderRetired, SourceRetired };
++  using TransferCheckpoint = std::function<void(TransferStage)>;
++  u32 TransferContent(u64 xuid, const kernel::XCONTENT_AGGREGATE_DATA& source,
++      u32 destination_device, u64 destination_xuid, bool move,
++      const TransferProgress& progress = {}, bool* destination_committed = nullptr,
++      const TransferCheckpoint& checkpoint = {}, bool* source_removed = nullptr);
+   void RetireStaleSaves();
+   static bool ValidName(std::string_view name);
+   u32 FlushContent(std::string_view root_name);
+@@ -194,6 +204,17 @@ class ContentManager final : public rex::xam::IContentManager {
+   std::filesystem::path root_path_;
+   std::vector<ContentDeviceInfo> devices_;
+   bool devices_valid_ = true;
++  mutable std::mutex staging_mutex_, recovery_mutex_;
++  mutable std::unordered_map<std::filesystem::path, u32> active_transfers_;
++  mutable std::unordered_set<u32> recovered_devices_;
++  std::atomic<u64> transfer_sequence_{0};
++  u32 RecoverTransferStagingLocked(const ContentDeviceInfo& device) const;
++  u32 RecoverTransferStaging(const ContentDeviceInfo& device) const;
++  bool SignedInProfile(const kernel::XCONTENT_AGGREGATE_DATA& data) const;
++  u32 RetireContent(const ContentDeviceInfo& device, const kernel::XCONTENT_AGGREGATE_DATA& data,
++      const std::filesystem::path& package, const std::filesystem::path& header,
++      const TransferCheckpoint& checkpoint, bool& removed, bool require_package);
++
+   std::unordered_map<u32, std::shared_ptr<std::recursive_mutex>> volume_locks_;
+   rex::xam::UserProfile& user_profile_;
+ 
 diff --git a/tests/unit/kernel/kernel_fixture.cpp b/tests/unit/kernel/kernel_fixture.cpp
+index 38a9a7c7f7c1562914c5f881e9860f0615018907..bd52447a9287193676d164dec609896bd82876e4 100644
 --- a/tests/unit/kernel/kernel_fixture.cpp
 +++ b/tests/unit/kernel/kernel_fixture.cpp
-@@ -269,23 +269,25 @@
+@@ -297,23 +297,25 @@ struct KernelFixture::Impl {
    };
  
    Impl(const std::function<void(const std::filesystem::path&)>& populate,
@@ -634,7 +622,7 @@ diff --git a/tests/unit/kernel/kernel_fixture.cpp b/tests/unit/kernel/kernel_fix
    auto* dispatcher = &kernel::GetFunctionDispatcher(GetRuntime());
    REQUIRE(dispatcher->InitializeFunctionTable(kCodeBase, kCodeSize, kCodeBase, kImageSize,
                                                /*is_entrypoint=*/true));
-@@ -317,7 +319,7 @@
+@@ -345,7 +347,7 @@ bool KernelFixture::Pump() {
  }
  
  const std::filesystem::path& KernelFixture::GetRoot() const {
@@ -643,3 +631,21 @@ diff --git a/tests/unit/kernel/kernel_fixture.cpp b/tests/unit/kernel/kernel_fix
  }
  
  KernelFixture::~KernelFixture() {
+diff --git a/tests/unit/kernel/kernel_fixture.h b/tests/unit/kernel/kernel_fixture.h
+index d9777b37621ebe8caf2a9e3cab8f87abf5e415c3..409775f03ec057ec83539af111ddd09d028184e4 100644
+--- a/tests/unit/kernel/kernel_fixture.h
++++ b/tests/unit/kernel/kernel_fixture.h
+@@ -172,10 +172,12 @@ class KernelFixture {
+    * @param audio_driver The audio driver to select, or empty for none.
+    * @param ui_driver The UI driver to select, or empty for none.
+    * @param input_driver The input driver to select, or empty for none.
++   * @param content_root Caller-owned synthetic root for restart tests; never removed by the fixture.
+    */
+   explicit KernelFixture(const std::function<void(const std::filesystem::path&)>& populate = {},
+                          std::vector<IModule*> providers = {}, std::string audio_driver = {},
+-                         std::string ui_driver = {}, std::string input_driver = {});
++                         std::string ui_driver = {}, std::string input_driver = {},
++                         const std::filesystem::path& content_root = {});
+   ~KernelFixture();
+ 
+   rex::kernel::TitleRuntime& GetRuntime();

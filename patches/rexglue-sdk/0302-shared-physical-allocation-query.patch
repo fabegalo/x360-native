@@ -1,7 +1,21 @@
+diff --git a/include/rex/gpu/graphics_system.h b/include/rex/gpu/graphics_system.h
+index 8d3754922cde23075a3394dba42ee4b152ec991b..ad5ea21cdb1cd86e636bb7cbe61d5616aa4f6e46 100644
+--- a/include/rex/gpu/graphics_system.h
++++ b/include/rex/gpu/graphics_system.h
+@@ -55,7 +55,7 @@ class REX_GPU_API GraphicsSettings final : public SettingOwner {
+  * Vd calls and GPU register accesses to a Xenos driver. With no driver a project that presents
+  * itself calls ReportFrame and UISystem::DrawOverlays from its own present.
+  */
+-REX_DECLARE_INTERFACE(IGraphicsSystem, 5)
++REX_DECLARE_INTERFACE(IGraphicsSystem, 6)
+   virtual GraphicsSettings& GetSettings() = 0;
+ 
+   /** Presents an original system texture with its RGB16 LUT; false when unavailable. */
 diff --git a/include/rex/guest.h b/include/rex/guest.h
+index 8cd5d11cc141d414abe87f653a14f0902357282b..6673d05787c1c5b7ba9ae0f16a9619186f4ae2bb 100644
 --- a/include/rex/guest.h
 +++ b/include/rex/guest.h
-@@ -97,6 +97,11 @@
+@@ -97,6 +97,11 @@ class IPhysicalMemory {
     */
    [[nodiscard]] virtual Result<u32> LoadAcquire32(u32 address) = 0;
  
@@ -14,9 +28,10 @@ diff --git a/include/rex/guest.h b/include/rex/guest.h
    [[nodiscard]] virtual Result<void> NotifyPhysicalWrite(PhysicalRange range) = 0;
  };
 diff --git a/include/rex/kernel/heap.h b/include/rex/kernel/heap.h
+index ef09f55029412eede88ff17c58af5b760cbf4b34..c9b69a6d2cdcc588d52750066cb96cde1bceab58 100644
 --- a/include/rex/kernel/heap.h
 +++ b/include/rex/kernel/heap.h
-@@ -674,6 +674,9 @@
+@@ -680,6 +680,9 @@ class REX_KERNEL_API GuestAddressSpace : public ISystemHeap {
     */
    u32 GetPhysicalAddress(u32 address) const;
  
@@ -27,9 +42,10 @@ diff --git a/include/rex/kernel/heap.h b/include/rex/kernel/heap.h
  
    void Fill(u32 address, u32 size, u8 value) const;
 diff --git a/src/kernel/memory.cpp b/src/kernel/memory.cpp
+index 6c395a47de26ad3dd2560078f46a05f33ac459fb..af89cc0f3ee36ebd9ba045f542443665b1be42d8 100644
 --- a/src/kernel/memory.cpp
 +++ b/src/kernel/memory.cpp
-@@ -514,6 +514,27 @@
+@@ -519,6 +519,27 @@ u32 GuestAddressSpace::HostToGuestVirtual(const void* host_address) const {
    return rex::memory::HostPtrToGuest(virtual_membase_, host_address);
  }
  
@@ -57,10 +73,26 @@ diff --git a/src/kernel/memory.cpp b/src/kernel/memory.cpp
  u32 GuestAddressSpace::GetPhysicalAddress(u32 address) const {
    const BaseHeap* heap = LookupHeap(address);
    if (!heap || heap->GetHeapType() != kernel::HeapType::kGuestPhysical) {
+diff --git a/src/kernel/title_context.cpp b/src/kernel/title_context.cpp
+index fa5f34b45c5d302bfb6d4db656c1052c6d247664..386d87d1a9ab34d8320c57c7613532171a584546 100644
+--- a/src/kernel/title_context.cpp
++++ b/src/kernel/title_context.cpp
+@@ -100,6 +100,10 @@ Result<void> TitleContext::CopyToPhysical(u32 address, std::span<const std::byte
+   return NotifyPhysicalWrite({address, static_cast<u32>(data.size())});
+ }
+ 
++bool TitleContext::IsPhysicalRangeAllocated(PhysicalRange range) {
++  return StateOf(runtime_).GetAddressSpace()->IsPhysicalRangeAllocated(range.address, range.length);
++}
++
+ Result<void> TitleContext::NotifyPhysicalWrite(PhysicalRange range) {
+   if (!InPhysical(range.address, range.length)) return std::unexpected(OutOfRange());
+   if (!range.length) return {};
 diff --git a/src/kernel/title_context.h b/src/kernel/title_context.h
+index a0c2d1927613af03f5e7d4f1e5b1b9b77f118123..59cf23da2e2fdbda5877607f0cc576179e33357d 100644
 --- a/src/kernel/title_context.h
 +++ b/src/kernel/title_context.h
-@@ -45,6 +45,7 @@
+@@ -45,6 +45,7 @@ class TitleContext final : public IPhysicalMemory,
    [[nodiscard]] Result<std::span<std::byte>> GetWritablePhysicalSpan(PhysicalRange range) override;
    [[nodiscard]] Result<void> StoreRelease32(u32 address, u32 value) override;
    [[nodiscard]] Result<u32> LoadAcquire32(u32 address) override;
@@ -68,24 +100,11 @@ diff --git a/src/kernel/title_context.h b/src/kernel/title_context.h
    [[nodiscard]] Result<void> NotifyPhysicalWrite(PhysicalRange range) override;
    [[nodiscard]] ScopeGuard AddWriteListener(IPhysicalWriteListener& listener) override;
    void WatchPhysicalWrites(PhysicalRange range) override;
-diff --git a/src/kernel/title_context.cpp b/src/kernel/title_context.cpp
---- a/src/kernel/title_context.cpp
-+++ b/src/kernel/title_context.cpp
-@@ -98,6 +98,10 @@
-   kernel::GuestAddressSpace& memory = *StateOf(runtime_).GetAddressSpace();
-   std::memcpy(memory.TranslatePhysical<u8*>(address), data.data(), data.size());
-   return NotifyPhysicalWrite({address, static_cast<u32>(data.size())});
-+}
-+
-+bool TitleContext::IsPhysicalRangeAllocated(PhysicalRange range) {
-+  return StateOf(runtime_).GetAddressSpace()->IsPhysicalRangeAllocated(range.address, range.length);
- }
- 
- Result<void> TitleContext::NotifyPhysicalWrite(PhysicalRange range) {
 diff --git a/tests/unit/gpu/fake_title_context.h b/tests/unit/gpu/fake_title_context.h
+index 031eaad73b508dcf860c5600d2ba52a92e8bbbee..5882a97c7b7bb3260190102df38554d923531b7b 100644
 --- a/tests/unit/gpu/fake_title_context.h
 +++ b/tests/unit/gpu/fake_title_context.h
-@@ -58,6 +58,9 @@
+@@ -58,6 +58,9 @@ class FakeTitleContext final : public IPhysicalMemory,
    Result<u32> LoadAcquire32(u32 address) override {
      return memory_.TranslatePhysical<const be_u32*>(address)->Load(std::memory_order_acquire);
    }
@@ -95,22 +114,11 @@ diff --git a/tests/unit/gpu/fake_title_context.h b/tests/unit/gpu/fake_title_con
    Result<void> NotifyPhysicalWrite(PhysicalRange range) override {
      if (u64{range.address} + range.length > 0x20000000ull)
        return Err(ErrorCategory::kMemory, "physical write outside memory");
-diff --git a/include/rex/gpu/graphics_system.h b/include/rex/gpu/graphics_system.h
---- a/include/rex/gpu/graphics_system.h
-+++ b/include/rex/gpu/graphics_system.h
-@@ -51,7 +51,7 @@
-  * Vd calls and GPU register accesses to a Xenos driver. With no driver a project that presents
-  * itself calls ReportFrame and UISystem::DrawOverlays from its own present.
-  */
--REX_DECLARE_INTERFACE(IGraphicsSystem, 3)
-+REX_DECLARE_INTERFACE(IGraphicsSystem, 4)
-   virtual GraphicsSettings& GetSettings() = 0;
- 
-   /** Presents an original system texture with its RGB16 LUT; false when unavailable. */
 diff --git a/tests/unit/kernel/title_context_test.cpp b/tests/unit/kernel/title_context_test.cpp
+index 628f0fbe35c8d991598fc61ead3594caa8a0e96d..1a1b2e1d33baefe257c7517dc974eed874e20208 100644
 --- a/tests/unit/kernel/title_context_test.cpp
 +++ b/tests/unit/kernel/title_context_test.cpp
-@@ -225,3 +225,26 @@
+@@ -225,3 +225,26 @@ REX_TEST_CASE("an achievement shows the text of its lock state", "[kernel][title
    achievement.unlocked = true;
    CHECK(achievement.GetDescription() == "Done");
  }

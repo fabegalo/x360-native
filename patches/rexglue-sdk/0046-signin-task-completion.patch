@@ -1,4 +1,254 @@
+diff --git a/include/rex/kernel/object/kernel_thread.h b/include/rex/kernel/object/kernel_thread.h
+index bfc2c06abfbbd3f5e0ba3046bd1ddda45fa72407..bb0d8a3267f642fbbcf78557dc2e9c47a75d8168 100644
+--- a/include/rex/kernel/object/kernel_thread.h
++++ b/include/rex/kernel/object/kernel_thread.h
+@@ -144,6 +144,15 @@ class REX_KERNEL_API KernelThread : public ICallingThread, public rex::NonCopyab
+ 
+   TitleRuntime& GetRuntime() const { return *runtime_; }
+ 
++  // Installed before Launch; the registry retains the guest thread through completion.
++  void SetTaskCallbacks(rex::MoveOnlyFunction<void()> enter,
++                        rex::MoveOnlyFunction<void(u32)> exit,
++                        rex::MoveOnlyFunction<void(X_HANDLE)> publish) {
++    task_enter_ = std::move(enter);
++    task_exit_ = std::move(exit);
++    task_publish_ = std::move(publish);
++  }
++
+   kernel::GuestAddressSpace* GetAddressSpace() const;
+ 
+   /**
+@@ -402,6 +411,9 @@ class REX_KERNEL_API KernelThread : public ICallingThread, public rex::NonCopyab
+   /** Milliseconds on the steady clock when WriteKernelTime last wrote, 0 before the first. */
+   u64 kernel_time_written_ms_ = 0;
+   rex::MoveOnlyFunction<int()> host_fn_;
++  rex::MoveOnlyFunction<void()> task_enter_;
++  rex::MoveOnlyFunction<void(u32)> task_exit_;
++  rex::MoveOnlyFunction<void(X_HANDLE)> task_publish_;
+   std::atomic<bool> released_{false};
+   std::atomic<bool> abandoned_{false};
+   bool exited_ = false;
+diff --git a/include/rex/kernel/thread_registry.h b/include/rex/kernel/thread_registry.h
+index 8095b8262cff3f134f84da3bef745af69cfd9873..821a8ff5cf36326533fb1037ed4c8ef4b7d26a01 100644
+--- a/include/rex/kernel/thread_registry.h
++++ b/include/rex/kernel/thread_registry.h
+@@ -126,7 +126,13 @@ class IObjectWaiter {
+ };
+ 
+ /** Owns every `KernelThread`, finds them by ID or handle, and keeps the TLS slots and fibers. */
+-REX_DECLARE_INTERFACE(IThreadRegistry, 4)
++struct TaskThreadCallbacks {
++  rex::MoveOnlyFunction<void()> enter;
++  rex::MoveOnlyFunction<void(u32)> exit;
++  rex::MoveOnlyFunction<void(X_HANDLE)> publish;
++};
++
++REX_DECLARE_INTERFACE(IThreadRegistry, 5)
+   virtual ~IThreadRegistry() = default;
+ 
+   /**
+@@ -143,7 +149,7 @@ REX_DECLARE_INTERFACE(IThreadRegistry, 4)
+    * @param start_context The argument passed to the entry point.
+    * @return The creation handle, or the status of the allocation or the thread creation.
+    */
+-  [[nodiscard]] virtual Result<X_HANDLE> CreateTaskThread(u32 start_address, u32 start_context) = 0;
++  [[nodiscard]] virtual Result<X_HANDLE> CreateTaskThread(u32 start_address, u32 start_context, TaskThreadCallbacks callbacks = {}) = 0;
+ 
+   /** Returns the thread the caller runs on, which the registry owns. */
+   [[nodiscard]] virtual ICallingThread* GetCallingThread() = 0;
+diff --git a/include/rex/xam/task_context.h b/include/rex/xam/task_context.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..c8e3e62c6e382e76a6cafd3e6644a5bc5bd66b46
+--- /dev/null
++++ b/include/rex/xam/task_context.h
+@@ -0,0 +1,13 @@
++#pragma once
++#include <rex/types.h>
++#include <rex/platform.h>
++#include <functional>
++
++namespace rex::xam {
++// Run a synchronous host system callback with its own scoped XAM task identity.
++// Must be called on a bound guest thread; restores any enclosing task on return.
++REX_XAM_API u32 RunSystemTask(const std::function<uint32_t()>& callback);
++REX_XAM_API bool IsRuntimeTask(uint32_t handle);
++// Retained handle only for RunSystemTask; zero for ordinary guest task workers.
++REX_XAM_API u32 CurrentSystemTask();
++}
+diff --git a/src/kernel/kernel_thread.cpp b/src/kernel/kernel_thread.cpp
+index 89878f2cc538562c1970a21cffff1ae47ab4cc85..d421a2528a3008bcf3694893fd3e24127597155a 100644
+--- a/src/kernel/kernel_thread.cpp
++++ b/src/kernel/kernel_thread.cpp
+@@ -580,6 +580,7 @@ void KernelThread::Exit(int exit_code) {
+ }
+ 
+ void KernelThread::Finish(int exit_code) {
++  if (task_exit_) task_exit_(static_cast<u32>(exit_code));
+   StateOf(*runtime_).Flush();
+   thread_state_->ClearStop();
+   if (!host_fn_ && !StateOf(*runtime_).IsTerminatingTitle()) {
+@@ -644,6 +645,7 @@ int KernelThread::Execute() {
+ 
+   DeliverAPCs();
+   CallThreadNotifyRoutines(true);
++  if (task_enter_) task_enter_();
+ 
+   u32 address;
+   std::vector<u64> args;
+diff --git a/src/kernel/thread_registry.cpp b/src/kernel/thread_registry.cpp
+index 93aac0a1625c556bf62aabac47ceb80e2bbd71a4..eb14e807028a0aa0b1a344f2bf11432325dbfc12 100644
+--- a/src/kernel/thread_registry.cpp
++++ b/src/kernel/thread_registry.cpp
+@@ -40,9 +40,11 @@ void ThreadRegistry::Dispose(std::unique_ptr<KernelThread> thread) {
+   }
+ }
+ 
+-Result<X_HANDLE> ThreadRegistry::CreateTaskThread(u32 start_address, u32 start_context) {
+-  return Launch(
+-      std::make_unique<KernelThread>(runtime_, 0, 0, start_address, start_context, 0, true));
++Result<X_HANDLE> ThreadRegistry::CreateTaskThread(u32 start_address, u32 start_context,
++                                                TaskThreadCallbacks callbacks) {
++  auto thread = std::make_unique<KernelThread>(runtime_, 0, 0, start_address, start_context, 0, true);
++  thread->SetTaskCallbacks(std::move(callbacks.enter), std::move(callbacks.exit), std::move(callbacks.publish));
++  return Launch(std::move(thread));
+ }
+ 
+ ICallingThread* ThreadRegistry::GetCallingThread() {
+@@ -135,6 +137,11 @@ Result<X_HANDLE> ThreadRegistry::Launch(std::unique_ptr<KernelThread> thread) {
+     CloseOwned(table_, *handle);
+     return Err<X_HANDLE>(StatusError(X_STATUS_PROCESS_IS_TERMINATING));
+   }
++  // Publish a task's owned thread handle before its callback can retain or close the task.
++  if (raw->task_publish_) {
++    raw->task_publish_(*handle);
++    raw->task_publish_ = {};
++  }
+   raw->Start();
+   return handle;
+ }
+diff --git a/src/kernel/thread_registry.h b/src/kernel/thread_registry.h
+index 568fedd464f8674e0f893dfafdecd650a4046f8e..b0f817b0919cb840feffe6980331886e26849024 100644
+--- a/src/kernel/thread_registry.h
++++ b/src/kernel/thread_registry.h
+@@ -128,7 +128,7 @@ class ThreadRegistry final : public IThreadRegistry, public IObjectWaiter {
+   ~ThreadRegistry() override;
+ 
+   [[nodiscard]] Result<X_HANDLE> Launch(std::unique_ptr<KernelThread> thread) override;
+-  [[nodiscard]] Result<X_HANDLE> CreateTaskThread(u32 start_address, u32 start_context) override;
++  [[nodiscard]] Result<X_HANDLE> CreateTaskThread(u32 start_address, u32 start_context, TaskThreadCallbacks callbacks = {}) override;
+   [[nodiscard]] ICallingThread* GetCallingThread() override;
+   [[nodiscard]] IObjectWaiter& GetObjectWaiter() override { return *this; }
+   rex::platform::WaitResult WaitHostObject(rex::platform::WaitHandle* handle,
+diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
+index 547da3bb8c3abcf001aa689fea8a0fa3b9bc8607..d19b58af873351f6246b96016426988d063e1681 100644
+--- a/src/kernel/xam/xam_forwards.cpp
++++ b/src/kernel/xam/xam_forwards.cpp
+@@ -288,3 +288,27 @@ REX_XAM_FORWARD(__imp__XMemCpy)
+ REX_XAM_FORWARD(__imp__XMemSet)
+ 
+ REX_XAM_FORWARD(__imp__lstrcpynW)
++
++REX_XAM_FORWARD(__imp__XamTaskCancel)
++
++REX_XAM_FORWARD(__imp__XamTaskWaitOnCompletion)
++
++REX_XAM_FORWARD(__imp__XamTaskGetCurrentTask)
++
++REX_XAM_FORWARD(__imp__XamTaskGetStatus)
++
++REX_XAM_FORWARD(__imp__XamTaskGetCompletionStatus)
++
++REX_XAM_FORWARD(__imp__XamTaskQueryProperty)
++
++REX_XAM_FORWARD(__imp__XamTaskGetAttributes)
++
++REX_XAM_FORWARD(__imp__GetSystemTimeAsFileTime)
++
++REX_XAM_FORWARD(__imp__XamAreMixedAccountsSignedIn)
++
++REX_XAM_FORWARD(__imp__XamIsCurrentTitleDash)
++
++REX_XAM_FORWARD(__imp__XamGetUserNeedTFA)
++
++REX_XAM_FORWARD(__imp__XamUserGetUserFlags)
+diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
+index 5ce742702fadc29c18bc9b94b48068c03eca392f..22be849c92d1624f66ad19009a6a145e1a735295 100644
+--- a/src/kernel/xam/xam_stub.cpp
++++ b/src/kernel/xam/xam_stub.cpp
+@@ -121,7 +121,7 @@ REX_EXPORT_STUB(__imp__GetModuleHandleA);
+ REX_EXPORT_STUB(__imp__GetOverlappedResult);
+ REX_EXPORT_STUB(__imp__GetProcessHeap);
+ REX_EXPORT_STUB(__imp__GetSystemTime);
+-REX_EXPORT_STUB(__imp__GetSystemTimeAsFileTime);
++
+ REX_EXPORT_STUB(__imp__GetTickCount);
+ REX_EXPORT_STUB(__imp__GetTimeZoneInformation);
+ REX_EXPORT_STUB(__imp__InjectConnectionServerNotification);
+@@ -293,7 +293,7 @@ REX_EXPORT_STUB(__imp__XamAppSetTestOption);
+ REX_EXPORT_STUB(__imp__XamAppUnloadSelf);
+ REX_EXPORT_STUB(__imp__XamAppUnloadStack);
+ REX_EXPORT_STUB(__imp__XamAppUnrequestLoad);
+-REX_EXPORT_STUB(__imp__XamAreMixedAccountsSignedIn);
++
+ REX_EXPORT_STUB(__imp__XamAskUserForCSVDrainagePermission);
+ REX_EXPORT_STUB(__imp__XamBackgroundDownloadBindItems);
+ REX_EXPORT_STUB(__imp__XamBackgroundDownloadCacheLegacyMappingInfo);
+@@ -471,7 +471,7 @@ REX_EXPORT_STUB(__imp__XamGetTitleGlobalStorageValue);
+ REX_EXPORT_STUB(__imp__XamGetToken);
+ REX_EXPORT_STUB(__imp__XamGetUserBalance);
+ REX_EXPORT_STUB(__imp__XamGetUserInMemoryWindowsLiveCreds);
+-REX_EXPORT_STUB(__imp__XamGetUserNeedTFA);
++
+ REX_EXPORT_STUB(__imp__XamGetUserPresetPresenceState);
+ REX_EXPORT_STUB(__imp__XamGetUserPresetWindowsLiveCreds);
+ REX_EXPORT_STUB(__imp__XamGetUserShowMessengerFriends);
+@@ -497,7 +497,7 @@ REX_EXPORT_STUB(__imp__XamIsBackgroundSceneInTransition);
+ REX_EXPORT_STUB(__imp__XamIsCSVDrainageSupported);
+ REX_EXPORT_STUB(__imp__XamIsChildAccountSignedIn);
+ REX_EXPORT_STUB(__imp__XamIsCounterMeasureActivated);
+-REX_EXPORT_STUB(__imp__XamIsCurrentTitleDash);
++
+ REX_EXPORT_STUB(__imp__XamIsCurrentTitleDatacenterClient);
+ REX_EXPORT_STUB(__imp__XamIsCurrentTitleDatacenterDash);
+ REX_EXPORT_STUB(__imp__XamIsCurrentTitleIptv);
+@@ -1324,19 +1324,19 @@ REX_EXPORT_STUB(__imp__XamPartySetConnectivityGraph);
+ REX_EXPORT_STUB(__imp__XamPartySetJoinable);
+ REX_EXPORT_STUB(__imp__XamPartySetTestDelay);
+ REX_EXPORT_STUB(__imp__XamPartySetTestFlags);
+-REX_EXPORT_STUB(__imp__XamTaskCancel);
++
+ REX_EXPORT_STUB(__imp__XamTaskCancelWaitAndCloseWaitTask);
+ REX_EXPORT_STUB(__imp__XamTaskCreateQueue);
+ REX_EXPORT_STUB(__imp__XamTaskCreateQueueEx);
+-REX_EXPORT_STUB(__imp__XamTaskGetAttributes);
+-REX_EXPORT_STUB(__imp__XamTaskGetCompletionStatus);
+-REX_EXPORT_STUB(__imp__XamTaskGetCurrentTask);
+-REX_EXPORT_STUB(__imp__XamTaskGetStatus);
++
++
++
++
+ REX_EXPORT_STUB(__imp__XamTaskModify);
+-REX_EXPORT_STUB(__imp__XamTaskQueryProperty);
++
+ REX_EXPORT_STUB(__imp__XamTaskReschedule);
+ REX_EXPORT_STUB(__imp__XamTaskSetCancelSubTasks);
+-REX_EXPORT_STUB(__imp__XamTaskWaitOnCompletion);
++
+ REX_EXPORT_STUB(__imp__XamIsGuideDisabled);
+ REX_EXPORT_STUB(__imp__XamIsMessageBoxActive);
+ REX_EXPORT_STUB(__imp__XamIsNuiUIActive);
+@@ -1477,7 +1477,7 @@ REX_EXPORT_STUB(__imp__XamUserGetOnlineXUIDFromOfflineXUID);
+ REX_EXPORT_STUB(__imp__XamUserGetReportingInfo);
+ REX_EXPORT_STUB(__imp__XamUserGetRequestedUserIndexMask);
+ REX_EXPORT_STUB(__imp__XamUserGetSubscriptionType);
+-REX_EXPORT_STUB(__imp__XamUserGetUserFlags);
++
+ REX_EXPORT_STUB(__imp__XamUserGetUserFlagsFromXUID);
+ 
+ REX_EXPORT_STUB(__imp__XamUserGetUserTenure);
 diff --git a/src/xam/xam_task.cpp b/src/xam/xam_task.cpp
+index f338dd76643c7e1930389ec2b675de43f84cdabd..e51b75a9f54dbbf66bbd7d4ead40793ea24aeafa 100644
 --- a/src/xam/xam_task.cpp
 +++ b/src/xam/xam_task.cpp
 @@ -10,94 +10,231 @@
@@ -42,12 +292,11 @@ diff --git a/src/xam/xam_task.cpp b/src/xam/xam_task.cpp
 -
 -namespace rex {
 -namespace xam {
--
 +#include <rex/utility.h>
 +#include <atomic>
 +#include <functional>
 +#include <mutex>
-+
+ 
 +namespace rex::xam {
  using namespace rex::kernel;
 -
@@ -68,18 +317,7 @@ diff --git a/src/xam/xam_task.cpp b/src/xam/xam_task.cpp
 +  bool host_system = false;
 +  u32 attributes[2] = {};
 +  std::mutex attributes_mutex;
- };
--REX_STATIC_ASSERT_SIZE(XTASK_MESSAGE, 0x1C);
--
--u32 XamTaskSchedule_entry(MappedVoid callback, GuestPtrT<XTASK_MESSAGE> message,
--                          [[maybe_unused]] MappedU32 unknown, MappedU32 handle_ptr) {
--  *handle_ptr = 12345;
--
--  kernel::X_HANDLE task_thread = 0;
--  auto launched = CurrentTitle().threads.CreateTaskThread(callback.GetGuestAddress(),
--                                                          message.GetGuestAddress());
--  if (launched) {
--    task_thread = *launched;
++};
 +static thread_local TaskState* current_task = nullptr;
 +
 +class Task final : public kernel::IXAMObject {
@@ -92,12 +330,21 @@ diff --git a/src/xam/xam_task.cpp b/src/xam/xam_task.cpp
 +  std::shared_ptr<TaskState> state = std::make_shared<TaskState>();
 +  kernel::X_HANDLE thread = 0;
 +  u32 references = 1;
-+};
-+
+ };
+-REX_STATIC_ASSERT_SIZE(XTASK_MESSAGE, 0x1C);
+ 
+-u32 XamTaskSchedule_entry(MappedVoid callback, GuestPtrT<XTASK_MESSAGE> message,
+-                          [[maybe_unused]] MappedU32 unknown, MappedU32 handle_ptr) {
+-  *handle_ptr = 12345;
 +static kernel::Pinned<Task> LookupTask(u32 handle) {
 +  return CurrentTitle().objects.Get<Task>(handle & ~1u);
 +}
-+
+ 
+-  kernel::X_HANDLE task_thread = 0;
+-  auto launched = CurrentTitle().threads.CreateTaskThread(callback.GetGuestAddress(),
+-                                                          message.GetGuestAddress());
+-  if (launched) {
+-    task_thread = *launched;
 +// 17559 816BA440: context is opaque; attributes are two words, not a message.
 +u32 XamTaskSchedule_entry(MappedVoid callback, u32 context,
 +                          MappedU32 attributes, MappedU32 handle_ptr) {
@@ -133,21 +380,12 @@ diff --git a/src/xam/xam_task.cpp b/src/xam/xam_task.cpp
 +    return kernel::ToXStatus(launched);
    }
 -  kernel::CloseOwned(CurrentTitle().objects, task_thread);
--
--  REXXAM_DEBUG("XAM task ({:08X}) scheduled asynchronously", callback.GetGuestAddress());
--
--  return kernel::X_STATUS_SUCCESS;
--}
--
--u32 XamTaskShouldExit_entry([[maybe_unused]] u32 r3) {
--  return 0;
--}
--
 +  REXXAM_DEBUG("XAM task {:08X} callback={:08X} attributes={:08X}/{:08X}",
 +      handle, callback.GetGuestAddress(), task->state->attributes[0], task->state->attributes[1]);
 +  return 0;
 +}
-+
+ 
+-  REXXAM_DEBUG("XAM task ({:08X}) scheduled asynchronously", callback.GetGuestAddress());
 +u32 XamTaskShouldExit_entry() { return current_task && current_task->cancelled; }
 +u32 XamTaskGetCurrentTask_entry() {
 +  if (!current_task) return 0;
@@ -159,7 +397,8 @@ diff --git a/src/xam/xam_task.cpp b/src/xam/xam_task.cpp
 +  ++task->references;
 +  return task->state->handle;
 +}
-+
+ 
+-  return kernel::X_STATUS_SUCCESS;
 +// A host-dispatched synchronous system callback is a real task too. Keep its
 +// lifetime bounded to the callback, without starting a worker or borrowing the
 +// title's TLS. Nested dispatch restores the caller's task and cancellation state.
@@ -180,14 +419,16 @@ diff --git a/src/xam/xam_task.cpp b/src/xam/xam_task.cpp
 +  task->state->result = result;
 +  task->state->completed = true;
 +  return result;
-+}
-+
+ }
+ 
+-u32 XamTaskShouldExit_entry([[maybe_unused]] u32 r3) {
+-  return 0;
 +bool IsRuntimeTask(u32 handle) { return bool(LookupTask(handle)); }
 +
 +u32 CurrentSystemTask() {
 +  return current_task && current_task->host_system ? u32(XamTaskGetCurrentTask_entry()) : 0;
-+}
-+
+ }
+ 
 +u32 XamTaskGetAttributes_entry(u32 handle, MappedU32 output) {
 +  auto task = LookupTask(handle);
 +  if (!task || !output) return X_E_INVALIDARG;
@@ -212,7 +453,6 @@ diff --git a/src/xam/xam_task.cpp b/src/xam/xam_task.cpp
  u32 XamTaskCloseHandle_entry(u32 handle) {
 -  REX_XAM_STUB("XamTaskCloseHandle({:#x})", static_cast<u32>(handle));
 -  return kernel::X_STATUS_SUCCESS;
--}
 +  auto task = LookupTask(handle);
 +  if (!task) return X_E_INVALIDARG;
 +  bool close = false;
@@ -229,7 +469,7 @@ diff --git a/src/xam/xam_task.cpp b/src/xam/xam_task.cpp
 +  if (!task) return X_E_INVALIDARG;
 +  // 816B7B98: idle/completed state 0 returns S_FALSE; queued/running returns S_OK.
 +  return task->state->completed ? 1 : 0;
-+}
+ }
 +u32 XamTaskGetCompletionStatus_entry(u32 handle) {
 +  auto task = LookupTask(handle);
 +  return task ? task->state->result.load() : u32(X_E_INVALIDARG);
@@ -250,14 +490,12 @@ diff --git a/src/xam/xam_task.cpp b/src/xam/xam_task.cpp
 -  } else {
 -    registry.UnregisterThreadNotify(notification.GetGuestAddress());
 -  }
--}
--
--}  // namespace xam
--}  // namespace rex
 +  if (register_notification) registry.RegisterThreadNotify(notification.GetGuestAddress());
 +  else registry.UnregisterThreadNotify(notification.GetGuestAddress());
-+}
-+
+ }
+ 
+-}  // namespace xam
+-}  // namespace rex
 +void GetSystemTimeAsFileTime_entry(MappedU64 output) {
 +  if (output) *output = rex::Clock::QueryGuestSystemTime();
 +}
@@ -306,244 +544,3 @@ diff --git a/src/xam/xam_task.cpp b/src/xam/xam_task.cpp
 +REX_XAM_BODY(__imp__XamGetUserNeedTFA, rex::xam::XamGetUserNeedTFA_entry)
 +
 +REX_XAM_BODY(__imp__XamUserGetUserFlags, rex::xam::XamUserGetUserFlags_entry)
-diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
---- a/src/kernel/xam/xam_stub.cpp
-+++ b/src/kernel/xam/xam_stub.cpp
-@@ -121,7 +121,7 @@
- REX_EXPORT_STUB(__imp__GetOverlappedResult);
- REX_EXPORT_STUB(__imp__GetProcessHeap);
- REX_EXPORT_STUB(__imp__GetSystemTime);
--REX_EXPORT_STUB(__imp__GetSystemTimeAsFileTime);
-+
- REX_EXPORT_STUB(__imp__GetTickCount);
- REX_EXPORT_STUB(__imp__GetTimeZoneInformation);
- REX_EXPORT_STUB(__imp__InjectConnectionServerNotification);
-@@ -293,7 +293,7 @@
- REX_EXPORT_STUB(__imp__XamAppUnloadSelf);
- REX_EXPORT_STUB(__imp__XamAppUnloadStack);
- REX_EXPORT_STUB(__imp__XamAppUnrequestLoad);
--REX_EXPORT_STUB(__imp__XamAreMixedAccountsSignedIn);
-+
- REX_EXPORT_STUB(__imp__XamAskUserForCSVDrainagePermission);
- REX_EXPORT_STUB(__imp__XamBackgroundDownloadBindItems);
- REX_EXPORT_STUB(__imp__XamBackgroundDownloadCacheLegacyMappingInfo);
-@@ -471,7 +471,7 @@
- REX_EXPORT_STUB(__imp__XamGetToken);
- REX_EXPORT_STUB(__imp__XamGetUserBalance);
- REX_EXPORT_STUB(__imp__XamGetUserInMemoryWindowsLiveCreds);
--REX_EXPORT_STUB(__imp__XamGetUserNeedTFA);
-+
- REX_EXPORT_STUB(__imp__XamGetUserPresetPresenceState);
- REX_EXPORT_STUB(__imp__XamGetUserPresetWindowsLiveCreds);
- REX_EXPORT_STUB(__imp__XamGetUserShowMessengerFriends);
-@@ -497,7 +497,7 @@
- REX_EXPORT_STUB(__imp__XamIsCSVDrainageSupported);
- REX_EXPORT_STUB(__imp__XamIsChildAccountSignedIn);
- REX_EXPORT_STUB(__imp__XamIsCounterMeasureActivated);
--REX_EXPORT_STUB(__imp__XamIsCurrentTitleDash);
-+
- REX_EXPORT_STUB(__imp__XamIsCurrentTitleDatacenterClient);
- REX_EXPORT_STUB(__imp__XamIsCurrentTitleDatacenterDash);
- REX_EXPORT_STUB(__imp__XamIsCurrentTitleIptv);
-@@ -1324,19 +1324,19 @@
- REX_EXPORT_STUB(__imp__XamPartySetJoinable);
- REX_EXPORT_STUB(__imp__XamPartySetTestDelay);
- REX_EXPORT_STUB(__imp__XamPartySetTestFlags);
--REX_EXPORT_STUB(__imp__XamTaskCancel);
-+
- REX_EXPORT_STUB(__imp__XamTaskCancelWaitAndCloseWaitTask);
- REX_EXPORT_STUB(__imp__XamTaskCreateQueue);
- REX_EXPORT_STUB(__imp__XamTaskCreateQueueEx);
--REX_EXPORT_STUB(__imp__XamTaskGetAttributes);
--REX_EXPORT_STUB(__imp__XamTaskGetCompletionStatus);
--REX_EXPORT_STUB(__imp__XamTaskGetCurrentTask);
--REX_EXPORT_STUB(__imp__XamTaskGetStatus);
-+
-+
-+
-+
- REX_EXPORT_STUB(__imp__XamTaskModify);
--REX_EXPORT_STUB(__imp__XamTaskQueryProperty);
-+
- REX_EXPORT_STUB(__imp__XamTaskReschedule);
- REX_EXPORT_STUB(__imp__XamTaskSetCancelSubTasks);
--REX_EXPORT_STUB(__imp__XamTaskWaitOnCompletion);
-+
- REX_EXPORT_STUB(__imp__XamIsGuideDisabled);
- REX_EXPORT_STUB(__imp__XamIsMessageBoxActive);
- REX_EXPORT_STUB(__imp__XamIsNuiUIActive);
-@@ -1477,7 +1477,7 @@
- REX_EXPORT_STUB(__imp__XamUserGetReportingInfo);
- REX_EXPORT_STUB(__imp__XamUserGetRequestedUserIndexMask);
- REX_EXPORT_STUB(__imp__XamUserGetSubscriptionType);
--REX_EXPORT_STUB(__imp__XamUserGetUserFlags);
-+
- REX_EXPORT_STUB(__imp__XamUserGetUserFlagsFromXUID);
- 
- REX_EXPORT_STUB(__imp__XamUserGetUserTenure);
-diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
---- a/src/kernel/xam/xam_forwards.cpp
-+++ b/src/kernel/xam/xam_forwards.cpp
-@@ -288,3 +288,27 @@
- REX_XAM_FORWARD(__imp__XMemSet)
- 
- REX_XAM_FORWARD(__imp__lstrcpynW)
-+
-+REX_XAM_FORWARD(__imp__XamTaskCancel)
-+
-+REX_XAM_FORWARD(__imp__XamTaskWaitOnCompletion)
-+
-+REX_XAM_FORWARD(__imp__XamTaskGetCurrentTask)
-+
-+REX_XAM_FORWARD(__imp__XamTaskGetStatus)
-+
-+REX_XAM_FORWARD(__imp__XamTaskGetCompletionStatus)
-+
-+REX_XAM_FORWARD(__imp__XamTaskQueryProperty)
-+
-+REX_XAM_FORWARD(__imp__XamTaskGetAttributes)
-+
-+REX_XAM_FORWARD(__imp__GetSystemTimeAsFileTime)
-+
-+REX_XAM_FORWARD(__imp__XamAreMixedAccountsSignedIn)
-+
-+REX_XAM_FORWARD(__imp__XamIsCurrentTitleDash)
-+
-+REX_XAM_FORWARD(__imp__XamGetUserNeedTFA)
-+
-+REX_XAM_FORWARD(__imp__XamUserGetUserFlags)
-diff --git a/include/rex/xam/task_context.h b/include/rex/xam/task_context.h
-new file mode 100644
---- /dev/null
-+++ b/include/rex/xam/task_context.h
-@@ -0,0 +1,13 @@
-+#pragma once
-+#include <rex/types.h>
-+#include <rex/platform.h>
-+#include <functional>
-+
-+namespace rex::xam {
-+// Run a synchronous host system callback with its own scoped XAM task identity.
-+// Must be called on a bound guest thread; restores any enclosing task on return.
-+REX_XAM_API u32 RunSystemTask(const std::function<uint32_t()>& callback);
-+REX_XAM_API bool IsRuntimeTask(uint32_t handle);
-+// Retained handle only for RunSystemTask; zero for ordinary guest task workers.
-+REX_XAM_API u32 CurrentSystemTask();
-+}
-diff --git a/include/rex/kernel/object/kernel_thread.h b/include/rex/kernel/object/kernel_thread.h
---- a/include/rex/kernel/object/kernel_thread.h
-+++ b/include/rex/kernel/object/kernel_thread.h
-@@ -140,6 +140,15 @@
-   static void WriteKernelTime();
- 
-   TitleRuntime& GetRuntime() const { return *runtime_; }
-+
-+  // Installed before Launch; the registry retains the guest thread through completion.
-+  void SetTaskCallbacks(rex::MoveOnlyFunction<void()> enter,
-+                        rex::MoveOnlyFunction<void(u32)> exit,
-+                        rex::MoveOnlyFunction<void(X_HANDLE)> publish) {
-+    task_enter_ = std::move(enter);
-+    task_exit_ = std::move(exit);
-+    task_publish_ = std::move(publish);
-+  }
- 
-   kernel::GuestAddressSpace* GetAddressSpace() const;
- 
-@@ -392,6 +401,9 @@
-   X_HANDLE handle_ = 0;
-   u32 guest_object_ptr_ = 0;
-   rex::MoveOnlyFunction<int()> host_fn_;
-+  rex::MoveOnlyFunction<void()> task_enter_;
-+  rex::MoveOnlyFunction<void(u32)> task_exit_;
-+  rex::MoveOnlyFunction<void(X_HANDLE)> task_publish_;
-   std::atomic<bool> released_{false};
-   std::atomic<bool> abandoned_{false};
-   bool exited_ = false;
-diff --git a/src/kernel/thread_registry.cpp b/src/kernel/thread_registry.cpp
---- a/src/kernel/thread_registry.cpp
-+++ b/src/kernel/thread_registry.cpp
-@@ -40,9 +40,11 @@
-   }
- }
- 
--Result<X_HANDLE> ThreadRegistry::CreateTaskThread(u32 start_address, u32 start_context) {
--  return Launch(
--      std::make_unique<KernelThread>(runtime_, 0, 0, start_address, start_context, 0, true));
-+Result<X_HANDLE> ThreadRegistry::CreateTaskThread(u32 start_address, u32 start_context,
-+                                                TaskThreadCallbacks callbacks) {
-+  auto thread = std::make_unique<KernelThread>(runtime_, 0, 0, start_address, start_context, 0, true);
-+  thread->SetTaskCallbacks(std::move(callbacks.enter), std::move(callbacks.exit), std::move(callbacks.publish));
-+  return Launch(std::move(thread));
- }
- 
- ICallingThread* ThreadRegistry::GetCallingThread() {
-@@ -124,6 +126,11 @@
-     raw->ReleaseReference();
-     CloseOwned(table_, *handle);
-     return Err<X_HANDLE>(StatusError(X_STATUS_PROCESS_IS_TERMINATING));
-+  }
-+  // Publish a task's owned thread handle before its callback can retain or close the task.
-+  if (raw->task_publish_) {
-+    raw->task_publish_(*handle);
-+    raw->task_publish_ = {};
-   }
-   raw->Start();
-   return handle;
-diff --git a/include/rex/kernel/thread_registry.h b/include/rex/kernel/thread_registry.h
---- a/include/rex/kernel/thread_registry.h
-+++ b/include/rex/kernel/thread_registry.h
-@@ -126,7 +126,13 @@
- };
- 
- /** Owns every `KernelThread`, finds them by ID or handle, and keeps the TLS slots and fibers. */
--REX_DECLARE_INTERFACE(IThreadRegistry, 2)
-+struct TaskThreadCallbacks {
-+  rex::MoveOnlyFunction<void()> enter;
-+  rex::MoveOnlyFunction<void(u32)> exit;
-+  rex::MoveOnlyFunction<void(X_HANDLE)> publish;
-+};
-+
-+REX_DECLARE_INTERFACE(IThreadRegistry, 3)
-   virtual ~IThreadRegistry() = default;
- 
-   /**
-@@ -143,7 +149,7 @@
-    * @param start_context The argument passed to the entry point.
-    * @return The creation handle, or the status of the allocation or the thread creation.
-    */
--  [[nodiscard]] virtual Result<X_HANDLE> CreateTaskThread(u32 start_address, u32 start_context) = 0;
-+  [[nodiscard]] virtual Result<X_HANDLE> CreateTaskThread(u32 start_address, u32 start_context, TaskThreadCallbacks callbacks = {}) = 0;
- 
-   /** Returns the thread the caller runs on, which the registry owns. */
-   [[nodiscard]] virtual ICallingThread* GetCallingThread() = 0;
-diff --git a/src/kernel/thread_registry.h b/src/kernel/thread_registry.h
---- a/src/kernel/thread_registry.h
-+++ b/src/kernel/thread_registry.h
-@@ -41,7 +41,7 @@
-   ~ThreadRegistry() override;
- 
-   [[nodiscard]] Result<X_HANDLE> Launch(std::unique_ptr<KernelThread> thread) override;
--  [[nodiscard]] Result<X_HANDLE> CreateTaskThread(u32 start_address, u32 start_context) override;
-+  [[nodiscard]] Result<X_HANDLE> CreateTaskThread(u32 start_address, u32 start_context, TaskThreadCallbacks callbacks = {}) override;
-   [[nodiscard]] ICallingThread* GetCallingThread() override;
-   [[nodiscard]] IObjectWaiter& GetObjectWaiter() override { return *this; }
-   rex::platform::WaitResult WaitHostObject(rex::platform::WaitHandle* handle,
-diff --git a/src/kernel/kernel_thread.cpp b/src/kernel/kernel_thread.cpp
---- a/src/kernel/kernel_thread.cpp
-+++ b/src/kernel/kernel_thread.cpp
-@@ -547,6 +547,7 @@
- }
- 
- void KernelThread::Finish(int exit_code) {
-+  if (task_exit_) task_exit_(static_cast<u32>(exit_code));
-   thread_state_->ClearStop();
-   if (!host_fn_ && !StateOf(*runtime_).IsTerminatingTitle()) {
-     try {
-@@ -610,6 +611,7 @@
- 
-   DeliverAPCs();
-   CallThreadNotifyRoutines(true);
-+  if (task_enter_) task_enter_();
- 
-   u32 address;
-   std::vector<u64> args;

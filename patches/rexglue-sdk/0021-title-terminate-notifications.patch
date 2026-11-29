@@ -1,7 +1,8 @@
 diff --git a/src/kernel/process.cpp b/src/kernel/process.cpp
+index 4f5cdb9658138f123899dc974e0f318c7360322d..8812d8656e069d9bcadfc071fe8434b286263057 100644
 --- a/src/kernel/process.cpp
 +++ b/src/kernel/process.cpp
-@@ -255,30 +255,36 @@
+@@ -261,30 +261,36 @@ void kernel::TitleState::RemoveTitleTerminateNotification(u32 registration) {
  }
  
  bool kernel::TitleState::RunTitleTerminateNotifications(std::chrono::milliseconds timeout) {
@@ -52,14 +53,13 @@ diff --git a/src/kernel/process.cpp b/src/kernel/process.cpp
        REXSYS_INFO("Title terminate notification {:08X} with registration {:08X}", routine,
                    registration);
 diff --git a/tests/unit/kernel/notify_test.cpp b/tests/unit/kernel/notify_test.cpp
+index b3772badcc30acbc6091e44b561093c9048269b3..6e25f4f640b2368a8812c63d0cae8216523859a0 100644
 --- a/tests/unit/kernel/notify_test.cpp
 +++ b/tests/unit/kernel/notify_test.cpp
-@@ -41,6 +41,17 @@
-   std::lock_guard lock(g_mutex);
-   g_registrations.push_back(ctx.r3.u32);
+@@ -43,6 +43,17 @@ void TerminateRoutine(PPCContext& ctx, u8*) {
    ctx.r3.u64 = 0;
-+}
-+
+ }
+ 
 +std::atomic<u32> g_remove_registration{0};
 +
 +void RemovingTerminateRoutine(PPCContext& ctx, u8* base) {
@@ -69,10 +69,12 @@ diff --git a/tests/unit/kernel/notify_test.cpp b/tests/unit/kernel/notify_test.c
 +  caller.Kernel("ExRegisterTitleTerminateNotification", {own, 0});
 +  ctx.r3.u64 = own;
 +  TerminateRoutine(ctx, base);
- }
- 
++}
++
  std::atomic<bool> g_slow_routine_done{false};
-@@ -370,3 +381,24 @@
+ 
+ void SlowTerminateRoutine(PPCContext& ctx, u8*) {
+@@ -370,3 +381,24 @@ REX_TEST_CASE("notifications: mask filters", "[kernel][notify]") {
      CHECK(c.Kernel("NtClose", {listener}) == 0);
    });
  }

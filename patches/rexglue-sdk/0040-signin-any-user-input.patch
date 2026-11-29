@@ -1,7 +1,8 @@
 diff --git a/include/rex/xam/system_ui.h b/include/rex/xam/system_ui.h
+index e914f940cff17df91c11cc46909195ee2906ddd5..f0f0e012ad71a5116e92287a553d848330e3dbd5 100644
 --- a/include/rex/xam/system_ui.h
 +++ b/include/rex/xam/system_ui.h
-@@ -31,7 +31,7 @@
+@@ -31,7 +31,7 @@ class SystemUIState {
    bool BeginSystemUi(u32 module, u32 slot, u32 user) {
      std::lock_guard lock(system_apps_mutex_);
      auto it = system_apps_.find(slot);
@@ -10,7 +11,7 @@ diff --git a/include/rex/xam/system_ui.h b/include/rex/xam/system_ui.h
          it->second.module != module) return false;
      system_ui_ = {module, user};
      return true;
-@@ -48,7 +48,8 @@
+@@ -48,7 +48,8 @@ class SystemUIState {
    }
    bool EnableSystemUiInput(u32 user, bool enable) {
      std::lock_guard lock(system_apps_mutex_);
@@ -20,10 +21,34 @@ diff --git a/include/rex/xam/system_ui.h b/include/rex/xam/system_ui.h
      system_ui_.input_enabled = enable;
      return true;
    }
+diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
+index 5a0be73e330eb1777c4497e31569067b7b420396..212617ca930bf95ea908283e38e8cfc1ddde7e71 100644
+--- a/src/kernel/xam/xam_forwards.cpp
++++ b/src/kernel/xam/xam_forwards.cpp
+@@ -342,3 +342,5 @@ REX_XAM_FORWARD(__imp__XamAppUnloadSelf)
+ REX_XAM_FORWARD(__imp__XamAppUnloadStack)
+ 
+ REX_XAM_FORWARD(__imp__XamEnableSystemAppInput)
++
++REX_XAM_FORWARD(__imp__XamInputGetKeystrokeHudEx)
+diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
+index 27bf9dda8f5e43230679a47201d5c71bc5724ebb..b55afc944560371b60b4a82ee98d8bd08c5633cb 100644
+--- a/src/kernel/xam/xam_stub.cpp
++++ b/src/kernel/xam/xam_stub.cpp
+@@ -1097,7 +1097,7 @@ REX_EXPORT_STUB(__imp__XamInputEnableAutobind);
+ REX_EXPORT_STUB(__imp__XamInputGetFailedConnectionOrBind);
+ REX_EXPORT_STUB(__imp__XamInputGetKeyLocks);
+ 
+-REX_EXPORT_STUB(__imp__XamInputGetKeystrokeHudEx);
++
+ REX_EXPORT_STUB(__imp__XamInputGetUserVibrationLevel);
+ REX_EXPORT_STUB(__imp__XamInputNonControllerGetRaw);
+ REX_EXPORT_STUB(__imp__XamInputNonControllerGetRawEx);
 diff --git a/src/xam/xam_input.cpp b/src/xam/xam_input.cpp
+index 1ecbde1ea893dccfe9fabc23baa8ffc6a58f573e..7a938292b63989273dbb35297d0af136c49025ae 100644
 --- a/src/xam/xam_input.cpp
 +++ b/src/xam/xam_input.cpp
-@@ -48,7 +48,7 @@
+@@ -48,7 +48,7 @@ rex::hid::IInputSystem* GetInput() {
  
  bool SystemUiOwnsInput(u32 user) {
    const auto ui = CurrentXAM().GetSystemUI().GetSystemUiSession();
@@ -32,7 +57,7 @@ diff --git a/src/xam/xam_input.cpp b/src/xam/xam_input.cpp
  }
  
  u32 NormalizeUser(u32 user_index, u32 flags) {
-@@ -131,7 +131,7 @@
+@@ -131,7 +131,7 @@ u32 XamInputGetState_entry(u32 user_index, u32 flags, GuestPtrT<X_INPUT_STATE> i
    if (!input || actual_user_index >= rex::hid::IInputSystem::kMaxUsers) {
      return kernel::X_ERROR_DEVICE_NOT_CONNECTED;
    }
@@ -41,7 +66,7 @@ diff --git a/src/xam/xam_input.cpp b/src/xam/xam_input.cpp
      if (input_state) *input_state = {};
      return kernel::X_ERROR_SUCCESS;
    }
-@@ -211,10 +211,28 @@
+@@ -211,12 +211,30 @@ i32 XamUserGetDeviceContext_entry(u32 user_index, [[maybe_unused]] u32 unk, Mapp
  u32 XamInputGetKeystrokeHud_entry(u32 user, GuestPtrT<X_INPUT_KEYSTROKE> stroke) {
    if (!stroke) return kernel::X_ERROR_BAD_ARGUMENTS;
    const auto ui = CurrentXAM().GetSystemUI().GetSystemUiSession();
@@ -50,8 +75,8 @@ diff --git a/src/xam/xam_input.cpp b/src/xam/xam_input.cpp
    auto* input = GetInput();
    if (!input) return kernel::X_ERROR_DEVICE_NOT_CONNECTED;
    return TakeInputKeystroke(*input, user, 1, *stroke);
-+}
-+
+ }
+ 
 +u32 XamInputGetKeystrokeHudEx_entry(u32 user, [[maybe_unused]] u32 flags,
 +                                   GuestPtrT<X_INPUT_KEYSTROKE> stroke) {
 +  if (!stroke || (user >= 4 && user != 0xFF)) return kernel::X_ERROR_BAD_ARGUMENTS;
@@ -68,33 +93,14 @@ diff --git a/src/xam/xam_input.cpp b/src/xam/xam_input.cpp
 +    if (result != kernel::X_ERROR_EMPTY && result != kernel::X_ERROR_DEVICE_NOT_CONNECTED) return result;
 +  }
 +  return kernel::X_ERROR_EMPTY;
- }
- 
++}
++
  }  // namespace xam
-@@ -233,3 +251,5 @@
+ }  // namespace rex
+ 
+@@ -233,3 +251,5 @@ REX_XAM_BODY(__imp__XamUserGetDeviceContext, rex::xam::XamUserGetDeviceContext_e
  REX_XAM_BODY(__imp__XamInputGetDeviceStats, rex::xam::XamInputGetDeviceStats_entry)
  
  REX_XAM_BODY(__imp__XamInputGetKeystrokeHud, rex::xam::XamInputGetKeystrokeHud_entry)
 +
 +REX_XAM_BODY(__imp__XamInputGetKeystrokeHudEx, rex::xam::XamInputGetKeystrokeHudEx_entry)
-diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
---- a/src/kernel/xam/xam_stub.cpp
-+++ b/src/kernel/xam/xam_stub.cpp
-@@ -1097,7 +1097,7 @@
- REX_EXPORT_STUB(__imp__XamInputGetFailedConnectionOrBind);
- REX_EXPORT_STUB(__imp__XamInputGetKeyLocks);
- 
--REX_EXPORT_STUB(__imp__XamInputGetKeystrokeHudEx);
-+
- REX_EXPORT_STUB(__imp__XamInputGetUserVibrationLevel);
- REX_EXPORT_STUB(__imp__XamInputNonControllerGetRaw);
- REX_EXPORT_STUB(__imp__XamInputNonControllerGetRawEx);
-diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
---- a/src/kernel/xam/xam_forwards.cpp
-+++ b/src/kernel/xam/xam_forwards.cpp
-@@ -342,3 +342,5 @@
- REX_XAM_FORWARD(__imp__XamAppUnloadStack)
- 
- REX_XAM_FORWARD(__imp__XamEnableSystemAppInput)
-+
-+REX_XAM_FORWARD(__imp__XamInputGetKeystrokeHudEx)

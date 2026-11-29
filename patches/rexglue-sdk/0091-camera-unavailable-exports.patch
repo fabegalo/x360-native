@@ -1,4 +1,5 @@
 diff --git a/src/kernel/xboxkrnl/xboxkrnl_usbcam.cpp b/src/kernel/xboxkrnl/xboxkrnl_usbcam.cpp
+index 6dcaf18f61e3d8091bb38110cf6a5ecfe4f25946..1dab894eef2b480974e8274666611f6cf2c79631 100644
 --- a/src/kernel/xboxkrnl/xboxkrnl_usbcam.cpp
 +++ b/src/kernel/xboxkrnl/xboxkrnl_usbcam.cpp
 @@ -18,13 +18,11 @@
@@ -18,7 +19,7 @@ diff --git a/src/kernel/xboxkrnl/xboxkrnl_usbcam.cpp b/src/kernel/xboxkrnl/xboxk
  }
  
  /** Reports the camera as not connected. */
-@@ -32,17 +30,22 @@
+@@ -32,17 +30,22 @@ u32 XUsbcamGetState_entry() {
    return 0;
  }
  

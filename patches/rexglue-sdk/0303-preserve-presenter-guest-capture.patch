@@ -1,74 +1,21 @@
-diff --git a/src/gpu/xenos/host/presenter.h b/src/gpu/xenos/host/presenter.h
---- a/src/gpu/xenos/host/presenter.h
-+++ b/src/gpu/xenos/host/presenter.h
-@@ -12,6 +12,7 @@
- #pragma once
- 
- #include <algorithm>
-+#include <bit>
- #include <array>
- #include <atomic>
- #include <chrono>
-@@ -68,8 +69,19 @@
-  * Only the UI thread manages the painting connection to the Surface. The refreshing thread may
-  * mark the connection outdated and request painting, but must never reconnect itself.
+diff --git a/include/rex/gpu/graphics_system.h b/include/rex/gpu/graphics_system.h
+index ad5ea21cdb1cd86e636bb7cbe61d5616aa4f6e46..c324c92f5e37c50a7eeffa750f49017bcf87a92b 100644
+--- a/include/rex/gpu/graphics_system.h
++++ b/include/rex/gpu/graphics_system.h
+@@ -55,7 +55,7 @@ class REX_GPU_API GraphicsSettings final : public SettingOwner {
+  * Vd calls and GPU register accesses to a Xenos driver. With no driver a project that presents
+  * itself calls ReportFrame and UISystem::DrawOverlays from its own present.
   */
-+/** Composed guest output in RGBX8; the final row need not carry stride padding. */
-+struct RawImage {
-+  u32 width = 0;
-+  u32 height = 0;
-+  size_t stride = 0;
-+  std::vector<u8> data;
-+};
-+
- class REX_GPU_XENOS_API Presenter : public gpu::IPresenter {
-  public:
-+  /** Reads back the composed guest output after its queued work completes. */
-+  virtual bool CaptureGuestOutput(RawImage& image_out) = 0;
-+
-   /**
-    * Called on host GPU loss.
-    *
-@@ -156,6 +168,23 @@
-   void RequestOverlayPaint() override;
+-REX_DECLARE_INTERFACE(IGraphicsSystem, 6)
++REX_DECLARE_INTERFACE(IGraphicsSystem, 7)
+   virtual GraphicsSettings& GetSettings() = 0;
  
-  protected:
-+  static uint32_t Packed10bpcRGBTo8bpcBytes(uint32_t rgb10) {
-+      // Conversion almost according to the Direct3D 10+ rules (unorm > float >
-+      // unorm), but with one multiplication rather than separate division and
-+      // multiplication - the results are the same for unorm10 to unorm8.
-+      if constexpr (std::endian::native == std::endian::big) {
-+        return (uint32_t(float(rgb10 & 0x3FF) * (255.0f / 1023.0f) + 0.5f) << 24) |
-+               (uint32_t(float((rgb10 >> 10) & 0x3FF) * (255.0f / 1023.0f) + 0.5f) << 16) |
-+               (uint32_t(float((rgb10 >> 20) & 0x3FF) * (255.0f / 1023.0f) + 0.5f) << 8) |
-+               uint32_t(0xFF);
-+      }
-+      return uint32_t(float(rgb10 & 0x3FF) * (255.0f / 1023.0f) + 0.5f) |
-+             (uint32_t(float((rgb10 >> 10) & 0x3FF) * (255.0f / 1023.0f) + 0.5f) << 8) |
-+             (uint32_t(float((rgb10 >> 20) & 0x3FF) * (255.0f / 1023.0f) + 0.5f) << 16) |
-+             (uint32_t(0xFF) << 24);
-+    }
-+  
-+
-   /**
-    * Sets the host and surface from the Window the presenter is attached to.
-    *
-diff --git a/src/gpu/xenos/host/d3d12/d3d12_presenter.h b/src/gpu/xenos/host/d3d12/d3d12_presenter.h
---- a/src/gpu/xenos/host/d3d12/d3d12_presenter.h
-+++ b/src/gpu/xenos/host/d3d12/d3d12_presenter.h
-@@ -49,6 +49,8 @@
-   struct Key {};
- 
-  public:
-+  bool CaptureGuestOutput(RawImage& image_out) override;
-+
-   explicit D3D12Presenter(Key, HostGPULossCallback host_gpu_loss_callback,
-                           const XenosGraphicsDriverBase& driver, const D3D12Provider& provider)
-       : Presenter(std::move(host_gpu_loss_callback), driver), provider_(provider) {}
+   /** Presents an original system texture with its RGB16 LUT; false when unavailable. */
 diff --git a/src/gpu/xenos/host/d3d12/d3d12_presenter.cpp b/src/gpu/xenos/host/d3d12/d3d12_presenter.cpp
+index 5d8983cd4f5a57c776f36f268cb5ab980b4f23b2..e6a8508a4d27479d3c938707afe28f88f9169fad 100644
 --- a/src/gpu/xenos/host/d3d12/d3d12_presenter.cpp
 +++ b/src/gpu/xenos/host/d3d12/d3d12_presenter.cpp
-@@ -744,4 +744,135 @@
+@@ -744,4 +744,135 @@ bool D3D12Presenter::InitializeSurfaceIndependent() {
    return InitializeCommonSurfaceIndependent();
  }
  
@@ -204,22 +151,80 @@ diff --git a/src/gpu/xenos/host/d3d12/d3d12_presenter.cpp b/src/gpu/xenos/host/d
 +}
 +
  }  // namespace rex::gpu::d3d12
-diff --git a/src/gpu/xenos/host/vulkan/vulkan_presenter.h b/src/gpu/xenos/host/vulkan/vulkan_presenter.h
---- a/src/gpu/xenos/host/vulkan/vulkan_presenter.h
-+++ b/src/gpu/xenos/host/vulkan/vulkan_presenter.h
-@@ -65,6 +65,8 @@
+diff --git a/src/gpu/xenos/host/d3d12/d3d12_presenter.h b/src/gpu/xenos/host/d3d12/d3d12_presenter.h
+index f69537999b46e8986ef48490e9cd315ebcc122ec..0c42b5db47382b052fcf9e7be12634a52bf6b031 100644
+--- a/src/gpu/xenos/host/d3d12/d3d12_presenter.h
++++ b/src/gpu/xenos/host/d3d12/d3d12_presenter.h
+@@ -49,6 +49,8 @@ class D3D12Presenter final : public Presenter {
    struct Key {};
  
   public:
 +  bool CaptureGuestOutput(RawImage& image_out) override;
 +
-   explicit VulkanPresenter(Key, HostGPULossCallback host_gpu_loss_callback,
-                            const XenosGraphicsDriverBase& driver, const VulkanSettings& settings,
-                            const VulkanDevice* vulkan_device, const UISamplerSet* ui_samplers)
+   explicit D3D12Presenter(Key, HostGPULossCallback host_gpu_loss_callback,
+                           const XenosGraphicsDriverBase& driver, const D3D12Provider& provider)
+       : Presenter(std::move(host_gpu_loss_callback), driver), provider_(provider) {}
+diff --git a/src/gpu/xenos/host/presenter.h b/src/gpu/xenos/host/presenter.h
+index b74742605bf50eb48ec5d75f6768f5ae0b4d8e24..fa0ca6cc041a3091f0ae8a5d0c1b5f68c95f2a06 100644
+--- a/src/gpu/xenos/host/presenter.h
++++ b/src/gpu/xenos/host/presenter.h
+@@ -12,6 +12,7 @@
+ #pragma once
+ 
+ #include <algorithm>
++#include <bit>
+ #include <array>
+ #include <atomic>
+ #include <chrono>
+@@ -68,8 +69,19 @@ class XenosGraphicsDriverBase;
+  * Only the UI thread manages the painting connection to the Surface. The refreshing thread may
+  * mark the connection outdated and request painting, but must never reconnect itself.
+  */
++/** Composed guest output in RGBX8; the final row need not carry stride padding. */
++struct RawImage {
++  u32 width = 0;
++  u32 height = 0;
++  size_t stride = 0;
++  std::vector<u8> data;
++};
++
+ class REX_GPU_XENOS_API Presenter : public gpu::IPresenter {
+  public:
++  /** Reads back the composed guest output after its queued work completes. */
++  virtual bool CaptureGuestOutput(RawImage& image_out) = 0;
++
+   /**
+    * Called on host GPU loss.
+    *
+@@ -156,6 +168,23 @@ class REX_GPU_XENOS_API Presenter : public gpu::IPresenter {
+   void RequestOverlayPaint() override;
+ 
+  protected:
++  static uint32_t Packed10bpcRGBTo8bpcBytes(uint32_t rgb10) {
++      // Conversion almost according to the Direct3D 10+ rules (unorm > float >
++      // unorm), but with one multiplication rather than separate division and
++      // multiplication - the results are the same for unorm10 to unorm8.
++      if constexpr (std::endian::native == std::endian::big) {
++        return (uint32_t(float(rgb10 & 0x3FF) * (255.0f / 1023.0f) + 0.5f) << 24) |
++               (uint32_t(float((rgb10 >> 10) & 0x3FF) * (255.0f / 1023.0f) + 0.5f) << 16) |
++               (uint32_t(float((rgb10 >> 20) & 0x3FF) * (255.0f / 1023.0f) + 0.5f) << 8) |
++               uint32_t(0xFF);
++      }
++      return uint32_t(float(rgb10 & 0x3FF) * (255.0f / 1023.0f) + 0.5f) |
++             (uint32_t(float((rgb10 >> 10) & 0x3FF) * (255.0f / 1023.0f) + 0.5f) << 8) |
++             (uint32_t(float((rgb10 >> 20) & 0x3FF) * (255.0f / 1023.0f) + 0.5f) << 16) |
++             (uint32_t(0xFF) << 24);
++    }
++  
++
+   /**
+    * Sets the host and surface from the Window the presenter is attached to.
+    *
 diff --git a/src/gpu/xenos/host/vulkan/vulkan_presenter.cpp b/src/gpu/xenos/host/vulkan/vulkan_presenter.cpp
+index 5645de1639f1e444cbbff208e5ee701adf9f010d..bc63e3e01e93d1411cae43ddf24debe0ec896ab3 100644
 --- a/src/gpu/xenos/host/vulkan/vulkan_presenter.cpp
 +++ b/src/gpu/xenos/host/vulkan/vulkan_presenter.cpp
-@@ -1651,6 +1651,211 @@
+@@ -1651,6 +1651,211 @@ VkPipeline VulkanPresenter::CreateGuestOutputPaintPipeline(GuestOutputPaintEffec
    return pipeline;
  }
  
@@ -431,24 +436,26 @@ diff --git a/src/gpu/xenos/host/vulkan/vulkan_presenter.cpp b/src/gpu/xenos/host
  }  // namespace vulkan
  }  // namespace gpu
  }  // namespace rex
-diff --git a/include/rex/gpu/graphics_system.h b/include/rex/gpu/graphics_system.h
---- a/include/rex/gpu/graphics_system.h
-+++ b/include/rex/gpu/graphics_system.h
-@@ -51,7 +51,7 @@
-  * Vd calls and GPU register accesses to a Xenos driver. With no driver a project that presents
-  * itself calls ReportFrame and UISystem::DrawOverlays from its own present.
-  */
--REX_DECLARE_INTERFACE(IGraphicsSystem, 4)
-+REX_DECLARE_INTERFACE(IGraphicsSystem, 5)
-   virtual GraphicsSettings& GetSettings() = 0;
+diff --git a/src/gpu/xenos/host/vulkan/vulkan_presenter.h b/src/gpu/xenos/host/vulkan/vulkan_presenter.h
+index 1b438d5781714a6c5af8faf70dbfc2b7fe43dd49..5501212f871a25c0244c5b32bccfd27fa2abed90 100644
+--- a/src/gpu/xenos/host/vulkan/vulkan_presenter.h
++++ b/src/gpu/xenos/host/vulkan/vulkan_presenter.h
+@@ -65,6 +65,8 @@ class VulkanPresenter final : public Presenter {
+   struct Key {};
  
-   /** Presents an original system texture with its RGB16 LUT; false when unavailable. */
+  public:
++  bool CaptureGuestOutput(RawImage& image_out) override;
++
+   explicit VulkanPresenter(Key, HostGPULossCallback host_gpu_loss_callback,
+                            const XenosGraphicsDriverBase& driver, const VulkanSettings& settings,
+                            const VulkanDevice* vulkan_device, const UISamplerSet* ui_samplers)
 diff --git a/tests/unit/gpu/xenos_base_test.cpp b/tests/unit/gpu/xenos_base_test.cpp
+index ad6fd69102eb3318072d07ab097be343e52255c8..40f97505500728886cd4829e0415e2313386d3fe 100644
 --- a/tests/unit/gpu/xenos_base_test.cpp
 +++ b/tests/unit/gpu/xenos_base_test.cpp
-@@ -285,3 +285,22 @@
-   driver.DetachTitle();
-   driver.Shutdown();
+@@ -449,3 +449,22 @@ REX_TEST_CASE_METHOD(Fixture, "IsRangeValid is false for a requested range after
+     CHECK(shared.IsRangeValid(lock, kWritten, kLength));
+   }
  }
 +
 +#include "gpu/xenos/host/presenter.h"

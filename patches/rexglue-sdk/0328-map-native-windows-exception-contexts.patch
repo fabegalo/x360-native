@@ -1,53 +1,5 @@
-diff --git a/src/base/exception_handler_win.cpp b/src/base/exception_handler_win.cpp
---- a/src/base/exception_handler_win.cpp
-+++ b/src/base/exception_handler_win.cpp
-@@ -14,6 +14,7 @@
- #if REX_PLATFORM_WIN32
- 
- #include "platform_win.h"
-+#include "exception_context_win.h"
- 
- #include <algorithm>
- #include <iterator>
-@@ -43,13 +44,7 @@
-     return EXCEPTION_CONTINUE_SEARCH;
-   }
- 
--  HostThreadContext thread_context;
--  thread_context.rip = ex_info->ContextRecord->Rip;
--  thread_context.eflags = ex_info->ContextRecord->EFlags;
--  std::memcpy(thread_context.int_registers, &ex_info->ContextRecord->Rax,
--              sizeof(thread_context.int_registers));
--  std::memcpy(thread_context.xmm_registers, &ex_info->ContextRecord->Xmm0,
--              sizeof(thread_context.xmm_registers));
-+  auto thread_context = detail::CaptureWindowsContext(*ex_info->ContextRecord);
- 
-   Exception ex;
-   switch (ex_info->ExceptionRecord->ExceptionCode) {
-@@ -79,21 +74,7 @@
- 
-   for (size_t i = 0; i < rex::CountOf(g_handlers) && g_handlers[i].fn; ++i) {
-     if (g_handlers[i].fn(&ex, g_handlers[i].data)) {
--      ex_info->ContextRecord->Rip = thread_context.rip;
--      ex_info->ContextRecord->EFlags = thread_context.eflags;
--      u32 modified_register_index;
--      u16 modified_int_registers_remaining = ex.GetModifiedIntRegisters();
--      while (rex::bit_scan_forward(modified_int_registers_remaining, &modified_register_index)) {
--        modified_int_registers_remaining &= ~(UINT16_C(1) << modified_register_index);
--        (&ex_info->ContextRecord->Rax)[modified_register_index] =
--            thread_context.int_registers[modified_register_index];
--      }
--      u16 modified_xmm_registers_remaining = ex.GetModifiedXMMRegisters();
--      while (rex::bit_scan_forward(modified_xmm_registers_remaining, &modified_register_index)) {
--        modified_xmm_registers_remaining &= ~(UINT16_C(1) << modified_register_index);
--        std::memcpy(&ex_info->ContextRecord->Xmm0 + modified_register_index,
--                    &thread_context.xmm_registers[modified_register_index], sizeof(VectorRegister));
--      }
-+      detail::ApplyWindowsContext(*ex_info->ContextRecord, ex);
-       return EXCEPTION_CONTINUE_EXECUTION;
-     }
-   }
 diff --git a/src/base/crash_win.cpp b/src/base/crash_win.cpp
+index 232b87b65b599dfffa98524efb72dcf2e7dfb627..7603fcea44ec6a6b9e44bdf346c75527265155b9 100644
 --- a/src/base/crash_win.cpp
 +++ b/src/base/crash_win.cpp
 @@ -12,6 +12,7 @@
@@ -58,7 +10,7 @@ diff --git a/src/base/crash_win.cpp b/src/base/crash_win.cpp
  
  namespace rex::platform {
  
-@@ -74,16 +75,16 @@
+@@ -74,16 +75,16 @@ LONG WINAPI CrashFilter(EXCEPTION_POINTERS* info) {
      detail::WaitForOtherReport();
      return EXCEPTION_CONTINUE_SEARCH;
    }
@@ -82,6 +34,7 @@ diff --git a/src/base/crash_win.cpp b/src/base/crash_win.cpp
        info->ExceptionRecord->NumberParameters >= 2) {
 diff --git a/src/base/exception_context_win.h b/src/base/exception_context_win.h
 new file mode 100644
+index 0000000000000000000000000000000000000000..be9125b1e7d047faa72561d151aac32e5b1b3b7a
 --- /dev/null
 +++ b/src/base/exception_context_win.h
 @@ -0,0 +1,67 @@
@@ -152,3 +105,53 @@ new file mode 100644
 +#endif
 +}
 +}  // namespace rex::platform::detail
+diff --git a/src/base/exception_handler_win.cpp b/src/base/exception_handler_win.cpp
+index 225ff0f847225478fd694b7a2d4e181ec585211e..94cfe8c44fe7104499cdf05b8feea084f8fe8907 100644
+--- a/src/base/exception_handler_win.cpp
++++ b/src/base/exception_handler_win.cpp
+@@ -14,6 +14,7 @@
+ #if REX_PLATFORM_WIN32
+ 
+ #include "platform_win.h"
++#include "exception_context_win.h"
+ 
+ #include <algorithm>
+ #include <iterator>
+@@ -43,13 +44,7 @@ LONG CALLBACK ExceptionHandlerCallback(PEXCEPTION_POINTERS ex_info) {
+     return EXCEPTION_CONTINUE_SEARCH;
+   }
+ 
+-  HostThreadContext thread_context;
+-  thread_context.rip = ex_info->ContextRecord->Rip;
+-  thread_context.eflags = ex_info->ContextRecord->EFlags;
+-  std::memcpy(thread_context.int_registers, &ex_info->ContextRecord->Rax,
+-              sizeof(thread_context.int_registers));
+-  std::memcpy(thread_context.xmm_registers, &ex_info->ContextRecord->Xmm0,
+-              sizeof(thread_context.xmm_registers));
++  auto thread_context = detail::CaptureWindowsContext(*ex_info->ContextRecord);
+ 
+   Exception ex;
+   switch (ex_info->ExceptionRecord->ExceptionCode) {
+@@ -79,21 +74,7 @@ LONG CALLBACK ExceptionHandlerCallback(PEXCEPTION_POINTERS ex_info) {
+ 
+   for (size_t i = 0; i < rex::CountOf(g_handlers) && g_handlers[i].fn; ++i) {
+     if (g_handlers[i].fn(&ex, g_handlers[i].data)) {
+-      ex_info->ContextRecord->Rip = thread_context.rip;
+-      ex_info->ContextRecord->EFlags = thread_context.eflags;
+-      u32 modified_register_index;
+-      u16 modified_int_registers_remaining = ex.GetModifiedIntRegisters();
+-      while (rex::bit_scan_forward(modified_int_registers_remaining, &modified_register_index)) {
+-        modified_int_registers_remaining &= ~(UINT16_C(1) << modified_register_index);
+-        (&ex_info->ContextRecord->Rax)[modified_register_index] =
+-            thread_context.int_registers[modified_register_index];
+-      }
+-      u16 modified_xmm_registers_remaining = ex.GetModifiedXMMRegisters();
+-      while (rex::bit_scan_forward(modified_xmm_registers_remaining, &modified_register_index)) {
+-        modified_xmm_registers_remaining &= ~(UINT16_C(1) << modified_register_index);
+-        std::memcpy(&ex_info->ContextRecord->Xmm0 + modified_register_index,
+-                    &thread_context.xmm_registers[modified_register_index], sizeof(VectorRegister));
+-      }
++      detail::ApplyWindowsContext(*ex_info->ContextRecord, ex);
+       return EXCEPTION_CONTINUE_EXECUTION;
+     }
+   }

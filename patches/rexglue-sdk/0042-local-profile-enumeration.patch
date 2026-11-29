@@ -1,11 +1,107 @@
+diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
+index a878686ef8137f021961357c063eeeacf70222a4..547da3bb8c3abcf001aa689fea8a0fa3b9bc8607 100644
+--- a/src/kernel/xam/xam_forwards.cpp
++++ b/src/kernel/xam/xam_forwards.cpp
+@@ -268,3 +268,23 @@ REX_XAM_FORWARD(__imp__XMemFree)
+ REX_XAM_FORWARD(__imp__XamUserLogon)
+ 
+ REX_XAM_FORWARD(__imp__XamUserLogonEx)
++
++REX_XAM_FORWARD(__imp__XamProfileCreateEnumerator)
++
++REX_XAM_FORWARD(__imp__XamProfileEnumerate)
++
++REX_XAM_FORWARD(__imp__XamProfileFindAccount)
++
++REX_XAM_FORWARD(__imp__XamProfileLoadAccountInfo)
++
++REX_XAM_FORWARD(__imp__XamUserGetUserIndexMask)
++
++REX_XAM_FORWARD(__imp__XamUserGetIndexFromXUID)
++
++REX_XAM_FORWARD(__imp__XamUserGetDeviceId)
++
++REX_XAM_FORWARD(__imp__XMemCpy)
++
++REX_XAM_FORWARD(__imp__XMemSet)
++
++REX_XAM_FORWARD(__imp__lstrcpynW)
+diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
+index 6bb20083d548d36586edd64cf2ef087db1e8f40a..5ce742702fadc29c18bc9b94b48068c03eca392f 100644
+--- a/src/kernel/xam/xam_stub.cpp
++++ b/src/kernel/xam/xam_stub.cpp
+@@ -224,10 +224,10 @@ REX_EXPORT_STUB(__imp__XGetOverlappedResult);
+ REX_EXPORT_STUB(__imp__XGetSSLCertBypassEnabled);
+ REX_EXPORT_STUB(__imp__XMPRegisterCodec);
+ 
+-REX_EXPORT_STUB(__imp__XMemCpy);
++
+ REX_EXPORT_STUB(__imp__XMemCpyStreaming);
+ 
+-REX_EXPORT_STUB(__imp__XMemSet);
++
+ REX_EXPORT_STUB(__imp__XMemSize);
+ REX_EXPORT_STUB(__imp__XNetLogonClearTicketCaches);
+ REX_EXPORT_STUB(__imp__XNetLogonGetDnsString);
+@@ -645,17 +645,17 @@ REX_EXPORT_STUB(__imp__XamPrepareGamerTiles);
+ REX_EXPORT_STUB(__imp__XamProfileClose);
+ REX_EXPORT_STUB(__imp__XamProfileControlPec);
+ REX_EXPORT_STUB(__imp__XamProfileCreate);
+-REX_EXPORT_STUB(__imp__XamProfileCreateEnumerator);
++
+ REX_EXPORT_STUB(__imp__XamProfileDelete);
+-REX_EXPORT_STUB(__imp__XamProfileEnumerate);
+-REX_EXPORT_STUB(__imp__XamProfileFindAccount);
++
++
+ REX_EXPORT_STUB(__imp__XamProfileGetCachedWindowsLiveEmail);
+ REX_EXPORT_STUB(__imp__XamProfileGetCreationStatus);
+ REX_EXPORT_STUB(__imp__XamProfileGetLastSync);
+ REX_EXPORT_STUB(__imp__XamProfileGetLiveLegalLocale);
+ REX_EXPORT_STUB(__imp__XamProfileGetLocalTitleCount);
+ REX_EXPORT_STUB(__imp__XamProfileIsSaveWindowsLiveCredsEnabled);
+-REX_EXPORT_STUB(__imp__XamProfileLoadAccountInfo);
++
+ REX_EXPORT_STUB(__imp__XamProfileLoadWindowsLiveCredentials);
+ REX_EXPORT_STUB(__imp__XamProfileOpen);
+ REX_EXPORT_STUB(__imp__XamProfileRecoverTitle);
+@@ -1022,7 +1022,7 @@ REX_EXPORT_STUB(__imp__lstrcatW);
+ REX_EXPORT_STUB(__imp__lstrcpyA);
+ REX_EXPORT_STUB(__imp__lstrcpyW);
+ REX_EXPORT_STUB(__imp__lstrcpynA);
+-REX_EXPORT_STUB(__imp__lstrcpynW);
++
+ REX_EXPORT_STUB(__imp__lstrlenA);
+ REX_EXPORT_STUB(__imp__lstrlenW);
+ REX_EXPORT_STUB(__imp__wsprintfA);
+@@ -1468,8 +1468,8 @@ REX_EXPORT_STUB(__imp__XamUserFlushLogonQueue);
+ REX_EXPORT_STUB(__imp__XamUserGetAge);
+ REX_EXPORT_STUB(__imp__XamUserGetAgeGroup);
+ REX_EXPORT_STUB(__imp__XamUserGetCachedUserFlags);
+-REX_EXPORT_STUB(__imp__XamUserGetDeviceId);
+-REX_EXPORT_STUB(__imp__XamUserGetIndexFromXUID);
++
++
+ REX_EXPORT_STUB(__imp__XamUserGetMembershipTierFromXUID);
+ REX_EXPORT_STUB(__imp__XamUserGetOnlineCountryFromXUID);
+ REX_EXPORT_STUB(__imp__XamUserGetOnlineLanguageFromXUID);
+@@ -1479,7 +1479,7 @@ REX_EXPORT_STUB(__imp__XamUserGetRequestedUserIndexMask);
+ REX_EXPORT_STUB(__imp__XamUserGetSubscriptionType);
+ REX_EXPORT_STUB(__imp__XamUserGetUserFlags);
+ REX_EXPORT_STUB(__imp__XamUserGetUserFlagsFromXUID);
+-REX_EXPORT_STUB(__imp__XamUserGetUserIndexMask);
++
+ REX_EXPORT_STUB(__imp__XamUserGetUserTenure);
+ REX_EXPORT_STUB(__imp__XamUserGetUsersMissingAvatars);
+ REX_EXPORT_STUB(__imp__XamUserGetXUIDForTFA);
 diff --git a/src/xam/xam_enum.cpp b/src/xam/xam_enum.cpp
+index 8a7d9983bcd3634f89e14fa68062e2b41c0268b1..f9b288d8142be5be8b47a4aaedd61439e02a3cd2 100644
 --- a/src/xam/xam_enum.cpp
 +++ b/src/xam/xam_enum.cpp
-@@ -36,6 +36,88 @@
- namespace xam {
+@@ -37,6 +37,88 @@ namespace xam {
  
  using namespace rex::kernel;
-+
+ 
 +#pragma pack(push, 4)
 +struct LocalAccount {
 +  u8 reserved[8];
@@ -87,10 +183,11 @@ diff --git a/src/xam/xam_enum.cpp b/src/xam/xam_enum.cpp
 +  *account = AccountFor(identity);
 +  return kernel::X_ERROR_SUCCESS;
 +}
- 
++
  u32 EnumerateItems(u32 handle, u32 flags, MappedVoid buffer_ptr, u32* items_returned,
                     u32 overlapped_ptr) {
-@@ -135,3 +217,11 @@
+   REX_ASSERT(flags == 0);
+@@ -135,3 +217,11 @@ REX_XAM_BODY(__imp__XamEnumerate, rex::xam::XamEnumerate_entry)
  REX_XAM_BODY(__imp__XamCreateEnumeratorHandle, rex::xam::XamCreateEnumeratorHandle_entry)
  REX_XAM_BODY(__imp__XamGetPrivateEnumStructureFromHandle,
               rex::xam::XamGetPrivateEnumStructureFromHandle_entry)
@@ -102,10 +199,47 @@ diff --git a/src/xam/xam_enum.cpp b/src/xam/xam_enum.cpp
 +REX_XAM_BODY(__imp__XamProfileFindAccount, rex::xam::XamProfileFindAccount_entry)
 +
 +REX_XAM_BODY(__imp__XamProfileLoadAccountInfo, rex::xam::XamProfileLoadAccountInfo_entry)
+diff --git a/src/xam/xam_memory.cpp b/src/xam/xam_memory.cpp
+index 546cfee9fa2b379dd1831dba813ea4813699ceda..7ab8c1423287828dca300f64e4dfdb9686aeaf95 100644
+--- a/src/xam/xam_memory.cpp
++++ b/src/xam/xam_memory.cpp
+@@ -11,6 +11,7 @@
+ 
+ #include "xam/xam_bodies.h"
+ #include <cstring>
++#include <rex/memory/mapped_ptr.h>
+ 
+ #include <rex/ppc/hook.h>
+ 
+@@ -24,4 +25,23 @@ REX_XAM_SHIM_FN(XMemSet, void*, void* dst, int val, u32 n) {
+   return std::memset(dst, val, n);
+ }
+ 
++u32 LstrcpynW_entry(MappedVoid dest, MappedVoid source, i32 count) {
++  if (count <= 0) return dest.GetGuestAddress();
++  auto* output = dest.As<u8*>();
++  const auto* input = source.As<const u8*>();
++  u32 i = 0;
++  for (; i + 1 < static_cast<u32>(count); ++i) {
++    const auto ch = memory::load_and_swap<u16>(input + i * 2);
++    memory::store_and_swap<u16>(output + i * 2, ch);
++    if (!ch) return dest.GetGuestAddress();
++  }
++  memory::store_and_swap<u16>(output + i * 2, 0);
++  return dest.GetGuestAddress();
++}
+ }  // namespace rex::xam
++
++
++REX_XAM_BODY(__imp__XMemCpy, rex::xam::XMemCpy_shim)
++REX_XAM_BODY(__imp__XMemSet, rex::xam::XMemSet_shim)
++
++REX_XAM_BODY(__imp__lstrcpynW, rex::xam::LstrcpynW_entry)
 diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
+index ba638cc4d974ba0c6b104740c056c0308fa334f5..e157ef91bae6db3a21b31649e018439a4964cef8 100644
 --- a/src/xam/xam_user.cpp
 +++ b/src/xam/xam_user.cpp
-@@ -66,17 +66,39 @@
+@@ -66,17 +66,39 @@ i32 XamUserGetXUID_entry(u32 user_index, u32 type_mask, MappedU64 xuid_ptr) {
  // Retail LogonEx expands four XUIDs to 392-byte entries; unsupported modes never partially apply.
  static u32 LocalLogon(MappedVoid users, u32 flags, u32 overlapped, u32 stride) {
    if (!users) return static_cast<u32>(kernel::X_E_INVALIDARG);
@@ -146,7 +280,7 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
  u32 XamUserLogon_entry(MappedVoid users, u32 flags, u32 overlapped) {
    return LocalLogon(users, flags, overlapped, 8);
  }
-@@ -823,3 +845,9 @@
+@@ -823,3 +845,9 @@ REX_XAM_BODY(__imp__XamSessionRefObjByHandle, rex::xam::XamSessionRefObjByHandle
  REX_XAM_BODY(__imp__XamUserLogon, rex::xam::XamUserLogon_entry)
  
  REX_XAM_BODY(__imp__XamUserLogonEx, rex::xam::XamUserLogonEx_entry)
@@ -156,136 +290,8 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
 +REX_XAM_BODY(__imp__XamUserGetIndexFromXUID, rex::xam::XamUserGetIndexFromXUID_entry)
 +
 +REX_XAM_BODY(__imp__XamUserGetDeviceId, rex::xam::XamUserGetDeviceId_entry)
-diff --git a/src/xam/xam_memory.cpp b/src/xam/xam_memory.cpp
---- a/src/xam/xam_memory.cpp
-+++ b/src/xam/xam_memory.cpp
-@@ -11,6 +11,7 @@
- 
- #include "xam/xam_bodies.h"
- #include <cstring>
-+#include <rex/memory/mapped_ptr.h>
- 
- #include <rex/ppc/hook.h>
- 
-@@ -24,4 +25,23 @@
-   return std::memset(dst, val, n);
- }
- 
-+u32 LstrcpynW_entry(MappedVoid dest, MappedVoid source, i32 count) {
-+  if (count <= 0) return dest.GetGuestAddress();
-+  auto* output = dest.As<u8*>();
-+  const auto* input = source.As<const u8*>();
-+  u32 i = 0;
-+  for (; i + 1 < static_cast<u32>(count); ++i) {
-+    const auto ch = memory::load_and_swap<u16>(input + i * 2);
-+    memory::store_and_swap<u16>(output + i * 2, ch);
-+    if (!ch) return dest.GetGuestAddress();
-+  }
-+  memory::store_and_swap<u16>(output + i * 2, 0);
-+  return dest.GetGuestAddress();
-+}
- }  // namespace rex::xam
-+
-+
-+REX_XAM_BODY(__imp__XMemCpy, rex::xam::XMemCpy_shim)
-+REX_XAM_BODY(__imp__XMemSet, rex::xam::XMemSet_shim)
-+
-+REX_XAM_BODY(__imp__lstrcpynW, rex::xam::LstrcpynW_entry)
-diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
---- a/src/kernel/xam/xam_stub.cpp
-+++ b/src/kernel/xam/xam_stub.cpp
-@@ -224,10 +224,10 @@
- REX_EXPORT_STUB(__imp__XGetSSLCertBypassEnabled);
- REX_EXPORT_STUB(__imp__XMPRegisterCodec);
- 
--REX_EXPORT_STUB(__imp__XMemCpy);
-+
- REX_EXPORT_STUB(__imp__XMemCpyStreaming);
- 
--REX_EXPORT_STUB(__imp__XMemSet);
-+
- REX_EXPORT_STUB(__imp__XMemSize);
- REX_EXPORT_STUB(__imp__XNetLogonClearTicketCaches);
- REX_EXPORT_STUB(__imp__XNetLogonGetDnsString);
-@@ -645,17 +645,17 @@
- REX_EXPORT_STUB(__imp__XamProfileClose);
- REX_EXPORT_STUB(__imp__XamProfileControlPec);
- REX_EXPORT_STUB(__imp__XamProfileCreate);
--REX_EXPORT_STUB(__imp__XamProfileCreateEnumerator);
-+
- REX_EXPORT_STUB(__imp__XamProfileDelete);
--REX_EXPORT_STUB(__imp__XamProfileEnumerate);
--REX_EXPORT_STUB(__imp__XamProfileFindAccount);
-+
-+
- REX_EXPORT_STUB(__imp__XamProfileGetCachedWindowsLiveEmail);
- REX_EXPORT_STUB(__imp__XamProfileGetCreationStatus);
- REX_EXPORT_STUB(__imp__XamProfileGetLastSync);
- REX_EXPORT_STUB(__imp__XamProfileGetLiveLegalLocale);
- REX_EXPORT_STUB(__imp__XamProfileGetLocalTitleCount);
- REX_EXPORT_STUB(__imp__XamProfileIsSaveWindowsLiveCredsEnabled);
--REX_EXPORT_STUB(__imp__XamProfileLoadAccountInfo);
-+
- REX_EXPORT_STUB(__imp__XamProfileLoadWindowsLiveCredentials);
- REX_EXPORT_STUB(__imp__XamProfileOpen);
- REX_EXPORT_STUB(__imp__XamProfileRecoverTitle);
-@@ -1022,7 +1022,7 @@
- REX_EXPORT_STUB(__imp__lstrcpyA);
- REX_EXPORT_STUB(__imp__lstrcpyW);
- REX_EXPORT_STUB(__imp__lstrcpynA);
--REX_EXPORT_STUB(__imp__lstrcpynW);
-+
- REX_EXPORT_STUB(__imp__lstrlenA);
- REX_EXPORT_STUB(__imp__lstrlenW);
- REX_EXPORT_STUB(__imp__wsprintfA);
-@@ -1468,8 +1468,8 @@
- REX_EXPORT_STUB(__imp__XamUserGetAge);
- REX_EXPORT_STUB(__imp__XamUserGetAgeGroup);
- REX_EXPORT_STUB(__imp__XamUserGetCachedUserFlags);
--REX_EXPORT_STUB(__imp__XamUserGetDeviceId);
--REX_EXPORT_STUB(__imp__XamUserGetIndexFromXUID);
-+
-+
- REX_EXPORT_STUB(__imp__XamUserGetMembershipTierFromXUID);
- REX_EXPORT_STUB(__imp__XamUserGetOnlineCountryFromXUID);
- REX_EXPORT_STUB(__imp__XamUserGetOnlineLanguageFromXUID);
-@@ -1479,7 +1479,7 @@
- REX_EXPORT_STUB(__imp__XamUserGetSubscriptionType);
- REX_EXPORT_STUB(__imp__XamUserGetUserFlags);
- REX_EXPORT_STUB(__imp__XamUserGetUserFlagsFromXUID);
--REX_EXPORT_STUB(__imp__XamUserGetUserIndexMask);
-+
- REX_EXPORT_STUB(__imp__XamUserGetUserTenure);
- REX_EXPORT_STUB(__imp__XamUserGetUsersMissingAvatars);
- REX_EXPORT_STUB(__imp__XamUserGetXUIDForTFA);
-diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
---- a/src/kernel/xam/xam_forwards.cpp
-+++ b/src/kernel/xam/xam_forwards.cpp
-@@ -268,3 +268,23 @@
- REX_XAM_FORWARD(__imp__XamUserLogon)
- 
- REX_XAM_FORWARD(__imp__XamUserLogonEx)
-+
-+REX_XAM_FORWARD(__imp__XamProfileCreateEnumerator)
-+
-+REX_XAM_FORWARD(__imp__XamProfileEnumerate)
-+
-+REX_XAM_FORWARD(__imp__XamProfileFindAccount)
-+
-+REX_XAM_FORWARD(__imp__XamProfileLoadAccountInfo)
-+
-+REX_XAM_FORWARD(__imp__XamUserGetUserIndexMask)
-+
-+REX_XAM_FORWARD(__imp__XamUserGetIndexFromXUID)
-+
-+REX_XAM_FORWARD(__imp__XamUserGetDeviceId)
-+
-+REX_XAM_FORWARD(__imp__XMemCpy)
-+
-+REX_XAM_FORWARD(__imp__XMemSet)
-+
-+REX_XAM_FORWARD(__imp__lstrcpynW)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
+index b28f75ed7bb4866e901eb9f3927b348004c4f641..236d41a326c628a6b486a2fd46befcf7b721fa23 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
 @@ -27,6 +27,7 @@
@@ -294,9 +300,9 @@ diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
  #include "xam/xam_state.h"
 +#include "xam/enumerator_object.h"
  #include <atomic>
- #include <rex/kernel/title_exit.h>
- #include <rex/kernel/xboxkrnl.h>
-@@ -469,3 +470,82 @@
+ #include <string>
+ #include <string_view>
+@@ -530,3 +531,82 @@ REX_TEST_CASE("XAM profile corruption and failed publication preserve the origin
    std::ifstream in(root / "profiles" / "local-v1.dat", std::ios::binary);
    CHECK(std::string(std::istreambuf_iterator<char>(in), {}) == "corrupt");
  }

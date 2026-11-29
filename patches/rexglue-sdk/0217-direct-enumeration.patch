@@ -1,7 +1,8 @@
 diff --git a/src/xam/xam_enum.cpp b/src/xam/xam_enum.cpp
+index db6114c6af31da40d2c24cc44c36ca303b762906..923810fb733666c94005e324815e6dcdc1d6442e 100644
 --- a/src/xam/xam_enum.cpp
 +++ b/src/xam/xam_enum.cpp
-@@ -168,11 +168,12 @@
+@@ -168,11 +168,12 @@ u32 XamProfileGetCreationStatus_entry(u32 handle, MappedU64 xuid) {
  
  u32 EnumerateItems(u32 handle, u32 flags, MappedVoid buffer_ptr, u32* items_returned,
                     u32 overlapped_ptr) {
@@ -19,7 +20,7 @@ diff --git a/src/xam/xam_enum.cpp b/src/xam/xam_enum.cpp
  
    auto run = [handle, buffer_ptr](u32& extended_error, u32& length,
                                    bool& results_in_buffer) -> kernel::X_RESULT {
-@@ -202,6 +203,15 @@
+@@ -202,6 +203,15 @@ u32 EnumerateItems(u32 handle, u32 flags, MappedVoid buffer_ptr, u32* items_retu
      return result;
    } else if (overlapped_ptr) {
      REX_ASSERT(!items_returned);
@@ -36,9 +37,10 @@ diff --git a/src/xam/xam_enum.cpp b/src/xam/xam_enum.cpp
          overlapped_ptr, [run = std::move(run)]() mutable {
            u32 extended_error = 0;
 diff --git a/tests/unit/kernel/enumerate_test.cpp b/tests/unit/kernel/enumerate_test.cpp
+index e48d8482ae44e7da4d222083a9d0a35f14929dc2..8e9ed736c8839569dcadcf6bb0ba194c8e991354 100644
 --- a/tests/unit/kernel/enumerate_test.cpp
 +++ b/tests/unit/kernel/enumerate_test.cpp
-@@ -289,3 +289,38 @@
+@@ -289,3 +289,38 @@ REX_TEST_CASE("enumerate: a stats enumerator rejects arguments outside the docum
            kInvalid);
    });
  }

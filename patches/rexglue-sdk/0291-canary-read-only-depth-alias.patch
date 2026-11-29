@@ -1,110 +1,21 @@
-diff --git a/src/gpu/xenos/pipeline/render_target/cache.h b/src/gpu/xenos/pipeline/render_target/cache.h
---- a/src/gpu/xenos/pipeline/render_target/cache.h
-+++ b/src/gpu/xenos/pipeline/render_target/cache.h
-@@ -530,7 +530,15 @@
-   struct OwnershipRange {
-     u32 end_tiles;
-     /** Last using render target, a key as pixel shader interlock has no host render targets. */
-+    // render targets.
-+    // Render target this range is last used by.
-     RenderTargetKey render_target;
-+    // Host target containing the current depth bits (8:31).
-+    // Stencil-only color writes leave it current.
-+    RenderTargetKey depth_bits_target;
-+    // Last host-side depth render targets that used this range even if it has
-+    // been used by a different render target since then, only used if the
-+    // respective format has a different encoding on the host. They are tracked
-     /**
-      * Last host depth render target of the range, tracked only when the host encodes depth
-      * differently. Empty when the range is unused (render_target.IsEmpty() == true).
-@@ -542,23 +550,30 @@
-                    RenderTargetKey host_depth_render_target_float24)
-         : end_tiles(end_tiles),
-           render_target(render_target),
-+          depth_bits_target(render_target),
-           host_depth_render_target_unorm24(host_depth_render_target_unorm24),
-           host_depth_render_target_float24(host_depth_render_target_float24) {}
-     const RenderTargetKey& GetHostDepthRenderTarget(
-         xenos::DepthRenderTargetFormat resource_format) const {
--      REX_ASSERT(resource_format == xenos::DepthRenderTargetFormat::kD24S8 ||
--                     resource_format == xenos::DepthRenderTargetFormat::kD24FS8,
--                 "Illegal resource format");
-+      REX_ASSERT(
-+          resource_format == xenos::DepthRenderTargetFormat::kD24S8 ||
-+              resource_format == xenos::DepthRenderTargetFormat::kD24FS8,
-+          "Illegal resource format");
-       return resource_format == xenos::DepthRenderTargetFormat::kD24S8
-                  ? host_depth_render_target_unorm24
-                  : host_depth_render_target_float24;
-     }
--    RenderTargetKey& GetHostDepthRenderTarget(xenos::DepthRenderTargetFormat resource_format) {
-+    RenderTargetKey& GetHostDepthRenderTarget(
-+        xenos::DepthRenderTargetFormat resource_format) {
-       return const_cast<RenderTargetKey&>(
--          const_cast<const OwnershipRange*>(this)->GetHostDepthRenderTarget(resource_format));
--    }
--    bool IsOwnedBy(RenderTargetKey key, bool host_depth_encoding_different) const {
-+          const_cast<const OwnershipRange*>(this)->GetHostDepthRenderTarget(
-+              resource_format));
-+    }
-+    bool IsOwnedBy(RenderTargetKey key,
-+                   bool host_depth_encoding_different) const {
-       if (render_target != key) {
-+        // Last time used for something else. If it's a depth render target with
-+        // different host depth encoding, might have been overwritten by color,
-         return false;
-       }
-       if (host_depth_encoding_different && key.is_depth &&
-@@ -569,8 +584,11 @@
-     }
-     bool AreOwnersSame(const OwnershipRange& other_range) const {
-       return render_target == other_range.render_target &&
--             host_depth_render_target_unorm24 == other_range.host_depth_render_target_unorm24 &&
--             host_depth_render_target_float24 == other_range.host_depth_render_target_float24;
-+             depth_bits_target == other_range.depth_bits_target &&
-+             host_depth_render_target_unorm24 ==
-+                 other_range.host_depth_render_target_unorm24 &&
-+             host_depth_render_target_float24 ==
-+                 other_range.host_depth_render_target_float24;
-     }
-   };
- 
-@@ -594,19 +612,18 @@
-    */
-   bool WouldOwnershipChangeRequireTransfers(RenderTargetKey dest, u32 start_tiles_base_relative,
-                                             u32 length_tiles) const;
--  /**
--   * Updates ownership_ranges_ and adds the transfers needed for the change to transfers_append_out
--   * when it is not null.
--   *
--   * @param dest Render target taking ownership.
--   * @param start_tiles_base_relative First tile, relative to the base.
--   * @param length_tiles Tile count of the range.
--   * @param transfers_append_out Receives the transfers, may be null.
--   * @param resolve_clear_cutout Area excluded from transfers, may be null.
--   */
--  void ChangeOwnership(RenderTargetKey dest, u32 start_tiles_base_relative, u32 length_tiles,
--                       std::vector<Transfer>* transfers_append_out,
--                       const Transfer::Rectangle* resolve_clear_cutout = nullptr);
-+  // Updates ownership_ranges_, adds the transfers needed for the ownership
-+  // change to transfers_append_out if it's not null.
-+  bool IsHostDepthCurrent(RenderTargetKey depth_target, u32 start_tiles_base_relative,
-+                          u32 length_tiles) const;
-+
-+  void ChangeOwnership(RenderTargetKey dest, u32 start_tiles_base_relative,
-+                       u32 length_tiles, std::vector<Transfer>* transfers_append_out,
-+                       const Transfer::Rectangle* resolve_clear_cutout = nullptr,
-+                       bool keep_depth_bits = false);
-+
-+  // If failed to create, may contain nullptr to prevent attempting to create a
-+  // render target twice.
- 
-   /** May hold null after a failed creation, to prevent attempting to create it twice. */
-   std::unordered_map<RenderTargetKey, std::unique_ptr<RenderTarget>, RenderTargetKey::Hasher>
+diff --git a/src/base/settings/aliases.cpp b/src/base/settings/aliases.cpp
+index 3c6d8c3683b77d61d0021442d6323b8eba1d70d4..f9a777778b765b66b2a96cfe0ecbed6a7390cb88 100644
+--- a/src/base/settings/aliases.cpp
++++ b/src/base/settings/aliases.cpp
+@@ -139,6 +139,8 @@ constexpr std::pair<const char*, const char*> kAliases[] = {
+     {"vulkan.prefer_fill_mode_non_solid", "gpu.vulkan.prefer_fill_mode_non_solid"},
+     {"xenos.vulkan_readback_resolve", "gpu.vulkan.readback_resolve"},
+     {"xenos.vulkan_readback_memexport", "gpu.vulkan.readback_memexport"},
++    {"aliased_depth_read_only", "gpu.xenos.aliased_depth_read_only"},
++    {"xenos.aliased_depth_read_only", "gpu.xenos.aliased_depth_read_only"},
+     {"edram_tile_count", "gpu.xenos.edram_tile_count"},
+     {"xenos.edram_tile_count", "gpu.xenos.edram_tile_count"},
+     {"mulsc_round_toward_zero", "gpu.xenos.mulsc_round_toward_zero"},
 diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipeline/render_target/cache.cpp
+index 6cfe33944aa063b0cadc3cb90786dcbbf2ba5f27..bf24c3c9344ff798881e5400dfbe674ae3e4fc75 100644
 --- a/src/gpu/xenos/pipeline/render_target/cache.cpp
 +++ b/src/gpu/xenos/pipeline/render_target/cache.cpp
-@@ -347,29 +347,38 @@
+@@ -347,29 +347,38 @@ void RenderTargetCache::ShutdownCommon() noexcept {
  }
  
  void RenderTargetCache::ClearCache() {
@@ -148,7 +59,7 @@ diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipe
            render_targets_.erase(it);
          }
        }
-@@ -482,6 +491,7 @@
+@@ -482,6 +491,7 @@ bool RenderTargetCache::Update(bool is_rasterization_done,
    u32 guest_bases[1 + xenos::kMaxColorRenderTargets];
    u32 resource_formats[1 + xenos::kMaxColorRenderTargets];
    u32 rts_are_64bpp = 0;
@@ -156,7 +67,7 @@ diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipe
    // Color targets that leave the depth bits untouched.
    if (is_rasterization_done) {
      if (normalized_depth_control.z_enable ||
-@@ -523,11 +533,55 @@
+@@ -523,12 +533,56 @@ bool RenderTargetCache::Update(bool is_rasterization_done,
          color_resource_format = GetColorResourceFormat(xenos::GetStorageColorFormat(color_format));
        }
        resource_formats[rt_bit_index] = static_cast<u32>(color_resource_format);
@@ -174,7 +85,7 @@ diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipe
  
    u32 rts_remaining;
    u32 rt_index;
-+
+ 
 +  bool keep_aliased_depth = false;
 +  if (!interlock_barrier_only && settings_.aliased_depth_read_only.Get() &&
 +      (depth_and_color_rts_used_bits & 1) &&
@@ -209,10 +120,11 @@ diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipe
 +
 +  // Eliminate other bound render targets if their EDRAM base conflicts with
 +  // another render target - it's an error in most host implementations to bind
- 
++
    rts_remaining = depth_and_color_rts_used_bits & ~(static_cast<u32>(1));
    while (rex::bit_scan_forward(rts_remaining, &rt_index)) {
-@@ -540,6 +594,9 @@
+     rts_remaining &= ~(static_cast<u32>(1) << rt_index);
+@@ -540,6 +594,9 @@ bool RenderTargetCache::Update(bool is_rasterization_done,
      while (rex::bit_scan_forward(rts_other_remaining, &rt_other_index)) {
        rts_other_remaining &= ~(static_cast<u32>(1) << rt_other_index);
        if (guest_bases[rt_other_index] == guest_base) {
@@ -222,7 +134,7 @@ diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipe
          depth_and_color_rts_used_bits &= ~(static_cast<u32>(1) << rt_other_index);
        }
      }
-@@ -588,12 +645,32 @@
+@@ -588,12 +645,32 @@ bool RenderTargetCache::Update(bool is_rasterization_done,
          height_used, GetRenderTargetHeight(pitch_tiles_at_32bpp, msaa_samples));
    }
  
@@ -241,14 +153,13 @@ diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipe
 +    depth_key.resource_format = resource_formats[0];
 +  }
 +
-   // Sorted by EDRAM base and then by index in the pipeline - for simplicity,
-   // treat render targets placed closer to the end of the EDRAM as truncating
--
-+  // the previous one (and in case multiple render targets are placed at the
-+
 +  // Sorted by EDRAM base and then by index in the pipeline - for simplicity,
 +  // treat render targets placed closer to the end of the EDRAM as truncating
++  // the previous one (and in case multiple render targets are placed at the
 +
+   // Sorted by EDRAM base and then by index in the pipeline - for simplicity,
+   // treat render targets placed closer to the end of the EDRAM as truncating
+ 
 +  // multiple render targets are bound.
    std::pair<u32, u32> edram_bases_sorted[1 + xenos::kMaxColorRenderTargets];
    u32 edram_bases_sorted_count = 0;
@@ -257,7 +168,7 @@ diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipe
    while (rex::bit_scan_forward(rts_remaining, &rt_index)) {
      rts_remaining &= ~(static_cast<u32>(1) << rt_index);
      edram_bases_sorted[edram_bases_sorted_count++] =
-@@ -621,8 +698,8 @@
+@@ -621,8 +698,8 @@ bool RenderTargetCache::Update(bool is_rasterization_done,
    }
  
    // ranges used by each render target.
@@ -268,7 +179,7 @@ diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipe
    // Make sure all the needed render targets are created, and gather lengths of
    // ranges used by each render target.
    u32 rt_lengths_tiles[1 + xenos::kMaxColorRenderTargets];
-@@ -711,7 +788,33 @@
+@@ -711,7 +788,33 @@ bool RenderTargetCache::Update(bool is_rasterization_done,
      }
    }
  
@@ -302,7 +213,7 @@ diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipe
      // The full barrier may clear the ownership map, so check for an overlap needing it first.
      // barrier if an overlap is encountered later between pre-barrier and
      // post-barrier usages), check if any overlap requiring a barrier happens,
-@@ -753,7 +856,8 @@
+@@ -753,7 +856,8 @@ bool RenderTargetCache::Update(bool is_rasterization_done,
      ChangeOwnership(
          rt_keys[rt_bit_index], rt_starts_tiles[i], rt_lengths_tiles[i],
          interlock_barrier_only ? nullptr
@@ -312,7 +223,7 @@ diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipe
    }
  
    if (interlock_barrier_only) {
-@@ -1252,43 +1356,103 @@
+@@ -1252,43 +1356,103 @@ bool RenderTargetCache::WouldOwnershipChangeRequireTransfers(RenderTargetKey des
    return false;
  }
  
@@ -431,7 +342,7 @@ diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipe
          it->second.end_tiles = extent_end;
        }
        if (transfers_append_out) {
-@@ -1299,8 +1463,9 @@
+@@ -1299,8 +1463,9 @@ void RenderTargetCache::ChangeOwnership(RenderTargetKey dest, u32 start_tiles_ba
            u32 transfer_end_tiles =
                std::min(it->second.end_tiles, extent_end);
            if (!resolve_clear_cutout ||
@@ -443,7 +354,7 @@ diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipe
              RenderTargetKey transfer_host_depth_source =
                  host_depth_encoding_different
                      ? it->second.GetHostDepthRenderTarget(dest.GetDepthFormat())
-@@ -1318,7 +1483,8 @@
+@@ -1318,7 +1483,8 @@ void RenderTargetCache::ChangeOwnership(RenderTargetKey dest, u32 start_tiles_ba
                       transfer_host_depth_source)) {
                transfers_append_out->back().end_tiles = transfer_end_tiles;
              } else {
@@ -453,7 +364,7 @@ diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipe
                if (transfer_source_rt_it != render_targets_.end()) {
                  REX_ASSERT(transfer_source_rt_it->second != nullptr);
                  auto transfer_host_depth_source_rt_it =
-@@ -1340,14 +1506,20 @@
+@@ -1340,14 +1506,20 @@ void RenderTargetCache::ChangeOwnership(RenderTargetKey dest, u32 start_tiles_ba
            }
          }
        }
@@ -475,7 +386,7 @@ diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipe
            it->second.end_tiles = it_next->second.end_tiles;
            auto it_after = std::next(it_next);
            ownership_ranges_.erase(it_next);
-@@ -1367,16 +1539,17 @@
+@@ -1367,16 +1539,17 @@ void RenderTargetCache::ChangeOwnership(RenderTargetKey dest, u32 start_tiles_ba
        it = it_next;
      }
    };
@@ -497,10 +408,114 @@ diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipe
    }
  }
  
+diff --git a/src/gpu/xenos/pipeline/render_target/cache.h b/src/gpu/xenos/pipeline/render_target/cache.h
+index fa556421806c56b022a5ef64d2586410ffaf0469..2c532e2b9cf64cea968d59fe3d359927c03f2bbd 100644
+--- a/src/gpu/xenos/pipeline/render_target/cache.h
++++ b/src/gpu/xenos/pipeline/render_target/cache.h
+@@ -530,7 +530,15 @@ class REX_GPU_XENOS_API RenderTargetCache : public rex::NonCopyable {
+   struct OwnershipRange {
+     u32 end_tiles;
+     /** Last using render target, a key as pixel shader interlock has no host render targets. */
++    // render targets.
++    // Render target this range is last used by.
+     RenderTargetKey render_target;
++    // Host target containing the current depth bits (8:31).
++    // Stencil-only color writes leave it current.
++    RenderTargetKey depth_bits_target;
++    // Last host-side depth render targets that used this range even if it has
++    // been used by a different render target since then, only used if the
++    // respective format has a different encoding on the host. They are tracked
+     /**
+      * Last host depth render target of the range, tracked only when the host encodes depth
+      * differently. Empty when the range is unused (render_target.IsEmpty() == true).
+@@ -542,23 +550,30 @@ class REX_GPU_XENOS_API RenderTargetCache : public rex::NonCopyable {
+                    RenderTargetKey host_depth_render_target_float24)
+         : end_tiles(end_tiles),
+           render_target(render_target),
++          depth_bits_target(render_target),
+           host_depth_render_target_unorm24(host_depth_render_target_unorm24),
+           host_depth_render_target_float24(host_depth_render_target_float24) {}
+     const RenderTargetKey& GetHostDepthRenderTarget(
+         xenos::DepthRenderTargetFormat resource_format) const {
+-      REX_ASSERT(resource_format == xenos::DepthRenderTargetFormat::kD24S8 ||
+-                     resource_format == xenos::DepthRenderTargetFormat::kD24FS8,
+-                 "Illegal resource format");
++      REX_ASSERT(
++          resource_format == xenos::DepthRenderTargetFormat::kD24S8 ||
++              resource_format == xenos::DepthRenderTargetFormat::kD24FS8,
++          "Illegal resource format");
+       return resource_format == xenos::DepthRenderTargetFormat::kD24S8
+                  ? host_depth_render_target_unorm24
+                  : host_depth_render_target_float24;
+     }
+-    RenderTargetKey& GetHostDepthRenderTarget(xenos::DepthRenderTargetFormat resource_format) {
++    RenderTargetKey& GetHostDepthRenderTarget(
++        xenos::DepthRenderTargetFormat resource_format) {
+       return const_cast<RenderTargetKey&>(
+-          const_cast<const OwnershipRange*>(this)->GetHostDepthRenderTarget(resource_format));
++          const_cast<const OwnershipRange*>(this)->GetHostDepthRenderTarget(
++              resource_format));
+     }
+-    bool IsOwnedBy(RenderTargetKey key, bool host_depth_encoding_different) const {
++    bool IsOwnedBy(RenderTargetKey key,
++                   bool host_depth_encoding_different) const {
+       if (render_target != key) {
++        // Last time used for something else. If it's a depth render target with
++        // different host depth encoding, might have been overwritten by color,
+         return false;
+       }
+       if (host_depth_encoding_different && key.is_depth &&
+@@ -569,8 +584,11 @@ class REX_GPU_XENOS_API RenderTargetCache : public rex::NonCopyable {
+     }
+     bool AreOwnersSame(const OwnershipRange& other_range) const {
+       return render_target == other_range.render_target &&
+-             host_depth_render_target_unorm24 == other_range.host_depth_render_target_unorm24 &&
+-             host_depth_render_target_float24 == other_range.host_depth_render_target_float24;
++             depth_bits_target == other_range.depth_bits_target &&
++             host_depth_render_target_unorm24 ==
++                 other_range.host_depth_render_target_unorm24 &&
++             host_depth_render_target_float24 ==
++                 other_range.host_depth_render_target_float24;
+     }
+   };
+ 
+@@ -594,19 +612,18 @@ class REX_GPU_XENOS_API RenderTargetCache : public rex::NonCopyable {
+    */
+   bool WouldOwnershipChangeRequireTransfers(RenderTargetKey dest, u32 start_tiles_base_relative,
+                                             u32 length_tiles) const;
+-  /**
+-   * Updates ownership_ranges_ and adds the transfers needed for the change to transfers_append_out
+-   * when it is not null.
+-   *
+-   * @param dest Render target taking ownership.
+-   * @param start_tiles_base_relative First tile, relative to the base.
+-   * @param length_tiles Tile count of the range.
+-   * @param transfers_append_out Receives the transfers, may be null.
+-   * @param resolve_clear_cutout Area excluded from transfers, may be null.
+-   */
+-  void ChangeOwnership(RenderTargetKey dest, u32 start_tiles_base_relative, u32 length_tiles,
+-                       std::vector<Transfer>* transfers_append_out,
+-                       const Transfer::Rectangle* resolve_clear_cutout = nullptr);
++  // Updates ownership_ranges_, adds the transfers needed for the ownership
++  // change to transfers_append_out if it's not null.
++  bool IsHostDepthCurrent(RenderTargetKey depth_target, u32 start_tiles_base_relative,
++                          u32 length_tiles) const;
++
++  void ChangeOwnership(RenderTargetKey dest, u32 start_tiles_base_relative,
++                       u32 length_tiles, std::vector<Transfer>* transfers_append_out,
++                       const Transfer::Rectangle* resolve_clear_cutout = nullptr,
++                       bool keep_depth_bits = false);
++
++  // If failed to create, may contain nullptr to prevent attempting to create a
++  // render target twice.
+ 
+   /** May hold null after a failed creation, to prevent attempting to create it twice. */
+   std::unordered_map<RenderTargetKey, std::unique_ptr<RenderTarget>, RenderTargetKey::Hasher>
 diff --git a/src/gpu/xenos/xenos_settings.h b/src/gpu/xenos/xenos_settings.h
+index c561105f51ba8d4a58cb8f8eb39235b24f3e4132..1c767720dc9505bd97a12a7450baf4464a463da5 100644
 --- a/src/gpu/xenos/xenos_settings.h
 +++ b/src/gpu/xenos/xenos_settings.h
-@@ -35,6 +35,8 @@
+@@ -40,6 +40,8 @@ class XenosSettings : public SettingOwner {
    REX_SETTING(i32, query_occlusion_fake_sample_count, 1000,
                "Fake sample count for occlusion queries", Range{1, 100000});
    REX_SETTING(bool, allow_invalid_fetch_constants, false, "Allow invalid fetch constants");
@@ -509,15 +524,3 @@ diff --git a/src/gpu/xenos/xenos_settings.h b/src/gpu/xenos/xenos_settings.h
    REX_SETTING(std::string, edram_tile_count, "standard",
                "EDRAM capacity: standard 10 MiB or explicit extended 40 MiB",
                Allowed("standard", "extended"), kRestart);
-diff --git a/src/base/settings/aliases.cpp b/src/base/settings/aliases.cpp
---- a/src/base/settings/aliases.cpp
-+++ b/src/base/settings/aliases.cpp
-@@ -139,6 +139,8 @@
-     {"vulkan.prefer_fill_mode_non_solid", "gpu.vulkan.prefer_fill_mode_non_solid"},
-     {"xenos.vulkan_readback_resolve", "gpu.vulkan.readback_resolve"},
-     {"xenos.vulkan_readback_memexport", "gpu.vulkan.readback_memexport"},
-+    {"aliased_depth_read_only", "gpu.xenos.aliased_depth_read_only"},
-+    {"xenos.aliased_depth_read_only", "gpu.xenos.aliased_depth_read_only"},
-     {"edram_tile_count", "gpu.xenos.edram_tile_count"},
-     {"xenos.edram_tile_count", "gpu.xenos.edram_tile_count"},
-     {"mulsc_round_toward_zero", "gpu.xenos.mulsc_round_toward_zero"},

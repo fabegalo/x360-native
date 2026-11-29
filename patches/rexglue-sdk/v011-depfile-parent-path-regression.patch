@@ -1,7 +1,8 @@
 diff --git a/tests/unit/codegen/output_stamp_test.cpp b/tests/unit/codegen/output_stamp_test.cpp
+index 092c45adbcfd883624a387eafba05d040b7e1f2c..242b74e738ba54f0ee101ce922d55b82f08b1965 100644
 --- a/tests/unit/codegen/output_stamp_test.cpp
 +++ b/tests/unit/codegen/output_stamp_test.cpp
-@@ -25,6 +25,20 @@
+@@ -25,6 +25,20 @@ using namespace rex::codegen;
  
  namespace {
  
@@ -22,7 +23,7 @@ diff --git a/tests/unit/codegen/output_stamp_test.cpp b/tests/unit/codegen/outpu
  struct Scratch {
    rex::test::TempFolder folder;
    fs::path root;
-@@ -203,6 +217,8 @@
+@@ -203,6 +217,8 @@ REX_TEST_CASE("Config lists every TOML it loaded", "[codegen][output_stamp]") {
  
  REX_TEST_CASE("Depfile names the target and every input", "[codegen][output_stamp]") {
    Scratch scratch("depfile");
@@ -31,7 +32,7 @@ diff --git a/tests/unit/codegen/output_stamp_test.cpp b/tests/unit/codegen/outpu
    auto depfile = scratch.root / "codegen.d";
    auto target = scratch.root / "codegen.build.stamp";
    std::vector<fs::path> inputs{scratch.root / "game.xex", scratch.root / "config.toml"};
-@@ -212,9 +228,11 @@
+@@ -212,9 +228,11 @@ REX_TEST_CASE("Depfile names the target and every input", "[codegen][output_stam
    std::ifstream in(depfile, std::ios::binary);
    std::string content((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
  

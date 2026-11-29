@@ -1,4 +1,28 @@
+diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
+index a6d5ea028a3ec9824ee09810d6ec543e7286a34d..2d0ef6550d6beaf6ae9e4847b0ffb79d737584be 100644
+--- a/src/kernel/xam/xam_forwards.cpp
++++ b/src/kernel/xam/xam_forwards.cpp
+@@ -330,3 +330,5 @@ REX_XAM_FORWARD(__imp__XamUserFlushLogonQueue)
+ REX_XAM_FORWARD(__imp__XamRegisterSysApp)
+ 
+ REX_XAM_FORWARD(__imp__XamUnregisterSysApp)
++
++REX_XAM_FORWARD(__imp__XamShowGamerCardUI)
+diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
+index c7bd5765114ed274e07031ad49db4980f19a669c..c7f4d5e22bf6f2f288df24cac391e849afdfffc8 100644
+--- a/src/kernel/xam/xam_stub.cpp
++++ b/src/kernel/xam/xam_stub.cpp
+@@ -1377,7 +1377,7 @@ REX_EXPORT_STUB(__imp__XamShowFriendsUI);
+ REX_EXPORT_STUB(__imp__XamShowFriendsUIp);
+ REX_EXPORT_STUB(__imp__XamShowGameInviteUI);
+ REX_EXPORT_STUB(__imp__XamShowGameVoiceChannelUI);
+-REX_EXPORT_STUB(__imp__XamShowGamerCardUI);
++
+ REX_EXPORT_STUB(__imp__XamShowGamerCardUIForXUID);
+ REX_EXPORT_STUB(__imp__XamShowGamerCardUIForXUIDp);
+ REX_EXPORT_STUB(__imp__XamShowGamesUI);
 diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
+index 233faa9070efa253f852a02abfd7a41f4d9f5e82..423ed6652a30372fa586e8ccbae9e10de87582e6 100644
 --- a/src/xam/xam_user.cpp
 +++ b/src/xam/xam_user.cpp
 @@ -20,6 +20,7 @@
@@ -9,7 +33,7 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
  #include <rex/xam/user_profile.h>
  #include <rex/kernel/thread_registry.h>
  #include <rex/types.h>
-@@ -476,12 +477,29 @@
+@@ -476,12 +477,29 @@ u32 XamUserAreUsersFriends_entry(u32 user_index, [[maybe_unused]] u32 unk1,
    }
  }
  
@@ -45,37 +69,17 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
  }
  
  struct X_ACHIEVEMENT_UNLOCK_TIME {
-@@ -864,3 +882,5 @@
+@@ -864,3 +882,5 @@ REX_XAM_BODY(__imp__XamUserGetIndexFromXUID, rex::xam::XamUserGetIndexFromXUID_e
  REX_XAM_BODY(__imp__XamUserGetDeviceId, rex::xam::XamUserGetDeviceId_entry)
  
  REX_XAM_BODY(__imp__XamUserFlushLogonQueue, rex::xam::XamUserFlushLogonQueue_entry)
 +
 +REX_XAM_BODY(__imp__XamShowGamerCardUI, rex::xam::XamShowGamerCardUI_entry)
-diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
---- a/src/kernel/xam/xam_stub.cpp
-+++ b/src/kernel/xam/xam_stub.cpp
-@@ -1377,7 +1377,7 @@
- REX_EXPORT_STUB(__imp__XamShowFriendsUIp);
- REX_EXPORT_STUB(__imp__XamShowGameInviteUI);
- REX_EXPORT_STUB(__imp__XamShowGameVoiceChannelUI);
--REX_EXPORT_STUB(__imp__XamShowGamerCardUI);
-+
- REX_EXPORT_STUB(__imp__XamShowGamerCardUIForXUID);
- REX_EXPORT_STUB(__imp__XamShowGamerCardUIForXUIDp);
- REX_EXPORT_STUB(__imp__XamShowGamesUI);
-diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
---- a/src/kernel/xam/xam_forwards.cpp
-+++ b/src/kernel/xam/xam_forwards.cpp
-@@ -330,3 +330,5 @@
- REX_XAM_FORWARD(__imp__XamRegisterSysApp)
- 
- REX_XAM_FORWARD(__imp__XamUnregisterSysApp)
-+
-+REX_XAM_FORWARD(__imp__XamShowGamerCardUI)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
+index c05a1cc4743a763e0fce1ce0de837d97019970a1..e3a5f39c58a528eb10946c0d15d759c7fe67f808 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -774,3 +774,64 @@
+@@ -835,3 +835,64 @@ REX_TEST_CASE("the first system notification listener receives initial storage a
      CHECK(caller.Kernel("NtClose", {second}) == 0);
    });
  }

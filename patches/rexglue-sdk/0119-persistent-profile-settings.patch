@@ -1,4 +1,43 @@
+diff --git a/include/rex/xam/user_profile.h b/include/rex/xam/user_profile.h
+index 63dcb827b8db584a076b78ff377cdbecb701f98a..2207d2c2bb6c8c6b95baa4a59e8dbc7d2a70589e 100644
+--- a/include/rex/xam/user_profile.h
++++ b/include/rex/xam/user_profile.h
+@@ -134,6 +134,7 @@ class UserProfile {
+     size_t size;
+     bool is_set;
+     bool load_failed = false;
++    u64 loaded_xuid = 0;
+     u32 loaded_title_id; /**< ID of the title whose saved value was loaded, 0 when none. */
+     /**
+      * @param is_set True when the setting holds a value.
+@@ -292,7 +293,7 @@ class UserProfile {
+    *
+    * @param setting The setting, owned by the profile afterwards.
+    */
+-  REX_XAM_API void AddSetting(std::unique_ptr<Setting> setting);
++  REX_XAM_API bool AddSetting(std::unique_ptr<Setting> setting);
+   /**
+    * Returns a setting, loading a title specific one from disk if the title has not loaded it, null
+    * when the ID is unknown.
+@@ -311,11 +312,15 @@ class UserProfile {
+   std::recursive_mutex settings_mutex_;
+   std::vector<std::unique_ptr<Setting>> setting_list_;
+   std::unordered_map<u32, Setting*> settings_;
++  struct SettingDefault { std::vector<u8> bytes; bool is_set; };
++  std::unordered_map<u32, SettingDefault> setting_defaults_;
++  bool initializing_settings_ = true;
+   IContentManager* content_ = nullptr;
+   rex::MoveOnlyFunction<u32()> title_id_;
+ 
+   REX_XAM_API void LoadSetting(UserProfile::Setting*);
+-  REX_XAM_API void SaveSetting(UserProfile::Setting*);
++  REX_XAM_API bool SaveSetting(UserProfile::Setting*);
++  std::filesystem::path SettingPath(const Setting*);
+ };
+ 
+ }  // namespace rex::xam
 diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
+index 847b9b0c18a08659828cb1773fb6ede0d99c4767..ddbc217f93804a65c9c35d481aac301375cee149 100644
 --- a/src/xam/user_profile.cpp
 +++ b/src/xam/user_profile.cpp
 @@ -10,6 +10,7 @@
@@ -9,11 +48,10 @@ diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
  #include <algorithm>
  #include <array>
  #include <cstring>
-@@ -32,6 +33,102 @@
- 
+@@ -33,6 +34,102 @@
  namespace rex::xam {
  using namespace rex::kernel;
-+
+ 
 +namespace {
 +using ProfileSetting = UserProfile::Setting;
 +template <typename T> std::vector<uint8_t> SettingScalar(T value) {
@@ -109,10 +147,11 @@ diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
 +  return true;
 +}
 +}  // namespace
- 
++
  UserProfile::UserProfile() {
    // https://cs.rin.ru/forum/viewtopic.php?f=38&t=60668&hilit=gfwl+live&start=195
-@@ -99,6 +196,7 @@
+   // https://github.com/arkem/py360/blob/master/py360/constants.py
+@@ -99,6 +196,7 @@ UserProfile::UserProfile() {
    AddSetting(std::make_unique<BinarySetting>(0x63E83FFE));
    // XPROFILE_TITLE_SPECIFIC3
    AddSetting(std::make_unique<BinarySetting>(0x63E83FFD));
@@ -120,7 +159,7 @@ diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
  }
  
  namespace {
-@@ -309,16 +407,23 @@
+@@ -309,16 +407,23 @@ u32 UserProfile::SetLocalSession(u64 xuid) {
  }
  
  
@@ -149,19 +188,17 @@ diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
      for (auto vec_it = setting_list_.begin(); vec_it != setting_list_.end(); ++vec_it) {
        if (vec_it->get() == previous_setting) {
          vec_it->swap(setting);
-@@ -326,52 +431,77 @@
+@@ -326,52 +431,77 @@ void UserProfile::AddSetting(std::unique_ptr<Setting> setting) {
        }
      }
    } else {
 +    // new setting: add to the owning list
      setting_list_.push_back(std::move(setting));
    }
--}
--
--UserProfile::Setting* UserProfile::GetSetting(u32 setting_id) {
 +  return true;
-+}
-+
+ }
+ 
+-UserProfile::Setting* UserProfile::GetSetting(u32 setting_id) {
 +UserProfile::Setting* UserProfile::GetSetting(uint32_t setting_id) {
    auto settings_lock = LockSettings();
 -  const auto& it = settings_.find(setting_id);
@@ -179,24 +216,21 @@ diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
 +    it = settings_.find(setting_id);
    }
    UserProfile::Setting* setting = it->second;
-+  const auto title = setting->IsTitleSpecific() && title_id_ ? title_id_() : 0;
-+  if (setting->loaded_xuid != GetXUID() || (setting->IsTitleSpecific() && setting->loaded_title_id != title))
-+    LoadSetting(setting);
-+
-+  return setting;
-+}
-+
-+std::filesystem::path UserProfile::SettingPath(const Setting* setting) {
-   if (setting->IsTitleSpecific()) {
+-  if (setting->IsTitleSpecific()) {
 -    if (title_id_() != setting->loaded_title_id) {
 -      LoadSetting(setting);
 -    }
 -  }
--  return setting;
--}
--
++  const auto title = setting->IsTitleSpecific() && title_id_ ? title_id_() : 0;
++  if (setting->loaded_xuid != GetXUID() || (setting->IsTitleSpecific() && setting->loaded_title_id != title))
++    LoadSetting(setting);
++
+   return setting;
+ }
+ 
 -void UserProfile::LoadSetting(UserProfile::Setting* setting) {
--  if (setting->IsTitleSpecific()) {
++std::filesystem::path UserProfile::SettingPath(const Setting* setting) {
+   if (setting->IsTitleSpecific()) {
 -    auto content_dir = content_->ResolveGameUserContentPath();
 -    auto setting_id = std::format("{:08X}", setting->setting_id);
 -    auto file_path = content_dir / setting_id;
@@ -206,9 +240,14 @@ diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
 -    }
 -  } else {
 -    REXSYS_WARN("Attempting to load unsupported profile setting from disk");
--  }
--}
--
++    if (!content_ || !title_id_ || !title_id_()) return {};
++    return content_->ResolveGameUserContentPath() / std::format("{:08X}", setting->setting_id);
+   }
++  if (!GetXUID() || profile_path_.empty()) return {};
++  return profile_path_.parent_path() / std::format("{:016X}", GetXUID()) /
++      "settings-v1" / std::format("{:08X}.dat", setting->setting_id);
+ }
+ 
 -void UserProfile::SaveSetting(UserProfile::Setting* setting) {
 -  if (setting->IsTitleSpecific()) {
 -    auto serialized_setting = setting->Serialize();
@@ -222,14 +261,6 @@ diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
 -  } else {
 -    REXSYS_WARN("Attempting to save unsupported profile setting to disk");
 -  }
-+    if (!content_ || !title_id_ || !title_id_()) return {};
-+    return content_->ResolveGameUserContentPath() / std::format("{:08X}", setting->setting_id);
-+  }
-+  if (!GetXUID() || profile_path_.empty()) return {};
-+  return profile_path_.parent_path() / std::format("{:016X}", GetXUID()) /
-+      "settings-v1" / std::format("{:08X}.dat", setting->setting_id);
-+}
-+
 +void UserProfile::LoadSetting(Setting* setting) {
 +  const auto fallback = setting_defaults_.find(setting->setting_id);
 +  const auto empty = EmptySetting(setting->setting_id);
@@ -266,47 +297,11 @@ diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
  }
  
  }  // namespace rex::xam
-diff --git a/include/rex/xam/user_profile.h b/include/rex/xam/user_profile.h
---- a/include/rex/xam/user_profile.h
-+++ b/include/rex/xam/user_profile.h
-@@ -134,6 +134,7 @@
-     size_t size;
-     bool is_set;
-     bool load_failed = false;
-+    u64 loaded_xuid = 0;
-     u32 loaded_title_id; /**< ID of the title whose saved value was loaded, 0 when none. */
-     /**
-      * @param is_set True when the setting holds a value.
-@@ -292,7 +293,7 @@
-    *
-    * @param setting The setting, owned by the profile afterwards.
-    */
--  REX_XAM_API void AddSetting(std::unique_ptr<Setting> setting);
-+  REX_XAM_API bool AddSetting(std::unique_ptr<Setting> setting);
-   /**
-    * Returns a setting, loading a title specific one from disk if the title has not loaded it, null
-    * when the ID is unknown.
-@@ -311,11 +312,15 @@
-   std::recursive_mutex settings_mutex_;
-   std::vector<std::unique_ptr<Setting>> setting_list_;
-   std::unordered_map<u32, Setting*> settings_;
-+  struct SettingDefault { std::vector<u8> bytes; bool is_set; };
-+  std::unordered_map<u32, SettingDefault> setting_defaults_;
-+  bool initializing_settings_ = true;
-   IContentManager* content_ = nullptr;
-   rex::MoveOnlyFunction<u32()> title_id_;
- 
-   REX_XAM_API void LoadSetting(UserProfile::Setting*);
--  REX_XAM_API void SaveSetting(UserProfile::Setting*);
-+  REX_XAM_API bool SaveSetting(UserProfile::Setting*);
-+  std::filesystem::path SettingPath(const Setting*);
- };
- 
- }  // namespace rex::xam
 diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
+index 9057964429c01b636a7750137651001a22f2b4f7..0bc4d73ae6ac66f5e39b1c3e110b51d1fc39377a 100644
 --- a/src/xam/xam_user.cpp
 +++ b/src/xam/xam_user.cpp
-@@ -202,6 +202,17 @@
+@@ -202,6 +202,17 @@ u32 XamUserReadProfileSettingsEx([[maybe_unused]] u32 title_id, u32 user_index,
                                   [[maybe_unused]] u32 unk, be_u32* buffer_size_ptr, u8* buffer,
                                   kernel::XOVERLAPPED* overlapped) {
    auto settings_lock = CurrentXAM().GetUserProfile().LockSettings();
@@ -324,40 +319,38 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
    const bool by_xuid = xuid_count && xuids;
    const u32 xuid_entries = by_xuid ? xuid_count : 1;
  
-@@ -225,14 +236,26 @@
+@@ -225,14 +236,26 @@ u32 XamUserReadProfileSettingsEx([[maybe_unused]] u32 title_id, u32 user_index,
      rex::xam::UserProfile::Setting::Key setting_key;
      setting_key.value = static_cast<u32>(setting_ids[i]);
      switch (static_cast<rex::xam::UserProfile::Setting::Type>(setting_key.type)) {
 -      case rex::xam::UserProfile::Setting::Type::kUnicode:
 -      case rex::xam::UserProfile::Setting::Type::kBinary:
+-        needed_data_size += setting_key.size;
 +      case UserProfile::Setting::Type::kInt32:
 +      case UserProfile::Setting::Type::kFloat:
 +        if (setting_key.size != 4) return kernel::X_ERROR_INVALID_PARAMETER;
-+        break;
+         break;
+-      default:
 +      case UserProfile::Setting::Type::kInt64:
 +      case UserProfile::Setting::Type::kDouble:
 +      case UserProfile::Setting::Type::kDateTime:
 +        if (setting_key.size != 8) return kernel::X_ERROR_INVALID_PARAMETER;
-+        break;
+         break;
 +      case UserProfile::Setting::Type::kUnicode:
 +        if (setting_key.size < 2 || setting_key.size % 2) return kernel::X_ERROR_INVALID_PARAMETER;
 +        [[fallthrough]];
 +      case UserProfile::Setting::Type::kBinary:
-         needed_data_size += setting_key.size;
-         break;
--      default:
--        break;
--    }
--  }
++        needed_data_size += setting_key.size;
++        break;
 +      default: return kernel::X_ERROR_INVALID_PARAMETER;
-+    }
-+  }
+     }
+   }
 +  if (u64{needed_header_size + needed_data_size} * xuid_entries + sizeof(X_USER_READ_PROFILE_SETTINGS) > UINT32_MAX)
 +    return kernel::X_ERROR_INVALID_PARAMETER;
    needed_header_size *= xuid_entries;
    needed_data_size *= xuid_entries;
    needed_header_size += sizeof(X_USER_READ_PROFILE_SETTINGS);
-@@ -260,6 +283,21 @@
+@@ -260,6 +283,21 @@ u32 XamUserReadProfileSettingsEx([[maybe_unused]] u32 title_id, u32 user_index,
  
    auto& user_profile = CurrentXAM().GetUserProfile();
  
@@ -379,7 +372,7 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
    auto out_header = reinterpret_cast<X_USER_READ_PROFILE_SETTINGS*>(buffer);
    auto out_setting = reinterpret_cast<rex::xam::X_USER_PROFILE_SETTING*>(&out_header[1]);
    out_header->setting_count = xuid_entries * setting_count;
-@@ -289,6 +327,8 @@
+@@ -289,6 +327,8 @@ u32 XamUserReadProfileSettingsEx([[maybe_unused]] u32 title_id, u32 user_index,
  
        if (setting && setting->is_set) {
          setting->WriteTo(&out_setting->data, &out_stream);
@@ -388,7 +381,7 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
        }
        ++out_setting;
      }
-@@ -318,69 +358,105 @@
+@@ -318,69 +358,105 @@ u32 XamUserReadProfileSettingsEx_entry(u32 title_id, u32 user_index, u32 xuid_co
                                        setting_ids, unk_2, buffer_size_ptr, buffer_ptr, overlapped);
  }
  
@@ -420,37 +413,32 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
 -      CurrentTitle().overlapped_dispatcher.Complete(overlapped.GetGuestAddress(),
 -                                                    {.result = kernel::X_ERROR_NO_SUCH_USER});
 -      return kernel::X_ERROR_IO_PENDING;
--    }
--    return kernel::X_ERROR_NO_SUCH_USER;
--  }
--
 +      CurrentTitle().overlapped_dispatcher.Complete(overlapped.GetGuestAddress(), {.result = X_ERROR_NO_SUCH_USER});
 +      return X_ERROR_IO_PENDING;
-+    }
+     }
+-    return kernel::X_ERROR_NO_SUCH_USER;
 +    return X_ERROR_NO_SUCH_USER;
-+  }
-+
+   }
+ 
 +  // Validate and decode the complete request before committing any value.
    auto& user_profile = CurrentXAM().GetUserProfile();
--
--  for (u32 n = 0; n < setting_count; ++n) {
--    const rex::xam::X_USER_PROFILE_SETTING& setting = settings[n];
--
--    auto setting_type = static_cast<rex::xam::UserProfile::Setting::Type>(setting.data.type);
--    if (setting_type == rex::xam::UserProfile::Setting::Type::kUnset) {
 +  auto finish = [&](uint32_t error) {
 +    if (!overlapped) return error;
 +    CurrentTitle().overlapped_dispatcher.Complete(overlapped.GetGuestAddress(), {.result = error, .extended_error = static_cast<u32>(kernel::XHRESULTFromWin32(error)), .length = 0});
 +    return uint32_t(X_ERROR_IO_PENDING);
 +  };
 +  std::vector<std::unique_ptr<UserProfile::Setting>> decoded;
-+
+ 
+-  for (u32 n = 0; n < setting_count; ++n) {
+-    const rex::xam::X_USER_PROFILE_SETTING& setting = settings[n];
 +  for (uint32_t n = 0; n < setting_count; ++n) {
 +    const uint32_t id = settings[n].setting_id;
 +    if (id == 0x10040006u || id == 0x10040012u || id == 0x10040013u ||
 +        id == 0x10040038u || id == 0x10040039u) return finish(X_ERROR_ACCESS_DENIED);
 +  }
-+
+ 
+-    auto setting_type = static_cast<rex::xam::UserProfile::Setting::Type>(setting.data.type);
+-    if (setting_type == rex::xam::UserProfile::Setting::Type::kUnset) {
 +  for (uint32_t n = 0; n < setting_count; ++n) {
 +    const X_USER_PROFILE_SETTING& setting = settings[n];
 +
@@ -476,25 +464,7 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
 -        std::vector<u8> bytes(binary_size, 0);
 -        if (setting.data.binary.ptr && binary_size) {
 -          std::memcpy(bytes.data(), binary_ptr, binary_size);
-+      case UserProfile::Setting::Type::kContext:
-+      case UserProfile::Setting::Type::kBinary: {
-+        const uint32_t size = setting.data.binary.size;
-+        if (size > key.size || (size && !valid(setting.data.binary.ptr, size, kernel::kMemoryProtectRead)))
-+          return finish(X_ERROR_INVALID_PARAMETER);
-+        std::vector<uint8_t> bytes(size);
-+        if (size) std::memcpy(bytes.data(), CurrentTitle().membase.TranslateVirtual<u8*>(setting.data.binary.ptr), size);
-+        decoded.push_back(std::make_unique<UserProfile::BinarySetting>(setting.setting_id, bytes));
-+      } break;
-+      case UserProfile::Setting::Type::kUnicode: {
-+        const uint32_t size = setting.data.unicode.size;
-+        if (size > key.size || size % 2 || (size && !valid(setting.data.unicode.ptr, size, kernel::kMemoryProtectRead)))
-+          return finish(X_ERROR_INVALID_PARAMETER);
-+        std::u16string value;
-+        for (uint32_t i = 0; i < size; i += 2) {
-+          const auto c = memory::load_and_swap<uint16_t>(CurrentTitle().membase.TranslateVirtual<u8*>(uint32_t(setting.data.unicode.ptr) + i));
-+          if (!c) { if (i + 2 != size) return finish(X_ERROR_INVALID_PARAMETER); }
-+          else { if (i + 2 == size) return finish(X_ERROR_INVALID_PARAMETER); value.push_back(c); }
-         }
+-        }
 -        user_profile.AddSetting(
 -            std::make_unique<rex::xam::UserProfile::BinarySetting>(setting.setting_id, bytes));
 -      } break;
@@ -506,7 +476,25 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
 -      case rex::xam::UserProfile::Setting::Type::kDateTime:
 -      default: {
 -        REX_XAM_STUB("XamUserWriteProfileSettings data type {}", setting_type);
--      } break;
++      case UserProfile::Setting::Type::kContext:
++      case UserProfile::Setting::Type::kBinary: {
++        const uint32_t size = setting.data.binary.size;
++        if (size > key.size || (size && !valid(setting.data.binary.ptr, size, kernel::kMemoryProtectRead)))
++          return finish(X_ERROR_INVALID_PARAMETER);
++        std::vector<uint8_t> bytes(size);
++        if (size) std::memcpy(bytes.data(), CurrentTitle().membase.TranslateVirtual<u8*>(setting.data.binary.ptr), size);
++        decoded.push_back(std::make_unique<UserProfile::BinarySetting>(setting.setting_id, bytes));
+       } break;
++      case UserProfile::Setting::Type::kUnicode: {
++        const uint32_t size = setting.data.unicode.size;
++        if (size > key.size || size % 2 || (size && !valid(setting.data.unicode.ptr, size, kernel::kMemoryProtectRead)))
++          return finish(X_ERROR_INVALID_PARAMETER);
++        std::u16string value;
++        for (uint32_t i = 0; i < size; i += 2) {
++          const auto c = memory::load_and_swap<uint16_t>(CurrentTitle().membase.TranslateVirtual<u8*>(uint32_t(setting.data.unicode.ptr) + i));
++          if (!c) { if (i + 2 != size) return finish(X_ERROR_INVALID_PARAMETER); }
++          else { if (i + 2 == size) return finish(X_ERROR_INVALID_PARAMETER); value.push_back(c); }
++        }
 +        decoded.push_back(std::make_unique<UserProfile::UnicodeSetting>(setting.setting_id, value));
 +        break;
 +      }
@@ -544,9 +532,10 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
  
  u32 XamUserCheckPrivilege_entry(u32 user_index, [[maybe_unused]] u32 mask, MappedU32 out_value) {
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
+index 4701ee3e151910fb8ed15357cff607d4902f5829..767b8405015576335a660a7adfa0fbc5ee6ae431 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1742,3 +1742,85 @@
+@@ -1803,3 +1803,85 @@ REX_TEST_CASE("gamer tile keys preserve the descriptor ABI and bounded hexadecim
      CHECK(c.XAM("XamParseGamerTileKey", {0, output, output + 4, output + 8}) == rex::kernel::X_ERROR_INVALID_PARAMETER);
    });
  }

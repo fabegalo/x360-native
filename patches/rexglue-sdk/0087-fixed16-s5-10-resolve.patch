@@ -1,79 +1,8 @@
-diff --git a/src/gpu/xenos/draw_state.h b/src/gpu/xenos/draw_state.h
---- a/src/gpu/xenos/draw_state.h
-+++ b/src/gpu/xenos/draw_state.h
-@@ -447,6 +447,8 @@
- 
-   xenos::reg::RB_COPY_DEST_INFO copy_dest_info;
-   ResolveCopyDestCoordinates copy_dest_coordinate_info;
-+  // Exact s5.10 storage allows same-format signed-integer copies without conversion.
-+  bool fixed16_s5_10_storage = false;
- 
-   /**
-    * Address of the texture or the location within it that the offset_x/y_div_8 of
-@@ -555,6 +557,9 @@
-                                       u32 draw_resolution_scale_x, u32 draw_resolution_scale_y,
-                                       bool fixed_rg16_truncated_to_minus_1_to_1,
-                                       bool fixed_rgba16_truncated_to_minus_1_to_1,
--                                      ResolveRequest& info_out);
-+                                      ResolveRequest& info_out, bool fixed16_s5_10_storage = false);
-+
-+REX_GPU_XENOS_API f32 GetColorExpBiasScale(xenos::ColorRenderTargetFormat format, i32 exp_bias,
-+                                         bool fixed16_as_full_range_snorm);
- 
- }  // namespace rex::gpu::draw_state
-diff --git a/src/gpu/xenos/draw_state.cpp b/src/gpu/xenos/draw_state.cpp
---- a/src/gpu/xenos/draw_state.cpp
-+++ b/src/gpu/xenos/draw_state.cpp
-@@ -458,9 +458,10 @@
- bool GetResolveInfo(const XenosSettings& settings, const xenos::RegisterFile& regs,
-                     IPhysicalMemory& memory, u32 draw_resolution_scale_x,
-                     u32 draw_resolution_scale_y, bool fixed_rg16_truncated_to_minus_1_to_1,
--                    bool fixed_rgba16_truncated_to_minus_1_to_1, ResolveRequest& info_out) {
-+                    bool fixed_rgba16_truncated_to_minus_1_to_1, ResolveRequest& info_out, bool fixed16_s5_10_storage) {
-   info_out.coordinate_info.packed = 0;
-   info_out.height_div_8 = 0;
-+  info_out.fixed16_s5_10_storage = fixed16_s5_10_storage;
- 
-   auto rb_copy_control = regs.Get<xenos::reg::RB_COPY_CONTROL>();
-   info_out.rb_copy_control = rb_copy_control;
-@@ -766,7 +767,16 @@
-   bool is_depth = IsCopyingDepth();
-   ResolveEDRAMLayout edram_info = is_depth ? depth_edram_info : color_edram_info;
-   bool source_is_64bpp = !is_depth && color_edram_info.format_is_64bpp != 0;
--  if (is_depth ||
-+  const auto source_format = static_cast<xenos::ColorRenderTargetFormat>(color_edram_info.format);
-+  const bool fixed16_raw_integer_copy =
-+      !is_depth && fixed16_s5_10_storage && copy_dest_info.copy_dest_exp_bias == 10 &&
-+      copy_dest_info.copy_dest_number == xenos::SurfaceNumberFormat::kSignedInteger &&
-+      xenos::IsSingleCopySampleSelected(copy_dest_coordinate_info.copy_sample_select) &&
-+      ((source_format == xenos::ColorRenderTargetFormat::k_16_16 &&
-+        copy_dest_info.copy_dest_format == xenos::ColorFormat::k_16_16) ||
-+       (source_format == xenos::ColorRenderTargetFormat::k_16_16_16_16 &&
-+        copy_dest_info.copy_dest_format == xenos::ColorFormat::k_16_16_16_16));
-+  if (is_depth || fixed16_raw_integer_copy ||
-       (!copy_dest_info.copy_dest_exp_bias &&
-        xenos::IsSingleCopySampleSelected(copy_dest_coordinate_info.copy_sample_select) &&
-        xenos::IsColorResolveFormatBitwiseEquivalent(
-@@ -829,4 +839,15 @@
-   return shader;
- }
- 
-+f32 GetColorExpBiasScale(xenos::ColorRenderTargetFormat format, i32 exp_bias,
-+                         bool fixed16_as_full_range_snorm) {
-+  const bool remap = fixed16_as_full_range_snorm &&
-+      (format == xenos::ColorRenderTargetFormat::k_16_16 ||
-+       format == xenos::ColorRenderTargetFormat::k_16_16_16_16);
-+  if (remap) exp_bias -= 5;
-+  f32 scale = std::bit_cast<f32>(u32{0x3F800000} + (static_cast<u32>(exp_bias) << 23));
-+  if (remap) scale *= 32768.0f / 32767.0f;
-+  return scale;
-+}
-+
- }  // namespace rex::gpu::draw_state
 diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
+index ad76071c8d4b80766fc70cbc113f0395a706a9c6..c305547bcfe6c8742cf8fc40fdb6da6996156a50 100644
 --- a/src/gpu/xenos/d3d12/command_processor.cpp
 +++ b/src/gpu/xenos/d3d12/command_processor.cpp
-@@ -3649,17 +3649,10 @@
+@@ -3651,17 +3651,10 @@ void D3D12CommandProcessor::UpdateSystemConstantValues(
    for (u32 i = 0; i < 4; ++i) {
      xenos::reg::RB_COLOR_INFO color_info = color_infos[i];
      // Exponent bias is in bits 20:25 of RB_COLOR_INFO.
@@ -96,9 +25,10 @@ diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/com
      system_constants_.color_exp_bias[i] = color_exp_bias_scale;
      if (edram_rov_used) {
 diff --git a/src/gpu/xenos/d3d12/render_target_cache.cpp b/src/gpu/xenos/d3d12/render_target_cache.cpp
+index 7f114ade53e8d9641c6aedbaad8f867e860676e9..996a942ff2de67bc3cb0e516372a11718df1ada8 100644
 --- a/src/gpu/xenos/d3d12/render_target_cache.cpp
 +++ b/src/gpu/xenos/d3d12/render_target_cache.cpp
-@@ -1078,7 +1078,8 @@
+@@ -1078,7 +1078,8 @@ bool D3D12RenderTargetCache::Resolve(IPhysicalMemory& memory, D3D12SharedMemory&
    if (!draw_state::GetResolveInfo(GetXenosSettings(), GetRegisterFile(), memory,
                                    GetDrawResolutionScaleX(), GetDrawResolutionScaleY(),
                                    fixed_16_truncated_to_minus_1_to_1,
@@ -108,3 +38,77 @@ diff --git a/src/gpu/xenos/d3d12/render_target_cache.cpp b/src/gpu/xenos/d3d12/r
      return false;
    }
  
+diff --git a/src/gpu/xenos/draw_state.cpp b/src/gpu/xenos/draw_state.cpp
+index 98b99055148c075fc3f040cc9df76fba745ffe02..10135a301d56f8810ebc621b27997b72b6717e30 100644
+--- a/src/gpu/xenos/draw_state.cpp
++++ b/src/gpu/xenos/draw_state.cpp
+@@ -458,9 +458,10 @@ const ResolveCopyShaderTraits
+ bool GetResolveInfo(const XenosSettings& settings, const xenos::RegisterFile& regs,
+                     IPhysicalMemory& memory, u32 draw_resolution_scale_x,
+                     u32 draw_resolution_scale_y, bool fixed_rg16_truncated_to_minus_1_to_1,
+-                    bool fixed_rgba16_truncated_to_minus_1_to_1, ResolveRequest& info_out) {
++                    bool fixed_rgba16_truncated_to_minus_1_to_1, ResolveRequest& info_out, bool fixed16_s5_10_storage) {
+   info_out.coordinate_info.packed = 0;
+   info_out.height_div_8 = 0;
++  info_out.fixed16_s5_10_storage = fixed16_s5_10_storage;
+ 
+   auto rb_copy_control = regs.Get<xenos::reg::RB_COPY_CONTROL>();
+   info_out.rb_copy_control = rb_copy_control;
+@@ -766,7 +767,16 @@ ResolveCopyShaderIndex ResolveRequest::GetCopyShader(u32 draw_resolution_scale_x
+   bool is_depth = IsCopyingDepth();
+   ResolveEDRAMLayout edram_info = is_depth ? depth_edram_info : color_edram_info;
+   bool source_is_64bpp = !is_depth && color_edram_info.format_is_64bpp != 0;
+-  if (is_depth ||
++  const auto source_format = static_cast<xenos::ColorRenderTargetFormat>(color_edram_info.format);
++  const bool fixed16_raw_integer_copy =
++      !is_depth && fixed16_s5_10_storage && copy_dest_info.copy_dest_exp_bias == 10 &&
++      copy_dest_info.copy_dest_number == xenos::SurfaceNumberFormat::kSignedInteger &&
++      xenos::IsSingleCopySampleSelected(copy_dest_coordinate_info.copy_sample_select) &&
++      ((source_format == xenos::ColorRenderTargetFormat::k_16_16 &&
++        copy_dest_info.copy_dest_format == xenos::ColorFormat::k_16_16) ||
++       (source_format == xenos::ColorRenderTargetFormat::k_16_16_16_16 &&
++        copy_dest_info.copy_dest_format == xenos::ColorFormat::k_16_16_16_16));
++  if (is_depth || fixed16_raw_integer_copy ||
+       (!copy_dest_info.copy_dest_exp_bias &&
+        xenos::IsSingleCopySampleSelected(copy_dest_coordinate_info.copy_sample_select) &&
+        xenos::IsColorResolveFormatBitwiseEquivalent(
+@@ -829,4 +839,15 @@ ResolveCopyShaderIndex ResolveRequest::GetCopyShader(u32 draw_resolution_scale_x
+   return shader;
+ }
+ 
++f32 GetColorExpBiasScale(xenos::ColorRenderTargetFormat format, i32 exp_bias,
++                         bool fixed16_as_full_range_snorm) {
++  const bool remap = fixed16_as_full_range_snorm &&
++      (format == xenos::ColorRenderTargetFormat::k_16_16 ||
++       format == xenos::ColorRenderTargetFormat::k_16_16_16_16);
++  if (remap) exp_bias -= 5;
++  f32 scale = std::bit_cast<f32>(u32{0x3F800000} + (static_cast<u32>(exp_bias) << 23));
++  if (remap) scale *= 32768.0f / 32767.0f;
++  return scale;
++}
++
+ }  // namespace rex::gpu::draw_state
+diff --git a/src/gpu/xenos/draw_state.h b/src/gpu/xenos/draw_state.h
+index 04b1c37fef6a024b4fb408df2f92e17354fc6dc1..d9c7df672f28a95ca326dd7c88b0c8f9a793c8ca 100644
+--- a/src/gpu/xenos/draw_state.h
++++ b/src/gpu/xenos/draw_state.h
+@@ -447,6 +447,8 @@ struct REX_GPU_XENOS_API ResolveRequest {
+ 
+   xenos::reg::RB_COPY_DEST_INFO copy_dest_info;
+   ResolveCopyDestCoordinates copy_dest_coordinate_info;
++  // Exact s5.10 storage allows same-format signed-integer copies without conversion.
++  bool fixed16_s5_10_storage = false;
+ 
+   /**
+    * Address of the texture or the location within it that the offset_x/y_div_8 of
+@@ -555,6 +557,9 @@ REX_GPU_XENOS_API bool GetResolveInfo(const XenosSettings& settings,
+                                       u32 draw_resolution_scale_x, u32 draw_resolution_scale_y,
+                                       bool fixed_rg16_truncated_to_minus_1_to_1,
+                                       bool fixed_rgba16_truncated_to_minus_1_to_1,
+-                                      ResolveRequest& info_out);
++                                      ResolveRequest& info_out, bool fixed16_s5_10_storage = false);
++
++REX_GPU_XENOS_API f32 GetColorExpBiasScale(xenos::ColorRenderTargetFormat format, i32 exp_bias,
++                                         bool fixed16_as_full_range_snorm);
+ 
+ }  // namespace rex::gpu::draw_state

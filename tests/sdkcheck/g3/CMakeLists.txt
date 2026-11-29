@@ -100,7 +100,7 @@ if(REXGLUE_USE_VULKAN)
   target_include_directories(x360n_vulkan_repeat_upload_checks PRIVATE ${CMAKE_CURRENT_BINARY_DIR}
       ${X360_REXGLUE_DIR}/src
       ${X360_REXGLUE_DIR}/thirdparty/renderdoc)
-  target_link_libraries(x360n_vulkan_repeat_upload_checks PRIVATE ${X360N_SDK_LIBRARIES} Vulkan::Headers)
+  target_link_libraries(x360n_vulkan_repeat_upload_checks PRIVATE ${X360N_SDK_LIBRARIES} rex-vulkan-headers)
   x360n_stage_runtime_dlls(x360n_vulkan_repeat_upload_checks)
   add_test(NAME sdkcheck.Vulkan-repeat-upload COMMAND x360n_vulkan_repeat_upload_checks)
   set_tests_properties(sdkcheck.Vulkan-repeat-upload PROPERTIES LABELS project TIMEOUT 30)
@@ -120,7 +120,7 @@ if(REXGLUE_USE_VULKAN)
       ${_spirv_gpu}/pipeline/shader/spirv_translator_memexport.cpp
       ${_spirv_gpu}/pipeline/shader/spirv_translator_rb.cpp)
   target_link_libraries(x360n_spirv_interlock_checks PRIVATE ${X360N_SDK_LIBRARIES} xxHash::xxhash
-      Vulkan::Headers glslang::SPIRV glslang MachineIndependent GenericCodeGen OSDependent OGLCompiler)
+      rex-vulkan-headers glslang::SPIRV glslang MachineIndependent GenericCodeGen OSDependent OGLCompiler)
   target_include_directories(x360n_spirv_interlock_checks PRIVATE
       ${X360_REXGLUE_DIR}/thirdparty/renderdoc)
   x360n_stage_runtime_dlls(x360n_spirv_interlock_checks)
@@ -155,7 +155,7 @@ if(REXGLUE_USE_VULKAN AND WIN32)
       ${_fixed16_gpu}/pipeline/shader/spirv_translator_rb.cpp
       ${X360_REXGLUE_DIR}/thirdparty/dxbc/DXBCChecksum.cpp)
   target_link_libraries(x360n_edram_fixed16_checks PRIVATE ${X360N_SDK_LIBRARIES} xxHash::xxhash
-      Vulkan::Headers glslang::SPIRV glslang MachineIndependent GenericCodeGen OSDependent OGLCompiler)
+      rex-vulkan-headers glslang::SPIRV glslang MachineIndependent GenericCodeGen OSDependent OGLCompiler)
   target_include_directories(x360n_edram_fixed16_checks PRIVATE
       ${X360_REXGLUE_DIR} ${X360_REXGLUE_DIR}/thirdparty/renderdoc)
   x360n_stage_runtime_dlls(x360n_edram_fixed16_checks)
@@ -180,7 +180,7 @@ if(REXGLUE_USE_VULKAN)
       ${_canary_gpu}/pipeline/shader/spirv_translator_memexport.cpp
       ${_canary_gpu}/pipeline/shader/spirv_translator_rb.cpp)
   target_link_libraries(x360n_spirv_canary_checks PRIVATE ${X360N_SDK_LIBRARIES} xxHash::xxhash
-      Vulkan::Headers glslang::SPIRV glslang MachineIndependent GenericCodeGen OSDependent OGLCompiler)
+      rex-vulkan-headers glslang::SPIRV glslang MachineIndependent GenericCodeGen OSDependent OGLCompiler)
   target_include_directories(x360n_spirv_canary_checks PRIVATE
       ${X360_REXGLUE_DIR}/thirdparty/renderdoc)
   x360n_stage_runtime_dlls(x360n_spirv_canary_checks)
@@ -277,7 +277,7 @@ if(REXGLUE_USE_VULKAN AND WIN32)
   add_executable(x360n_gamma_resolve_gpu_checks ../gamma_resolve_gpu.cpp)
   target_include_directories(x360n_gamma_resolve_gpu_checks PRIVATE
       ${X360_REXGLUE_DIR} ${X360_REXGLUE_DIR}/thirdparty/renderdoc)
-  target_link_libraries(x360n_gamma_resolve_gpu_checks PRIVATE ${X360N_SDK_LIBRARIES} Vulkan::Headers d3d12 dxgi)
+  target_link_libraries(x360n_gamma_resolve_gpu_checks PRIVATE ${X360N_SDK_LIBRARIES} rex-vulkan-headers d3d12 dxgi)
   x360n_stage_runtime_dlls(x360n_gamma_resolve_gpu_checks)
   # Opt-in headless GPU test; each fence is bounded to five seconds.
 endif()
@@ -366,7 +366,7 @@ if(REXGLUE_USE_VULKAN AND WIN32)
       ${X360_REXGLUE_DIR}/src/gpu/xenos/../../xenos/register.cpp
       ${X360_REXGLUE_DIR}/src/gpu/xenos/xenos_settings.h)
   target_include_directories(x360n_msaa_gpu_checks PRIVATE ${X360_REXGLUE_DIR}/thirdparty/renderdoc)
-  target_link_libraries(x360n_msaa_gpu_checks PRIVATE ${X360N_SDK_LIBRARIES} Vulkan::Headers d3d12 dxgi)
+  target_link_libraries(x360n_msaa_gpu_checks PRIVATE ${X360N_SDK_LIBRARIES} rex-vulkan-headers d3d12 dxgi)
   x360n_stage_runtime_dlls(x360n_msaa_gpu_checks)
   # Opt-in: run manually when a bounded synthetic GPU test is authorized.
   add_executable(x360n_edram_window_gpu_checks ../edram_window_gpu.cpp
@@ -377,7 +377,7 @@ if(REXGLUE_USE_VULKAN AND WIN32)
       ${X360_REXGLUE_DIR}/thirdparty/glslang/StandAlone/ResourceLimits.cpp)
   target_include_directories(x360n_edram_window_gpu_checks PRIVATE
       ${X360_REXGLUE_DIR}/thirdparty/renderdoc ${X360_REXGLUE_DIR}/thirdparty/glslang)
-  target_link_libraries(x360n_edram_window_gpu_checks PRIVATE ${X360N_SDK_LIBRARIES} Vulkan::Headers d3d12 dxgi
+  target_link_libraries(x360n_edram_window_gpu_checks PRIVATE ${X360N_SDK_LIBRARIES} rex-vulkan-headers d3d12 dxgi
       glslang::SPIRV glslang MachineIndependent GenericCodeGen OSDependent OGLCompiler)
   x360n_stage_runtime_dlls(x360n_edram_window_gpu_checks)
   # Manual opt-in, each GPU fence has a five-second timeout.
@@ -393,7 +393,7 @@ if(REXGLUE_USE_VULKAN)
       ${X360_REXGLUE_DIR}/src/gpu/xenos/xenos_settings.h)
   add_executable(x360n_vulkan_depth_bias_tests ../vulkan_depth_bias_test.cpp ${_depth_bias_sources})
   target_include_directories(x360n_vulkan_depth_bias_tests PRIVATE ${X360_REXGLUE_DIR}/thirdparty/renderdoc)
-  target_link_libraries(x360n_vulkan_depth_bias_tests PRIVATE ${X360N_SDK_LIBRARIES} Vulkan::Headers Catch2::Catch2WithMain)
+  target_link_libraries(x360n_vulkan_depth_bias_tests PRIVATE ${X360N_SDK_LIBRARIES} rex-vulkan-headers Catch2::Catch2WithMain)
   x360n_stage_runtime_dlls(x360n_vulkan_depth_bias_tests)
   add_test(NAME sdkcheck.vulkan-depth-bias COMMAND x360n_vulkan_depth_bias_tests)
   set_tests_properties(sdkcheck.vulkan-depth-bias PROPERTIES LABELS project TIMEOUT 30)
@@ -403,7 +403,7 @@ if(REXGLUE_USE_VULKAN)
       ${_depth_bias_sources} ${X360_REXGLUE_DIR}/thirdparty/glslang/StandAlone/ResourceLimits.cpp)
   target_include_directories(x360n_vulkan_depth_bias_gpu PRIVATE
       ${X360_REXGLUE_DIR}/thirdparty/renderdoc ${X360_REXGLUE_DIR}/thirdparty/glslang)
-  target_link_libraries(x360n_vulkan_depth_bias_gpu PRIVATE ${X360N_SDK_LIBRARIES} Vulkan::Headers
+  target_link_libraries(x360n_vulkan_depth_bias_gpu PRIVATE ${X360N_SDK_LIBRARIES} rex-vulkan-headers
       glslang::SPIRV glslang MachineIndependent GenericCodeGen OSDependent OGLCompiler)
   x360n_stage_runtime_dlls(x360n_vulkan_depth_bias_gpu)
 endif()

@@ -1,7 +1,42 @@
+diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
+index 8cb1e32327141df4bd9f2b5cb725d996c42b2437..e33b973c216f92cf9170daef7331074629f77994 100644
+--- a/src/kernel/xam/xam_forwards.cpp
++++ b/src/kernel/xam/xam_forwards.cpp
+@@ -350,3 +350,7 @@ REX_XAM_FORWARD(__imp__XamShowCreateProfileUI)
+ REX_XAM_FORWARD(__imp__XamShowCreateProfileUIEx)
+ 
+ REX_XAM_FORWARD(__imp__XamShowGuideUI)
++
++REX_XAM_FORWARD(__imp__XamShowSigninUIp)
++
++REX_XAM_FORWARD(__imp__XamHudGetUserIndex)
+diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
+index eb0388e40c1f6e6f1807ce7fabd8e52e626f0101..62144175de47e3df135a195a144d17333a041ee6 100644
+--- a/src/kernel/xam/xam_stub.cpp
++++ b/src/kernel/xam/xam_stub.cpp
+@@ -478,7 +478,7 @@ REX_EXPORT_STUB(__imp__XamGetUserShowMessengerFriends);
+ REX_EXPORT_STUB(__imp__XamGetWCNConfigFile);
+ REX_EXPORT_STUB(__imp__XamGetXSTSTokenExpiryPeriodMS);
+ REX_EXPORT_STUB(__imp__XamGetXTweakManager);
+-REX_EXPORT_STUB(__imp__XamHudGetUserIndex);
++
+ REX_EXPORT_STUB(__imp__XamHudSetUserIndex);
+ REX_EXPORT_STUB(__imp__XamInactivityEnablePowerDown);
+ REX_EXPORT_STUB(__imp__XamInactivityGetInactivityInterruptTime);
+@@ -1445,7 +1445,7 @@ REX_EXPORT_STUB(__imp__XamShowRecentMessageUI);
+ REX_EXPORT_STUB(__imp__XamShowRecentMessageUIEx);
+ REX_EXPORT_STUB(__imp__XamShowReputationUI);
+ REX_EXPORT_STUB(__imp__XamShowSigninUIEx);
+-REX_EXPORT_STUB(__imp__XamShowSigninUIp);
++
+ REX_EXPORT_STUB(__imp__XamShowSignupCreditCardUI);
+ REX_EXPORT_STUB(__imp__XamShowSocialPostUI);
+ REX_EXPORT_STUB(__imp__XamShowStorePickerUI);
 diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
+index 7d00ca43b950a6962139119f36d36c5e96185480..34bddaf741a5343b913d3628f8dc5870987b8981 100644
 --- a/src/xam/xam_user.cpp
 +++ b/src/xam/xam_user.cpp
-@@ -68,16 +68,20 @@
+@@ -68,16 +68,20 @@ i32 XamUserGetXUID_entry(u32 user_index, u32 type_mask, MappedU64 xuid_ptr) {
  static u32 LocalLogon(MappedVoid users, u32 flags, u32 overlapped, u32 stride) {
    REXXAM_INFO("LocalLogon request flags={:08X} stride={} overlap={:08X}", flags, stride, overlapped);
    if (!users) return static_cast<u32>(kernel::X_E_INVALIDARG);
@@ -24,12 +59,10 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
    REXXAM_INFO("Local logon flags={:08X} xuid={:016X} result={}", flags, xuid, result);
    const auto hr = static_cast<u32>(kernel::XHRESULTFromWin32(result));
    if (overlapped) CurrentTitle().overlapped_dispatcher.Complete(overlapped,
-@@ -515,6 +519,16 @@
-   if (user >= 4) return kernel::X_ERROR_INVALID_PARAMETER;
-   const u32 request[] = {0, user, 0};
+@@ -517,6 +521,16 @@ u32 XamShowGuideUI_entry(u32 user) {
    return DispatchProfileUi(0x21015, request, 3);
-+}
-+
+ }
+ 
 +u32 XamShowSigninUIp_entry(u32 user, u32 count, u32 flags) {
 +  if (user >= 4 && user != 0xFF) return kernel::X_ERROR_INVALID_PARAMETER;
 +  const u32 request[] = {0, user, count, flags, 0};
@@ -38,10 +71,12 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
 +u32 XamHudGetUserIndex_entry() {
 +  const auto session = CurrentXAM().GetSystemUI().GetSystemUiSession();
 +  return session.module ? session.user : 0xFF;
- }
- 
++}
++
  u32 XamShowSigninUI_entry(u32 user_count, u32 flags) {
-@@ -915,3 +929,7 @@
+   const u32 request[] = {0, 0xFF, user_count, flags, 0};
+   return DispatchProfileUi(0x21001, request, 5);
+@@ -915,3 +929,7 @@ REX_XAM_BODY(__imp__XamShowCreateProfileUI, rex::xam::XamShowCreateProfileUI_ent
  REX_XAM_BODY(__imp__XamShowCreateProfileUIEx, rex::xam::XamShowCreateProfileUIEx_entry)
  
  REX_XAM_BODY(__imp__XamShowGuideUI, rex::xam::XamShowGuideUI_entry)
@@ -49,42 +84,11 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
 +REX_XAM_BODY(__imp__XamShowSigninUIp, rex::xam::XamShowSigninUIp_entry)
 +
 +REX_XAM_BODY(__imp__XamHudGetUserIndex, rex::xam::XamHudGetUserIndex_entry)
-diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
---- a/src/kernel/xam/xam_stub.cpp
-+++ b/src/kernel/xam/xam_stub.cpp
-@@ -478,7 +478,7 @@
- REX_EXPORT_STUB(__imp__XamGetWCNConfigFile);
- REX_EXPORT_STUB(__imp__XamGetXSTSTokenExpiryPeriodMS);
- REX_EXPORT_STUB(__imp__XamGetXTweakManager);
--REX_EXPORT_STUB(__imp__XamHudGetUserIndex);
-+
- REX_EXPORT_STUB(__imp__XamHudSetUserIndex);
- REX_EXPORT_STUB(__imp__XamInactivityEnablePowerDown);
- REX_EXPORT_STUB(__imp__XamInactivityGetInactivityInterruptTime);
-@@ -1445,7 +1445,7 @@
- REX_EXPORT_STUB(__imp__XamShowRecentMessageUIEx);
- REX_EXPORT_STUB(__imp__XamShowReputationUI);
- REX_EXPORT_STUB(__imp__XamShowSigninUIEx);
--REX_EXPORT_STUB(__imp__XamShowSigninUIp);
-+
- REX_EXPORT_STUB(__imp__XamShowSignupCreditCardUI);
- REX_EXPORT_STUB(__imp__XamShowSocialPostUI);
- REX_EXPORT_STUB(__imp__XamShowStorePickerUI);
-diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
---- a/src/kernel/xam/xam_forwards.cpp
-+++ b/src/kernel/xam/xam_forwards.cpp
-@@ -350,3 +350,7 @@
- REX_XAM_FORWARD(__imp__XamShowCreateProfileUIEx)
- 
- REX_XAM_FORWARD(__imp__XamShowGuideUI)
-+
-+REX_XAM_FORWARD(__imp__XamShowSigninUIp)
-+
-+REX_XAM_FORWARD(__imp__XamHudGetUserIndex)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
+index e3a5f39c58a528eb10946c0d15d759c7fe67f808..c36172fddd787e75fa6034cc3c0694ae541bc432 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -835,3 +835,86 @@
+@@ -896,3 +896,86 @@ REX_TEST_CASE("system UI registrations and retail requests preserve the original
      CHECK(caller.Kernel("NtClose", {listener}) == 0);
    });
  }

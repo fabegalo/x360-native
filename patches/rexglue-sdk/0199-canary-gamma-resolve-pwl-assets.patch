@@ -1,5 +1,6 @@
 diff --git a/src/gpu/xenos/shaders/bytecode/d3d12_5_1/resolve_gamma_128bpp_cs.h b/src/gpu/xenos/shaders/bytecode/d3d12_5_1/resolve_gamma_128bpp_cs.h
 new file mode 100644
+index 0000000000000000000000000000000000000000..eaad20b67fd0b45d8e192af9c7c1833805bd3c57
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/bytecode/d3d12_5_1/resolve_gamma_128bpp_cs.h
 @@ -0,0 +1,1376 @@
@@ -1381,6 +1382,7 @@ new file mode 100644
 +};
 diff --git a/src/gpu/xenos/shaders/bytecode/d3d12_5_1/resolve_gamma_128bpp_scaled_cs.h b/src/gpu/xenos/shaders/bytecode/d3d12_5_1/resolve_gamma_128bpp_scaled_cs.h
 new file mode 100644
+index 0000000000000000000000000000000000000000..2f0ac5f95de4211015f62e231a002893a3bada94
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/bytecode/d3d12_5_1/resolve_gamma_128bpp_scaled_cs.h
 @@ -0,0 +1,1536 @@
@@ -2922,6 +2924,7 @@ new file mode 100644
 +};
 diff --git a/src/gpu/xenos/shaders/bytecode/d3d12_5_1/resolve_gamma_16bpp_cs.h b/src/gpu/xenos/shaders/bytecode/d3d12_5_1/resolve_gamma_16bpp_cs.h
 new file mode 100644
+index 0000000000000000000000000000000000000000..d7e56c4729752e11c313fb5132c7cbb95b290612
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/bytecode/d3d12_5_1/resolve_gamma_16bpp_cs.h
 @@ -0,0 +1,5322 @@
@@ -8249,6 +8252,7 @@ new file mode 100644
 +};
 diff --git a/src/gpu/xenos/shaders/bytecode/d3d12_5_1/resolve_gamma_16bpp_scaled_cs.h b/src/gpu/xenos/shaders/bytecode/d3d12_5_1/resolve_gamma_16bpp_scaled_cs.h
 new file mode 100644
+index 0000000000000000000000000000000000000000..689fde13594320940582aebeb4aa6009cad2b969
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/bytecode/d3d12_5_1/resolve_gamma_16bpp_scaled_cs.h
 @@ -0,0 +1,5340 @@
@@ -13594,6 +13598,7 @@ new file mode 100644
 +};
 diff --git a/src/gpu/xenos/shaders/bytecode/d3d12_5_1/resolve_gamma_32bpp_cs.h b/src/gpu/xenos/shaders/bytecode/d3d12_5_1/resolve_gamma_32bpp_cs.h
 new file mode 100644
+index 0000000000000000000000000000000000000000..38e839962821a40f88cfe106f8be669885d67185
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/bytecode/d3d12_5_1/resolve_gamma_32bpp_cs.h
 @@ -0,0 +1,5153 @@
@@ -18752,6 +18757,7 @@ new file mode 100644
 +};
 diff --git a/src/gpu/xenos/shaders/bytecode/d3d12_5_1/resolve_gamma_32bpp_scaled_cs.h b/src/gpu/xenos/shaders/bytecode/d3d12_5_1/resolve_gamma_32bpp_scaled_cs.h
 new file mode 100644
+index 0000000000000000000000000000000000000000..c41fa8123c0a68768ba797204b1823df172f0a43
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/bytecode/d3d12_5_1/resolve_gamma_32bpp_scaled_cs.h
 @@ -0,0 +1,5183 @@
@@ -23940,6 +23946,7 @@ new file mode 100644
 +};
 diff --git a/src/gpu/xenos/shaders/bytecode/d3d12_5_1/resolve_gamma_64bpp_cs.h b/src/gpu/xenos/shaders/bytecode/d3d12_5_1/resolve_gamma_64bpp_cs.h
 new file mode 100644
+index 0000000000000000000000000000000000000000..4012885df6d7916daad2867f41a2121ec78fd348
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/bytecode/d3d12_5_1/resolve_gamma_64bpp_cs.h
 @@ -0,0 +1,3242 @@
@@ -27187,6 +27194,7 @@ new file mode 100644
 +};
 diff --git a/src/gpu/xenos/shaders/bytecode/d3d12_5_1/resolve_gamma_64bpp_scaled_cs.h b/src/gpu/xenos/shaders/bytecode/d3d12_5_1/resolve_gamma_64bpp_scaled_cs.h
 new file mode 100644
+index 0000000000000000000000000000000000000000..23ac888503367b2a466e3a64ca6afcc193d5701b
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/bytecode/d3d12_5_1/resolve_gamma_64bpp_scaled_cs.h
 @@ -0,0 +1,3424 @@
@@ -30616,6 +30624,7 @@ new file mode 100644
 +};
 diff --git a/src/gpu/xenos/shaders/bytecode/d3d12_5_1/resolve_gamma_8bpp_cs.h b/src/gpu/xenos/shaders/bytecode/d3d12_5_1/resolve_gamma_8bpp_cs.h
 new file mode 100644
+index 0000000000000000000000000000000000000000..831b4a74ce3120f098d157823567243c69ebecca
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/bytecode/d3d12_5_1/resolve_gamma_8bpp_cs.h
 @@ -0,0 +1,2309 @@
@@ -32930,6 +32939,7 @@ new file mode 100644
 +};
 diff --git a/src/gpu/xenos/shaders/bytecode/d3d12_5_1/resolve_gamma_8bpp_scaled_cs.h b/src/gpu/xenos/shaders/bytecode/d3d12_5_1/resolve_gamma_8bpp_scaled_cs.h
 new file mode 100644
+index 0000000000000000000000000000000000000000..b14918a432389ac00592da7b3e9349e5b422d144
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/bytecode/d3d12_5_1/resolve_gamma_8bpp_scaled_cs.h
 @@ -0,0 +1,2420 @@
@@ -35353,8 +35363,45 @@ new file mode 100644
 +    0x32, 0xE0, 0x21, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0A, 0x00, 0x10, 0x00,
 +    0x00, 0x00, 0x00, 0x00, 0x46, 0x00, 0x10, 0x00, 0x01, 0x00, 0x00, 0x00, 0x3E, 0x00, 0x00, 0x01,
 +};
+diff --git a/src/gpu/xenos/shaders/resolve_sources/README.md b/src/gpu/xenos/shaders/resolve_sources/README.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..a350609906448e28f8353e6fece00dc5b7cc28b9
+--- /dev/null
++++ b/src/gpu/xenos/shaders/resolve_sources/README.md
+@@ -0,0 +1,30 @@
++# Gamma resolve shader sources
++
++BSD-licensed Xenia Canary sources from
++`534aeb64ea1937361573e3933d121e636463b135` (original notices retained).
++Includes are flattened into this directory. The gamma-only source format is specialized without changing push constants.
++Non-gamma resolves retain the original SDK bytecodes. The scalar algorithm is
++unchanged: decode to 10-bit codes, average, PWL quantize, normalize, exp_bias;
++alpha remains fixed.
++
++Adaptations preserve the pinned ReXGlue ABI and consumers:
++- EDRAM sample bits use the existing SDK vertical/horizontal arrangement.
++- Scaled destinations retain 8-byte R8 and 16-byte other-format blocks.
++- Second stores in scaled 64/128bpp kernels calculate their own block address.
++- FXC IEEE strictness and precise unpack/accumulation prevent alpha reassociation.
++- Sample-address reuse from 3989ba3 is excluded pending numerical/GPU measurement.
++
++All 20 DXBC/SPIR-V headers are shipped. Normal Release builds need no shader
++compiler or downloads. Regeneration is maintenance-only, from the project root:
++
++```bat
++scripts\devshell.cmd cmake --build --preset win-amd64-release --target x360n_resolve_shader_compiler
++scripts\devshell.cmd .local\toolchains\python-3.14.8\python.exe scripts\shaders\generate_resolves.py --sdk-root external/rexglue-sdk --fxc <Windows-SDK-fxc.exe> --spirv-compiler .local/build/win-amd64/tests/sdkcheck/g3/Release/x360n_resolve_shader_compiler.exe --spirv-tools <SPIRV-Tools-bin>
++```
++
++Use `--verify` to compare exact regenerated resources. `generated.json` records
++source, compiler and binary hashes. SPIRV-Tools can be built offline from
++`thirdparty/spirv-tools` with `SPIRV-Headers_SOURCE_DIR` pointing at
++`thirdparty/spirv-headers`, `SPIRV_SKIP_TESTS=ON`, using `scripts/devshell.cmd`.
++The generator validates every Vulkan module for Vulkan 1.0 and preserves
++bindings and the 20-byte (16-byte scaled) push-constant interface.
 diff --git a/src/gpu/xenos/shaders/resolve_sources/edram.xesli b/src/gpu/xenos/shaders/resolve_sources/edram.xesli
 new file mode 100644
+index 0000000000000000000000000000000000000000..ca59c3726ecac12b41298cec99c3dc49cf043d62
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/resolve_sources/edram.xesli
 @@ -0,0 +1,63 @@
@@ -35423,6 +35470,7 @@ new file mode 100644
 +#endif  // XENIA_GPU_SHADERS_EDRAM_XESLI_
 diff --git a/src/gpu/xenos/shaders/resolve_sources/endian.xesli b/src/gpu/xenos/shaders/resolve_sources/endian.xesli
 new file mode 100644
+index 0000000000000000000000000000000000000000..1d9bb135ebad851a34e81627e26595d947b3e34b
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/resolve_sources/endian.xesli
 @@ -0,0 +1,76 @@
@@ -35504,6 +35552,7 @@ new file mode 100644
 +#endif  // XENIA_GPU_SHADERS_ENDIAN_XESLI_
 diff --git a/src/gpu/xenos/shaders/resolve_sources/generated.json b/src/gpu/xenos/shaders/resolve_sources/generated.json
 new file mode 100644
+index 0000000000000000000000000000000000000000..a15c8ce54800e4a67af215b0fb3da91e4a465e2b
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/resolve_sources/generated.json
 @@ -0,0 +1,157 @@
@@ -35666,6 +35715,7 @@ new file mode 100644
 +}
 diff --git a/src/gpu/xenos/shaders/resolve_sources/pixel_formats.xesli b/src/gpu/xenos/shaders/resolve_sources/pixel_formats.xesli
 new file mode 100644
+index 0000000000000000000000000000000000000000..bc904efd7ea2e3c54fd0c52221b3f1e4fece0bd8
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/resolve_sources/pixel_formats.xesli
 @@ -0,0 +1,1067 @@
@@ -36736,43 +36786,9 @@ new file mode 100644
 +}
 +
 +#endif  // XENIA_GPU_SHADERS_PIXEL_FORMATS_XESLI_
-diff --git a/src/gpu/xenos/shaders/resolve_sources/README.md b/src/gpu/xenos/shaders/resolve_sources/README.md
-new file mode 100644
---- /dev/null
-+++ b/src/gpu/xenos/shaders/resolve_sources/README.md
-@@ -0,0 +1,30 @@
-+# Gamma resolve shader sources
-+
-+BSD-licensed Xenia Canary sources from
-+`534aeb64ea1937361573e3933d121e636463b135` (original notices retained).
-+Includes are flattened into this directory. The gamma-only source format is specialized without changing push constants.
-+Non-gamma resolves retain the original SDK bytecodes. The scalar algorithm is
-+unchanged: decode to 10-bit codes, average, PWL quantize, normalize, exp_bias;
-+alpha remains fixed.
-+
-+Adaptations preserve the pinned ReXGlue ABI and consumers:
-+- EDRAM sample bits use the existing SDK vertical/horizontal arrangement.
-+- Scaled destinations retain 8-byte R8 and 16-byte other-format blocks.
-+- Second stores in scaled 64/128bpp kernels calculate their own block address.
-+- FXC IEEE strictness and precise unpack/accumulation prevent alpha reassociation.
-+- Sample-address reuse from 3989ba3 is excluded pending numerical/GPU measurement.
-+
-+All 20 DXBC/SPIR-V headers are shipped. Normal Release builds need no shader
-+compiler or downloads. Regeneration is maintenance-only, from the project root:
-+
-+```bat
-+scripts\devshell.cmd cmake --build --preset win-amd64-release --target x360n_resolve_shader_compiler
-+scripts\devshell.cmd .local\toolchains\python-3.14.8\python.exe scripts\shaders\generate_resolves.py --sdk-root external/rexglue-sdk --fxc <Windows-SDK-fxc.exe> --spirv-compiler .local/build/win-amd64/tests/sdkcheck/g3/Release/x360n_resolve_shader_compiler.exe --spirv-tools <SPIRV-Tools-bin>
-+```
-+
-+Use `--verify` to compare exact regenerated resources. `generated.json` records
-+source, compiler and binary hashes. SPIRV-Tools can be built offline from
-+`thirdparty/spirv-tools` with `SPIRV-Headers_SOURCE_DIR` pointing at
-+`thirdparty/spirv-headers`, `SPIRV_SKIP_TESTS=ON`, using `scripts/devshell.cmd`.
-+The generator validates every Vulkan module for Vulkan 1.0 and preserves
-+bindings and the 20-byte (16-byte scaled) push-constant interface.
 diff --git a/src/gpu/xenos/shaders/resolve_sources/resolve.xesli b/src/gpu/xenos/shaders/resolve_sources/resolve.xesli
 new file mode 100644
+index 0000000000000000000000000000000000000000..f2081c12e3cd516273851cfac6034466afa6adb2
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/resolve_sources/resolve.xesli
 @@ -0,0 +1,1053 @@
@@ -37831,6 +37847,7 @@ new file mode 100644
 +#endif  // XENIA_GPU_SHADERS_RESOLVE_XESLI_
 diff --git a/src/gpu/xenos/shaders/resolve_sources/resolve_full_128bpp.xesli b/src/gpu/xenos/shaders/resolve_sources/resolve_full_128bpp.xesli
 new file mode 100644
+index 0000000000000000000000000000000000000000..2dfca8419ac573af0cbeba6a564b9805c37d7246
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/resolve_sources/resolve_full_128bpp.xesli
 @@ -0,0 +1,70 @@
@@ -37906,6 +37923,7 @@ new file mode 100644
 +entry_code_end_compute_xe
 diff --git a/src/gpu/xenos/shaders/resolve_sources/resolve_full_16bpp.xesli b/src/gpu/xenos/shaders/resolve_sources/resolve_full_16bpp.xesli
 new file mode 100644
+index 0000000000000000000000000000000000000000..9343525b2b4df0ab73f91a2251e0b015242b89b8
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/resolve_sources/resolve_full_16bpp.xesli
 @@ -0,0 +1,59 @@
@@ -37970,6 +37988,7 @@ new file mode 100644
 +entry_code_end_compute_xe
 diff --git a/src/gpu/xenos/shaders/resolve_sources/resolve_full_32bpp.xesli b/src/gpu/xenos/shaders/resolve_sources/resolve_full_32bpp.xesli
 new file mode 100644
+index 0000000000000000000000000000000000000000..d6ac620f91f826536581804555a5e0a29f85b2ab
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/resolve_sources/resolve_full_32bpp.xesli
 @@ -0,0 +1,61 @@
@@ -38036,6 +38055,7 @@ new file mode 100644
 +entry_code_end_compute_xe
 diff --git a/src/gpu/xenos/shaders/resolve_sources/resolve_full_64bpp.xesli b/src/gpu/xenos/shaders/resolve_sources/resolve_full_64bpp.xesli
 new file mode 100644
+index 0000000000000000000000000000000000000000..5c25be3c8dd674e885dfde4424e000d45b03a667
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/resolve_sources/resolve_full_64bpp.xesli
 @@ -0,0 +1,71 @@
@@ -38112,6 +38132,7 @@ new file mode 100644
 +entry_code_end_compute_xe
 diff --git a/src/gpu/xenos/shaders/resolve_sources/resolve_full_8bpp.xesli b/src/gpu/xenos/shaders/resolve_sources/resolve_full_8bpp.xesli
 new file mode 100644
+index 0000000000000000000000000000000000000000..4e41216031c7ae6e0bba24acf70967d506911e51
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/resolve_sources/resolve_full_8bpp.xesli
 @@ -0,0 +1,60 @@
@@ -38177,12 +38198,14 @@ new file mode 100644
 +entry_code_end_compute_xe
 diff --git a/src/gpu/xenos/shaders/resolve_sources/resolve_gamma_128bpp.cs.xesl b/src/gpu/xenos/shaders/resolve_sources/resolve_gamma_128bpp.cs.xesl
 new file mode 100644
+index 0000000000000000000000000000000000000000..c83a852494331fccb159d9b29cf5824a6ce6c9a8
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/resolve_sources/resolve_gamma_128bpp.cs.xesl
 @@ -0,0 +1 @@
 +#include "resolve_full_128bpp.xesli"
 diff --git a/src/gpu/xenos/shaders/resolve_sources/resolve_gamma_128bpp_scaled.cs.xesl b/src/gpu/xenos/shaders/resolve_sources/resolve_gamma_128bpp_scaled.cs.xesl
 new file mode 100644
+index 0000000000000000000000000000000000000000..435bb5f04c025a68c290b44aa17db94f9d2d5602
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/resolve_sources/resolve_gamma_128bpp_scaled.cs.xesl
 @@ -0,0 +1,2 @@
@@ -38190,12 +38213,14 @@ new file mode 100644
 +#include "resolve_full_128bpp.xesli"
 diff --git a/src/gpu/xenos/shaders/resolve_sources/resolve_gamma_16bpp.cs.xesl b/src/gpu/xenos/shaders/resolve_sources/resolve_gamma_16bpp.cs.xesl
 new file mode 100644
+index 0000000000000000000000000000000000000000..37d406cada331f9ab1ce445f7d4751a00ec02fc6
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/resolve_sources/resolve_gamma_16bpp.cs.xesl
 @@ -0,0 +1 @@
 +#include "resolve_full_16bpp.xesli"
 diff --git a/src/gpu/xenos/shaders/resolve_sources/resolve_gamma_16bpp_scaled.cs.xesl b/src/gpu/xenos/shaders/resolve_sources/resolve_gamma_16bpp_scaled.cs.xesl
 new file mode 100644
+index 0000000000000000000000000000000000000000..abf78d4238d42829bee9a04f2a425d3988e54ea8
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/resolve_sources/resolve_gamma_16bpp_scaled.cs.xesl
 @@ -0,0 +1,2 @@
@@ -38203,12 +38228,14 @@ new file mode 100644
 +#include "resolve_full_16bpp.xesli"
 diff --git a/src/gpu/xenos/shaders/resolve_sources/resolve_gamma_32bpp.cs.xesl b/src/gpu/xenos/shaders/resolve_sources/resolve_gamma_32bpp.cs.xesl
 new file mode 100644
+index 0000000000000000000000000000000000000000..54fc8d16207e69b6e17f436f564f6e2a37d3f184
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/resolve_sources/resolve_gamma_32bpp.cs.xesl
 @@ -0,0 +1 @@
 +#include "resolve_full_32bpp.xesli"
 diff --git a/src/gpu/xenos/shaders/resolve_sources/resolve_gamma_32bpp_scaled.cs.xesl b/src/gpu/xenos/shaders/resolve_sources/resolve_gamma_32bpp_scaled.cs.xesl
 new file mode 100644
+index 0000000000000000000000000000000000000000..3e2d60a3c060acd16469c66e7647e378626284a9
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/resolve_sources/resolve_gamma_32bpp_scaled.cs.xesl
 @@ -0,0 +1,2 @@
@@ -38216,12 +38243,14 @@ new file mode 100644
 +#include "resolve_full_32bpp.xesli"
 diff --git a/src/gpu/xenos/shaders/resolve_sources/resolve_gamma_64bpp.cs.xesl b/src/gpu/xenos/shaders/resolve_sources/resolve_gamma_64bpp.cs.xesl
 new file mode 100644
+index 0000000000000000000000000000000000000000..a2b9cc99613fac45a01f0f669839ebd7097c7a5d
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/resolve_sources/resolve_gamma_64bpp.cs.xesl
 @@ -0,0 +1 @@
 +#include "resolve_full_64bpp.xesli"
 diff --git a/src/gpu/xenos/shaders/resolve_sources/resolve_gamma_64bpp_scaled.cs.xesl b/src/gpu/xenos/shaders/resolve_sources/resolve_gamma_64bpp_scaled.cs.xesl
 new file mode 100644
+index 0000000000000000000000000000000000000000..ba6c0555bde46fff3479759359a6a9c92f202e2b
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/resolve_sources/resolve_gamma_64bpp_scaled.cs.xesl
 @@ -0,0 +1,2 @@
@@ -38229,12 +38258,14 @@ new file mode 100644
 +#include "resolve_full_64bpp.xesli"
 diff --git a/src/gpu/xenos/shaders/resolve_sources/resolve_gamma_8bpp.cs.xesl b/src/gpu/xenos/shaders/resolve_sources/resolve_gamma_8bpp.cs.xesl
 new file mode 100644
+index 0000000000000000000000000000000000000000..c27141854e394cf7128401cd57ba56978f01cf69
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/resolve_sources/resolve_gamma_8bpp.cs.xesl
 @@ -0,0 +1 @@
 +#include "resolve_full_8bpp.xesli"
 diff --git a/src/gpu/xenos/shaders/resolve_sources/resolve_gamma_8bpp_scaled.cs.xesl b/src/gpu/xenos/shaders/resolve_sources/resolve_gamma_8bpp_scaled.cs.xesl
 new file mode 100644
+index 0000000000000000000000000000000000000000..6d3cac90df905c6c5653b07d6322b2a20872a2f4
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/resolve_sources/resolve_gamma_8bpp_scaled.cs.xesl
 @@ -0,0 +1,2 @@
@@ -38242,6 +38273,7 @@ new file mode 100644
 +#include "resolve_full_8bpp.xesli"
 diff --git a/src/gpu/xenos/shaders/resolve_sources/texture_address.xesli b/src/gpu/xenos/shaders/resolve_sources/texture_address.xesli
 new file mode 100644
+index 0000000000000000000000000000000000000000..dd8aef375e5d7b4c96d48af24757095160f03f6d
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/resolve_sources/texture_address.xesli
 @@ -0,0 +1,220 @@
@@ -38467,6 +38499,7 @@ new file mode 100644
 +#endif  // XENIA_GPU_SHADERS_TEXTURE_ADDRESS_XESLI_
 diff --git a/src/gpu/xenos/shaders/resolve_sources/xesl.xesli b/src/gpu/xenos/shaders/resolve_sources/xesl.xesli
 new file mode 100644
+index 0000000000000000000000000000000000000000..deec8f07cb13c77c3e9f030032986ce7c90d1ce4
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/resolve_sources/xesl.xesli
 @@ -0,0 +1,1256 @@
@@ -39728,6 +39761,7 @@ new file mode 100644
 +#endif  // XENIA_UI_SHADERS_XESL_XESLI_
 diff --git a/src/gpu/xenos/shaders/vulkan_spirv/resolve_gamma_128bpp_cs.h b/src/gpu/xenos/shaders/vulkan_spirv/resolve_gamma_128bpp_cs.h
 new file mode 100644
+index 0000000000000000000000000000000000000000..16432c6d3ca5a577fca0f9041027b0a4f0e576eb
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/vulkan_spirv/resolve_gamma_128bpp_cs.h
 @@ -0,0 +1,1261 @@
@@ -40994,6 +41028,7 @@ new file mode 100644
 +};
 diff --git a/src/gpu/xenos/shaders/vulkan_spirv/resolve_gamma_128bpp_scaled_cs.h b/src/gpu/xenos/shaders/vulkan_spirv/resolve_gamma_128bpp_scaled_cs.h
 new file mode 100644
+index 0000000000000000000000000000000000000000..e155b1cd9e24e36a8e86ce79abf65165284e70f4
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/vulkan_spirv/resolve_gamma_128bpp_scaled_cs.h
 @@ -0,0 +1,1360 @@
@@ -42359,6 +42394,7 @@ new file mode 100644
 +};
 diff --git a/src/gpu/xenos/shaders/vulkan_spirv/resolve_gamma_16bpp_cs.h b/src/gpu/xenos/shaders/vulkan_spirv/resolve_gamma_16bpp_cs.h
 new file mode 100644
+index 0000000000000000000000000000000000000000..bfafa285dca41d1f4d0271f4c67d0a6f6fc48b49
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/vulkan_spirv/resolve_gamma_16bpp_cs.h
 @@ -0,0 +1,4179 @@
@@ -46543,6 +46579,7 @@ new file mode 100644
 +};
 diff --git a/src/gpu/xenos/shaders/vulkan_spirv/resolve_gamma_16bpp_scaled_cs.h b/src/gpu/xenos/shaders/vulkan_spirv/resolve_gamma_16bpp_scaled_cs.h
 new file mode 100644
+index 0000000000000000000000000000000000000000..c3663744bbdfd3b0833e9f9c627a526cb83f5d9f
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/vulkan_spirv/resolve_gamma_16bpp_scaled_cs.h
 @@ -0,0 +1,4222 @@
@@ -50770,6 +50807,7 @@ new file mode 100644
 +};
 diff --git a/src/gpu/xenos/shaders/vulkan_spirv/resolve_gamma_32bpp_cs.h b/src/gpu/xenos/shaders/vulkan_spirv/resolve_gamma_32bpp_cs.h
 new file mode 100644
+index 0000000000000000000000000000000000000000..546c8e8802b38d53e38e3c0ef5d4fd1f81748d14
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/vulkan_spirv/resolve_gamma_32bpp_cs.h
 @@ -0,0 +1,4085 @@
@@ -54860,6 +54898,7 @@ new file mode 100644
 +};
 diff --git a/src/gpu/xenos/shaders/vulkan_spirv/resolve_gamma_32bpp_scaled_cs.h b/src/gpu/xenos/shaders/vulkan_spirv/resolve_gamma_32bpp_scaled_cs.h
 new file mode 100644
+index 0000000000000000000000000000000000000000..66c828cfeee1d9270624e6e172109b096bfe061b
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/vulkan_spirv/resolve_gamma_32bpp_scaled_cs.h
 @@ -0,0 +1,4123 @@
@@ -58988,6 +59027,7 @@ new file mode 100644
 +};
 diff --git a/src/gpu/xenos/shaders/vulkan_spirv/resolve_gamma_64bpp_cs.h b/src/gpu/xenos/shaders/vulkan_spirv/resolve_gamma_64bpp_cs.h
 new file mode 100644
+index 0000000000000000000000000000000000000000..ed16e2edda7df5c2e853c6f8d49ab2ef0f142b0f
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/vulkan_spirv/resolve_gamma_64bpp_cs.h
 @@ -0,0 +1,2760 @@
@@ -61753,6 +61793,7 @@ new file mode 100644
 +};
 diff --git a/src/gpu/xenos/shaders/vulkan_spirv/resolve_gamma_64bpp_scaled_cs.h b/src/gpu/xenos/shaders/vulkan_spirv/resolve_gamma_64bpp_scaled_cs.h
 new file mode 100644
+index 0000000000000000000000000000000000000000..9ab7885789d7f1cf5ff00c1bc5b7e922bc3e6aa5
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/vulkan_spirv/resolve_gamma_64bpp_scaled_cs.h
 @@ -0,0 +1,2874 @@
@@ -64632,6 +64673,7 @@ new file mode 100644
 +};
 diff --git a/src/gpu/xenos/shaders/vulkan_spirv/resolve_gamma_8bpp_cs.h b/src/gpu/xenos/shaders/vulkan_spirv/resolve_gamma_8bpp_cs.h
 new file mode 100644
+index 0000000000000000000000000000000000000000..1491f087ba1a7a081b37406665d12b1584b45cb2
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/vulkan_spirv/resolve_gamma_8bpp_cs.h
 @@ -0,0 +1,2147 @@
@@ -66784,6 +66826,7 @@ new file mode 100644
 +};
 diff --git a/src/gpu/xenos/shaders/vulkan_spirv/resolve_gamma_8bpp_scaled_cs.h b/src/gpu/xenos/shaders/vulkan_spirv/resolve_gamma_8bpp_scaled_cs.h
 new file mode 100644
+index 0000000000000000000000000000000000000000..b6ebfe10b2c024a2bd5e2543c8ff64b9b8b50f65
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/vulkan_spirv/resolve_gamma_8bpp_scaled_cs.h
 @@ -0,0 +1,2187 @@

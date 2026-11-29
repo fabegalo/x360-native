@@ -1,0 +1,68 @@
+diff --git a/src/gpu/xenos/command_processor.cpp b/src/gpu/xenos/command_processor.cpp
+index 97c55f4f2b17494379d04d5a96bde468f4dcdd83..e1a4e41ba6a15f07788a611b6bce657938012cc4 100644
+--- a/src/gpu/xenos/command_processor.cpp
++++ b/src/gpu/xenos/command_processor.cpp
+@@ -338,18 +338,20 @@ void CommandProcessor::ShutdownContext() {
+ }
+ 
+ void CommandProcessor::InitializeRingBuffer(u32 ptr, u32 size_log2) {
+-  // Publish both indices and the new ring together after in-flight packets finish.
+-  CallInThreadAndWait([this, ptr, size_log2]() {
++  // A guest may have to release the memory wait before this queued reset can run.
++  pending_ring_resets_.fetch_add(1, std::memory_order_release);
++  CallInThreadNoWait([this, ptr, size_log2]() {
+     read_ptr_index_ = 0;
+     write_ptr_index_.store(0);
+     read_ptr_writeback_ptr_ = 0;
+     primary_buffer_ptr_ = ptr;
+     primary_buffer_size_ = static_cast<u32>(1) << (size_log2 + 3);
++    pending_ring_resets_.fetch_sub(1, std::memory_order_release);
+   });
+ }
+ 
+ void CommandProcessor::EnableReadPointerWriteBack(u32 ptr, u32 block_size_log2) {
+-  CallInThreadAndWait([this, ptr, block_size_log2]() {
++  CallInThreadNoWait([this, ptr, block_size_log2]() {
+     read_ptr_writeback_ptr_ = ptr;
+     read_ptr_update_freq_ = static_cast<u32>(1) << block_size_log2 >> 2;
+     if (read_ptr_writeback_ptr_) {
+@@ -359,6 +361,14 @@ void CommandProcessor::EnableReadPointerWriteBack(u32 ptr, u32 block_size_log2)
+ }
+ 
+ void CommandProcessor::UpdateWritePointer(u32 value) {
++  // Preserve writes issued after initialization instead of clearing them in its reset.
++  if (pending_ring_resets_.load(std::memory_order_acquire)) {
++    CallInThreadNoWait([this, value]() {
++      write_ptr_index_ = value;
++      write_ptr_index_event_->Set();
++    });
++    return;
++  }
+   write_ptr_index_ = value;
+   write_ptr_index_event_->Set();
+ }
+diff --git a/src/gpu/xenos/command_processor.h b/src/gpu/xenos/command_processor.h
+index daa940d92d4dc6c1b54d548ca2af94d80e5a3cd6..0b494a044cd345e8ec6ded1e2ef8cc9892fa139a 100644
+--- a/src/gpu/xenos/command_processor.h
++++ b/src/gpu/xenos/command_processor.h
+@@ -640,6 +640,7 @@ class REX_GPU_XENOS_API CommandProcessor : public rex::NonCopyable {
+ 
+   std::unique_ptr<rex::platform::Event> write_ptr_index_event_;
+   std::atomic<u32> write_ptr_index_;
++  std::atomic<u32> pending_ring_resets_{0};
+ 
+   /** Register writes beyond the emulated register file range, kept for dependent packet logic. */
+   std::unordered_map<u32, u32> extended_register_values_;
+diff --git a/tests/unit/gpu/xenos_base_test.cpp b/tests/unit/gpu/xenos_base_test.cpp
+index 40f97505500728886cd4829e0415e2313386d3fe..c3dc04fc450a2711ec650595d7b3d060b3ac8a0a 100644
+--- a/tests/unit/gpu/xenos_base_test.cpp
++++ b/tests/unit/gpu/xenos_base_test.cpp
+@@ -404,6 +404,8 @@ REX_TEST_CASE_METHOD(Fixture,
+   driver.WriteRegister(kWritePointerRegister, rings.first_count);
+   REQUIRE(WaitFor([&] { return Get(memory, rings.reached_marker) == kReachedValue; }));
+ 
++  SECTION("one queued reset") {}
++  SECTION("two queued resets") { driver.InitializeRingBuffer(rings.first, 9); }
+   driver.InitializeRingBuffer(rings.second, 9);
+   driver.WriteRegister(kWritePointerRegister, rings.second_count);
+   Put(memory, rings.gate, 1);

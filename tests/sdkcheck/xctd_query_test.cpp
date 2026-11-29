@@ -30,7 +30,7 @@ TEST_CASE("XCTD query identifies the encoded stream without consuming file data"
     const auto open = [&](size_t i, fs::Access access) {
       auto opened = runtime.GetFileSystem().Open("game:\\" + std::to_string(i), {.access = access});
       REQUIRE(opened);
-      auto handle = runtime.GetObjectTable().AddFile(std::move(opened->file), true);
+      auto handle = runtime.GetObjectTable().AddFile(std::move(opened->file), true, false);
       REQUIRE(handle);
       return *handle;
     };

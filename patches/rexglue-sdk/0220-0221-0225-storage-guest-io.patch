@@ -1,38 +1,89 @@
-diff --git a/src/xam/content_manager.h b/src/xam/content_manager.h
---- a/src/xam/content_manager.h
-+++ b/src/xam/content_manager.h
-@@ -97,6 +97,17 @@
-   std::optional<ContentDeviceInfo> GetDevice(u32 id) const override;
-   std::vector<ContentDeviceInfo> GetDevices() const override;
-   std::filesystem::path DeviceRoot(u32 id) const override;
-+  struct TransferRequest {
-+    std::atomic<bool> cancelled{false};
-+    std::atomic<u32> worker_handle{0};
-+    std::mutex mutex;
-+    bool completed = false;
-+  };
-+  Result<std::shared_ptr<TransferRequest>> BeginTransfer(u32 overlapped);
-+  bool CancelTransfer(u32 overlapped, bool wait);
-+  void CancelAllTransfers();
-+  void FinishTransfer(u32 overlapped, const std::shared_ptr<TransferRequest>& request,
-+      const std::function<void()>& complete);
-   using TransferProgress = std::function<bool(u64, u64, bool)>;
-   enum class TransferStage { Prepared, PackagePublished, HeaderPublished, SourcePrepared, SourcePackageRetired, SourceHeaderRetired, SourceRetired };
-   using TransferCheckpoint = std::function<void(TransferStage)>;
-@@ -206,6 +217,9 @@
-   std::filesystem::path root_path_;
-   std::vector<ContentDeviceInfo> devices_;
-   bool devices_valid_ = true;
-+  std::mutex transfers_mutex_;
-+  std::unordered_map<u32, std::shared_ptr<TransferRequest>> transfers_;
-+  bool transfers_stopped_ = false;
-   mutable std::mutex staging_mutex_, recovery_mutex_;
-   mutable std::unordered_map<std::filesystem::path, u32> active_transfers_;
-   mutable std::unordered_set<u32> recovered_devices_;
+diff --git a/include/rex/xam/system_ui.h b/include/rex/xam/system_ui.h
+index 4291053bb9662b5446c78bd8254b652f13814359..83521bf794865a26391be408aece99404ce3a00a 100644
+--- a/include/rex/xam/system_ui.h
++++ b/include/rex/xam/system_ui.h
+@@ -65,6 +65,7 @@ REX_XAM_API bool PollGuideButton(u32 user);
+ class SystemUIState {
+  public:
+   std::atomic<u32> launch_request_callback{0}, launch_request_internal_flags{0};
++  std::atomic<u32> content_change_callback{0};
+   std::function<u32()> launch_display_transition;
+   SystemUiInputState input_ownership;
+   std::function<void(u32)> capture_opening, capture_closing;
+diff --git a/include/rex/xam/title_lifecycle.h b/include/rex/xam/title_lifecycle.h
+index 366a6e6405b8a0842ba557b65a9a801330fa9737..31734d86e96a75906515d84ff58c801e711cc9a2 100644
+--- a/include/rex/xam/title_lifecycle.h
++++ b/include/rex/xam/title_lifecycle.h
+@@ -98,7 +98,7 @@ REX_DECLARE_INTERFACE(IXAMTitleLifecycle, 4)
+   virtual void DetachTitle() = 0;
+ };
+ 
+-REX_DECLARE_INTERFACE(IXAMTitleServices, 7)
++REX_DECLARE_INTERFACE(IXAMTitleServices, 8)
+   virtual ~IXAMTitleServices() = default;
+ 
+   /**
+diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
+index 8a38cd76af8969070bda7729fba8c2ad5900a448..fefbc9d02b1d1bdaeb6dbd1f1cbb4c5ad1573af5 100644
+--- a/src/kernel/xam/xam_forwards.cpp
++++ b/src/kernel/xam/xam_forwards.cpp
+@@ -429,3 +429,7 @@ REX_XAM_FORWARD(__imp__XamLoaderRegisterLaunchRequestCallback)
+ 
+ REX_XAM_FORWARD(__imp__XamContentGetDefaultDevice)
+ REX_XAM_FORWARD(__imp__XamContentGetLocalizedDeviceData)
++
++REX_XAM_FORWARD(__imp__XamContentCopyInternal)
++REX_XAM_FORWARD(__imp__XamContentMoveInternal)
++REX_XAM_FORWARD(__imp__XamContentRegisterChangeCallback)
+diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
+index 4cce76b4de834e5afd626702a31d70c07cb87059..d81e8d4a69ffe57374e21c4eaedab1d94e07bafe 100644
+--- a/src/kernel/xam/xam_stub.cpp
++++ b/src/kernel/xam/xam_stub.cpp
+@@ -1047,7 +1047,6 @@ REX_EXPORT_STUB(__imp__XamAvatarSetManifest);
+ REX_EXPORT_STUB(__imp__XamAvatarSetMocks);
+ REX_EXPORT_STUB(__imp__XamAvatarWearNow);
+ REX_EXPORT_STUB(__imp__XamContentClosePackageFile);
+-REX_EXPORT_STUB(__imp__XamContentCopyInternal);
+ REX_EXPORT_STUB(__imp__XamContentCreateAndMountPackage);
+ REX_EXPORT_STUB(__imp__XamContentCreateEnumeratorInternal);
+ REX_EXPORT_STUB(__imp__XamContentDismountAndClosePackage);
+@@ -1071,11 +1070,9 @@ REX_EXPORT_STUB(__imp__XamContentLaunchImageInternal);
+ REX_EXPORT_STUB(__imp__XamContentLockUnlockPackageHeaders);
+ REX_EXPORT_STUB(__imp__XamContentMountInstalledGame);
+ REX_EXPORT_STUB(__imp__XamContentMountPackage);
+-REX_EXPORT_STUB(__imp__XamContentMoveInternal);
+ REX_EXPORT_STUB(__imp__XamContentOpenFileInternal);
+ REX_EXPORT_STUB(__imp__XamContentOpenPackageFile);
+ REX_EXPORT_STUB(__imp__XamContentQueryLicenseInternal);
+-REX_EXPORT_STUB(__imp__XamContentRegisterChangeCallback);
+ REX_EXPORT_STUB(__imp__XamContentResolveInternal);
+ REX_EXPORT_STUB(__imp__XamContentSetAttributes);
+ REX_EXPORT_STUB(__imp__XamContentSetMediaMetaDataInternal);
+diff --git a/src/xam/app/xam_app.cpp b/src/xam/app/xam_app.cpp
+index b662f0d638bd283098207cb0f0b2cee55d97566e..346d8c43a45006f04cbc253ead42b34bee49143e 100644
+--- a/src/xam/app/xam_app.cpp
++++ b/src/xam/app/xam_app.cpp
+@@ -30,6 +30,7 @@ namespace rex {
+ namespace xam {
+ 
+ using namespace rex::kernel;
++X_HRESULT DispatchContentTransfer(u32 packet, u32 length);
+ namespace apps {
+ using namespace rex::kernel;
+ 
+@@ -39,6 +40,7 @@ XAMApp::XAMApp(const XAMKernelInterfaces& title, rex::xam::IContentManager& cont
+ kernel::X_HRESULT XAMApp::DispatchMessageSync(u32 message, u32 buffer_ptr, u32 buffer_length) {
+   auto buffer = membase_.TranslateVirtual(buffer_ptr);
+   switch (message) {
++    case 0x0002000C: return DispatchContentTransfer(buffer_ptr, buffer_length);
+     case 0x0002100B:
+     case 0x00021005:
+     case 0x00021010:
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
+index a9d224c0c09fdac2b8d4c662cc8ad35d96afd27f..81b905a3df3c88055024d8839efa7547effdcf07 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
-@@ -746,6 +746,53 @@
+@@ -746,6 +746,53 @@ std::filesystem::path ContentManager::DeviceRoot(uint32_t id) const {
  
  ContentManager::~ContentManager() = default;
  
@@ -86,48 +137,46 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
  bool ContentManager::ValidName(std::string_view name) {
    if (name.empty() || name == "." || name == ".." || name.back() == '.' || name.back() == ' ') return false;
    if (std::any_of(name.begin(), name.end(), [](unsigned char ch) { return ch >= 128; }) &&
-diff --git a/src/xam/xam_state.cpp b/src/xam/xam_state.cpp
---- a/src/xam/xam_state.cpp
-+++ b/src/xam/xam_state.cpp
-@@ -96,6 +96,7 @@
- }
- 
- void XAMState::ReleaseApps() {
-+  content_manager_->CancelAllTransfers();
-   app_manager_.reset();
- }
- 
-diff --git a/include/rex/xam/system_ui.h b/include/rex/xam/system_ui.h
---- a/include/rex/xam/system_ui.h
-+++ b/include/rex/xam/system_ui.h
-@@ -65,6 +65,7 @@
- class SystemUIState {
-  public:
-   std::atomic<u32> launch_request_callback{0}, launch_request_internal_flags{0};
-+  std::atomic<u32> content_change_callback{0};
-   std::function<u32()> launch_display_transition;
-   SystemUiInputState input_ownership;
-   std::function<void(u32)> capture_opening, capture_closing;
-diff --git a/include/rex/xam/title_lifecycle.h b/include/rex/xam/title_lifecycle.h
---- a/include/rex/xam/title_lifecycle.h
-+++ b/include/rex/xam/title_lifecycle.h
-@@ -98,7 +98,7 @@
-   virtual void DetachTitle() = 0;
- };
- 
--REX_DECLARE_INTERFACE(IXAMTitleServices, 7)
-+REX_DECLARE_INTERFACE(IXAMTitleServices, 8)
-   virtual ~IXAMTitleServices() = default;
- 
-   /**
+diff --git a/src/xam/content_manager.h b/src/xam/content_manager.h
+index 9a034d6da59297e6d59047e53163003b4459ce11..9ebc1e6f459047be1eb78cac7a438d1c7b895f58 100644
+--- a/src/xam/content_manager.h
++++ b/src/xam/content_manager.h
+@@ -97,6 +97,17 @@ class ContentManager final : public rex::xam::IContentManager {
+   std::optional<ContentDeviceInfo> GetDevice(u32 id) const override;
+   std::vector<ContentDeviceInfo> GetDevices() const override;
+   std::filesystem::path DeviceRoot(u32 id) const override;
++  struct TransferRequest {
++    std::atomic<bool> cancelled{false};
++    std::atomic<u32> worker_handle{0};
++    std::mutex mutex;
++    bool completed = false;
++  };
++  Result<std::shared_ptr<TransferRequest>> BeginTransfer(u32 overlapped);
++  bool CancelTransfer(u32 overlapped, bool wait);
++  void CancelAllTransfers();
++  void FinishTransfer(u32 overlapped, const std::shared_ptr<TransferRequest>& request,
++      const std::function<void()>& complete);
+   using TransferProgress = std::function<bool(u64, u64, bool)>;
+   enum class TransferStage { Prepared, PackagePublished, HeaderPublished, SourcePrepared, SourcePackageRetired, SourceHeaderRetired, SourceRetired };
+   using TransferCheckpoint = std::function<void(TransferStage)>;
+@@ -206,6 +217,9 @@ class ContentManager final : public rex::xam::IContentManager {
+   std::filesystem::path root_path_;
+   std::vector<ContentDeviceInfo> devices_;
+   bool devices_valid_ = true;
++  std::mutex transfers_mutex_;
++  std::unordered_map<u32, std::shared_ptr<TransferRequest>> transfers_;
++  bool transfers_stopped_ = false;
+   mutable std::mutex staging_mutex_, recovery_mutex_;
+   mutable std::unordered_map<std::filesystem::path, u32> active_transfers_;
+   mutable std::unordered_set<u32> recovered_devices_;
 diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
+index 0c0eb0005e366203b7174ca0957353eee0cae029..0e1023370ff5537a15af6218e86879cdb86328e1 100644
 --- a/src/xam/xam_content.cpp
 +++ b/src/xam/xam_content.cpp
-@@ -41,6 +41,135 @@
- namespace xam {
+@@ -42,6 +42,135 @@ namespace xam {
  
  using namespace rex::kernel;
-+
+ 
 +void XamContentRegisterChangeCallback_entry(u32 callback) {
 +  CurrentXAM().GetSystemUI().content_change_callback.store(callback);
 +}
@@ -256,10 +305,11 @@ diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
 +  return result == X_ERROR_IO_PENDING ? X_E_SUCCESS : XHRESULTFromWin32(result);
 +}
 +
- 
++
  u32 XamContentGetAttributesInternal_entry(MappedVoid content, MappedVoid attributes, MappedVoid overlapped) {
    u32 result = kernel::X_ERROR_INVALID_PARAMETER;
-@@ -521,8 +650,9 @@
+   if (content && attributes) {
+@@ -521,8 +650,9 @@ u32 XamContentDelete_entry(u32 user_index, MappedVoid content_data_ptr,
    kernel::XCONTENT_AGGREGATE_DATA content_data = *content_data_ptr.As<kernel::XCONTENT_DATA*>();
    if (const auto error = ContentUser(user_index, content_data, xuid)) return error;
  
@@ -271,7 +321,7 @@ diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
  
    if (overlapped_ptr) {
      CurrentTitle().overlapped_dispatcher.Complete(overlapped_ptr.GetGuestAddress(),
-@@ -534,13 +664,16 @@
+@@ -534,13 +664,16 @@ u32 XamContentDelete_entry(u32 user_index, MappedVoid content_data_ptr,
  }
  
  u32 XamContentDeleteInternal_entry(MappedVoid content_data_ptr, MappedVoid overlapped_ptr) {
@@ -290,7 +340,7 @@ diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
  
    if (overlapped_ptr) {
      CurrentTitle().overlapped_dispatcher.Complete(overlapped_ptr.GetGuestAddress(),
-@@ -665,3 +798,7 @@
+@@ -665,3 +798,7 @@ REX_XAM_BODY(__imp__XamContentLaunchImageInternalEx, rex::xam::XamContentLaunchI
  REX_XAM_BODY(__imp__XamContentGetMetaDataInternal, rex::xam::XamContentGetMetaDataInternal_entry)
  
  REX_XAM_BODY(__imp__XamLoaderRegisterLaunchRequestCallback, rex::xam::XamLoaderRegisterLaunchRequestCallback_entry)
@@ -298,63 +348,11 @@ diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
 +REX_XAM_BODY(__imp__XamContentCopyInternal, rex::xam::XamContentCopyInternal_entry)
 +REX_XAM_BODY(__imp__XamContentMoveInternal, rex::xam::XamContentMoveInternal_entry)
 +REX_XAM_BODY(__imp__XamContentRegisterChangeCallback, rex::xam::XamContentRegisterChangeCallback_entry)
-diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
---- a/src/kernel/xam/xam_stub.cpp
-+++ b/src/kernel/xam/xam_stub.cpp
-@@ -1047,7 +1047,6 @@
- REX_EXPORT_STUB(__imp__XamAvatarSetMocks);
- REX_EXPORT_STUB(__imp__XamAvatarWearNow);
- REX_EXPORT_STUB(__imp__XamContentClosePackageFile);
--REX_EXPORT_STUB(__imp__XamContentCopyInternal);
- REX_EXPORT_STUB(__imp__XamContentCreateAndMountPackage);
- REX_EXPORT_STUB(__imp__XamContentCreateEnumeratorInternal);
- REX_EXPORT_STUB(__imp__XamContentDismountAndClosePackage);
-@@ -1071,11 +1070,9 @@
- REX_EXPORT_STUB(__imp__XamContentLockUnlockPackageHeaders);
- REX_EXPORT_STUB(__imp__XamContentMountInstalledGame);
- REX_EXPORT_STUB(__imp__XamContentMountPackage);
--REX_EXPORT_STUB(__imp__XamContentMoveInternal);
- REX_EXPORT_STUB(__imp__XamContentOpenFileInternal);
- REX_EXPORT_STUB(__imp__XamContentOpenPackageFile);
- REX_EXPORT_STUB(__imp__XamContentQueryLicenseInternal);
--REX_EXPORT_STUB(__imp__XamContentRegisterChangeCallback);
- REX_EXPORT_STUB(__imp__XamContentResolveInternal);
- REX_EXPORT_STUB(__imp__XamContentSetAttributes);
- REX_EXPORT_STUB(__imp__XamContentSetMediaMetaDataInternal);
-diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
---- a/src/kernel/xam/xam_forwards.cpp
-+++ b/src/kernel/xam/xam_forwards.cpp
-@@ -429,3 +429,7 @@
- 
- REX_XAM_FORWARD(__imp__XamContentGetDefaultDevice)
- REX_XAM_FORWARD(__imp__XamContentGetLocalizedDeviceData)
-+
-+REX_XAM_FORWARD(__imp__XamContentCopyInternal)
-+REX_XAM_FORWARD(__imp__XamContentMoveInternal)
-+REX_XAM_FORWARD(__imp__XamContentRegisterChangeCallback)
-diff --git a/src/xam/app/xam_app.cpp b/src/xam/app/xam_app.cpp
---- a/src/xam/app/xam_app.cpp
-+++ b/src/xam/app/xam_app.cpp
-@@ -30,6 +30,7 @@
- namespace xam {
- 
- using namespace rex::kernel;
-+X_HRESULT DispatchContentTransfer(u32 packet, u32 length);
- namespace apps {
- using namespace rex::kernel;
- 
-@@ -39,6 +40,7 @@
- kernel::X_HRESULT XAMApp::DispatchMessageSync(u32 message, u32 buffer_ptr, u32 buffer_length) {
-   auto buffer = membase_.TranslateVirtual(buffer_ptr);
-   switch (message) {
-+    case 0x0002000C: return DispatchContentTransfer(buffer_ptr, buffer_length);
-     case 0x0002100B:
-     case 0x00021005:
-     case 0x00021010:
 diff --git a/src/xam/xam_msg.cpp b/src/xam/xam_msg.cpp
+index 7676153954d624655bf2266ed2867bd68adf92e4..b787332b9a5bf997eecfaa77da6d2247aee7f154 100644
 --- a/src/xam/xam_msg.cpp
 +++ b/src/xam/xam_msg.cpp
-@@ -59,6 +59,13 @@
+@@ -59,6 +59,13 @@ struct XMSGSTARTIOREQUEST_UNKNOWNARG {
  kernel::X_HRESULT XMsgStartIORequestEx(u32 app, u32 message, u32 overlapped_ptr, u32 buffer_ptr,
                                         u32 buffer_length,
                                         [[maybe_unused]] XMSGSTARTIOREQUEST_UNKNOWNARG* unknown) {
@@ -368,7 +366,7 @@ diff --git a/src/xam/xam_msg.cpp b/src/xam/xam_msg.cpp
    if (app == 0xFB && message == 0xB0008) {
      if (overlapped_ptr && !AchievementGuestSpan(overlapped_ptr, sizeof(kernel::XOVERLAPPED),
          kernel::kMemoryProtectRead | kernel::kMemoryProtectWrite)) return kernel::X_E_INVALIDARG;
-@@ -103,12 +110,14 @@
+@@ -103,12 +110,14 @@ u32 XMsgStartIORequest_entry(u32 app, u32 message, GuestPtrT<kernel::XOVERLAPPED
  }
  
  u32 XMsgCancelIORequest_entry(GuestPtrT<kernel::XOVERLAPPED> overlapped_ptr, u32 wait) {
@@ -376,8 +374,6 @@ diff --git a/src/xam/xam_msg.cpp b/src/xam/xam_msg.cpp
 -  if (event_handle && wait) {
 -    CurrentTitle().threads.GetObjectWaiter().WaitGuestObject(event_handle, 0, 0, true, nullptr);
 -  }
--
--  return 0;
 +  if (!overlapped_ptr || !CurrentTitle().heap.IsGuestRangeAccessible(overlapped_ptr.GetGuestAddress(),
 +      sizeof(kernel::XOVERLAPPED), kernel::kMemoryProtectRead | kernel::kMemoryProtectWrite))
 +    return kernel::X_ERROR_INVALID_PARAMETER;
@@ -385,7 +381,20 @@ diff --git a/src/xam/xam_msg.cpp b/src/xam/xam_msg.cpp
 +    return kernel::X_ERROR_SUCCESS;
 +  const auto result = CurrentTitle().overlapped_dispatcher.Observe([&] { return kernel::XOverlappedGetResult(overlapped_ptr); });
 +  return result != kernel::X_ERROR_IO_PENDING ? kernel::X_ERROR_SUCCESS : 50;
-+
+ 
+-  return 0;
  }
  
  u32 XMsgCompleteIORequest_entry(GuestPtrT<kernel::XOVERLAPPED> overlapped_ptr, u32 result,
+diff --git a/src/xam/xam_state.cpp b/src/xam/xam_state.cpp
+index 1de1e9ae5b00a87b3af71db844338f9c84b2d244..6db6cac20c29243dab66fb434b944d988c9e1449 100644
+--- a/src/xam/xam_state.cpp
++++ b/src/xam/xam_state.cpp
+@@ -96,6 +96,7 @@ std::unique_ptr<rex::filesystem::IXDBFTitleData> XAMState::OpenTitleXDBF() const
+ }
+ 
+ void XAMState::ReleaseApps() {
++  content_manager_->CancelAllTransfers();
+   app_manager_.reset();
+ }
+ 

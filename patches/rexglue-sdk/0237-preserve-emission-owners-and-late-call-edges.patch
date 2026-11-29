@@ -1,18 +1,52 @@
-diff --git a/src/codegen/function_graph.h b/src/codegen/function_graph.h
---- a/src/codegen/function_graph.h
-+++ b/src/codegen/function_graph.h
-@@ -177,6 +177,7 @@
-    * @return How the target is treated during code generation
-    */
-   TargetType ClassifyTarget(u32 target, u32 caller_addr, bool is_call_instruction) const;
-+  TargetType ClassifyTarget(u32 target, const FunctionNode& caller, bool is_call_instruction) const;
+diff --git a/src/codegen/builder/context.cpp b/src/codegen/builder/context.cpp
+index befc1ea6051ac8ca02efc517fed33938bed3e2a9..3abdb0bd14838505e1777c3081b90cfefe8ae88d 100644
+--- a/src/codegen/builder/context.cpp
++++ b/src/codegen/builder/context.cpp
+@@ -383,7 +383,7 @@ void BuilderContext::EmitFunctionCall(u32 address) {
+ void BuilderContext::EmitConditionalBranch(bool negate, std::string_view cond) {
+   u32 target = insn.operands[1];
  
-  private:
-   /** The containers, held behind a pointer so moving the graph moves one pointer. */
+-  auto type = GetGraph().ClassifyTarget(target, base, false);
++  auto type = GetGraph().ClassifyTarget(target, fn, false);
+ 
+   switch (type) {
+     case TargetType::kInternalLabel:
+diff --git a/src/codegen/builder/control_flow.cpp b/src/codegen/builder/control_flow.cpp
+index 3184f34060977d6d9b56e7d0ae7216d28e6f916d..3689ffe0c5977913a1fcb4ac517fb742c546b4ee 100644
+--- a/src/codegen/builder/control_flow.cpp
++++ b/src/codegen/builder/control_flow.cpp
+@@ -41,7 +41,7 @@ template <>
+ bool Build<PPC_INST_B>(BuilderContext& ctx) {
+   u32 target = ctx.insn.operands[0];
+ 
+-  auto type = ctx.GetGraph().ClassifyTarget(target, ctx.base, false);
++  auto type = ctx.GetGraph().ClassifyTarget(target, ctx.fn, false);
+ 
+   switch (type) {
+     case TargetType::kInternalLabel:
+@@ -74,7 +74,7 @@ template <>
+ bool Build<PPC_INST_BL>(BuilderContext& ctx) {
+   u32 target = ctx.insn.operands[0];
+ 
+-  auto type = ctx.GetGraph().ClassifyTarget(target, ctx.base, true);
++  auto type = ctx.GetGraph().ClassifyTarget(target, ctx.fn, true);
+ 
+   if (!ctx.GetConfig().skip_lr || type == TargetType::kImport)
+     ctx.Println("\tctx.lr = 0x{:X};", ctx.base + 4);
+@@ -141,7 +141,7 @@ bool Build<PPC_INST_BCTR>(BuilderContext& ctx) {
+         continue;
+       }
+ 
+-      auto type = ctx.GetGraph().ClassifyTarget(label, ctx.base, false);
++      auto type = ctx.GetGraph().ClassifyTarget(label, ctx.fn, false);
+       switch (type) {
+         case TargetType::kInternalLabel:
+           ctx.Println("\t\tgoto loc_{:X};", label);
 diff --git a/src/codegen/function_graph.cpp b/src/codegen/function_graph.cpp
+index 5b34048995f3246e60f0511c0a166fced6317643..c02701667af85c9c9898679544a62a0d034b0839 100644
 --- a/src/codegen/function_graph.cpp
 +++ b/src/codegen/function_graph.cpp
-@@ -1477,7 +1477,15 @@
+@@ -1496,7 +1496,15 @@ bool FunctionGraph::IsMergeableEntryPoint(u32 addr) const {
   */
  TargetType FunctionGraph::ClassifyTarget(u32 target, u32 caller_addr,
                                           bool is_call_instruction) const {
@@ -29,7 +63,20 @@ diff --git a/src/codegen/function_graph.cpp b/src/codegen/function_graph.cpp
  
    if (IsImport(target)) {
      return TargetType::kImport;
+diff --git a/src/codegen/function_graph.h b/src/codegen/function_graph.h
+index 33beea597cbe6f7cb68eb288ad3b9221c8b5f5f7..92942442bf7ecb51eab7d01d61426efabdaa1506 100644
+--- a/src/codegen/function_graph.h
++++ b/src/codegen/function_graph.h
+@@ -186,6 +186,7 @@ class FunctionGraph : public rex::MoveOnly {
+    * @return How the target is treated during code generation
+    */
+   TargetType ClassifyTarget(u32 target, u32 caller_addr, bool is_call_instruction) const;
++  TargetType ClassifyTarget(u32 target, const FunctionNode& caller, bool is_call_instruction) const;
+ 
+  private:
+   /** The containers, held behind a pointer so moving the graph moves one pointer. */
 diff --git a/src/codegen/phase_merge.cpp b/src/codegen/phase_merge.cpp
+index 5119fecd8bc0f341ad6a025f31bd5334a6951e50..ae294858b2bb80ccc7ce68cc5f301481fc96e2ae 100644
 --- a/src/codegen/phase_merge.cpp
 +++ b/src/codegen/phase_merge.cpp
 @@ -10,6 +10,8 @@
@@ -41,11 +88,10 @@ diff --git a/src/codegen/phase_merge.cpp b/src/codegen/phase_merge.cpp
  
  #include <rex/logging/log_category.h>
  #include "codegen_categories.h"
-@@ -37,6 +39,26 @@
-     }
+@@ -38,6 +40,26 @@ void MergeAndSeal(CodegenContext& ctx) {
      return memory::load<be_u32>(section->data + offset);
    });
-+
+ 
 +  // A late callable entry may have been followed earlier as an internal label.
 +  // Reconcile known entries only, using the SDK's already decoded instructions.
 +  for (const auto& [entry, node] : graph.GetFunctions()) {
@@ -65,48 +111,7 @@ diff --git a/src/codegen/phase_merge.cpp b/src/codegen/phase_merge.cpp
 +      }
 +    }
 +  }
- 
++
    size_t iteration = 0;
    size_t total_resolved = 0;
-diff --git a/src/codegen/builder/control_flow.cpp b/src/codegen/builder/control_flow.cpp
---- a/src/codegen/builder/control_flow.cpp
-+++ b/src/codegen/builder/control_flow.cpp
-@@ -41,7 +41,7 @@
- bool Build<PPC_INST_B>(BuilderContext& ctx) {
-   u32 target = ctx.insn.operands[0];
- 
--  auto type = ctx.GetGraph().ClassifyTarget(target, ctx.base, false);
-+  auto type = ctx.GetGraph().ClassifyTarget(target, ctx.fn, false);
- 
-   switch (type) {
-     case TargetType::kInternalLabel:
-@@ -74,7 +74,7 @@
- bool Build<PPC_INST_BL>(BuilderContext& ctx) {
-   u32 target = ctx.insn.operands[0];
- 
--  auto type = ctx.GetGraph().ClassifyTarget(target, ctx.base, true);
-+  auto type = ctx.GetGraph().ClassifyTarget(target, ctx.fn, true);
- 
-   if (!ctx.GetConfig().skip_lr || type == TargetType::kImport)
-     ctx.Println("\tctx.lr = 0x{:X};", ctx.base + 4);
-@@ -141,7 +141,7 @@
-         continue;
-       }
- 
--      auto type = ctx.GetGraph().ClassifyTarget(label, ctx.base, false);
-+      auto type = ctx.GetGraph().ClassifyTarget(label, ctx.fn, false);
-       switch (type) {
-         case TargetType::kInternalLabel:
-           ctx.Println("\t\tgoto loc_{:X};", label);
-diff --git a/src/codegen/builder/context.cpp b/src/codegen/builder/context.cpp
---- a/src/codegen/builder/context.cpp
-+++ b/src/codegen/builder/context.cpp
-@@ -352,7 +352,7 @@
- void BuilderContext::EmitConditionalBranch(bool negate, std::string_view cond) {
-   u32 target = insn.operands[1];
- 
--  auto type = GetGraph().ClassifyTarget(target, base, false);
-+  auto type = GetGraph().ClassifyTarget(target, fn, false);
- 
-   switch (type) {
-     case TargetType::kInternalLabel:
+   const size_t max_resolve_iterations = ctx.GetLimits().max_resolve_iterations;

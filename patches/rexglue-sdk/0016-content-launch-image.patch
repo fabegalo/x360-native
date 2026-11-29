@@ -1,7 +1,31 @@
+diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
+index 4276b99a5794359d3b309baa01b48c4f863cb385..ecbcca6b8b394e4ea15b9435eef15d844d314266 100644
+--- a/src/kernel/xam/xam_forwards.cpp
++++ b/src/kernel/xam/xam_forwards.cpp
+@@ -360,3 +360,5 @@ REX_XAM_FORWARD(__imp__XamProfileCreate)
+ REX_XAM_FORWARD(__imp__XamProfileGetCreationStatus)
+ 
+ REX_XAM_FORWARD(__imp__XamContentGetAttributesInternal)
++
++REX_XAM_FORWARD(__imp__XamContentLaunchImageInternalEx)
+diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
+index 8020b3469e4c30832e98173055672814240b53fd..05bd730185c787f5c74b8a973d0eda92c389e48d 100644
+--- a/src/kernel/xam/xam_stub.cpp
++++ b/src/kernel/xam/xam_stub.cpp
+@@ -1070,7 +1070,7 @@ REX_EXPORT_STUB(__imp__XamContentIsGameInstalledToHDD);
+ REX_EXPORT_STUB(__imp__XamContentLaunchImage);
+ REX_EXPORT_STUB(__imp__XamContentLaunchImageFromFileInternal);
+ REX_EXPORT_STUB(__imp__XamContentLaunchImageInternal);
+-REX_EXPORT_STUB(__imp__XamContentLaunchImageInternalEx);
++
+ REX_EXPORT_STUB(__imp__XamContentLockUnlockPackageHeaders);
+ REX_EXPORT_STUB(__imp__XamContentMountInstalledGame);
+ REX_EXPORT_STUB(__imp__XamContentMountPackage);
 diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
+index 833842091eea1d14bae8178793fa38201fde8c45..bee2e800e4cf0cad0e8007d32c8ca26faa6499e2 100644
 --- a/src/xam/xam_content.cpp
 +++ b/src/xam/xam_content.cpp
-@@ -471,6 +471,37 @@
+@@ -471,6 +471,37 @@ u32 XamContentDeleteInternal_entry(MappedVoid content_data_ptr, MappedVoid overl
    }
  }
  
@@ -39,37 +63,17 @@ diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
  }  // namespace xam
  }  // namespace rex
  
-@@ -490,3 +521,5 @@
+@@ -490,3 +521,5 @@ REX_XAM_BODY(__imp__XamContentDelete, rex::xam::XamContentDelete_entry)
  REX_XAM_BODY(__imp__XamContentDeleteInternal, rex::xam::XamContentDeleteInternal_entry)
  
  REX_XAM_BODY(__imp__XamContentGetAttributesInternal, rex::xam::XamContentGetAttributesInternal_entry)
 +
 +REX_XAM_BODY(__imp__XamContentLaunchImageInternalEx, rex::xam::XamContentLaunchImageInternalEx_entry)
-diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
---- a/src/kernel/xam/xam_stub.cpp
-+++ b/src/kernel/xam/xam_stub.cpp
-@@ -1070,7 +1070,7 @@
- REX_EXPORT_STUB(__imp__XamContentLaunchImage);
- REX_EXPORT_STUB(__imp__XamContentLaunchImageFromFileInternal);
- REX_EXPORT_STUB(__imp__XamContentLaunchImageInternal);
--REX_EXPORT_STUB(__imp__XamContentLaunchImageInternalEx);
-+
- REX_EXPORT_STUB(__imp__XamContentLockUnlockPackageHeaders);
- REX_EXPORT_STUB(__imp__XamContentMountInstalledGame);
- REX_EXPORT_STUB(__imp__XamContentMountPackage);
-diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
---- a/src/kernel/xam/xam_forwards.cpp
-+++ b/src/kernel/xam/xam_forwards.cpp
-@@ -360,3 +360,5 @@
- REX_XAM_FORWARD(__imp__XamProfileGetCreationStatus)
- 
- REX_XAM_FORWARD(__imp__XamContentGetAttributesInternal)
-+
-+REX_XAM_FORWARD(__imp__XamContentLaunchImageInternalEx)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
+index 6fb3a9e9d3154f3f163d5474ff795b140c9e0d64..ecb959d5930cef51c6b3768950506b065d2c85d7 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1101,3 +1101,52 @@
+@@ -1162,3 +1162,52 @@ REX_TEST_CASE("internal shared content retains owner zero with a signed-in local
      CHECK(xam.GetUserProfile().GetSigninState() == 1);
    });
  }

@@ -1,25 +1,30 @@
 diff --git a/src/codegen/builder/system.cpp b/src/codegen/builder/system.cpp
+index 8fc078486df23b42420668ad13d21a6c6e326eeb..3153f2a6dd90cb18439cd9bb610e907ddf3b76a6 100644
 --- a/src/codegen/builder/system.cpp
 +++ b/src/codegen/builder/system.cpp
-@@ -276,7 +276,8 @@
+@@ -270,8 +270,9 @@ bool Build<PPC_INST_MFLR>(BuilderContext& ctx) {
+ template <>
  bool Build<PPC_INST_MFMSR>(BuilderContext& ctx) {
    if (!ctx.GetConfig().skip_msr) {
-     // REX_CHECK_GLOBAL_LOCK yields 0x8000 when interrupts are enabled and 0 when locked
+-    // REX_CHECK_GLOBAL_LOCK reads ctx.msr, where bit 0x8000 is set while interrupts are enabled
 -    ctx.Println("\t{}.u64 = REX_CHECK_GLOBAL_LOCK();", ctx.R(ctx.insn.operands[0]));
++    // REX_CHECK_GLOBAL_LOCK yields 0x8000 when interrupts are enabled and 0 when locked
 +    ctx.Println("\t{}.u64 = (ctx.msr & ~0x8000u) | REX_CHECK_GLOBAL_LOCK();",
 +                ctx.R(ctx.insn.operands[0]));
    }
    return true;
  }
-@@ -342,8 +343,9 @@
+@@ -337,9 +338,10 @@ bool Build<PPC_INST_MTLR>(BuilderContext& ctx) {
  template <>
  bool Build<PPC_INST_MTMSRD>(BuilderContext& ctx) {
    if (!ctx.GetConfig().skip_msr) {
 -    ctx.Println("\tctx.msr = ({}.u32 & 0x8002) | (ctx.msr & ~0x8002);",
 -                ctx.R(ctx.insn.operands[0]));
+-    // r13 clears the interrupt enable bit (interrupts off), any other source register leaves it set
 +    const u32 mask = ctx.insn.operands[1] ? 0x8002u : 0x8020u;
 +    ctx.Println("\tctx.msr = ({}.u32 & 0x{:X}u) | (ctx.msr & ~0x{:X}u);",
 +                ctx.R(ctx.insn.operands[0]), mask, mask);
-     // r13 enters the global lock (interrupts off), any other source register leaves it
++    // r13 enters the global lock (interrupts off), any other source register leaves it
      u32 src_reg = ctx.insn.operands[0];
      if (src_reg == 13) {
+       ctx.Println("\tREX_ENTER_GLOBAL_LOCK();");

@@ -1,23 +1,5 @@
-diff --git a/src/gpu/xenos/shared_memory.h b/src/gpu/xenos/shared_memory.h
---- a/src/gpu/xenos/shared_memory.h
-+++ b/src/gpu/xenos/shared_memory.h
-@@ -188,7 +188,15 @@
-   // Members below are guarded by the memory watch lock.
- 
-   /** Pages whose buffer contents are in sync with guest memory. */
-+  // Things below should be fully protected by global_critical_region.
-+  // ***************************************************************************
-+
-+  // Pages whose contents in the buffer are in sync with guest memory. Storage
-+  // is fixed from InitializeCommon until shutdown. After initialization every
-+  // access uses atomic_ref: resident RequestRanges readers may run without the
-+  // critical region; all writers and every other field below still require it.
-   std::vector<u64> system_page_flags_valid_;
-+  // Subset of valid pages containing data written by the GPU.
-   std::vector<u64> system_page_flags_valid_and_gpu_written_;
-   u32 num_system_page_flags_ = 0;
-   // Words containing CPU-uploaded pages since the last frame refresh. Keep the
 diff --git a/src/gpu/xenos/shared_memory.cpp b/src/gpu/xenos/shared_memory.cpp
+index e2f7ff3f6065d95d5e8a529e78825c48f21a4a50..417b70a146d47a2bad23fca8f5395fd42303aa6f 100644
 --- a/src/gpu/xenos/shared_memory.cpp
 +++ b/src/gpu/xenos/shared_memory.cpp
 @@ -10,6 +10,7 @@
@@ -28,7 +10,7 @@ diff --git a/src/gpu/xenos/shared_memory.cpp b/src/gpu/xenos/shared_memory.cpp
  #include <cstring>
  #include <memory>
  #include <utility>
-@@ -100,7 +101,8 @@
+@@ -100,7 +101,8 @@ void SharedMemory::InvalidateAllPages() {
      cpu_validity_refresh_queued_[word] = 0;
    }
    cpu_validity_refresh_words_.clear();
@@ -38,7 +20,7 @@ diff --git a/src/gpu/xenos/shared_memory.cpp b/src/gpu/xenos/shared_memory.cpp
    std::fill(system_page_flags_valid_and_gpu_written_.begin(),
              system_page_flags_valid_and_gpu_written_.end(), static_cast<u64>(0));
    residency_generation_.fetch_add(1, std::memory_order_release);
-@@ -115,8 +117,9 @@
+@@ -115,8 +117,9 @@ void SharedMemory::SetSystemPageFlagsValidWithGPUDataWritten() {
    bool changed = false;
    for (u32 word : cpu_validity_refresh_words_) {
      const u64 gpu_valid = system_page_flags_valid_and_gpu_written_[word];
@@ -50,7 +32,7 @@ diff --git a/src/gpu/xenos/shared_memory.cpp b/src/gpu/xenos/shared_memory.cpp
      cpu_validity_refresh_queued_[word] = 0;
    }
    cpu_validity_refresh_words_.clear();
-@@ -312,7 +315,8 @@
+@@ -336,7 +339,8 @@ void SharedMemory::MarkRangeValid(u32 start, u32 length, bool written_by_gpu) {
        if (i == valid_block_last && (valid_page_last & 63) != 63) {
          valid_bits &= (static_cast<u64>(1) << ((valid_page_last & 63) + 1)) - 1;
        }
@@ -60,15 +42,14 @@ diff --git a/src/gpu/xenos/shared_memory.cpp b/src/gpu/xenos/shared_memory.cpp
        u64& gpu_written = system_page_flags_valid_and_gpu_written_[i];
        gpu_written = written_by_gpu ? (gpu_written | valid_bits) : (gpu_written & ~valid_bits);
        if (!written_by_gpu && !cpu_validity_refresh_queued_[i]) {
-@@ -404,6 +408,32 @@
-     }
-   }
+@@ -433,6 +437,30 @@ bool SharedMemory::RequestRanges(const std::pair<u32, u32>* ranges, size_t count
  
-+  // A resident request needs neither the global guest-fault lock nor an upload
-+  // scan. Fixed-size words are atomic for these readers; all writers remain
-+  // serialized by global_critical_region_. Sparse allocation above is retained.
+ bool SharedMemory::UploadMergedRanges(const std::pair<u32, u32>* merged, size_t merged_count,
+                                       [[maybe_unused]] size_t request_count) {
++  // Resident ranges need no upload scan; writers remain serialized by the memory watch lock.
 +  bool all_valid = true;
-+  for (const auto& range : merged_ranges) {
++  for (size_t index = 0; index < merged_count; ++index) {
++    const auto& range = merged[index];
 +    const u32 first = range.first >> page_size_log2_;
 +    const u32 last = (range.first + range.second - 1) >> page_size_log2_;
 +    for (u32 word = first >> 6; word <= last >> 6; ++word) {
@@ -84,16 +65,15 @@ diff --git a/src/gpu/xenos/shared_memory.cpp b/src/gpu/xenos/shared_memory.cpp
 +    if (!all_valid) break;
 +  }
 +  if (all_valid) {
-+    REX_PROFILE_PLOT("gpu/shared_memory/request_ranges_count", static_cast<u32>(count));
-+    REX_PROFILE_PLOT("gpu/shared_memory/request_ranges_merged_count", static_cast<u32>(merged_ranges.size()));
++    REX_PROFILE_PLOT("gpu/shared_memory/request_ranges_count", static_cast<u32>(request_count));
++    REX_PROFILE_PLOT("gpu/shared_memory/request_ranges_merged_count", static_cast<u32>(merged_count));
 +    REX_PROFILE_PLOT("gpu/shared_memory/request_ranges_upload_count", 0);
 +    return true;
 +  }
-+
    upload_ranges_.clear();
    auto append_upload_range = [this](u32 page_start, u32 page_count) {
      if (!page_count) {
-@@ -427,7 +457,8 @@
+@@ -457,7 +485,8 @@ bool SharedMemory::UploadMergedRanges(const std::pair<u32, u32>* merged, size_t
        u32 block_last = page_last >> 6;
        u32 range_start = UINT32_MAX;
        for (u32 i = block_first; i <= block_last; ++i) {
@@ -103,7 +83,7 @@ diff --git a/src/gpu/xenos/shared_memory.cpp b/src/gpu/xenos/shared_memory.cpp
          if (i == block_first) {
            u64 block_before = (static_cast<u64>(1) << (page_first & 63)) - 1;
            block_valid |= block_before;
-@@ -518,7 +549,8 @@
+@@ -559,7 +588,8 @@ PhysicalRange SharedMemory::OnPhysicalWrite(PhysicalRange range, bool exact_rang
      if (i == block_last && (page_last & 63) != 63) {
        invalidate_bits &= (static_cast<u64>(1) << ((page_last & 63) + 1)) - 1;
      }
@@ -113,3 +93,23 @@ diff --git a/src/gpu/xenos/shared_memory.cpp b/src/gpu/xenos/shared_memory.cpp
      system_page_flags_valid_and_gpu_written_[i] &= ~invalidate_bits;
    }
  
+diff --git a/src/gpu/xenos/shared_memory.h b/src/gpu/xenos/shared_memory.h
+index cec09d23cd80e1a406616de585d025ebbbcdc57a..2e87d5ea792208575ef6a2d6305d4f4b82c2fac5 100644
+--- a/src/gpu/xenos/shared_memory.h
++++ b/src/gpu/xenos/shared_memory.h
+@@ -210,7 +210,15 @@ class REX_GPU_XENOS_API SharedMemory : public rex::NonCopyable, public IPhysical
+   // Members below are guarded by the memory watch lock.
+ 
+   /** Pages whose buffer contents are in sync with guest memory. */
++  // Things below should be fully protected by global_critical_region.
++  // ***************************************************************************
++
++  // Pages whose contents in the buffer are in sync with guest memory. Storage
++  // is fixed from InitializeCommon until shutdown. After initialization every
++  // access uses atomic_ref: resident RequestRanges readers may run without the
++  // critical region; all writers and every other field below still require it.
+   std::vector<u64> system_page_flags_valid_;
++  // Subset of valid pages containing data written by the GPU.
+   std::vector<u64> system_page_flags_valid_and_gpu_written_;
+   u32 num_system_page_flags_ = 0;
+   // Words containing CPU-uploaded pages since the last frame refresh. Keep the

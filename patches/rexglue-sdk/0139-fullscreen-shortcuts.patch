@@ -1,11 +1,11 @@
 diff --git a/include/rex/ui/ui_event.h b/include/rex/ui/ui_event.h
+index 0a9fd2e901e9d62a3d67d3519427c50d87c1a453..a74831fff631cfad756dee5325692de6564b5d03 100644
 --- a/include/rex/ui/ui_event.h
 +++ b/include/rex/ui/ui_event.h
-@@ -19,6 +19,14 @@
- #include <rex/types.h>
+@@ -20,6 +20,14 @@
  
  namespace rex::ui {
-+
+ 
 +/** Fullscreen shortcut, including repeats so callers can consume them. */
 +inline bool IsFullscreenToggleKey(const InputEvent& event) {
 +  return event.type == InputEvent::Type::kKeyDown &&
@@ -13,10 +13,12 @@ diff --git a/include/rex/ui/ui_event.h b/include/rex/ui/ui_event.h
 +       (event.key == VirtualKey::kReturn && HasFlags(event.modifiers, KeyModifiers::kAlt)));
 +}
 +
- 
++
  /** Base of every window event. */
  class UIEvent {
+  public:
 diff --git a/src/ui/ui_event.cpp b/src/ui/ui_event.cpp
+index a31a28c9e87be7362ce174e53578d9ee30d11629..89baa3f364ec3eb85751683759e59c839e3d367c 100644
 --- a/src/ui/ui_event.cpp
 +++ b/src/ui/ui_event.cpp
 @@ -1,5 +1,8 @@
@@ -28,7 +30,7 @@ diff --git a/src/ui/ui_event.cpp b/src/ui/ui_event.cpp
  
  #include <rex/logging/log_category.h>
  #include <rex/apu/audio_system.h>
-@@ -95,6 +98,26 @@
+@@ -97,6 +100,26 @@ void UISystem::State::OnInputEvent(InputEvent& event) {
      RefreshCapture();
      return;
    }
@@ -56,9 +58,10 @@ diff --git a/src/ui/ui_event.cpp b/src/ui/ui_event.cpp
      std::lock_guard delivery(delivery_mutex);
      std::vector<rex::ui::IUIEventListener*> snapshot;
 diff --git a/tests/unit/ui/ui_harness.h b/tests/unit/ui/ui_harness.h
+index 5b8427df75b1720d28066fa6835a4fac03ef0b38..e49da3510f83ef8aad10c23ebec290a1b39acb18 100644
 --- a/tests/unit/ui/ui_harness.h
 +++ b/tests/unit/ui/ui_harness.h
-@@ -49,6 +49,7 @@
+@@ -49,6 +49,7 @@ struct FakeUIData {
    bool has_display = true;
    bool open_fails = false;
    bool window_open = false;
@@ -66,7 +69,7 @@ diff --git a/tests/unit/ui/ui_harness.h b/tests/unit/ui/ui_harness.h
    bool focus = true;
    bool quit = false;
    bool woken = false;
-@@ -146,6 +147,7 @@
+@@ -146,6 +147,7 @@ class FakeUIDriver : public rex::ui::IUIDriver {
      if (!g_ui.window_open) {
        return Err<rex::NativeWindow>(ErrorCategory::kNotFound, "closed");
      }
@@ -75,6 +78,7 @@ diff --git a/tests/unit/ui/ui_harness.h b/tests/unit/ui/ui_harness.h
      window.type = rex::NativeWindow::Type::kX11;
      window.window = reinterpret_cast<void*>(0x1234);
 diff --git a/tests/unit/ui/ui_system_test.cpp b/tests/unit/ui/ui_system_test.cpp
+index 69e3946e46e3d2b25d93459dd635dc6aaf2bf4a7..8a73990f1ccb7844bd29fccdcc1a472782cf5d74 100644
 --- a/tests/unit/ui/ui_system_test.cpp
 +++ b/tests/unit/ui/ui_system_test.cpp
 @@ -9,6 +9,9 @@
@@ -87,9 +91,9 @@ diff --git a/tests/unit/ui/ui_system_test.cpp b/tests/unit/ui/ui_system_test.cpp
  
  #include <atomic>
  #include <chrono>
-@@ -663,3 +666,57 @@
-   CHECK(app.Pump());
-   app.Shutdown();
+@@ -752,3 +755,57 @@ REX_TEST_CASE("RunSynchronous inside a setting change function returns without r
+   CHECK(ui.RunSynchronous([&] { ran = true; }));
+   CHECK(ran);
  }
 +
 +

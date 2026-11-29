@@ -1,7 +1,8 @@
 diff --git a/tests/unit/kernel/module_object_test.cpp b/tests/unit/kernel/module_object_test.cpp
+index 41182924d6b4ed607877e5fe5ee28cf687b01fd0..19a35b31a31e6ef6bbcbcc4fa8e82372d249edff 100644
 --- a/tests/unit/kernel/module_object_test.cpp
 +++ b/tests/unit/kernel/module_object_test.cpp
-@@ -160,7 +160,7 @@
+@@ -160,7 +160,7 @@ std::vector<u8> BuildExportImage() {
  }
  }  // namespace
  
@@ -10,7 +11,7 @@ diff --git a/tests/unit/kernel/module_object_test.cpp b/tests/unit/kernel/module
                "[kernel][module]") {
    rex::test::KernelFixture fixture;
    rex::kernel::TitleRuntime& runtime = fixture.GetRuntime();
-@@ -191,13 +191,14 @@
+@@ -191,13 +191,14 @@ REX_TEST_CASE("A user module hands the same thunk to a caller that asks for an o
      const u32 caller = kExportImageBase + 0x104;
      const u32 first = module->GetExportAddress(runtime, kExportOrdinal, caller);
      CHECK(first != 0);
@@ -28,13 +29,13 @@ diff --git a/tests/unit/kernel/module_object_test.cpp b/tests/unit/kernel/module
    }
    rex::kernel::CloseOwned(runtime.GetObjectTable(), handle);
 diff --git a/tests/unit/kernel/recompiled_module_test.cpp b/tests/unit/kernel/recompiled_module_test.cpp
+index 241ea93baa01f58e3e9cccbe1ce5417e58a358e7..4722d018690a0f0ec8bcf4b386c8399ed79a43ef 100644
 --- a/tests/unit/kernel/recompiled_module_test.cpp
 +++ b/tests/unit/kernel/recompiled_module_test.cpp
-@@ -153,7 +153,16 @@
+@@ -153,7 +153,16 @@ REX_TEST_CASE("modules: a recompiled module loads again after it was unloaded",
      auto first = modules.LoadUserModule(kPathA);
      REQUIRE(first);
      CHECK(CallFunction(runtime) == kResultA);
--    modules.UnloadUserModule(*first);
 +    {
 +      auto loaded = runtime.GetObjectTable().Get<rex::kernel::ModuleObject>(*first);
 +      REQUIRE(loaded);
@@ -43,7 +44,7 @@ diff --git a/tests/unit/kernel/recompiled_module_test.cpp b/tests/unit/kernel/re
 +      CHECK(loaded->user.recompiled_key == "a.xex");
 +      CHECK(loaded->path != loaded->user.recompiled_key);
 +    }
-+    modules.UnloadUserModule(*first);
+     modules.UnloadUserModule(*first);
 +    CHECK(StateOf(runtime).GetFunctionDispatcher()->GetFunction(kFunctionAddress) == nullptr);
      auto second = modules.LoadUserModule(kPathA);
      REQUIRE(second);

@@ -1,20 +1,8 @@
-diff --git a/src/gpu/xenos/command_processor.h b/src/gpu/xenos/command_processor.h
---- a/src/gpu/xenos/command_processor.h
-+++ b/src/gpu/xenos/command_processor.h
-@@ -360,6 +360,9 @@
-   virtual bool IssueDraw(xenos::PrimitiveType prim_type, u32 index_count,
-                          IndexBuffer* index_buffer_info, bool major_mode_explicit) = 0;
-   virtual bool IssueCopy() = 0;
-+  // Backends may implement visibility query predication. The default preserves
-+  // the legacy executor's query-only suppression until that backend supports it.
-+  virtual bool ShouldIssueDraw(u32 viz_query_condition) const;
- 
-   SwapPostEffect GetActualSwapPostEffect() const { return swap_post_effect_actual_; }
- 
 diff --git a/src/gpu/xenos/command_processor.cpp b/src/gpu/xenos/command_processor.cpp
+index 3bd7080bb0e4c6134b8a31f1ba9d11aa2cbf02de..6bcea4c6e76fd557b638d399f1b661ee6b1f0c62 100644
 --- a/src/gpu/xenos/command_processor.cpp
 +++ b/src/gpu/xenos/command_processor.cpp
-@@ -1264,6 +1264,11 @@
+@@ -1267,6 +1267,11 @@ bool CommandProcessor::ExecutePacketType3_EVENT_WRITE_ZPD(memory::RingBuffer* re
    return true;
  }
  
@@ -26,7 +14,7 @@ diff --git a/src/gpu/xenos/command_processor.cpp b/src/gpu/xenos/command_process
  bool CommandProcessor::ExecutePacketType3Draw(memory::RingBuffer* reader,
                                                [[maybe_unused]] u32 packet, const char* opcode_name,
                                                [[maybe_unused]] u32 viz_query_condition,
-@@ -1330,8 +1335,10 @@
+@@ -1333,8 +1338,10 @@ bool CommandProcessor::ExecutePacketType3Draw(memory::RingBuffer* reader,
    reader->AdvanceRead(count_remaining * sizeof(u32));
  
    if (draw_succeeded) {
@@ -39,3 +27,17 @@ diff --git a/src/gpu/xenos/command_processor.cpp b/src/gpu/xenos/command_process
        bool major_mode_explicit =
            xenos::IsMajorModeExplicit(vgt_draw_initiator.major_mode, vgt_draw_initiator.prim_type);
        draw_succeeded = IssueDraw(vgt_draw_initiator.prim_type, vgt_draw_initiator.num_indices,
+diff --git a/src/gpu/xenos/command_processor.h b/src/gpu/xenos/command_processor.h
+index 49e5819e2ffab8d16962245e538e116f3f55d23b..38df65591b2d5323a13e4c8389916579d9dbdfd4 100644
+--- a/src/gpu/xenos/command_processor.h
++++ b/src/gpu/xenos/command_processor.h
+@@ -360,6 +360,9 @@ class REX_GPU_XENOS_API CommandProcessor : public rex::NonCopyable {
+   virtual bool IssueDraw(xenos::PrimitiveType prim_type, u32 index_count,
+                          IndexBuffer* index_buffer_info, bool major_mode_explicit) = 0;
+   virtual bool IssueCopy() = 0;
++  // Backends may implement visibility query predication. The default preserves
++  // the legacy executor's query-only suppression until that backend supports it.
++  virtual bool ShouldIssueDraw(u32 viz_query_condition) const;
+ 
+   SwapPostEffect GetActualSwapPostEffect() const { return swap_post_effect_actual_; }
+ 

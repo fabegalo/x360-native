@@ -1,5 +1,6 @@
 diff --git a/src/gpu/xenos/shaders/bytecode/d3d12_5_1/resolve_msaa_scaled_16bpp_cs.h b/src/gpu/xenos/shaders/bytecode/d3d12_5_1/resolve_msaa_scaled_16bpp_cs.h
 new file mode 100644
+index 0000000000000000000000000000000000000000..5f48d2f1c69d5d0a9e92235f5c36caef46eb9ea0
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/bytecode/d3d12_5_1/resolve_msaa_scaled_16bpp_cs.h
 @@ -0,0 +1,2271 @@
@@ -2275,6 +2276,7 @@ new file mode 100644
 +    0x00, 0x00, 0x00, 0x00, 0x96, 0x05, 0x10, 0x00, 0x01, 0x00, 0x00, 0x00, 0x3E, 0x00, 0x00, 0x01,
 +};
 diff --git a/src/gpu/xenos/shaders/resolve_sources/fixed16_generated.json b/src/gpu/xenos/shaders/resolve_sources/fixed16_generated.json
+index 22446f7c26a1a75ce3b16581de314aae813c8b05..ac33bb07e2226cb389dd3293bc9b9d82406776dd 100644
 --- a/src/gpu/xenos/shaders/resolve_sources/fixed16_generated.json
 +++ b/src/gpu/xenos/shaders/resolve_sources/fixed16_generated.json
 @@ -3,7 +3,7 @@
@@ -2297,6 +2299,7 @@ diff --git a/src/gpu/xenos/shaders/resolve_sources/fixed16_generated.json b/src/
      "xesl.xesli": "f7847e2cf76076e5f71ed5777aa9f33f1fe5b040448e19abe314619423b9c935"
    },
 diff --git a/src/gpu/xenos/shaders/resolve_sources/generated.json b/src/gpu/xenos/shaders/resolve_sources/generated.json
+index df72fde89f3961c9e6bcbcccd3611b8e016f608e..a80f0bf089526d9bd49d102c0400ff6cef2381f3 100644
 --- a/src/gpu/xenos/shaders/resolve_sources/generated.json
 +++ b/src/gpu/xenos/shaders/resolve_sources/generated.json
 @@ -3,7 +3,7 @@
@@ -2320,6 +2323,7 @@ diff --git a/src/gpu/xenos/shaders/resolve_sources/generated.json b/src/gpu/xeno
    },
 diff --git a/src/gpu/xenos/shaders/resolve_sources/msaa_scaled_generated.json b/src/gpu/xenos/shaders/resolve_sources/msaa_scaled_generated.json
 new file mode 100644
+index 0000000000000000000000000000000000000000..2d673b92ffbb197263dd8969802b179e5faeec49
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/resolve_sources/msaa_scaled_generated.json
 @@ -0,0 +1,39 @@
@@ -2363,9 +2367,10 @@ new file mode 100644
 +  }
 +}
 diff --git a/src/gpu/xenos/shaders/resolve_sources/resolve.xesli b/src/gpu/xenos/shaders/resolve_sources/resolve.xesli
+index 281b3f63c08865cd42f8661ba795d56f04a2c7c0..37c7482f896322a174031af1337d503c0e6ca9c4 100644
 --- a/src/gpu/xenos/shaders/resolve_sources/resolve.xesli
 +++ b/src/gpu/xenos/shaders/resolve_sources/resolve.xesli
-@@ -110,7 +110,7 @@
+@@ -110,7 +110,7 @@ XeResolveInfo XeResolveGetInfo(param_push_consts_xe) {
    resolve_info.edram_msaa_samples = (edram_info >> 10u) & ((1u << 2u) - 1u);
    resolve_info.edram_is_depth = false;
    resolve_info.edram_base_tiles = (edram_info >> 13u) & ((1u << 11u) - 1u);
@@ -2374,7 +2379,7 @@ diff --git a/src/gpu/xenos/shaders/resolve_sources/resolve.xesli b/src/gpu/xenos
    resolve_info.edram_format = (edram_info >> 24u) & 15u;
    resolve_info.edram_format_ints_log2 = (edram_info >> 28u) & 1u;
    resolve_info.decode_pwl_gamma = false;
-@@ -149,8 +149,13 @@
+@@ -149,8 +149,13 @@ XeResolveInfo XeResolveGetInfo(param_push_consts_xe) {
      resolve_info.dest_endian_128 = dest_info & ((1u << 3u) - 1u);
      resolve_info.dest_is_array = (dest_info & (1u << 3u)) != 0u;
      resolve_info.dest_slice = (dest_info >> 4u) & ((1u << 3u) - 1u);
@@ -2388,7 +2393,7 @@ diff --git a/src/gpu/xenos/shaders/resolve_sources/resolve.xesli b/src/gpu/xenos
      resolve_info.dest_exp_bias_factor = int_bits_to_float_xe(
          (int(dest_info) << (32 - (16 + 6)) >> (32 - 6) << 23) +
          float_bits_to_int_xe(1.0f));
-@@ -633,6 +638,7 @@
+@@ -633,6 +638,7 @@ XeResolveInfo XeResolveGetInfo(param_push_consts_xe) {
        }
      }
  
@@ -2396,7 +2401,7 @@ diff --git a/src/gpu/xenos/shaders/resolve_sources/resolve.xesli b/src/gpu/xenos
      void XeResolveLoad4RGBAUnswappedPixelSamplesFromRaw(
          param_byte_buffer_xe(xe_resolve_edram) param_next_after_byte_buffer_xe
          uint4_xe sample_addresses_bytes, uint format_ints_log2, uint format,
-@@ -665,6 +671,96 @@
+@@ -665,6 +671,96 @@ XeResolveInfo XeResolveGetInfo(param_push_consts_xe) {
        }
      }
  
@@ -2493,7 +2498,7 @@ diff --git a/src/gpu/xenos/shaders/resolve_sources/resolve.xesli b/src/gpu/xenos
      // For 64bpp blue/alpha channels, offsets address by 4 bytes to reach
      // the high dword.
      void XeResolveLoad8ScalarPixelSamplesFromRaw(
-@@ -763,7 +859,7 @@
+@@ -763,7 +859,7 @@ XeResolveInfo XeResolveGetInfo(param_push_consts_xe) {
        }
      }
  
@@ -2502,7 +2507,7 @@ diff --git a/src/gpu/xenos/shaders/resolve_sources/resolve.xesli b/src/gpu/xenos
      // 3989ba3: measured address reuse on DXBC; retain the original SPIR-V.
      uint2_xe XeResolveColorCopySampleOffsetsBytes(XeResolveInfo resolve_info) {
        // SDK sample 1 is vertical and sample 2 is horizontal, unlike the
-@@ -790,14 +886,14 @@
+@@ -790,14 +886,14 @@ XeResolveInfo XeResolveGetInfo(param_push_consts_xe) {
          XeResolveInfo resolve_info, uint2_xe pixel_index,
          out_param_xe(precise float4_xe, pixel_0), out_param_xe(precise float4_xe, pixel_1)) {
        uint first_sample = XeResolveFirstSampleIndex(resolve_info.sample_select);
@@ -2519,7 +2524,7 @@ diff --git a/src/gpu/xenos/shaders/resolve_sources/resolve.xesli b/src/gpu/xenos
            sample_addresses, resolve_info.edram_format_ints_log2,
            resolve_info.edram_format, pixel_0, pixel_1);
  #else
-@@ -811,7 +907,7 @@
+@@ -811,7 +907,7 @@ XeResolveInfo XeResolveGetInfo(param_push_consts_xe) {
        float exp_bias = resolve_info.dest_exp_bias_factor;
        dont_flatten_xe
        if (resolve_info.sample_select >= kXenosCopySampleSelect_01) {
@@ -2528,7 +2533,7 @@ diff --git a/src/gpu/xenos/shaders/resolve_sources/resolve.xesli b/src/gpu/xenos
          uint2_xe sample_offsets =
              XeResolveColorCopySampleOffsetsBytes(resolve_info);
  #endif
-@@ -819,7 +915,7 @@
+@@ -819,7 +915,7 @@ XeResolveInfo XeResolveGetInfo(param_push_consts_xe) {
          float4_xe msaa_resolve_pixel_0, msaa_resolve_pixel_1;
          XeResolveLoad2RGBAUnswappedPixelSamplesFromRaw(
              pass_byte_buffer_xe(xe_resolve_edram) pass_next_after_byte_buffer_xe
@@ -2537,7 +2542,7 @@ diff --git a/src/gpu/xenos/shaders/resolve_sources/resolve.xesli b/src/gpu/xenos
              sample_addresses + sample_offsets.x,
  #else
              XeResolveColorCopySource2SampleAddressesBytes(
-@@ -837,7 +933,7 @@
+@@ -837,7 +933,7 @@ XeResolveInfo XeResolveGetInfo(param_push_consts_xe) {
            XeResolveLoad2RGBAUnswappedPixelSamplesFromRaw(
                pass_byte_buffer_xe(xe_resolve_edram)
                pass_next_after_byte_buffer_xe
@@ -2546,7 +2551,7 @@ diff --git a/src/gpu/xenos/shaders/resolve_sources/resolve.xesli b/src/gpu/xenos
                sample_addresses + sample_offsets.y,
                resolve_info.edram_format_ints_log2, resolve_info.edram_format,
                msaa_resolve_pixel_0, msaa_resolve_pixel_1);
-@@ -855,7 +951,7 @@
+@@ -855,7 +951,7 @@ XeResolveInfo XeResolveGetInfo(param_push_consts_xe) {
            XeResolveLoad2RGBAUnswappedPixelSamplesFromRaw(
                pass_byte_buffer_xe(xe_resolve_edram)
                pass_next_after_byte_buffer_xe
@@ -2555,7 +2560,7 @@ diff --git a/src/gpu/xenos/shaders/resolve_sources/resolve.xesli b/src/gpu/xenos
                sample_addresses + sample_offsets.x + sample_offsets.y,
                resolve_info.edram_format_ints_log2, resolve_info.edram_format,
                msaa_resolve_pixel_0, msaa_resolve_pixel_1);
-@@ -892,6 +988,9 @@
+@@ -892,6 +988,9 @@ XeResolveInfo XeResolveGetInfo(param_push_consts_xe) {
        }
      }
  
@@ -2565,7 +2570,7 @@ diff --git a/src/gpu/xenos/shaders/resolve_sources/resolve.xesli b/src/gpu/xenos
      uint4_xe XeResolveColorCopySource4SampleAddressesBytes(
          XeResolveInfo resolve_info, uint2_xe pixel_index, uint sample_index) {
        return uint4_xe(
-@@ -905,26 +1004,35 @@
+@@ -905,26 +1004,35 @@ XeResolveInfo XeResolveGetInfo(param_push_consts_xe) {
                resolve_info, pixel_index + uint2_xe(3u, 0u), sample_index));
      }
  
@@ -2604,7 +2609,7 @@ diff --git a/src/gpu/xenos/shaders/resolve_sources/resolve.xesli b/src/gpu/xenos
            pixel_0, pixel_1, pixel_2, pixel_3);
  #endif
        XeResolveDecodePWLGammaSource(resolve_info, pixel_0);
-@@ -934,7 +1042,7 @@
+@@ -934,7 +1042,7 @@ XeResolveInfo XeResolveGetInfo(param_push_consts_xe) {
        float exp_bias = resolve_info.dest_exp_bias_factor;
        dont_flatten_xe
        if (resolve_info.sample_select >= kXenosCopySampleSelect_01) {
@@ -2613,7 +2618,7 @@ diff --git a/src/gpu/xenos/shaders/resolve_sources/resolve.xesli b/src/gpu/xenos
          uint2_xe sample_offsets =
              XeResolveColorCopySampleOffsetsBytes(resolve_info);
  #endif
-@@ -945,13 +1053,16 @@
+@@ -945,13 +1053,16 @@ XeResolveInfo XeResolveGetInfo(param_push_consts_xe) {
          float4_xe msaa_resolve_pixel_3;
          XeResolveLoad4RGBAUnswappedPixelSamplesFromRaw(
              pass_byte_buffer_xe(xe_resolve_edram) pass_next_after_byte_buffer_xe
@@ -2631,7 +2636,7 @@ diff --git a/src/gpu/xenos/shaders/resolve_sources/resolve.xesli b/src/gpu/xenos
              msaa_resolve_pixel_0, msaa_resolve_pixel_1, msaa_resolve_pixel_2,
              msaa_resolve_pixel_3);
          XeResolveDecodePWLGammaSource(resolve_info, msaa_resolve_pixel_0);
-@@ -968,13 +1079,16 @@
+@@ -968,13 +1079,16 @@ XeResolveInfo XeResolveGetInfo(param_push_consts_xe) {
            XeResolveLoad4RGBAUnswappedPixelSamplesFromRaw(
                pass_byte_buffer_xe(xe_resolve_edram)
                pass_next_after_byte_buffer_xe
@@ -2649,7 +2654,7 @@ diff --git a/src/gpu/xenos/shaders/resolve_sources/resolve.xesli b/src/gpu/xenos
                msaa_resolve_pixel_0, msaa_resolve_pixel_1, msaa_resolve_pixel_2,
                msaa_resolve_pixel_3);
            XeResolveDecodePWLGammaSource(resolve_info, msaa_resolve_pixel_0);
-@@ -988,16 +1102,23 @@
+@@ -988,16 +1102,23 @@ XeResolveInfo XeResolveGetInfo(param_push_consts_xe) {
            XeResolveLoad4RGBAUnswappedPixelSamplesFromRaw(
                pass_byte_buffer_xe(xe_resolve_edram)
                pass_next_after_byte_buffer_xe
@@ -2675,7 +2680,7 @@ diff --git a/src/gpu/xenos/shaders/resolve_sources/resolve.xesli b/src/gpu/xenos
                    msaa_resolve_pixel_1, msaa_resolve_pixel_2,
                    msaa_resolve_pixel_3);
  #endif
-@@ -1043,7 +1164,7 @@
+@@ -1043,7 +1164,7 @@ XeResolveInfo XeResolveGetInfo(param_push_consts_xe) {
  
      void XeResolveLoad8ScalarSamples(
          param_byte_buffer_xe(xe_resolve_edram) param_next_after_byte_buffer_xe
@@ -2684,7 +2689,7 @@ diff --git a/src/gpu/xenos/shaders/resolve_sources/resolve.xesli b/src/gpu/xenos
          XeResolveInfo resolve_info, uint4_xe addresses_0123,
          uint4_xe addresses_4567, bool source_blue, bool source_alpha,
  #else
-@@ -1052,7 +1173,7 @@
+@@ -1052,7 +1173,7 @@ XeResolveInfo XeResolveGetInfo(param_push_consts_xe) {
  #endif
          bool decode_pwl_gamma, out_param_xe(float4_xe, pixels_0123),
          out_param_xe(float4_xe, pixels_4567)) {
@@ -2693,7 +2698,7 @@ diff --git a/src/gpu/xenos/shaders/resolve_sources/resolve.xesli b/src/gpu/xenos
  #else
        uint4_xe addresses_0123 =
            XeResolveColorCopySource4SampleAddressesBytes(
-@@ -1094,7 +1215,7 @@
+@@ -1094,7 +1215,7 @@ XeResolveInfo XeResolveGetInfo(param_push_consts_xe) {
        bool decode_pwl_gamma =
            XeResolveSourceUsesPWLGamma(resolve_info) && !source_alpha;
        uint first_sample = XeResolveFirstSampleIndex(resolve_info.sample_select);
@@ -2702,7 +2707,7 @@ diff --git a/src/gpu/xenos/shaders/resolve_sources/resolve.xesli b/src/gpu/xenos
        uint4_xe addresses_0123 =
            XeResolveColorCopySource4SampleAddressesBytes(
                resolve_info, pixel_index, first_sample) +
-@@ -1106,7 +1227,7 @@
+@@ -1106,7 +1227,7 @@ XeResolveInfo XeResolveGetInfo(param_push_consts_xe) {
  #endif
        XeResolveLoad8ScalarSamples(
            pass_byte_buffer_xe(xe_resolve_edram) pass_next_after_byte_buffer_xe
@@ -2711,7 +2716,7 @@ diff --git a/src/gpu/xenos/shaders/resolve_sources/resolve.xesli b/src/gpu/xenos
            resolve_info, addresses_0123, addresses_4567, source_blue, source_alpha,
            decode_pwl_gamma, pixels_0123, pixels_4567);
  #else
-@@ -1117,7 +1238,7 @@
+@@ -1117,7 +1238,7 @@ XeResolveInfo XeResolveGetInfo(param_push_consts_xe) {
        float exp_bias = resolve_info.dest_exp_bias_factor;
        dont_flatten_xe
        if (resolve_info.sample_select >= kXenosCopySampleSelect_01) {
@@ -2720,7 +2725,7 @@ diff --git a/src/gpu/xenos/shaders/resolve_sources/resolve.xesli b/src/gpu/xenos
          uint2_xe sample_offsets =
              XeResolveColorCopySampleOffsetsBytes(resolve_info);
  #endif
-@@ -1125,7 +1246,7 @@
+@@ -1125,7 +1246,7 @@ XeResolveInfo XeResolveGetInfo(param_push_consts_xe) {
          float4_xe msaa_resolve_pixels_0123, msaa_resolve_pixels_4567;
          XeResolveLoad8ScalarSamples(
              pass_byte_buffer_xe(xe_resolve_edram) pass_next_after_byte_buffer_xe
@@ -2729,7 +2734,7 @@ diff --git a/src/gpu/xenos/shaders/resolve_sources/resolve.xesli b/src/gpu/xenos
              resolve_info, addresses_0123 + sample_offsets.x,
              addresses_4567 + sample_offsets.x, source_blue, source_alpha,
  #else
-@@ -1142,7 +1263,7 @@
+@@ -1142,7 +1263,7 @@ XeResolveInfo XeResolveGetInfo(param_push_consts_xe) {
            XeResolveLoad8ScalarSamples(
                pass_byte_buffer_xe(xe_resolve_edram)
                pass_next_after_byte_buffer_xe
@@ -2738,7 +2743,7 @@ diff --git a/src/gpu/xenos/shaders/resolve_sources/resolve.xesli b/src/gpu/xenos
                resolve_info, addresses_0123 + sample_offsets.y,
                addresses_4567 + sample_offsets.y, source_blue, source_alpha,
                decode_pwl_gamma, msaa_resolve_pixels_0123,
-@@ -1157,7 +1278,7 @@
+@@ -1157,7 +1278,7 @@ XeResolveInfo XeResolveGetInfo(param_push_consts_xe) {
            XeResolveLoad8ScalarSamples(
                pass_byte_buffer_xe(xe_resolve_edram)
                pass_next_after_byte_buffer_xe
@@ -2749,6 +2754,7 @@ diff --git a/src/gpu/xenos/shaders/resolve_sources/resolve.xesli b/src/gpu/xenos
  #else
 diff --git a/src/gpu/xenos/shaders/resolve_sources/resolve_msaa_scaled_16bpp.cs.xesl b/src/gpu/xenos/shaders/resolve_sources/resolve_msaa_scaled_16bpp.cs.xesl
 new file mode 100644
+index 0000000000000000000000000000000000000000..8e9a7f9dfc65b656b7c2602b06fd5cfcfd4e893b
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/resolve_sources/resolve_msaa_scaled_16bpp.cs.xesl
 @@ -0,0 +1,3 @@
@@ -2757,6 +2763,7 @@ new file mode 100644
 +#include "resolve_full_16bpp.xesli"
 diff --git a/src/gpu/xenos/shaders/resolve_sources/resolve_msaa_scaled_16bpp_vulkan.cs.xesl b/src/gpu/xenos/shaders/resolve_sources/resolve_msaa_scaled_16bpp_vulkan.cs.xesl
 new file mode 100644
+index 0000000000000000000000000000000000000000..887e36e939a164c1b908ffe5ee1b6269f9cfd764
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/resolve_sources/resolve_msaa_scaled_16bpp_vulkan.cs.xesl
 @@ -0,0 +1,2 @@
@@ -2764,6 +2771,7 @@ new file mode 100644
 +#include "resolve_msaa_scaled_16bpp.cs.xesl"
 diff --git a/src/gpu/xenos/shaders/resolve_sources/resolve_msaa_scaled_address.xesli b/src/gpu/xenos/shaders/resolve_sources/resolve_msaa_scaled_address.xesli
 new file mode 100644
+index 0000000000000000000000000000000000000000..5ad2442624d2974d7e50449a4b14b016e99b41d5
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/resolve_sources/resolve_msaa_scaled_address.xesli
 @@ -0,0 +1,52 @@
@@ -2821,6 +2829,7 @@ new file mode 100644
 +    }
 diff --git a/src/gpu/xenos/shaders/vulkan_spirv/resolve_msaa_scaled_16bpp_cs.h b/src/gpu/xenos/shaders/vulkan_spirv/resolve_msaa_scaled_16bpp_cs.h
 new file mode 100644
+index 0000000000000000000000000000000000000000..e2d931e46b4c81d824e6800456b08a6a23e3efcb
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/vulkan_spirv/resolve_msaa_scaled_16bpp_cs.h
 @@ -0,0 +1,1394 @@

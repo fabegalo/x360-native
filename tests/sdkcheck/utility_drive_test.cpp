@@ -16,7 +16,8 @@ struct UtilityRoot {
 };
 struct UtilitySession {
   static rex::ppc::PPCImage Image(bool analysis) {
-    return analysis ? rex::ppc::PPCImage{} : rex::ppc::PPCImage{0x82001000, 4, 0x82000000, 0x10000, nullptr};
+    return analysis ? rex::ppc::PPCImage{} : rex::ppc::PPCImage{
+        .code_base=0x82001000, .code_size=4, .image_base=0x82000000, .image_size=0x10000};
   }
   UtilitySession(const std::filesystem::path& game, const std::filesystem::path& user,
                  const std::filesystem::path& cache = {}, bool analysis = false)

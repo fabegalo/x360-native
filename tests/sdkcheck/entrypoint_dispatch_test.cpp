@@ -21,7 +21,8 @@ TEST_CASE("Entrypoint host dispatch preserves an adjacent original image and leg
       REQUIRE(rex::kernel::GetTitlePaths().entry.Set("default.xex"));
     });
     const PPCFuncMapping functions[]={{kXexText,First},{0,nullptr}};
-    const rex::ppc::PPCImage image{kXexText,0x1000,kXexBase,kXexImageSize,functions};
+    const rex::ppc::PPCImage image{.code_base=kXexText, .code_size=0x1000,
+        .image_base=kXexBase, .image_size=kXexImageSize, .func_mappings=functions};
     rex::kernel::TitleRuntime runtime(image, host);
     const auto loaded = runtime.Load();
     INFO((loaded ? std::string{} : loaded.error().GetDescription()));

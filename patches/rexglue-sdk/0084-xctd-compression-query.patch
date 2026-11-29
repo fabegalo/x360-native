@@ -1,7 +1,8 @@
 diff --git a/src/kernel/xboxkrnl/xboxkrnl_io_info.cpp b/src/kernel/xboxkrnl/xboxkrnl_io_info.cpp
+index 20a8c53b130f4ffd573d17a696d24e5eda293b2c..7932cf17ecfe7489e48256e2ac69131b96dffdca 100644
 --- a/src/kernel/xboxkrnl/xboxkrnl_io_info.cpp
 +++ b/src/kernel/xboxkrnl/xboxkrnl_io_info.cpp
-@@ -100,10 +100,20 @@
+@@ -100,10 +100,20 @@ u32 NtQueryInformationFile_entry(u32 file_handle, GuestPtrT<X_IO_STATUS_BLOCK> i
        break;
      }
      case XFileXctdCompressionInformation: {

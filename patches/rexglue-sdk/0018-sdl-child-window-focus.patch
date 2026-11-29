@@ -1,15 +1,16 @@
 diff --git a/thirdparty/sdl3/src/video/windows/SDL_windowsevents.c b/thirdparty/sdl3/src/video/windows/SDL_windowsevents.c
+index ae69f98ed4200a45e7ee9753d91c6e68c5ddfa49..33575ea4c23d77120347ec2add04af04dbb3d1e5 100644
 --- a/thirdparty/sdl3/src/video/windows/SDL_windowsevents.c
 +++ b/thirdparty/sdl3/src/video/windows/SDL_windowsevents.c
-@@ -335,6 +335,11 @@
-     HWND hwnd = data->hwnd;
+@@ -336,6 +336,11 @@ static void WIN_UpdateFocus(SDL_Window *window, bool expect_focus, LPPOINT pos)
      bool had_focus = (SDL_GetKeyboardFocus() == window);
      bool has_focus = (GetForegroundWindow() == hwnd);
-+
+ 
 +    /* A child needs both keyboard focus and its active root, never a focused sibling. */
 +    if (GetWindowLongPtr(hwnd, GWL_STYLE) & WS_CHILD) {
 +        has_focus = (GetFocus() == hwnd && GetForegroundWindow() == GetAncestor(hwnd, GA_ROOT));
 +    }
- 
++
      if (had_focus == has_focus || has_focus != expect_focus) {
          return;
+     }

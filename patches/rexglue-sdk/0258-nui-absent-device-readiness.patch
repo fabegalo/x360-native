@@ -1,7 +1,33 @@
+diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
+index b694feb03f8b8fad802f2784298640fed9e773c7..e4a2f57144d3bcf04aae9319c3dc78f5d008c833 100644
+--- a/src/kernel/xam/xam_forwards.cpp
++++ b/src/kernel/xam/xam_forwards.cpp
+@@ -168,6 +168,7 @@ REX_XAM_FORWARD(__imp__XamLoaderTerminateTitle)
+ REX_XAM_FORWARD(__imp__XamNotifyCreateListener)
+ REX_XAM_FORWARD(__imp__XamNotifyCreateListenerInternal)
+ REX_XAM_FORWARD(__imp__XamNuiGetDeviceStatus)
++REX_XAM_FORWARD(__imp__XamNuiIsDeviceReady)
+ REX_XAM_FORWARD(__imp__XamParseGamerTileKey)
+ REX_XAM_FORWARD(__imp__XamPartyGetBandwidth)
+ REX_XAM_FORWARD(__imp__XamPartyGetUserList)
+diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
+index a68b969a2dfeb60c21910221c006978c721aad64..7503ff5af488480ae0afc425b7906d599e2e4339 100644
+--- a/src/kernel/xam/xam_stub.cpp
++++ b/src/kernel/xam/xam_stub.cpp
+@@ -1291,7 +1291,7 @@ REX_EXPORT_STUB(__imp__XamNuiIdentityGetSessionId);
+ REX_EXPORT_STUB(__imp__XamNuiIdentityIdentifyWithBiometric);
+ REX_EXPORT_STUB(__imp__XamNuiIdentityUnenroll);
+ REX_EXPORT_STUB(__imp__XamNuiIsChatMicEnabled);
+-REX_EXPORT_STUB(__imp__XamNuiIsDeviceReady);
++
+ REX_EXPORT_STUB(__imp__XamNuiNatalCameraUpdateComplete);
+ REX_EXPORT_STUB(__imp__XamNuiNatalCameraUpdateStarting);
+ REX_EXPORT_STUB(__imp__XamNuiPlayerEngagementUpdate);
 diff --git a/src/xam/xam_nui.cpp b/src/xam/xam_nui.cpp
+index 3ebf4b8ae0e50946f0b043e3b9b676ffe64057b5..1ae4171502189df0b2733d79e2b57ad10e242387 100644
 --- a/src/xam/xam_nui.cpp
 +++ b/src/xam/xam_nui.cpp
-@@ -33,6 +33,9 @@
+@@ -33,6 +33,9 @@ void XamNuiGetDeviceStatus_entry(GuestPtrT<X_NUI_DEVICE_STATUS> status_ptr) {
    status_ptr->status = 0;
  }
  
@@ -11,32 +37,9 @@ diff --git a/src/xam/xam_nui.cpp b/src/xam/xam_nui.cpp
  u32 XamShowNuiTroubleshooterUI_entry([[maybe_unused]] u32 unk1, [[maybe_unused]] u32 unk2,
                                       [[maybe_unused]] u32 unk3) {
    return 0;
-@@ -42,4 +45,5 @@
+@@ -42,4 +45,5 @@ u32 XamShowNuiTroubleshooterUI_entry([[maybe_unused]] u32 unk1, [[maybe_unused]]
  }  // namespace rex
  
  REX_XAM_BODY(__imp__XamNuiGetDeviceStatus, rex::xam::XamNuiGetDeviceStatus_entry)
 +REX_XAM_BODY(__imp__XamNuiIsDeviceReady, rex::xam::XamNuiIsDeviceReady_entry)
  REX_XAM_BODY(__imp__XamShowNuiTroubleshooterUI, rex::xam::XamShowNuiTroubleshooterUI_entry)
-diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
---- a/src/kernel/xam/xam_stub.cpp
-+++ b/src/kernel/xam/xam_stub.cpp
-@@ -1291,7 +1291,7 @@
- REX_EXPORT_STUB(__imp__XamNuiIdentityIdentifyWithBiometric);
- REX_EXPORT_STUB(__imp__XamNuiIdentityUnenroll);
- REX_EXPORT_STUB(__imp__XamNuiIsChatMicEnabled);
--REX_EXPORT_STUB(__imp__XamNuiIsDeviceReady);
-+
- REX_EXPORT_STUB(__imp__XamNuiNatalCameraUpdateComplete);
- REX_EXPORT_STUB(__imp__XamNuiNatalCameraUpdateStarting);
- REX_EXPORT_STUB(__imp__XamNuiPlayerEngagementUpdate);
-diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
---- a/src/kernel/xam/xam_forwards.cpp
-+++ b/src/kernel/xam/xam_forwards.cpp
-@@ -168,6 +168,7 @@
- REX_XAM_FORWARD(__imp__XamNotifyCreateListener)
- REX_XAM_FORWARD(__imp__XamNotifyCreateListenerInternal)
- REX_XAM_FORWARD(__imp__XamNuiGetDeviceStatus)
-+REX_XAM_FORWARD(__imp__XamNuiIsDeviceReady)
- REX_XAM_FORWARD(__imp__XamParseGamerTileKey)
- REX_XAM_FORWARD(__imp__XamPartyGetBandwidth)
- REX_XAM_FORWARD(__imp__XamPartyGetUserList)

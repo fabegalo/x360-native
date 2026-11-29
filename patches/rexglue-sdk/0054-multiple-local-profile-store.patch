@@ -1,7 +1,8 @@
 diff --git a/include/rex/xam/user_profile.h b/include/rex/xam/user_profile.h
+index f70471a9c3a735041cd53582110d0a630faed655..1bf94288f37cbfafeb5b86165c729acf290ae84d 100644
 --- a/include/rex/xam/user_profile.h
 +++ b/include/rex/xam/user_profile.h
-@@ -274,9 +274,11 @@
+@@ -274,9 +274,11 @@ class UserProfile {
    u32 GetSigninState() const { std::lock_guard lock(identity_mutex_); return identity_.signin_state; }
    u32 GetType() const { return GetSigninState() ? 1 : 0; }
  
@@ -15,7 +16,7 @@ diff --git a/include/rex/xam/user_profile.h b/include/rex/xam/user_profile.h
    REX_XAM_API u32 SetLocalSession(u64 xuid);
  
  
-@@ -296,9 +298,10 @@
+@@ -296,9 +298,10 @@ class UserProfile {
   private:
    mutable std::mutex identity_mutex_;
    Identity identity_;
@@ -27,38 +28,8 @@ diff --git a/include/rex/xam/user_profile.h b/include/rex/xam/user_profile.h
    std::function<void()> session_changed_;
    std::vector<std::unique_ptr<Setting>> setting_list_;
    std::unordered_map<u32, Setting*> settings_;
-diff --git a/src/xam/xam_enum.cpp b/src/xam/xam_enum.cpp
---- a/src/xam/xam_enum.cpp
-+++ b/src/xam/xam_enum.cpp
-@@ -65,8 +65,7 @@
-   *handle = 0;
-   if (filter) return kernel::X_ERROR_INVALID_PARAMETER;
-   StaticItemList items(1, sizeof(LocalProfileRecord));
--  const auto identity = CurrentXAM().GetUserProfile().identity();
--  if (identity.xuid) {
-+  for (const auto& identity : CurrentXAM().GetUserProfile().local_profiles()) {
-     auto* record = items.Append<LocalProfileRecord>();
-     *record = {};
-     record->xuid = identity.xuid;
-@@ -103,7 +102,7 @@
- 
- u32 XamProfileFindAccount_entry(u64 xuid, GuestPtrT<LocalAccount> account, MappedU32 device) {
-   if (!account) return kernel::X_ERROR_INVALID_PARAMETER;
--  const auto identity = CurrentXAM().GetUserProfile().identity();
-+  const auto identity = CurrentXAM().GetUserProfile().FindLocal(xuid);
-   if (!identity.xuid || xuid != identity.xuid) return kernel::X_ERROR_NO_SUCH_USER;
-   *account = AccountFor(identity);
-   if (device) *device = 0;
-@@ -113,7 +112,7 @@
- u32 XamProfileLoadAccountInfo_entry(u32 device, u64 xuid, GuestPtrT<LocalAccount> account) {
-   if (device) return kernel::X_ERROR_DEVICE_NOT_CONNECTED;
-   if (!account) return kernel::X_ERROR_INVALID_PARAMETER;
--  const auto identity = CurrentXAM().GetUserProfile().identity();
-+  const auto identity = CurrentXAM().GetUserProfile().FindLocal(xuid);
-   if (!identity.xuid || xuid != identity.xuid) return kernel::X_ERROR_NO_SUCH_USER;
-   *account = AccountFor(identity);
-   return kernel::X_ERROR_SUCCESS;
 diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
+index e898f6285b2878f8e1940dc45e66584e9ea5f884..9aa3ac7894304ebd58efa6485fc6407f0273eeda 100644
 --- a/src/xam/user_profile.cpp
 +++ b/src/xam/user_profile.cpp
 @@ -13,6 +13,7 @@
@@ -69,7 +40,7 @@ diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
  #include <random>
  #include <rex/platform.h>
  #if REX_PLATFORM_WIN32
-@@ -117,48 +118,104 @@
+@@ -117,48 +118,104 @@ UserProfile::Identity UserProfile::identity() const {
    return identity_;
  }
  
@@ -195,7 +166,7 @@ diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
    temporary += ".tmp";
    auto* file = rex::platform::OpenFile(temporary, "wb");
    if (!file) { REXSYS_ERROR("Local profile staging open failed: {}", errno); return false; }
-@@ -172,47 +229,77 @@
+@@ -172,47 +229,77 @@ bool UserProfile::PersistIdentity(const Identity& next) {
    if (fclose(file)) { REXSYS_ERROR("Local profile close failed: {}", errno); ok = false; }
    if (ok) {
  #if REX_PLATFORM_WIN32
@@ -215,9 +186,8 @@ diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
  }
  
 -u32 UserProfile::CreateLocal(const std::string& name) {
--  std::lock_guard lock(identity_mutex_);
 +u32 UserProfile::CreateLocal(const std::string& name, u64* created_xuid) {
-+  std::lock_guard lock(identity_mutex_);
+   std::lock_guard lock(identity_mutex_);
 +  if (created_xuid) *created_xuid = 0;
    if (!ValidLocalName(name)) return X_ERROR_INVALID_PARAMETER;
 -  if (identity_.xuid) return X_ERROR_ALREADY_EXISTS;
@@ -291,10 +261,43 @@ diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
    if (session_changed_) session_changed_();
    return X_ERROR_SUCCESS;
  }
+diff --git a/src/xam/xam_enum.cpp b/src/xam/xam_enum.cpp
+index f9b288d8142be5be8b47a4aaedd61439e02a3cd2..79d7fe8a0941903faad5a7066e691f00e17f71c0 100644
+--- a/src/xam/xam_enum.cpp
++++ b/src/xam/xam_enum.cpp
+@@ -65,8 +65,7 @@ u32 XamProfileCreateEnumerator_entry(u32 filter, MappedU32 handle) {
+   *handle = 0;
+   if (filter) return kernel::X_ERROR_INVALID_PARAMETER;
+   StaticItemList items(1, sizeof(LocalProfileRecord));
+-  const auto identity = CurrentXAM().GetUserProfile().identity();
+-  if (identity.xuid) {
++  for (const auto& identity : CurrentXAM().GetUserProfile().local_profiles()) {
+     auto* record = items.Append<LocalProfileRecord>();
+     *record = {};
+     record->xuid = identity.xuid;
+@@ -103,7 +102,7 @@ u32 XamProfileEnumerate_entry(u32 handle, u32 flags, MappedVoid buffer, u32 over
+ 
+ u32 XamProfileFindAccount_entry(u64 xuid, GuestPtrT<LocalAccount> account, MappedU32 device) {
+   if (!account) return kernel::X_ERROR_INVALID_PARAMETER;
+-  const auto identity = CurrentXAM().GetUserProfile().identity();
++  const auto identity = CurrentXAM().GetUserProfile().FindLocal(xuid);
+   if (!identity.xuid || xuid != identity.xuid) return kernel::X_ERROR_NO_SUCH_USER;
+   *account = AccountFor(identity);
+   if (device) *device = 0;
+@@ -113,7 +112,7 @@ u32 XamProfileFindAccount_entry(u64 xuid, GuestPtrT<LocalAccount> account, Mappe
+ u32 XamProfileLoadAccountInfo_entry(u32 device, u64 xuid, GuestPtrT<LocalAccount> account) {
+   if (device) return kernel::X_ERROR_DEVICE_NOT_CONNECTED;
+   if (!account) return kernel::X_ERROR_INVALID_PARAMETER;
+-  const auto identity = CurrentXAM().GetUserProfile().identity();
++  const auto identity = CurrentXAM().GetUserProfile().FindLocal(xuid);
+   if (!identity.xuid || xuid != identity.xuid) return kernel::X_ERROR_NO_SUCH_USER;
+   *account = AccountFor(identity);
+   return kernel::X_ERROR_SUCCESS;
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
+index 236d41a326c628a6b486a2fd46befcf7b721fa23..1d43502a07835eea68581f2ceb6026efe79c8610 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -549,3 +549,65 @@
+@@ -610,3 +610,65 @@ REX_TEST_CASE("retail profile enumeration uses real handles and preserves comple
      CHECK(caller.XAM("XamProfileEnumerate", {handle, 2, buffer, 0}) == rex::kernel::X_ERROR_INVALID_HANDLE);
    });
  }

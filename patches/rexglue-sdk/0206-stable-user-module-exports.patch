@@ -1,7 +1,8 @@
 diff --git a/include/rex/kernel/function_dispatcher.h b/include/rex/kernel/function_dispatcher.h
+index aa3561df12851576b7d1c7f7460508b5fc7a1bc3..d6071991af7c7ac754ba12fa8c77ae42b7d12765 100644
 --- a/include/rex/kernel/function_dispatcher.h
 +++ b/include/rex/kernel/function_dispatcher.h
-@@ -113,6 +113,8 @@
+@@ -114,6 +114,8 @@ class REX_KERNEL_API FunctionDispatcher : public IFunctionRegistrar {
    bool SetFunction(u32 guest_address, ::PPCFunc* func) override;
    /** Returns the function at a guest address, null when none is set. */
    ::PPCFunc* GetFunction(u32 guest_address);
@@ -10,7 +11,7 @@ diff --git a/include/rex/kernel/function_dispatcher.h b/include/rex/kernel/funct
    /**
     * Allocates a thunk in the pool of the calling module.
     *
-@@ -159,6 +161,8 @@
+@@ -161,6 +163,8 @@ class REX_KERNEL_API FunctionDispatcher : public IFunctionRegistrar {
      u32 next_thunk_address;
      u32 thunk_limit;
      bool host_function_table;
@@ -20,9 +21,10 @@ diff --git a/include/rex/kernel/function_dispatcher.h b/include/rex/kernel/funct
  
    ModuleTable* FindModuleByAddress(u32 guest_address);
 diff --git a/src/kernel/function_dispatcher.cpp b/src/kernel/function_dispatcher.cpp
+index e5d965c0cffef114530e78d79530ef1ba2c4e30b..af0d1babab196f537807aab9446c823af59b3b59 100644
 --- a/src/kernel/function_dispatcher.cpp
 +++ b/src/kernel/function_dispatcher.cpp
-@@ -259,6 +259,29 @@
+@@ -270,6 +270,29 @@ bool FunctionDispatcher::SetFunction(u32 guest_address, ::PPCFunc* func) {
    return nullptr;
  }
  
@@ -52,7 +54,7 @@ diff --git a/src/kernel/function_dispatcher.cpp b/src/kernel/function_dispatcher
  u32 FunctionDispatcher::AllocateThunk(::PPCFunc* func, u32 caller_address) {
    std::lock_guard<std::recursive_mutex> lock(dispatch_mutex_);
    auto* mod = FindModuleByAddress(caller_address);
-@@ -370,6 +393,26 @@
+@@ -381,6 +404,26 @@ std::optional<std::pair<u32, u32>> FunctionDispatcher::UnregisterModule(
                                   return mti.code_base == code_base;
                                 });
  
@@ -80,9 +82,10 @@ diff --git a/src/kernel/function_dispatcher.cpp b/src/kernel/function_dispatcher
      function_table_.erase(addr);
      if (table_it != module_tables_.end() && !table_it->host_function_table)
 diff --git a/src/kernel/module_object.cpp b/src/kernel/module_object.cpp
+index b35766ec338295e21db5ffbd9d6d3acf5056b10b..0a055860101e68c6e3b86974bcbd4313009ad0d9 100644
 --- a/src/kernel/module_object.cpp
 +++ b/src/kernel/module_object.cpp
-@@ -74,21 +74,7 @@
+@@ -74,21 +74,7 @@ u32 UserProcAddressByOrdinal(TitleRuntime& runtime, ModuleObject& module, u16 or
      return guest_addr;
    }
  

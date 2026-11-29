@@ -1,7 +1,8 @@
 diff --git a/include/rex/xenos/display_overlay.h b/include/rex/xenos/display_overlay.h
+index dfbbc6c3c7662db858fb4fb6f4186e8e5b41ae37..e4497ec7c011a14a6bf451ea0764d2d515a0a555 100644
 --- a/include/rex/xenos/display_overlay.h
 +++ b/include/rex/xenos/display_overlay.h
-@@ -41,10 +41,12 @@
+@@ -41,10 +41,12 @@ inline DisplayOverlay DecodeDisplayOverlay(const xenos::RegisterFile& regs) {
    out.fetch.pitch = pitch >> 5;
    out.fetch.base_address = address >> 12;
    out.fetch.format = format ? xenos::TextureFormat::k_2_10_10_10 : xenos::TextureFormat::k_8_8_8_8;

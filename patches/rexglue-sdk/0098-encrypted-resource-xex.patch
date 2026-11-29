@@ -1,7 +1,8 @@
 diff --git a/include/rex/filesystem/xex.h b/include/rex/filesystem/xex.h
+index d09091bb8424a6f6074eddb580046d650a609897..bcbf8c36c8b96bc597e91421f570e8934d5fc494 100644
 --- a/include/rex/filesystem/xex.h
 +++ b/include/rex/filesystem/xex.h
-@@ -181,15 +181,19 @@
+@@ -181,15 +181,19 @@ class IXEXImage {
    virtual const void* FindOptHeader(kernel::XEXHeaderKey key) const = 0;
  };
  
@@ -25,9 +26,10 @@ diff --git a/include/rex/filesystem/xex.h b/include/rex/filesystem/xex.h
      const u32 key = header.headers[i].key;
      if (key == kernel::kXEXHeaderEntryPoint || key == kernel::kXEXHeaderImportLibraries ||
 diff --git a/src/filesystem/xex.cpp b/src/filesystem/xex.cpp
+index 1866e79b1f30a8606abb4289b5623120fb9d754a..25e3b3eaccb69156ce99477a143cb20de3afce4a 100644
 --- a/src/filesystem/xex.cpp
 +++ b/src/filesystem/xex.cpp
-@@ -113,6 +113,32 @@
+@@ -113,6 +113,32 @@ std::array<u8, 20> SHA1Digest(std::span<const u8> data) {
    return digest;
  }
  
@@ -60,7 +62,7 @@ diff --git a/src/filesystem/xex.cpp b/src/filesystem/xex.cpp
  bool IsExecutable(std::span<const u8> image) {
    if (image.size() < 4) {
      return false;
-@@ -383,7 +409,7 @@
+@@ -383,7 +409,7 @@ Result<void> XEXImage::Decode(std::span<const u8> file, std::span<u8> image) {
      wrapping_key_ = *master;
      session_key_ = DecryptKey(*wrapping_key_, security_.aes_key);
      auto decoded = DecodeWith(*format, data, image);

@@ -1,7 +1,8 @@
 diff --git a/src/ui/overlay/debug_overlay.cpp b/src/ui/overlay/debug_overlay.cpp
+index 0d71d84e8401d037c50c754eb98555a7f5c7412c..97d6b4b91685d991e7e8fa2d6a6a05ace6e09baf 100644
 --- a/src/ui/overlay/debug_overlay.cpp
 +++ b/src/ui/overlay/debug_overlay.cpp
-@@ -45,6 +45,10 @@
+@@ -45,6 +45,10 @@ bool DebugOverlayDialog::Draw(ImGuiIO& io) {
  #ifdef REXGLUE_ENABLE_PERF_COUNTERS
      ImGui::Separator();
  
@@ -12,19 +13,19 @@ diff --git a/src/ui/overlay/debug_overlay.cpp b/src/ui/overlay/debug_overlay.cpp
      auto ft_us = rex::platform::GetSnapshotCounter(rex::platform::CounterID::kFrameTimeUs);
      f32 ft_ms = static_cast<f32>(ft_us) / 1000.0f;
      frame_time_history_[frame_history_idx_] = ft_ms;
-@@ -52,6 +56,11 @@
-     ImGui::PlotLines("##ft", frame_time_history_.data(), kFrameHistorySize,
+@@ -53,6 +57,11 @@ bool DebugOverlayDialog::Draw(ImGuiIO& io) {
                       static_cast<int>(frame_history_idx_), "Frame (ms)", 0.0f, 50.0f,
                       ImVec2(200, 40));
-+
+ 
 +    f32 sum = 0.0f;
 +    u32 samples = 0;
 +    for (const f32 ms : frame_time_history_) if (ms > 0.0f) { sum += ms; ++samples; }
 +    if (samples) ImGui::Text("FPS: %.1f  Frame: %.2f ms", 1000.0f * samples / sum, sum / samples);
- 
++
      ImGui::Text("Draw: %" PRId64 "  Stalls: %" PRId64 "  Verts: %" PRId64, Snapshot("draw_calls"),
                  Snapshot("command_buffer_stalls"), Snapshot("vertices_processed"));
-@@ -73,6 +82,11 @@
+ 
+@@ -73,6 +82,11 @@ bool DebugOverlayDialog::Draw(ImGuiIO& io) {
      auto pip_m = Snapshot("pipeline_cache_misses");
      ImGui::Text("TexCache: %" PRId64 "/%" PRId64 "  PipeCache: %" PRId64 "/%" PRId64, tex_h,
                  tex_h + tex_m, pip_h, pip_h + pip_m);

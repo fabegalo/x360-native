@@ -1,13 +1,8 @@
 // Function table for recompiled code (rex::kernel::GuestAddressSpace, src/kernel/memory.cpp).
 //
-// The generated code finds a host function with
-//   REX_LOOKUP_FUNC = base + REX_IMAGE_BASE + REX_IMAGE_SIZE + (target - REX_CODE_BASE) * 2
-// (resources/templates/codegen/_indirect_call.inja), so the table must sit exactly
-// at image_base + image_size. At f5337cdc it was always allocated in the
-// 0x80000000 XEX heap, which rejects images in the 0x90000000 XEX heap (the
-// dashboard 2.0.17559.0 at 0x92000000: "Failed to allocate function table at
-// 93028000"). patches/rexglue-sdk/0001 selects the XEX heap that holds the whole
-// table range. Synthetic addresses only; no guest content.
+// The SDK's configured function_table_base defaults to image_base + image_size.
+// Patch 0001 validates the entire range in its owning XEX heap, including a
+// relocated table in the 0x90000000 heap. Synthetic addresses only.
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstdint>
@@ -33,7 +28,7 @@ PPCFunc* Lookup(rex::kernel::GuestAddressSpace& m, const Image& img, uint32_t gu
 }
 
 void CreateRegisterLookupDestroy(rex::kernel::GuestAddressSpace& m, const Image& img) {
-  REQUIRE(m.InitializeFunctionTable(img.code_base, img.code_size, img.image_base, img.image_size));
+  REQUIRE(m.InitializeFunctionTable(img.code_base, img.code_size, img.image_base + img.image_size));
   CHECK(m.HasAnyFunctionTable());
   uint32_t first = img.code_base, last = img.code_base + img.code_size - 4;
   uint32_t thunk = img.code_base + img.code_size;  // first slot of the thunk reserve
@@ -78,9 +73,8 @@ TEST_CASE("function table in the 0x90000000 XEX heap: create, register, look up,
 TEST_CASE("function tables in both XEX heaps coexist", "[sdk][memory]") {
   rex::kernel::GuestAddressSpace m;
   REQUIRE(m.Initialize());
-  REQUIRE(m.InitializeFunctionTable(kGame.code_base, kGame.code_size, kGame.image_base, kGame.image_size));
-  REQUIRE(m.InitializeFunctionTable(kSystem.code_base, kSystem.code_size, kSystem.image_base,
-                                    kSystem.image_size));
+  REQUIRE(m.InitializeFunctionTable(kGame.code_base, kGame.code_size, kGame.image_base + kGame.image_size));
+  REQUIRE(m.InitializeFunctionTable(kSystem.code_base, kSystem.code_size, kSystem.image_base + kSystem.image_size));
   CHECK(m.SetFunction(kGame.code_base, &FnA));
   CHECK(m.SetFunction(kSystem.code_base, &FnB));
   CHECK(Lookup(m, kGame, kGame.code_base) == &FnA);
@@ -91,28 +85,44 @@ TEST_CASE("function tables in both XEX heaps coexist", "[sdk][memory]") {
   CHECK_FALSE(m.HasAnyFunctionTable());
 }
 
+TEST_CASE("configured function table bases retain XEX heap validation", "[sdk][memory][function-table-base]") {
+  rex::kernel::GuestAddressSpace m;
+  REQUIRE(m.Initialize());
+  constexpr uint32_t table = 0x94001000;
+  REQUIRE(m.InitializeFunctionTable(kGame.code_base, kGame.code_size, table));
+  REQUIRE(m.SetFunction(kGame.code_base + 4, &FnB));
+  CHECK(*m.TranslateVirtual<PPCFunc**>(table + 8) == &FnB);
+  CHECK_FALSE(m.InitializeFunctionTable(0x83010000, 0x1000, table));
+  CHECK_FALSE(m.InitializeFunctionTable(0x83010000, 0x1000, table + 1));
+  CHECK(*m.TranslateVirtual<PPCFunc**>(table + 8) == &FnB);
+  REQUIRE(m.DestroyFunctionTable(kGame.code_base));
+  REQUIRE(m.InitializeFunctionTable(kGame.code_base, kGame.code_size, table));
+  CHECK(*m.TranslateVirtual<PPCFunc**>(table + 8) == nullptr);
+  CHECK(m.DestroyFunctionTable(kGame.code_base));
+}
+
 TEST_CASE("invalid function table requests are rejected without side effects", "[sdk][memory]") {
   rex::kernel::GuestAddressSpace m;
   REQUIRE(m.Initialize());
   // Table range crosses the end of the 0x90000000 heap (0xA0000000 is physical memory).
-  CHECK_FALSE(m.InitializeFunctionTable(0x9FFF0000, 0x1000, 0x9FFF0000, 0x8000));
-  // image_base + image_size wraps around 4 GB.
-  CHECK_FALSE(m.InitializeFunctionTable(0xFFFF0000, 0x1000, 0xFFFF0000, 0x20000));
+  CHECK_FALSE(m.InitializeFunctionTable(0x9FFF0000, 0x1000, 0x9FFF0000 + 0x8000));
+  // The explicit table range wraps around 4 GB.
+  CHECK_FALSE(m.InitializeFunctionTable(0x82010000, 0x1000, 0xFFFFF000));
   // code_base + code_size + thunk reserve wraps around 4 GB.
-  CHECK_FALSE(m.InitializeFunctionTable(0xFFFFF000, 0x2000, 0x82000000, 0x30000));
+  CHECK_FALSE(m.InitializeFunctionTable(0xFFFFF000, 0x2000, 0x82000000 + 0x30000));
   // Table start not aligned to the 64 KB pages of the 0x80000000 heap.
-  CHECK_FALSE(m.InitializeFunctionTable(0x82000000, 0x1000, 0x82000000, 0x1000));
+  CHECK_FALSE(m.InitializeFunctionTable(0x82000000, 0x1000, 0x82000000 + 0x1000));
   // Not an XEX heap (0x40000000 is guest virtual memory).
-  CHECK_FALSE(m.InitializeFunctionTable(0x40000000, 0x1000, 0x40000000, 0x10000));
+  CHECK_FALSE(m.InitializeFunctionTable(0x40000000, 0x1000, 0x40000000 + 0x10000));
   // Empty code range.
-  CHECK_FALSE(m.InitializeFunctionTable(0x82010000, 0, 0x82000000, 0x30000));
+  CHECK_FALSE(m.InitializeFunctionTable(0x82010000, 0, 0x82000000 + 0x30000));
   CHECK_FALSE(m.HasAnyFunctionTable());
 
   // Overlap: a second table whose range intersects the first one is refused, and
   // the first one keeps working.
-  REQUIRE(m.InitializeFunctionTable(kGame.code_base, kGame.code_size, kGame.image_base, kGame.image_size));
-  CHECK_FALSE(m.InitializeFunctionTable(0x82100000, 0x1000, kGame.image_base, kGame.image_size + 0x10000));
-  CHECK_FALSE(m.InitializeFunctionTable(kGame.code_base, kGame.code_size, kGame.image_base, kGame.image_size));
+  REQUIRE(m.InitializeFunctionTable(kGame.code_base, kGame.code_size, kGame.image_base + kGame.image_size));
+  CHECK_FALSE(m.InitializeFunctionTable(0x82100000, 0x1000, kGame.image_base + kGame.image_size + 0x10000));
+  CHECK_FALSE(m.InitializeFunctionTable(kGame.code_base, kGame.code_size, kGame.image_base + kGame.image_size));
   CHECK(m.SetFunction(kGame.code_base, &FnA));
   CHECK(Lookup(m, kGame, kGame.code_base) == &FnA);
   CHECK(m.DestroyFunctionTable(kGame.code_base));
@@ -128,6 +138,22 @@ TEST_CASE("invalid function table requests are rejected without side effects", "
 #include "kernel/title_fixture.h"
 #include "kernel/title_state.h"
 #include "synthetic_xex.h"
+
+TEST_CASE("dispatcher checks image and table ranges independently", "[sdk][memory][function-table-base]") {
+  rex::kernel::GuestAddressSpace memory;
+  REQUIRE(memory.Initialize());
+  rex::kernel::FunctionDispatcher dispatcher(&memory);
+  CHECK_FALSE(dispatcher.InitializeFunctionTable(0x82010000, 0x1000,
+      0xFFFF0000, 0x20000, false, false, 0x94001000));
+  REQUIRE(dispatcher.InitializeFunctionTable(kGame.code_base, kGame.code_size,
+      kGame.image_base, kGame.image_size, true, false, 0x94001000));
+  CHECK_FALSE(dispatcher.InitializeFunctionTable(0x94000000, 0x1000,
+      0x94000000, 0x10000, false, false, 0x95000000));
+  CHECK_FALSE(dispatcher.InitializeFunctionTable(0x83001000, 0x1000,
+      0x83000000, 0x10000, false, false, kGame.image_base));
+  CHECK(dispatcher.SetFunction(kGame.code_base, &FnA));
+  CHECK(dispatcher.GetFunction(kGame.code_base) == &FnA);
+}
 
 TEST_CASE("user exports preserve identity without exhausting caller thunks",
           "[sdk][memory][user-exports]") {

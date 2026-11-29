@@ -1,7 +1,8 @@
 diff --git a/src/base/perf/counter.cpp b/src/base/perf/counter.cpp
+index 07b89de8fa474bc15796e4832796c5c27c07377b..32b7f14c5bd933355c15471ddda46fe1526d9ace 100644
 --- a/src/base/perf/counter.cpp
 +++ b/src/base/perf/counter.cpp
-@@ -35,7 +35,10 @@
+@@ -35,7 +35,10 @@ namespace rex::platform {
  
  namespace {
  
@@ -13,7 +14,7 @@ diff --git a/src/base/perf/counter.cpp b/src/base/perf/counter.cpp
  std::array<std::atomic<i64>, kMaxCounters> g_snapshot{};
  
  constexpr size_t kNameCapacity = 48;
-@@ -115,27 +118,27 @@
+@@ -115,27 +118,27 @@ const char* GetCounterName(CounterID id) {
  void SetCounter(CounterID id, i64 value) {
    const size_t idx = static_cast<size_t>(id);
    if (idx < kMaxCounters)
@@ -46,7 +47,7 @@ diff --git a/src/base/perf/counter.cpp b/src/base/perf/counter.cpp
                            std::memory_order_relaxed);
      }
    }
-@@ -148,7 +151,7 @@
+@@ -148,7 +151,7 @@ i64 GetSnapshotCounter(CounterID id) {
  
  void InitCounters() {
    for (auto& c : g_counters)

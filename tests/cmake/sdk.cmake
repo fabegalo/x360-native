@@ -426,7 +426,7 @@ target_compile_definitions(${_sdk_checks} PRIVATE
     REX_BUILDING_UI REX_BUILDING_APU REX_GPU_XENOS_STATIC)
 target_link_libraries(${_sdk_checks} PRIVATE
     rexgpu-xenos-base rexppc excrypt mspack rexgpu rexbase simde disasm tlsf
-    libavcodec libavutil SDL3::SDL3 SDL3::Headers Vulkan::Headers tomlplusplus
+    libavcodec libavutil SDL3::SDL3 SDL3::Headers rex-vulkan-headers tomlplusplus
     xxHash::xxhash x360n_core Catch2::Catch2WithMain)
   if(WIN32)
     target_link_libraries(${_sdk_checks} PRIVATE ws2_32 winmm)

@@ -1,12 +1,50 @@
+diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
+index 212617ca930bf95ea908283e38e8cfc1ddde7e71..4cce8837f2245bd9a43466808a139ef1ffc9b9d2 100644
+--- a/src/kernel/xam/xam_forwards.cpp
++++ b/src/kernel/xam/xam_forwards.cpp
+@@ -344,3 +344,7 @@ REX_XAM_FORWARD(__imp__XamAppUnloadStack)
+ REX_XAM_FORWARD(__imp__XamEnableSystemAppInput)
+ 
+ REX_XAM_FORWARD(__imp__XamInputGetKeystrokeHudEx)
++
++REX_XAM_FORWARD(__imp__XamShowCreateProfileUI)
++
++REX_XAM_FORWARD(__imp__XamShowCreateProfileUIEx)
+diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
+index b55afc944560371b60b4a82ee98d8bd08c5633cb..baa9b36dcb00e7f194af50e177e943c3b70eb383 100644
+--- a/src/kernel/xam/xam_stub.cpp
++++ b/src/kernel/xam/xam_stub.cpp
+@@ -1358,8 +1358,8 @@ REX_EXPORT_STUB(__imp__XamShowBeaconsUI);
+ REX_EXPORT_STUB(__imp__XamShowBrandedKeyboardUI);
+ REX_EXPORT_STUB(__imp__XamShowChangeGamerTileUI);
+ REX_EXPORT_STUB(__imp__XamShowComplaintUI);
+-REX_EXPORT_STUB(__imp__XamShowCreateProfileUI);
+-REX_EXPORT_STUB(__imp__XamShowCreateProfileUIEx);
++
++
+ REX_EXPORT_STUB(__imp__XamShowCsvTransitionUI);
+ REX_EXPORT_STUB(__imp__XamShowCustomMessageComposeUI);
+ REX_EXPORT_STUB(__imp__XamShowCustomPlayerListUI);
+diff --git a/src/xam/app/xam_app.cpp b/src/xam/app/xam_app.cpp
+index f0359691f1a3c19166b29ece7faf0a835d940daa..011a29a4e31b2f47dd68e7fff8f298e5fbad14fb 100644
+--- a/src/xam/app/xam_app.cpp
++++ b/src/xam/app/xam_app.cpp
+@@ -39,6 +39,7 @@ XAMApp::XAMApp(const XAMKernelInterfaces& title, rex::xam::IContentManager& cont
+ kernel::X_HRESULT XAMApp::DispatchMessageSync(u32 message, u32 buffer_ptr, u32 buffer_length) {
+   auto buffer = membase_.TranslateVirtual(buffer_ptr);
+   switch (message) {
++    case 0x0002100E:
+     case 0x00021001:
+     case 0x00021008: {
+       auto& ui = CurrentXAM().GetSystemUI();
 diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
+index 423ed6652a30372fa586e8ccbae9e10de87582e6..7f27cb5945a6d277d62e00d596ad90fecdebbb46 100644
 --- a/src/xam/xam_user.cpp
 +++ b/src/xam/xam_user.cpp
-@@ -490,6 +490,25 @@
-   REXXAM_INFO("Profile UI: app=FE message={:08X} bytes={} dispatch={:08X} result={}; user={} state={}",
-       message, bytes, status, result, CurrentXAM().GetUserProfile().GetName(), CurrentXAM().GetUserProfile().GetSigninState());
+@@ -492,6 +492,25 @@ static u32 DispatchProfileUi(u32 message, const u32* words, size_t count) {
    return result;
-+}
-+
+ }
+ 
 +u32 XamShowCreateProfileUIEx_entry(u32 user, u32 mode, MappedVoid extra) {
 +  if (user >= 4) return kernel::X_ERROR_INVALID_PARAMETER;
 +  u32 request[136 / 4]{};
@@ -24,10 +62,12 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
 +  u32 request[136 / 4]{};
 +  request[0] = user; request[1] = mode;
 +  return DispatchProfileUi(0x2100E, request, 34);
- }
- 
++}
++
  u32 XamShowSigninUI_entry(u32 user_count, u32 flags) {
-@@ -884,3 +903,7 @@
+   const u32 request[] = {0, 0xFF, user_count, flags, 0};
+   return DispatchProfileUi(0x21001, request, 5);
+@@ -884,3 +903,7 @@ REX_XAM_BODY(__imp__XamUserGetDeviceId, rex::xam::XamUserGetDeviceId_entry)
  REX_XAM_BODY(__imp__XamUserFlushLogonQueue, rex::xam::XamUserFlushLogonQueue_entry)
  
  REX_XAM_BODY(__imp__XamShowGamerCardUI, rex::xam::XamShowGamerCardUI_entry)
@@ -35,39 +75,3 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
 +REX_XAM_BODY(__imp__XamShowCreateProfileUI, rex::xam::XamShowCreateProfileUI_entry)
 +
 +REX_XAM_BODY(__imp__XamShowCreateProfileUIEx, rex::xam::XamShowCreateProfileUIEx_entry)
-diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
---- a/src/kernel/xam/xam_stub.cpp
-+++ b/src/kernel/xam/xam_stub.cpp
-@@ -1358,8 +1358,8 @@
- REX_EXPORT_STUB(__imp__XamShowBrandedKeyboardUI);
- REX_EXPORT_STUB(__imp__XamShowChangeGamerTileUI);
- REX_EXPORT_STUB(__imp__XamShowComplaintUI);
--REX_EXPORT_STUB(__imp__XamShowCreateProfileUI);
--REX_EXPORT_STUB(__imp__XamShowCreateProfileUIEx);
-+
-+
- REX_EXPORT_STUB(__imp__XamShowCsvTransitionUI);
- REX_EXPORT_STUB(__imp__XamShowCustomMessageComposeUI);
- REX_EXPORT_STUB(__imp__XamShowCustomPlayerListUI);
-diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
---- a/src/kernel/xam/xam_forwards.cpp
-+++ b/src/kernel/xam/xam_forwards.cpp
-@@ -344,3 +344,7 @@
- REX_XAM_FORWARD(__imp__XamEnableSystemAppInput)
- 
- REX_XAM_FORWARD(__imp__XamInputGetKeystrokeHudEx)
-+
-+REX_XAM_FORWARD(__imp__XamShowCreateProfileUI)
-+
-+REX_XAM_FORWARD(__imp__XamShowCreateProfileUIEx)
-diff --git a/src/xam/app/xam_app.cpp b/src/xam/app/xam_app.cpp
---- a/src/xam/app/xam_app.cpp
-+++ b/src/xam/app/xam_app.cpp
-@@ -39,6 +39,7 @@
- kernel::X_HRESULT XAMApp::DispatchMessageSync(u32 message, u32 buffer_ptr, u32 buffer_length) {
-   auto buffer = membase_.TranslateVirtual(buffer_ptr);
-   switch (message) {
-+    case 0x0002100E:
-     case 0x00021001:
-     case 0x00021008: {
-       auto& ui = CurrentXAM().GetSystemUI();

@@ -1,7 +1,8 @@
 diff --git a/src/codegen/config.cpp b/src/codegen/config.cpp
+index cdadf5e5ee4cfc14340a8d26ee19af45283e9a0a..b1f21d96c31c74cb308467331ef0fec2a9bacb9d 100644
 --- a/src/codegen/config.cpp
 +++ b/src/codegen/config.cpp
-@@ -442,19 +442,27 @@
+@@ -446,19 +446,27 @@ bool LoadRecursive(const std::filesystem::path& file_path, RecompilerConfig& cfg
      REXCG_FAIL(false, "config circular include detected: {}", canonical_str);
    }
    visited.insert(canonical_str);
@@ -35,9 +36,10 @@ diff --git a/src/codegen/config.cpp b/src/codegen/config.cpp
    return loaded;
  }
 diff --git a/src/codegen/project_recompiler.cpp b/src/codegen/project_recompiler.cpp
+index 058af36921d99f602864c0759498263487c49977..6cb70ce451eae47140426b468c2366de577a7ad2 100644
 --- a/src/codegen/project_recompiler.cpp
 +++ b/src/codegen/project_recompiler.cpp
-@@ -306,6 +306,11 @@
+@@ -306,6 +306,11 @@ Result<void> ProjectRecompiler::Run(const ProjectRecompilerOptions& opts) {
      return Err<void>(ErrorCategory::kIO,
                       std::format("Entrypoint XEX not found: {}", entry_xex_path.string()));
    }
@@ -49,7 +51,7 @@ diff --git a/src/codegen/project_recompiler.cpp b/src/codegen/project_recompiler
    entry_xex_path = fs::canonical(entry_xex_path);
  
    fs::path game_root;
-@@ -321,7 +326,7 @@
+@@ -321,7 +326,7 @@ Result<void> ProjectRecompiler::Run(const ProjectRecompilerOptions& opts) {
      game_root = fs::canonical(entry_xex_path.parent_path());
    }
  
@@ -58,7 +60,7 @@ diff --git a/src/codegen/project_recompiler.cpp b/src/codegen/project_recompiler
    if (entry_rel.empty() || *entry_rel.begin() == "..") {
      return Err<void>(ErrorCategory::kValidation,
                       std::format("Entrypoint XEX '{}' resolves outside game root '{}'",
-@@ -337,7 +342,7 @@
+@@ -337,7 +342,7 @@ Result<void> ProjectRecompiler::Run(const ProjectRecompilerOptions& opts) {
      if (!fs::exists(file)) {
        return std::nullopt;
      }
@@ -67,7 +69,7 @@ diff --git a/src/codegen/project_recompiler.cpp b/src/codegen/project_recompiler
      if (relative.empty() || *relative.begin() == "..") {
        return std::nullopt;
      }
-@@ -358,7 +363,7 @@
+@@ -358,7 +363,7 @@ Result<void> ProjectRecompiler::Run(const ProjectRecompilerOptions& opts) {
  
    std::string entry_rel_str = entry_rel.string();
    std::replace(entry_rel_str.begin(), entry_rel_str.end(), '/', '\\');
@@ -76,7 +78,7 @@ diff --git a/src/codegen/project_recompiler.cpp b/src/codegen/project_recompiler
    if (!tool) {
      return Err<void>(ErrorCategory::kIO,
                       std::format("Failed to load entrypoint XEX: {}", tool.error().message));
-@@ -383,7 +388,7 @@
+@@ -383,7 +388,7 @@ Result<void> ProjectRecompiler::Run(const ProjectRecompilerOptions& opts) {
      }
      dll_xex_path = fs::canonical(dll_xex_path);
  

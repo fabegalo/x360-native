@@ -1,7 +1,8 @@
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
+index 1feb64d0fdb938b5d5710766f5bc9e51c702cfbf..b97f81b0bf95c10a124cdded311b937879265c7d 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-@@ -70,7 +70,7 @@
+@@ -70,7 +70,7 @@ class DXBCShaderTranslator : public ShaderTranslator {
       * Layout version in 0xYYYYMMDD form, increased on incompatible changes to invalidate pipeline
       * storage.
       */
@@ -11,9 +12,10 @@ diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pip
      // NOLINTNEXTLINE(performance-enum-size): packed key bit field, MSVC packs per type
      // Opt-in for backends that make every possible destination resident and
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
+index 660cf6807b332a466bb5bf742a4e4fa10be11fe2..2fec085d2218bf5263a685bab0cdefc155ab5a65 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-@@ -32,7 +32,7 @@
+@@ -32,7 +32,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
   public:
    union Modification {
      /** Pipeline storage version, incremented when the layout changes incompatibly. */
@@ -23,9 +25,10 @@ diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pi
      // NOLINTNEXTLINE(performance-enum-size): packed key bit field, MSVC packs per type
      // Opt-in for backends that make every possible destination resident and
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_alu.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator_alu.cpp
+index 4e823ecea8931ab5b65443710f2b38d2f9736b07..ee134838eab1e2d84aeec07b1cec7a7dc84cfbe1 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator_alu.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator_alu.cpp
-@@ -1221,31 +1221,78 @@
+@@ -1221,31 +1221,78 @@ spv::Id SPIRVShaderTranslator::ProcessScalarALUOperation(
        // vertex explosions with the default round-to-nearest behavior.
        // Real hardware rounding behavior needs to be verified.
        if (static_cast<bool>(GetSPIRVShaderModification().value & Modification::kMulscRTZ)) {

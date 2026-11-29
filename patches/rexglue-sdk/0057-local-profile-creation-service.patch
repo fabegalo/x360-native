@@ -1,4 +1,37 @@
+diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
+index e33b973c216f92cf9170daef7331074629f77994..a3a3986d0960923154087223be02395db5397f6f 100644
+--- a/src/kernel/xam/xam_forwards.cpp
++++ b/src/kernel/xam/xam_forwards.cpp
+@@ -354,3 +354,7 @@ REX_XAM_FORWARD(__imp__XamShowGuideUI)
+ REX_XAM_FORWARD(__imp__XamShowSigninUIp)
+ 
+ REX_XAM_FORWARD(__imp__XamHudGetUserIndex)
++
++REX_XAM_FORWARD(__imp__XamProfileCreate)
++
++REX_XAM_FORWARD(__imp__XamProfileGetCreationStatus)
+diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
+index 62144175de47e3df135a195a144d17333a041ee6..37cca7c9652b3e50913d03437262ea1b1a91b1fb 100644
+--- a/src/kernel/xam/xam_stub.cpp
++++ b/src/kernel/xam/xam_stub.cpp
+@@ -644,13 +644,13 @@ REX_EXPORT_STUB(__imp__XamPngEncodeEx);
+ REX_EXPORT_STUB(__imp__XamPrepareGamerTiles);
+ REX_EXPORT_STUB(__imp__XamProfileClose);
+ REX_EXPORT_STUB(__imp__XamProfileControlPec);
+-REX_EXPORT_STUB(__imp__XamProfileCreate);
++
+ 
+ REX_EXPORT_STUB(__imp__XamProfileDelete);
+ 
+ 
+ REX_EXPORT_STUB(__imp__XamProfileGetCachedWindowsLiveEmail);
+-REX_EXPORT_STUB(__imp__XamProfileGetCreationStatus);
++
+ REX_EXPORT_STUB(__imp__XamProfileGetLastSync);
+ REX_EXPORT_STUB(__imp__XamProfileGetLiveLegalLocale);
+ REX_EXPORT_STUB(__imp__XamProfileGetLocalTitleCount);
 diff --git a/src/xam/xam_enum.cpp b/src/xam/xam_enum.cpp
+index ad30dddbb4b831d12431d8c5deb3250910759906..db6114c6af31da40d2c24cc44c36ca303b762906 100644
 --- a/src/xam/xam_enum.cpp
 +++ b/src/xam/xam_enum.cpp
 @@ -10,6 +10,9 @@
@@ -11,12 +44,10 @@ diff --git a/src/xam/xam_enum.cpp b/src/xam/xam_enum.cpp
  #include <rex/kernel/object/module_object.h>
  #include <rex/kernel/object/object_table.h>
  #include <rex/kernel/title_runtime.h>
-@@ -117,6 +120,50 @@
-   if (!identity.xuid || xuid != identity.xuid) return kernel::X_ERROR_NO_SUCH_USER;
-   *account = AccountFor(identity);
+@@ -119,6 +122,50 @@ u32 XamProfileLoadAccountInfo_entry(u32 device, u64 xuid, GuestPtrT<LocalAccount
    return kernel::X_ERROR_SUCCESS;
-+}
-+
+ }
+ 
 +class ProfileCreation final : public kernel::IXAMObject {
 + public:
 +  static constexpr u32 kTag = 0x50524352;
@@ -59,10 +90,12 @@ diff --git a/src/xam/xam_enum.cpp b/src/xam/xam_enum.cpp
 +  const auto result = static_cast<u32>(kernel::XHRESULTFromWin32(operation->result));
 +  kernel::CloseOwned(CurrentTitle().objects, handle);
 +  return result;
- }
- 
++}
++
  u32 EnumerateItems(u32 handle, u32 flags, MappedVoid buffer_ptr, u32* items_returned,
-@@ -225,3 +272,7 @@
+                    u32 overlapped_ptr) {
+   REX_ASSERT(flags == 0);
+@@ -225,3 +272,7 @@ REX_XAM_BODY(__imp__XamProfileEnumerate, rex::xam::XamProfileEnumerate_entry)
  REX_XAM_BODY(__imp__XamProfileFindAccount, rex::xam::XamProfileFindAccount_entry)
  
  REX_XAM_BODY(__imp__XamProfileLoadAccountInfo, rex::xam::XamProfileLoadAccountInfo_entry)
@@ -70,40 +103,11 @@ diff --git a/src/xam/xam_enum.cpp b/src/xam/xam_enum.cpp
 +REX_XAM_BODY(__imp__XamProfileCreate, rex::xam::XamProfileCreate_entry)
 +
 +REX_XAM_BODY(__imp__XamProfileGetCreationStatus, rex::xam::XamProfileGetCreationStatus_entry)
-diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
---- a/src/kernel/xam/xam_stub.cpp
-+++ b/src/kernel/xam/xam_stub.cpp
-@@ -644,13 +644,13 @@
- REX_EXPORT_STUB(__imp__XamPrepareGamerTiles);
- REX_EXPORT_STUB(__imp__XamProfileClose);
- REX_EXPORT_STUB(__imp__XamProfileControlPec);
--REX_EXPORT_STUB(__imp__XamProfileCreate);
-+
- 
- REX_EXPORT_STUB(__imp__XamProfileDelete);
- 
- 
- REX_EXPORT_STUB(__imp__XamProfileGetCachedWindowsLiveEmail);
--REX_EXPORT_STUB(__imp__XamProfileGetCreationStatus);
-+
- REX_EXPORT_STUB(__imp__XamProfileGetLastSync);
- REX_EXPORT_STUB(__imp__XamProfileGetLiveLegalLocale);
- REX_EXPORT_STUB(__imp__XamProfileGetLocalTitleCount);
-diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
---- a/src/kernel/xam/xam_forwards.cpp
-+++ b/src/kernel/xam/xam_forwards.cpp
-@@ -354,3 +354,7 @@
- REX_XAM_FORWARD(__imp__XamShowSigninUIp)
- 
- REX_XAM_FORWARD(__imp__XamHudGetUserIndex)
-+
-+REX_XAM_FORWARD(__imp__XamProfileCreate)
-+
-+REX_XAM_FORWARD(__imp__XamProfileGetCreationStatus)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
+index c36172fddd787e75fa6034cc3c0694ae541bc432..f13b3ff93ccc8e0402b84852d5e5eda177930fac 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -918,3 +918,54 @@
+@@ -979,3 +979,54 @@ REX_TEST_CASE("original local selectors resume their owner and Guide signout can
      CHECK(caller.XAM("XamHudGetUserIndex") == 255);
    });
  }

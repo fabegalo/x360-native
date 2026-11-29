@@ -1,30 +1,8 @@
-diff --git a/src/gpu/xenos/draw_state.h b/src/gpu/xenos/draw_state.h
---- a/src/gpu/xenos/draw_state.h
-+++ b/src/gpu/xenos/draw_state.h
-@@ -180,8 +180,17 @@
-   /**
-    * Offset of the viewport from the render target origin in pixels.
-    */
--  u32 xy_offset[2];
--  /** Extent can be 0 for an empty viewport, which hosts without empty viewports scissor out. */
-+  // and Nvidia hardware (not WARP); as well as to hide the differences between
-+  // 0 and 8+ viewportSubPixelBits on Vulkan, and to prevent any numerical error
-+  // in bound checking in host APIs, viewport bounds are returned as integers.
-+  // The offset may be negative, down to -maxViewportDimensions (Vulkan's
-+  // viewportBoundsRange always covers twice that), and the extent is at most
-+  // maxViewportDimensions (Xenia Canary 6579cc2a4). All fractional offsetting,
-+  // including the half-pixel offset, and cropping beyond those limits are
-+  // handled via ndc_scale and ndc_offset.
-+  i32 xy_offset[2];
-+  // Extent can be zero for an empty viewport - host APIs not supporting empty
-+  // viewports need to use an empty scissor rectangle.
-   u32 xy_extent[2];
-   f32 z_min;
-   f32 z_max;
 diff --git a/src/gpu/xenos/draw_state.cpp b/src/gpu/xenos/draw_state.cpp
+index e3075083712eda56b7b9544cf998f3c82ba5163e..1248c22584fbc87e289da935a07a49e9ab851555 100644
 --- a/src/gpu/xenos/draw_state.cpp
 +++ b/src/gpu/xenos/draw_state.cpp
-@@ -207,17 +207,30 @@
+@@ -207,17 +207,30 @@ void GetHostViewport(const XenosSettings& settings, const xenos::RegisterFile& r
      ndc_offset[2] = offset_z;
    } else {
      for (u32 i = 0; i < 2; ++i) {
@@ -61,3 +39,27 @@ diff --git a/src/gpu/xenos/draw_state.cpp b/src/gpu/xenos/draw_state.cpp
        viewport_info_out.xy_extent[i] = axis_extent_int * axis_resolution_scale;
        f32 ndc_scale_axis;
        f32 ndc_offset_axis;
+diff --git a/src/gpu/xenos/draw_state.h b/src/gpu/xenos/draw_state.h
+index d9c7df672f28a95ca326dd7c88b0c8f9a793c8ca..f4a9e248f11c3e9aa9adddfbb1bd235c9600e246 100644
+--- a/src/gpu/xenos/draw_state.h
++++ b/src/gpu/xenos/draw_state.h
+@@ -180,8 +180,17 @@ struct REX_GPU_XENOS_API HostViewport {
+   /**
+    * Offset of the viewport from the render target origin in pixels.
+    */
+-  u32 xy_offset[2];
+-  /** Extent can be 0 for an empty viewport, which hosts without empty viewports scissor out. */
++  // and Nvidia hardware (not WARP); as well as to hide the differences between
++  // 0 and 8+ viewportSubPixelBits on Vulkan, and to prevent any numerical error
++  // in bound checking in host APIs, viewport bounds are returned as integers.
++  // The offset may be negative, down to -maxViewportDimensions (Vulkan's
++  // viewportBoundsRange always covers twice that), and the extent is at most
++  // maxViewportDimensions (Xenia Canary 6579cc2a4). All fractional offsetting,
++  // including the half-pixel offset, and cropping beyond those limits are
++  // handled via ndc_scale and ndc_offset.
++  i32 xy_offset[2];
++  // Extent can be zero for an empty viewport - host APIs not supporting empty
++  // viewports need to use an empty scissor rectangle.
+   u32 xy_extent[2];
+   f32 z_min;
+   f32 z_max;

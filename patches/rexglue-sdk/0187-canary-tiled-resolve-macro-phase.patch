@@ -1,7 +1,8 @@
 diff --git a/src/gpu/xenos/draw_state.cpp b/src/gpu/xenos/draw_state.cpp
+index 10135a301d56f8810ebc621b27997b72b6717e30..e3075083712eda56b7b9544cf998f3c82ba5163e 100644
 --- a/src/gpu/xenos/draw_state.cpp
 +++ b/src/gpu/xenos/draw_state.cpp
-@@ -627,37 +627,54 @@
+@@ -627,37 +627,54 @@ bool GetResolveInfo(const XenosSettings& settings, const xenos::RegisterFile& re
          (UINT32_C(1) << xenos::GetTextureTiledYBaseGranularityLog2(
               static_cast<bool>(rb_copy_dest_info.copy_dest_array), bpp_log2)) -
          1;

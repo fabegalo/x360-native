@@ -1,4 +1,5 @@
 diff --git a/include/rex/kernel/object/kernel_thread.h b/include/rex/kernel/object/kernel_thread.h
+index abfbc558f71229ed9aa30576b1effec80a12df55..b90563fb487719de5595344effe82dce6e1959b7 100644
 --- a/include/rex/kernel/object/kernel_thread.h
 +++ b/include/rex/kernel/object/kernel_thread.h
 @@ -21,6 +21,7 @@
@@ -9,7 +10,7 @@ diff --git a/include/rex/kernel/object/kernel_thread.h b/include/rex/kernel/obje
  
  #include <rex/assert.h>
  #include <rex/kernel/types/status.h>
-@@ -60,6 +61,10 @@
+@@ -61,6 +62,10 @@ class ICallingThread {
   public:
    virtual ~ICallingThread() = default;
  
@@ -20,7 +21,7 @@ diff --git a/include/rex/kernel/object/kernel_thread.h b/include/rex/kernel/obje
    virtual u32 GetLastError() = 0;
    virtual X_HANDLE GetHandle() const = 0;
  
-@@ -190,6 +195,9 @@
+@@ -193,6 +198,9 @@ class REX_KERNEL_API KernelThread : public ICallingThread, public rex::NonCopyab
  
    u32 GetThreadID() const { return thread_id_; }
  
@@ -31,21 +32,43 @@ diff --git a/include/rex/kernel/object/kernel_thread.h b/include/rex/kernel/obje
  
    void SetLastError(u32 error_code) override;
 diff --git a/include/rex/kernel/thread_registry.h b/include/rex/kernel/thread_registry.h
+index 772acd98494efc090d356b3b92e7b15bea0755ed..579c3d1fe3a56d9f03d316d6d09e4387750f415a 100644
 --- a/include/rex/kernel/thread_registry.h
 +++ b/include/rex/kernel/thread_registry.h
-@@ -132,7 +132,7 @@
+@@ -132,7 +132,7 @@ struct TaskThreadCallbacks {
    rex::MoveOnlyFunction<void(X_HANDLE)> publish;
  };
  
--REX_DECLARE_INTERFACE(IThreadRegistry, 4)
-+REX_DECLARE_INTERFACE(IThreadRegistry, 5)
+-REX_DECLARE_INTERFACE(IThreadRegistry, 6)
++REX_DECLARE_INTERFACE(IThreadRegistry, 7)
    virtual ~IThreadRegistry() = default;
  
    /**
+diff --git a/include/rex/xam/system_ui.h b/include/rex/xam/system_ui.h
+index 419f2c254c5b1578bdab7724aa9a8debc59fe1c6..99f0ecc8dfb3c877b10ab7b51fe7bbd19fec334a 100644
+--- a/include/rex/xam/system_ui.h
++++ b/include/rex/xam/system_ui.h
+@@ -21,6 +21,7 @@
+ #include <rex/platform.h>
+ #include <rex/xam/input.h>
+ #include <array>
++#include <atomic>
+ #include <chrono>
+ 
+ namespace rex::xam {
+@@ -63,6 +64,7 @@ REX_XAM_API bool PollGuideButton(u32 user);
+ 
+ class SystemUIState {
+  public:
++  std::atomic<u32> launch_request_callback{0}, launch_request_internal_flags{0};
+   SystemUiInputState input_ownership;
+   std::function<void(u32)> capture_opening, capture_closing;
+   // The original-system host selects and renders the original module.
 diff --git a/src/kernel/kernel_thread.cpp b/src/kernel/kernel_thread.cpp
+index d421a2528a3008bcf3694893fd3e24127597155a..add1eb67849e788f6df7a1d9003270751856ecf8 100644
 --- a/src/kernel/kernel_thread.cpp
 +++ b/src/kernel/kernel_thread.cpp
-@@ -215,6 +215,23 @@
+@@ -226,6 +226,23 @@ u32 KernelThread::GetCurrentThreadHandle() {
    return thread->GetHandle();
  }
  
@@ -69,26 +92,30 @@ diff --git a/src/kernel/kernel_thread.cpp b/src/kernel/kernel_thread.cpp
  u32 KernelThread::GetLastError() {
    return GetGuestObject<X_KTHREAD>()->last_error;
  }
-diff --git a/include/rex/xam/system_ui.h b/include/rex/xam/system_ui.h
---- a/include/rex/xam/system_ui.h
-+++ b/include/rex/xam/system_ui.h
-@@ -21,6 +21,7 @@
- #include <rex/platform.h>
- #include <rex/xam/input.h>
- #include <array>
-+#include <atomic>
- #include <chrono>
+diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
+index 0f4c1df52ba91e1c413419120b686ca0cf7c184c..2d3e56bb224abc2cb4d218882b08e759fc4de203 100644
+--- a/src/kernel/xam/xam_forwards.cpp
++++ b/src/kernel/xam/xam_forwards.cpp
+@@ -424,3 +424,5 @@ REX_XAM_FORWARD(__imp__XamReadTile)
+ REX_XAM_FORWARD(__imp__XamReadTileEx)
  
- namespace rex::xam {
-@@ -63,6 +64,7 @@
+ REX_XAM_FORWARD(__imp__XamUserCreateTitlesPlayedEnumerator)
++
++REX_XAM_FORWARD(__imp__XamLoaderRegisterLaunchRequestCallback)
+diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
+index 2e7afc4f21ea59273a535bb0800a6cee85c28225..cae64cf2cc23638551973c2059c5e3f1dc831a7d 100644
+--- a/src/kernel/xam/xam_stub.cpp
++++ b/src/kernel/xam/xam_stub.cpp
+@@ -534,7 +534,6 @@ REX_EXPORT_STUB(__imp__XamLoaderLaunchTitleForReason);
+ REX_EXPORT_STUB(__imp__XamLoaderLaunchTitleOnDvd);
  
- class SystemUIState {
-  public:
-+  std::atomic<u32> launch_request_callback{0}, launch_request_internal_flags{0};
-   SystemUiInputState input_ownership;
-   std::function<void(u32)> capture_opening, capture_closing;
-   // The original-system host selects and renders the original module.
+ REX_EXPORT_STUB(__imp__XamLoaderRebootToServerDash);
+-REX_EXPORT_STUB(__imp__XamLoaderRegisterLaunchRequestCallback);
+ REX_EXPORT_STUB(__imp__XamLoaderSetClearCache);
+ REX_EXPORT_STUB(__imp__XamLoaderSetGameInfo);
+ REX_EXPORT_STUB(__imp__XamLoaderSetSpindleSpeed);
 diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
+index 683f3d685d76185c81e2b847514fb9bdfeb4c4d6..8da5d15104b05bae17e535b754681221ded18cd2 100644
 --- a/src/xam/xam_content.cpp
 +++ b/src/xam/xam_content.cpp
 @@ -13,6 +13,9 @@
@@ -101,7 +128,7 @@ diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
  #include <rex/filesystem/file_system.h>
  
  #include <rex/kernel/types/content.h>
-@@ -549,6 +552,55 @@
+@@ -549,6 +552,55 @@ u32 XamContentDeleteInternal_entry(MappedVoid content_data_ptr, MappedVoid overl
    }
  }
  
@@ -157,7 +184,7 @@ diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
  u32 XamContentLaunchImageInternalEx_entry(MappedVoid content, MappedString image, u32 flags) {
    if (!content) return kernel::X_ERROR_INVALID_PARAMETER;
    const auto& data = *content.As<const kernel::XCONTENT_AGGREGATE_DATA*>();
-@@ -571,6 +623,12 @@
+@@ -571,6 +623,12 @@ u32 XamContentLaunchImageInternalEx_entry(MappedVoid content, MappedString image
        REXXAM_WARN("Failed to close rejected content launch: {}", closed.error().message);
      return kernel::X_ERROR_FILE_NOT_FOUND;
    }
@@ -170,29 +197,9 @@ diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
    auto& loader = CurrentXAM().GetLoaderState();
    loader.launch_path = path;
    loader.launch_flags = flags;
-@@ -603,3 +661,5 @@
+@@ -603,3 +661,5 @@ REX_XAM_BODY(__imp__XamContentGetAttributesInternal, rex::xam::XamContentGetAttr
  REX_XAM_BODY(__imp__XamContentLaunchImageInternalEx, rex::xam::XamContentLaunchImageInternalEx_entry)
  
  REX_XAM_BODY(__imp__XamContentGetMetaDataInternal, rex::xam::XamContentGetMetaDataInternal_entry)
 +
 +REX_XAM_BODY(__imp__XamLoaderRegisterLaunchRequestCallback, rex::xam::XamLoaderRegisterLaunchRequestCallback_entry)
-diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
---- a/src/kernel/xam/xam_stub.cpp
-+++ b/src/kernel/xam/xam_stub.cpp
-@@ -534,7 +534,6 @@
- REX_EXPORT_STUB(__imp__XamLoaderLaunchTitleOnDvd);
- 
- REX_EXPORT_STUB(__imp__XamLoaderRebootToServerDash);
--REX_EXPORT_STUB(__imp__XamLoaderRegisterLaunchRequestCallback);
- REX_EXPORT_STUB(__imp__XamLoaderSetClearCache);
- REX_EXPORT_STUB(__imp__XamLoaderSetGameInfo);
- REX_EXPORT_STUB(__imp__XamLoaderSetSpindleSpeed);
-diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
---- a/src/kernel/xam/xam_forwards.cpp
-+++ b/src/kernel/xam/xam_forwards.cpp
-@@ -424,3 +424,5 @@
- REX_XAM_FORWARD(__imp__XamReadTileEx)
- 
- REX_XAM_FORWARD(__imp__XamUserCreateTitlesPlayedEnumerator)
-+
-+REX_XAM_FORWARD(__imp__XamLoaderRegisterLaunchRequestCallback)

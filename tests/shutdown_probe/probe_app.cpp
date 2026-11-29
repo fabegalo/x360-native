@@ -17,8 +17,10 @@ void Entry(PPCContext& ctx, uint8_t*) {
 }
 PPCFuncMapping mappings[] = {{0x82010000, Entry}, {0, nullptr}};
 rex::ppc::PPCImage Image(bool fail) {
-  if (fail) return {0x9FFF0000, 0x1000, 0x9FFF0000, 0x8000, mappings};
-  return {0x82010000, 0x200, 0x82000000, 0x20000, mappings};
+  if (fail) return {.code_base=0x9FFF0000, .code_size=0x1000,
+      .image_base=0x9FFF0000, .image_size=0x8000, .func_mappings=mappings};
+  return {.code_base=0x82010000, .code_size=0x200,
+      .image_base=0x82000000, .image_size=0x20000, .func_mappings=mappings};
 }
 class ProbeApp final : public rex::app::TitleApp, public rex::ui::IUIEventListener {
  public:

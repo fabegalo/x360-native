@@ -1,4 +1,53 @@
+diff --git a/include/rex/filesystem/file_system_factory.h b/include/rex/filesystem/file_system_factory.h
+index 5d56c4680588d4f702bf5a4ea94de3f59d43b961..1a4df36a5e6aea28bca990c8111719a431efde6d 100644
+--- a/include/rex/filesystem/file_system_factory.h
++++ b/include/rex/filesystem/file_system_factory.h
+@@ -28,7 +28,7 @@ class IContainerImage;
+ struct XContentPackageHeader;
+ 
+ /** Creates file systems and parsers. Its objects must be destroyed before the module unloads. */
+-REX_DECLARE_INTERFACE(IFileSystemFactory, 2)
++REX_DECLARE_INTERFACE(IFileSystemFactory, 3)
+ /**
+  * Creates an empty mount table.
+  *
+@@ -69,6 +69,10 @@ REX_DECLARE_INTERFACE(IFileSystemFactory, 2)
+    */
+   [[nodiscard]] virtual Result<PEInfo> ParsePE(std::span<const u8> image) = 0;
+ 
++  /** Decodes an LZX stream, returning the libmspack status; 0 means success. */
++  [[nodiscard]] virtual int DecompressLZX(std::span<const u8> input, std::span<u8> output,
++                                        u32 window_size, std::span<const u8> window_data) = 0;
++
+   /**
+    * Finds an optional header entry in a raw XEX header.
+    *
+diff --git a/src/filesystem/filesystem_module.h b/src/filesystem/filesystem_module.h
+index a430aec69f2490887cc0be8efa381d76afa090c1..c4592ad3fa11296c58244d3292f6b46a08628ae7 100644
+--- a/src/filesystem/filesystem_module.h
++++ b/src/filesystem/filesystem_module.h
+@@ -1,6 +1,7 @@
+ #pragma once
+ 
+ #include <memory>
++#include "filesystem/lzx.h"
+ #include <span>
+ #include <string_view>
+ 
+@@ -76,6 +77,11 @@ class FileSystemModule final : public IModule, public IFileSystemFactory {
+ 
+   Result<PEInfo> ParsePE(std::span<const u8> image) override { return filesystem::ParsePE(image); }
+ 
++  int DecompressLZX(std::span<const u8> input, std::span<u8> output, u32 window_size,
++                    std::span<const u8> window_data) override {
++    return detail::LZXDecompress(input, output, window_size, window_data);
++  }
++
+   std::optional<XEXOptHeaderEntry> FindXEXOptHeader(std::span<const u8> header,
+                                                     kernel::XEXHeaderKey key) override {
+     return FindOptHeaderEntry(header, key);
 diff --git a/src/kernel/xboxkrnl/xboxkrnl_xex.cpp b/src/kernel/xboxkrnl/xboxkrnl_xex.cpp
+index 740392b689ada8110d5b898dbaaab0ccbb31e858..d3292c0cf33f1f763645d55e3075496abaa06b78 100644
 --- a/src/kernel/xboxkrnl/xboxkrnl_xex.cpp
 +++ b/src/kernel/xboxkrnl/xboxkrnl_xex.cpp
 @@ -15,6 +15,9 @@
@@ -11,11 +60,10 @@ diff --git a/src/kernel/xboxkrnl/xboxkrnl_xex.cpp b/src/kernel/xboxkrnl/xboxkrnl
  #include <rex/kernel/title_runtime.h>
  #include <rex/kernel/object/module_object.h>
  #include <rex/kernel/types/thread.h>
-@@ -221,6 +224,82 @@
-   REX_KERNEL_STUB("XexLoadImageHeaders({})", path.GetValue());
+@@ -222,6 +225,82 @@ u32 XexLoadImageHeaders_entry(MappedString path, [[maybe_unused]] MappedVoid hea
    return X_STATUS_NOT_IMPLEMENTED;
  }
-+
+ 
 +// LDI caller-owned workspace profile used by XAM 17559's avatar stream.
 +// Observed ABI: (block_bytes*, {window_bytes, partition_bytes}*, alloc, free,
 +// workspace, workspace_bytes*, context*). Both sizes are 32 KiB in this profile.
@@ -91,10 +139,11 @@ diff --git a/src/kernel/xboxkrnl/xboxkrnl_xex.cpp b/src/kernel/xboxkrnl/xboxkrnl
 +  return 0;
 +}
 +
- 
++
  }  // namespace rex::kernel::xboxkrnl
  
-@@ -267,7 +346,7 @@
+ REX_EXPORT(__imp__XexCheckExecutablePrivilege,
+@@ -267,7 +346,7 @@ REX_EXPORT_STUB(__imp__XexTitleHashOpen);
  REX_EXPORT_STUB(__imp__XexReserveCodeBuffer);
  REX_EXPORT_STUB(__imp__XexCommitCodeBuffer);
  REX_EXPORT_STUB(__imp__XexRegisterUsermodeModule);
@@ -106,49 +155,3 @@ diff --git a/src/kernel/xboxkrnl/xboxkrnl_xex.cpp b/src/kernel/xboxkrnl/xboxkrnl
 +REX_EXPORT(__imp__LDIDecompress, rex::kernel::xboxkrnl::LDIDecompress_entry)
 +REX_EXPORT(__imp__LDIDestroyDecompression, rex::kernel::xboxkrnl::LDIDestroyDecompression_entry)
 +REX_EXPORT(__imp__LDIResetDecompression, rex::kernel::xboxkrnl::LDIResetDecompression_entry)
-diff --git a/include/rex/filesystem/file_system_factory.h b/include/rex/filesystem/file_system_factory.h
---- a/include/rex/filesystem/file_system_factory.h
-+++ b/include/rex/filesystem/file_system_factory.h
-@@ -28,7 +28,7 @@
- struct XContentPackageHeader;
- 
- /** Creates file systems and parsers. Its objects must be destroyed before the module unloads. */
--REX_DECLARE_INTERFACE(IFileSystemFactory, 2)
-+REX_DECLARE_INTERFACE(IFileSystemFactory, 3)
- /**
-  * Creates an empty mount table.
-  *
-@@ -69,6 +69,10 @@
-    */
-   [[nodiscard]] virtual Result<PEInfo> ParsePE(std::span<const u8> image) = 0;
- 
-+  /** Decodes an LZX stream, returning the libmspack status; 0 means success. */
-+  [[nodiscard]] virtual int DecompressLZX(std::span<const u8> input, std::span<u8> output,
-+                                        u32 window_size, std::span<const u8> window_data) = 0;
-+
-   /**
-    * Finds an optional header entry in a raw XEX header.
-    *
-diff --git a/src/filesystem/filesystem_module.h b/src/filesystem/filesystem_module.h
---- a/src/filesystem/filesystem_module.h
-+++ b/src/filesystem/filesystem_module.h
-@@ -1,6 +1,7 @@
- #pragma once
- 
- #include <memory>
-+#include "filesystem/lzx.h"
- #include <span>
- #include <string_view>
- 
-@@ -76,6 +77,11 @@
- 
-   Result<PEInfo> ParsePE(std::span<const u8> image) override { return filesystem::ParsePE(image); }
- 
-+  int DecompressLZX(std::span<const u8> input, std::span<u8> output, u32 window_size,
-+                    std::span<const u8> window_data) override {
-+    return detail::LZXDecompress(input, output, window_size, window_data);
-+  }
-+
-   std::optional<XEXOptHeaderEntry> FindXEXOptHeader(std::span<const u8> header,
-                                                     kernel::XEXHeaderKey key) override {
-     return FindOptHeaderEntry(header, key);

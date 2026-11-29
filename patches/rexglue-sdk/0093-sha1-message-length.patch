@@ -1,7 +1,8 @@
 diff --git a/thirdparty/excrypt/src/excrypt_sha.c b/thirdparty/excrypt/src/excrypt_sha.c
+index cc9cda7199611d55ac39e5728448c0643b5c7afb..f3051e8bf07e68776452e7963c884210bfad1dea 100644
 --- a/thirdparty/excrypt/src/excrypt_sha.c
 +++ b/thirdparty/excrypt/src/excrypt_sha.c
-@@ -116,15 +116,9 @@
+@@ -116,15 +116,9 @@ void ExCryptShaFinal(EXCRYPT_SHA_STATE* state, uint8_t* output, uint32_t output_
      }
    }
  

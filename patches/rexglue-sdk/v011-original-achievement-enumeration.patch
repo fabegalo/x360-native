@@ -1,7 +1,102 @@
+diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
+index dfd4652bdb8f698a92bf15da28f4b947fe8459bb..0f4c1df52ba91e1c413419120b686ca0cf7c184c 100644
+--- a/src/kernel/xam/xam_forwards.cpp
++++ b/src/kernel/xam/xam_forwards.cpp
+@@ -422,3 +422,5 @@ REX_XAM_FORWARD(__imp__XamUserGetCachedUserFlags)
+ REX_XAM_FORWARD(__imp__XamReadTile)
+ 
+ REX_XAM_FORWARD(__imp__XamReadTileEx)
++
++REX_XAM_FORWARD(__imp__XamUserCreateTitlesPlayedEnumerator)
+diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
+index dac43b4ea9196bd561f9b5dc00a4af3f811c9990..2e7afc4f21ea59273a535bb0800a6cee85c28225 100644
+--- a/src/kernel/xam/xam_stub.cpp
++++ b/src/kernel/xam/xam_stub.cpp
+@@ -1461,7 +1461,6 @@ REX_EXPORT_STUB(__imp__XamUserAddRecentPlayer);
+ REX_EXPORT_STUB(__imp__XamUserAllowedToPostToSocialNetwork);
+ REX_EXPORT_STUB(__imp__XamUserCreateAvatarAssetEnumerator);
+ REX_EXPORT_STUB(__imp__XamUserCreatePlayerEnumerator);
+-REX_EXPORT_STUB(__imp__XamUserCreateTitlesPlayedEnumerator);
+ 
+ REX_EXPORT_STUB(__imp__XamUserGetAge);
+ REX_EXPORT_STUB(__imp__XamUserGetAgeGroup);
+diff --git a/src/xam/xam_enum.cpp b/src/xam/xam_enum.cpp
+index f9d070cb4cfa9afa9b1c83d1afa319aac7808da1..bf619e42587789ee3a51546147bc26260befc8ed 100644
+--- a/src/xam/xam_enum.cpp
++++ b/src/xam/xam_enum.cpp
+@@ -187,7 +187,7 @@ u32 XamProfileGetCreationStatus_entry(u32 handle, MappedU64 xuid) {
+   return result;
+ }
+ 
+-u32 EnumerateItems(u32 handle, u32 flags, MappedVoid buffer_ptr, u32* items_returned,
++u32 EnumerateItems(u32 handle, u32 flags, MappedVoid buffer_ptr, u32 buffer_size, u32* items_returned,
+                    u32 overlapped_ptr) {
+   auto enumerator = CurrentTitle().objects.Get<EnumeratorObject>(handle);
+   if (!enumerator) return kernel::X_ERROR_INVALID_HANDLE;
+@@ -196,7 +196,13 @@ u32 EnumerateItems(u32 handle, u32 flags, MappedVoid buffer_ptr, u32* items_retu
+       (header->open_message == 0xB000A || header->open_message == 0xB0050) &&
+       flags != 0 && flags != 2) return kernel::X_ERROR_INVALID_PARAMETER;
+ 
+-  auto run = [handle, buffer_ptr](u32& extended_error, u32& length,
++  const bool achievement = header->app_id == 0xFB &&
++      (header->open_message == 0xB000A || header->open_message == 0xB0050);
++  if (achievement && overlapped_ptr && !CurrentTitle().heap.IsGuestRangeAccessible(
++      overlapped_ptr, sizeof(kernel::XOVERLAPPED), kernel::kMemoryProtectRead | kernel::kMemoryProtectWrite))
++    return kernel::X_ERROR_INVALID_PARAMETER;
++
++  auto run = [handle, buffer_ptr, buffer_size](u32& extended_error, u32& length,
+                                   bool& results_in_buffer) -> kernel::X_RESULT {
+     kernel::X_RESULT result;
+     u32 item_count = 0;
+@@ -206,7 +212,25 @@ u32 EnumerateItems(u32 handle, u32 flags, MappedVoid buffer_ptr, u32* items_retu
+     } else if (!buffer_ptr) {
+       result = kernel::X_ERROR_INVALID_PARAMETER;
+     } else {
++      const auto* page = CurrentTitle().membase.TranslateVirtual<const X_KENUMERATOR*>(e.GetGuestAddress());
++      const bool achievement_page = page->app_id == 0xFB &&
++          (page->open_message == 0xB000A || page->open_message == 0xB0050);
++      if (achievement_page) {
++        const u64 required = u64{e->items_per_enumerate} * e->item_size;
++        if (buffer_size < required) {
++          REXXAM_DEBUG("Achievement/title enumerate message={:05X} size={} < required {}", u32(page->open_message), buffer_size, required);
++          extended_error = kernel::XHRESULTFromWin32(kernel::X_ERROR_INSUFFICIENT_BUFFER);
++          length = 0; return kernel::X_ERROR_INSUFFICIENT_BUFFER;
++        }
++        if (required > UINT32_MAX || u64{buffer_ptr.GetGuestAddress()} + required > 0x100000000ull ||
++            !CurrentTitle().heap.IsGuestRangeAccessible(buffer_ptr.GetGuestAddress(), static_cast<u32>(required), kernel::kMemoryProtectWrite)) {
++          extended_error = kernel::XHRESULTFromWin32(kernel::X_ERROR_INVALID_PARAMETER);
++          length = 0; return kernel::X_ERROR_INVALID_PARAMETER;
++        }
++      }
+       result = e->write_items(buffer_ptr.GetGuestAddress(), buffer_ptr.As<u8*>(), &item_count);
++      if (achievement_page) REXXAM_DEBUG("Achievement/title enumerate message={:05X} size={} -> {} items={}",
++          u32(page->open_message), buffer_size, result, item_count);
+       results_in_buffer = e->results_in_buffer;
+     }
+     extended_error = kernel::XHRESULTFromWin32(result);
+@@ -252,7 +276,7 @@ u32 EnumerateItems(u32 handle, u32 flags, MappedVoid buffer_ptr, u32* items_retu
+   }
+ }
+ 
+-u32 XamEnumerate_entry(u32 handle, u32 flags, MappedVoid buffer, [[maybe_unused]] u32 buffer_length,
++u32 XamEnumerate_entry(u32 handle, u32 flags, MappedVoid buffer, u32 buffer_length,
+                        MappedU32 items_returned, GuestPtrT<kernel::XOVERLAPPED> overlapped) {
+   auto enumerator = CurrentTitle().objects.Get<EnumeratorObject>(handle);
+   if (!enumerator) {
+@@ -269,7 +293,7 @@ u32 XamEnumerate_entry(u32 handle, u32 flags, MappedVoid buffer, [[maybe_unused]
+   }
+   u32 item_count = 0;
+   auto result =
+-      EnumerateItems(handle, flags, buffer, !overlapped.GetGuestAddress() ? &item_count : nullptr,
++      EnumerateItems(handle, flags, buffer, buffer_length, !overlapped.GetGuestAddress() ? &item_count : nullptr,
+                      overlapped.GetGuestAddress());
+   if (!overlapped && items_returned) {
+     *items_returned = item_count;
 diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
+index 9fb0c2d904026a197ccc73ebc293425dec24145b..04cf95dc12fd453392a3989c64ccab64a4f7bd17 100644
 --- a/src/xam/xam_user.cpp
 +++ b/src/xam/xam_user.cpp
-@@ -758,6 +758,8 @@
+@@ -758,6 +758,8 @@ class AchievementItemList {
    void Append(AchievementDetails item) { items_.push_back(std::move(item)); }
  
    u32 Write(u32 buffer_ptr, u8* buffer_data, u32* written_count) {
@@ -10,7 +105,7 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
      size_t count = std::min(items_.size() - current_item_, items_per_enumerate_);
      if (!count) {
        return kernel::X_ERROR_NO_MORE_FILES;
-@@ -799,10 +801,7 @@
+@@ -799,10 +801,7 @@ class AchievementItemList {
    u32 AppendString(StringBuffer& sb, const std::u16string_view string) {
      size_t count = string.length() + 1;
      size_t size = count * sizeof(char16_t);
@@ -22,7 +117,7 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
      auto ptr = sb.ptr;
      rex::string::CopyAndSwapTruncating(reinterpret_cast<char16_t*>(sb.data), string, count);
      sb.ptr += static_cast<u32>(size);
-@@ -814,97 +813,149 @@
+@@ -814,97 +813,149 @@ class AchievementItemList {
    size_t items_per_enumerate_;
    u32 flags_;
    std::vector<AchievementDetails> items_;
@@ -36,8 +131,6 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
 -                                             MappedU32 buffer_size_ptr, MappedU32 handle_ptr) {
 -  if (!count || !buffer_size_ptr || !handle_ptr) {
 -    return kernel::X_ERROR_INVALID_PARAMETER;
--  }
--
 +u32 XamUserCreateAchievementEnumerator_entry(u32 title_id, u32 user_index, u64 xuid, u32 flags,
 +                                             u32 offset, u32 count, MappedU32 buffer_size_ptr,
 +                                             MappedU32 handle_ptr) {
@@ -50,7 +143,8 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
 +      !AchievementGuestSpan( handle_ptr.GetGuestAddress(), 4,
 +                            kernel::kMemoryProtectWrite)) {
 +    return X_ERROR_INVALID_PARAMETER;
-+  }
+   }
+-
 +  *handle_ptr = 0;
    if (user_index >= 4) {
 -    return kernel::X_ERROR_INVALID_PARAMETER;
@@ -61,9 +155,6 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
    if (flags & 7) {
      entry_size += X_ACHIEVEMENT_DETAILS::kStringBufferSize;
    }
--
--  if (buffer_size_ptr) {
--    *buffer_size_ptr = static_cast<u32>(entry_size) * count;
 +  if (count > UINT32_MAX / entry_size) return X_ERROR_INVALID_PARAMETER;
 +  *buffer_size_ptr = static_cast<uint32_t>(entry_size) * count;
 +
@@ -77,7 +168,9 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
 +  const auto error = OfflineAchievementError(
 +      CurrentXAM().GetOfflineAchievements().List(requested_xuid, requested_title, records));
 +  if (error) return error;
-+
+ 
+-  if (buffer_size_ptr) {
+-    *buffer_size_ptr = static_cast<u32>(entry_size) * count;
 +  // The public ABI reserves 464 bytes of UTF-16 strings per record. Reject
 +  // metadata that cannot fit rather than assert, truncate, or write past it.
 +  std::vector<AchievementItemList::AchievementDetails> details;
@@ -98,7 +191,19 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
    }
  
    AchievementItemList items(count, flags);
--
++  for (auto& item : details) items.Append(std::move(item));
++  kernel::X_HANDLE handle = kernel::kXInvalidHandleValue;
++  const auto result = CreateEnumerator(&handle, {user_index, 0xFB, 0xB000A, 0xB000B, 0},
++      EnumeratorObject(count, entry_size,
++          [items = std::move(items)](u32 address, u8* data, u32* written) mutable {
++            return items.Write(address, data, written);
++          }));
++  if (result == kernel::X_STATUS_NO_MEMORY) return kernel::X_ERROR_NOT_ENOUGH_MEMORY;
++  if (kernel::XFAILED(result)) return kernel::X_ERROR_FUNCTION_FAILED;
++  *handle_ptr = handle;
++  return X_ERROR_SUCCESS;
++}
+ 
 -  // ACHIEVED and ACHIEVED_ONLINE, the flags a title tests for an earned achievement.
 -  constexpr u32 kAchievedFlags = 0x00030000;
 -
@@ -144,36 +249,6 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
 -        fill_unlock(item, entry.id);
 -        items.Append(item);
 -      }
--    }
--  }
--
-+  for (auto& item : details) items.Append(std::move(item));
-   kernel::X_HANDLE handle = kernel::kXInvalidHandleValue;
--  auto result = CreateEnumerator(
--      &handle, EnumeratorInit{user_index, 0xFB, 0xB000A, 0xB000B, 0},
--      EnumeratorObject(
--          count, entry_size,
--          [items = std::move(items)](u32 buffer_ptr, u8* buffer_data, u32* written_count) mutable {
--            return items.Write(buffer_ptr, buffer_data, written_count);
-+  const auto result = CreateEnumerator(&handle, {user_index, 0xFB, 0xB000A, 0xB000B, 0},
-+      EnumeratorObject(count, entry_size,
-+          [items = std::move(items)](u32 address, u8* data, u32* written) mutable {
-+            return items.Write(address, data, written);
-           }));
--  if (result == kernel::X_STATUS_NO_MEMORY) {
--    return kernel::X_ERROR_NOT_ENOUGH_MEMORY;
--  }
--  if (kernel::XFAILED(result)) {
--    return result;
--  }
--
-+  if (result == kernel::X_STATUS_NO_MEMORY) return kernel::X_ERROR_NOT_ENOUGH_MEMORY;
-+  if (kernel::XFAILED(result)) return kernel::X_ERROR_FUNCTION_FAILED;
-   *handle_ptr = handle;
--  return kernel::X_ERROR_SUCCESS;
-+  return X_ERROR_SUCCESS;
-+}
-+
 +// X_XDBF_GPD_TITLE_PLAYED (40 bytes), followed by WCHAR title_name[64].
 +// Layout documented by Xenia Canary xam/xdbf/gpd_info.h and xenumerator.h.
 +struct X_OFFLINE_TITLE_PLAYED {
@@ -221,7 +296,7 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
 +    for (const auto& achievement : achievements) {
 +      total += achievement.info.gamerscore;
 +      if (achievement.unlock_filetime) { ++unlocked; earned += achievement.info.gamerscore; }
-+    }
+     }
 +    if (total > UINT32_MAX || earned > UINT32_MAX) return 13;
 +    record.total_score = static_cast<uint32_t>(total);
 +    record.earned_score = static_cast<uint32_t>(earned);
@@ -231,7 +306,15 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
 +    rex::string::CopyAndSwapTruncating(reinterpret_cast<char16_t*>(record.title_name),
 +                                         title_name, 64);
 +    titles.push_back(record);
-+  }
+   }
+-
+-  kernel::X_HANDLE handle = kernel::kXInvalidHandleValue;
+-  auto result = CreateEnumerator(
+-      &handle, EnumeratorInit{user_index, 0xFB, 0xB000A, 0xB000B, 0},
+-      EnumeratorObject(
+-          count, entry_size,
+-          [items = std::move(items)](u32 buffer_ptr, u8* buffer_data, u32* written_count) mutable {
+-            return items.Write(buffer_ptr, buffer_data, written_count);
 +  StaticItemList items(count, sizeof(X_OFFLINE_TITLE_PLAYED));
 +  for (size_t i = std::min<size_t>(offset, titles.size()); i < titles.size(); ++i)
 +    *items.Append<X_OFFLINE_TITLE_PLAYED>() = titles[i];
@@ -240,107 +323,25 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
 +      EnumeratorObject(count, sizeof(X_OFFLINE_TITLE_PLAYED),
 +          [items = std::move(items)](u32, u8* data, u32* written) mutable {
 +            return items.Write(data, written);
-+          }));
+           }));
+-  if (result == kernel::X_STATUS_NO_MEMORY) {
+-    return kernel::X_ERROR_NOT_ENOUGH_MEMORY;
+-  }
+-  if (kernel::XFAILED(result)) {
+-    return result;
+-  }
+-
+-  *handle_ptr = handle;
+-  return kernel::X_ERROR_SUCCESS;
 +  if (kernel::XFAILED(status)) return kernel::X_ERROR_FUNCTION_FAILED;
 +  *handle = result_handle;
 +  return X_ERROR_SUCCESS;
  }
  
  namespace {
-@@ -1261,3 +1312,5 @@
+@@ -1261,3 +1312,5 @@ REX_XAM_BODY(__imp__XamUserGetCachedUserFlags, rex::xam::XamUserGetCachedUserFla
  REX_XAM_BODY(__imp__XamReadTile, rex::xam::XamReadTile_entry)
  
  REX_XAM_BODY(__imp__XamReadTileEx, rex::xam::XamReadTileEx_entry)
 +
 +REX_XAM_BODY(__imp__XamUserCreateTitlesPlayedEnumerator, rex::xam::XamUserCreateTitlesPlayedEnumerator_entry)
-diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
---- a/src/kernel/xam/xam_stub.cpp
-+++ b/src/kernel/xam/xam_stub.cpp
-@@ -1461,7 +1461,6 @@
- REX_EXPORT_STUB(__imp__XamUserAllowedToPostToSocialNetwork);
- REX_EXPORT_STUB(__imp__XamUserCreateAvatarAssetEnumerator);
- REX_EXPORT_STUB(__imp__XamUserCreatePlayerEnumerator);
--REX_EXPORT_STUB(__imp__XamUserCreateTitlesPlayedEnumerator);
- 
- REX_EXPORT_STUB(__imp__XamUserGetAge);
- REX_EXPORT_STUB(__imp__XamUserGetAgeGroup);
-diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
---- a/src/kernel/xam/xam_forwards.cpp
-+++ b/src/kernel/xam/xam_forwards.cpp
-@@ -422,3 +422,5 @@
- REX_XAM_FORWARD(__imp__XamReadTile)
- 
- REX_XAM_FORWARD(__imp__XamReadTileEx)
-+
-+REX_XAM_FORWARD(__imp__XamUserCreateTitlesPlayedEnumerator)
-diff --git a/src/xam/xam_enum.cpp b/src/xam/xam_enum.cpp
---- a/src/xam/xam_enum.cpp
-+++ b/src/xam/xam_enum.cpp
-@@ -187,7 +187,7 @@
-   return result;
- }
- 
--u32 EnumerateItems(u32 handle, u32 flags, MappedVoid buffer_ptr, u32* items_returned,
-+u32 EnumerateItems(u32 handle, u32 flags, MappedVoid buffer_ptr, u32 buffer_size, u32* items_returned,
-                    u32 overlapped_ptr) {
-   auto enumerator = CurrentTitle().objects.Get<EnumeratorObject>(handle);
-   if (!enumerator) return kernel::X_ERROR_INVALID_HANDLE;
-@@ -196,7 +196,13 @@
-       (header->open_message == 0xB000A || header->open_message == 0xB0050) &&
-       flags != 0 && flags != 2) return kernel::X_ERROR_INVALID_PARAMETER;
- 
--  auto run = [handle, buffer_ptr](u32& extended_error, u32& length,
-+  const bool achievement = header->app_id == 0xFB &&
-+      (header->open_message == 0xB000A || header->open_message == 0xB0050);
-+  if (achievement && overlapped_ptr && !CurrentTitle().heap.IsGuestRangeAccessible(
-+      overlapped_ptr, sizeof(kernel::XOVERLAPPED), kernel::kMemoryProtectRead | kernel::kMemoryProtectWrite))
-+    return kernel::X_ERROR_INVALID_PARAMETER;
-+
-+  auto run = [handle, buffer_ptr, buffer_size](u32& extended_error, u32& length,
-                                   bool& results_in_buffer) -> kernel::X_RESULT {
-     kernel::X_RESULT result;
-     u32 item_count = 0;
-@@ -206,7 +212,25 @@
-     } else if (!buffer_ptr) {
-       result = kernel::X_ERROR_INVALID_PARAMETER;
-     } else {
-+      const auto* page = CurrentTitle().membase.TranslateVirtual<const X_KENUMERATOR*>(e.GetGuestAddress());
-+      const bool achievement_page = page->app_id == 0xFB &&
-+          (page->open_message == 0xB000A || page->open_message == 0xB0050);
-+      if (achievement_page) {
-+        const u64 required = u64{e->items_per_enumerate} * e->item_size;
-+        if (buffer_size < required) {
-+          REXXAM_DEBUG("Achievement/title enumerate message={:05X} size={} < required {}", u32(page->open_message), buffer_size, required);
-+          extended_error = kernel::XHRESULTFromWin32(kernel::X_ERROR_INSUFFICIENT_BUFFER);
-+          length = 0; return kernel::X_ERROR_INSUFFICIENT_BUFFER;
-+        }
-+        if (required > UINT32_MAX || u64{buffer_ptr.GetGuestAddress()} + required > 0x100000000ull ||
-+            !CurrentTitle().heap.IsGuestRangeAccessible(buffer_ptr.GetGuestAddress(), static_cast<u32>(required), kernel::kMemoryProtectWrite)) {
-+          extended_error = kernel::XHRESULTFromWin32(kernel::X_ERROR_INVALID_PARAMETER);
-+          length = 0; return kernel::X_ERROR_INVALID_PARAMETER;
-+        }
-+      }
-       result = e->write_items(buffer_ptr.GetGuestAddress(), buffer_ptr.As<u8*>(), &item_count);
-+      if (achievement_page) REXXAM_DEBUG("Achievement/title enumerate message={:05X} size={} -> {} items={}",
-+          u32(page->open_message), buffer_size, result, item_count);
-       results_in_buffer = e->results_in_buffer;
-     }
-     extended_error = kernel::XHRESULTFromWin32(result);
-@@ -252,7 +276,7 @@
-   }
- }
- 
--u32 XamEnumerate_entry(u32 handle, u32 flags, MappedVoid buffer, [[maybe_unused]] u32 buffer_length,
-+u32 XamEnumerate_entry(u32 handle, u32 flags, MappedVoid buffer, u32 buffer_length,
-                        MappedU32 items_returned, GuestPtrT<kernel::XOVERLAPPED> overlapped) {
-   auto enumerator = CurrentTitle().objects.Get<EnumeratorObject>(handle);
-   if (!enumerator) {
-@@ -269,7 +293,7 @@
-   }
-   u32 item_count = 0;
-   auto result =
--      EnumerateItems(handle, flags, buffer, !overlapped.GetGuestAddress() ? &item_count : nullptr,
-+      EnumerateItems(handle, flags, buffer, buffer_length, !overlapped.GetGuestAddress() ? &item_count : nullptr,
-                      overlapped.GetGuestAddress());
-   if (!overlapped && items_returned) {
-     *items_returned = item_count;

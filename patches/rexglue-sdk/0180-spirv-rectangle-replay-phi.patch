@@ -1,7 +1,8 @@
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
+index 2dc39c7a293bb9775f5bb996851d10ef70b631b2..f01559cef6efaac98d9f55e3301f33736d5695f0 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
-@@ -646,23 +646,7 @@
+@@ -646,23 +646,7 @@ std::vector<u8> SPIRVShaderTranslator::CompleteTranslation() {
        builder_->createBranch(main_loop_merge_);
      }
  
@@ -26,11 +27,10 @@ diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp b/src/gpu/xenos/
      function_main_->addBlock(main_loop_merge_);
      builder_->setBuildPoint(main_loop_merge_);
      if (rectangle_vertex_loop) {
-@@ -1090,7 +1074,38 @@
+@@ -1090,8 +1074,39 @@ std::vector<u8> SPIRVShaderTranslator::CompleteTranslation() {
        function_main_->addBlock(main_loop_exit_);
        builder_->setBuildPoint(main_loop_exit_);
      }
--  }
 +
 +    // Rectangle replay adds another continuation predecessor with PC zero.
 +    // Emit its Phi only after all guest jumps and replay edges are known.
@@ -60,16 +60,18 @@ diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp b/src/gpu/xenos/
 +    builder_->createBranch(main_loop_header_);
 +
 +    builder_->setBuildPoint(main_after_loop);
-+  }
-+
-+  // Write data for the last memexport.
+   }
  
++  // Write data for the last memexport.
++
    ExportToMemory(GetCurrentShader().GetMemExportEMPotentiallyWrittenBeforeEnd());
  
+   if (IsVertexShader() && !IsSPIRVComputeShader() && !rectangle_vertex_loop) {
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
+index 4cfb010d7ae9d7fd8a2c3116a2a5056b1bf82b68..32949a80cd3e87fb872e5162895dd47fce0b555c 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-@@ -32,7 +32,7 @@
+@@ -32,7 +32,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
   public:
    union Modification {
      /** Pipeline storage version, incremented when the layout changes incompatibly. */

@@ -1,7 +1,21 @@
+diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
+index e656505a26a5f7f016e5a4759ea9c5ee0cb59267..c7d92d5a1aef6a021ff3616d01e1cf48d8ec5ce4 100644
+--- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
++++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
+@@ -32,7 +32,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+  public:
+   union Modification {
+     /** Pipeline storage version, incremented when the layout changes incompatibly. */
+-    static constexpr u32 kVersion = 0x18;
++    static constexpr u32 kVersion = 0x19;
+ 
+     // NOLINTNEXTLINE(performance-enum-size): packed key bit field, MSVC packs per type
+     enum class DepthStencilMode : u32 {
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
+index 5ba2c85f5de7e694541869076a393fd3660bf43e..350d5d99f3fb78dcc6fa08a4d7a847dffed88afa 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
-@@ -706,8 +706,16 @@
+@@ -706,8 +706,16 @@ void SPIRVShaderTranslator::CompleteFragmentShaderInMain() {
    spv::Block* block_fsi_if_after_depth_stencil_merge = nullptr;
  
    if (edram_fragment_shader_interlock_) {
@@ -18,7 +32,7 @@ diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp b/src/gpu/xen
          id_vector_temp_.clear();
          main_fsi_sample_mask_ = builder_->createTriOp(
              spv::OpSelect, type_uint,
-@@ -760,7 +768,9 @@
+@@ -760,7 +768,9 @@ void SPIRVShaderTranslator::CompleteFragmentShaderInMain() {
          msaa_samples = LoadMSAASamplesFromFlags();
        }
        FSILoadEDRAMOffsets(msaa_samples);
@@ -29,15 +43,3 @@ diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp b/src/gpu/xen
        FSIDepthStencilTest(msaa_samples,
                            fsi_pixel_potentially_killed || (color_targets_written & 0b1));
        if (color_targets_written) {
-diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
---- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
-+++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-@@ -32,7 +32,7 @@
-  public:
-   union Modification {
-     /** Pipeline storage version, incremented when the layout changes incompatibly. */
--    static constexpr u32 kVersion = 0x18;
-+    static constexpr u32 kVersion = 0x19;
- 
-     // NOLINTNEXTLINE(performance-enum-size): packed key bit field, MSVC packs per type
-     enum class DepthStencilMode : u32 {

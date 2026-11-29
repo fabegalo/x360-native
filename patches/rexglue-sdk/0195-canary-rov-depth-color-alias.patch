@@ -1,27 +1,8 @@
-diff --git a/src/gpu/xenos/pipeline/render_target/cache.h b/src/gpu/xenos/pipeline/render_target/cache.h
---- a/src/gpu/xenos/pipeline/render_target/cache.h
-+++ b/src/gpu/xenos/pipeline/render_target/cache.h
-@@ -103,8 +103,14 @@
-    */
-   static void GetPSIColorClampsAndKeepMasks(xenos::ColorRenderTargetFormat format, u32 write_mask,
-                                             f32& clamp_rgb_low, f32& clamp_alpha_low,
--                                            f32& clamp_rgb_high, f32& clamp_alpha_high,
--                                            u32& keep_mask_low, u32& keep_mask_high);
-+                                    f32& clamp_rgb_high, f32& clamp_alpha_high,
-+                                    u32& keep_mask_low, u32& keep_mask_high);
-+  // Whether an aliased color write touches enabled depth or stencil bits
-+  // (Xenia Canary 9da693480).
-+  static bool ColorOverlapsDepthStencil(xenos::ColorRenderTargetFormat color_format,
-+                                        u32 color_keep_mask_low,
-+                                        u32 color_keep_mask_high,
-+                                        xenos::reg::RB_DEPTHCONTROL normalized_depth_control);
- 
-   virtual ~RenderTargetCache();
- 
 diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
+index c305547bcfe6c8742cf8fc40fdb6da6996156a50..8979ee1caef5ace8bd929107a981c301acbf2e72 100644
 --- a/src/gpu/xenos/d3d12/command_processor.cpp
 +++ b/src/gpu/xenos/d3d12/command_processor.cpp
-@@ -3437,13 +3437,19 @@
+@@ -3439,13 +3439,19 @@ void D3D12CommandProcessor::UpdateSystemConstantValues(
      }
    }
  
@@ -44,14 +25,13 @@ diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/com
          break;
        }
 diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipeline/render_target/cache.cpp
+index 201170ec6b0b3855fec23f88c1a89cc99f72e40c..774c85d17fc3ee103ef45b52d338e48271063b4e 100644
 --- a/src/gpu/xenos/pipeline/render_target/cache.cpp
 +++ b/src/gpu/xenos/pipeline/render_target/cache.cpp
-@@ -145,6 +145,25 @@
-   if (!write_mask) {
-     keep_mask_low = keep_mask_high = ~static_cast<u32>(0);
+@@ -147,6 +147,25 @@ void RenderTargetCache::GetPSIColorClampsAndKeepMasks(xenos::ColorRenderTargetFo
    }
-+}
-+
+ }
+ 
 +bool RenderTargetCache::ColorOverlapsDepthStencil(xenos::ColorRenderTargetFormat color_format,
 +                                                  u32 color_keep_mask_low,
 +                                                  u32 color_keep_mask_high,
@@ -69,13 +49,37 @@ diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipe
 +    color_written_bits |= ~color_keep_mask_high;
 +  }
 +  return (color_written_bits & depth_stencil_used_bits) != 0;
- }
- 
++}
++
  u32 RenderTargetCache::Transfer::GetRangeRectangles(u32 start_tiles, u32 end_tiles, u32 base_tiles,
+                                                     u32 pitch_tiles,
+                                                     xenos::MSAASamples msaa_samples, bool is_64bpp,
+diff --git a/src/gpu/xenos/pipeline/render_target/cache.h b/src/gpu/xenos/pipeline/render_target/cache.h
+index 0ac22e17540125027ae15813d2f57d14518eb186..4e4963d2619b13f9d1c2aaee987dcea35b2a4d3e 100644
+--- a/src/gpu/xenos/pipeline/render_target/cache.h
++++ b/src/gpu/xenos/pipeline/render_target/cache.h
+@@ -103,8 +103,14 @@ class REX_GPU_XENOS_API RenderTargetCache : public rex::NonCopyable {
+    */
+   static void GetPSIColorClampsAndKeepMasks(xenos::ColorRenderTargetFormat format, u32 write_mask,
+                                             f32& clamp_rgb_low, f32& clamp_alpha_low,
+-                                            f32& clamp_rgb_high, f32& clamp_alpha_high,
+-                                            u32& keep_mask_low, u32& keep_mask_high);
++                                    f32& clamp_rgb_high, f32& clamp_alpha_high,
++                                    u32& keep_mask_low, u32& keep_mask_high);
++  // Whether an aliased color write touches enabled depth or stencil bits
++  // (Xenia Canary 9da693480).
++  static bool ColorOverlapsDepthStencil(xenos::ColorRenderTargetFormat color_format,
++                                        u32 color_keep_mask_low,
++                                        u32 color_keep_mask_high,
++                                        xenos::reg::RB_DEPTHCONTROL normalized_depth_control);
+ 
+   virtual ~RenderTargetCache();
+ 
 diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
+index 4ee63267661317c62b2b553a79e397469828f4a6..add401e42dadd8ae440059d5b30c70a2bbe70c8f 100644
 --- a/src/gpu/xenos/vulkan/command_processor.cpp
 +++ b/src/gpu/xenos/vulkan/command_processor.cpp
-@@ -5563,13 +5563,19 @@
+@@ -5577,13 +5577,19 @@ void VulkanCommandProcessor::UpdateSystemConstantValues(
      }
    }
  

@@ -1,7 +1,34 @@
+diff --git a/include/rex/driver_module.h b/include/rex/driver_module.h
+index 79ba9937634df4939f3d13db41df008833b8dbf5..9de224ffb96d924f647fb7e61bf63a168360d622 100644
+--- a/include/rex/driver_module.h
++++ b/include/rex/driver_module.h
+@@ -29,7 +29,7 @@ class IDriverContext;
+  * A module that provides drivers to the runtime. The app opens only the modules named
+  * rexapu-<name>, rexhid-<name>, rexui-<name> and rexgpu-<family>-<name> for the selected drivers.
+  */
+-REX_DECLARE_INTERFACE(IDriverModule, 1)
++REX_DECLARE_INTERFACE(IDriverModule, 2)
+   virtual std::span<const DriverRegistration> GetDrivers() const = 0;
+ };
+ 
+diff --git a/include/rex/gpu/graphics_system.h b/include/rex/gpu/graphics_system.h
+index b0800707576c4c772e665bc6e609780f8d21e5b1..c65bed4f65c15545224132b8f9ddec668f241e8e 100644
+--- a/include/rex/gpu/graphics_system.h
++++ b/include/rex/gpu/graphics_system.h
+@@ -55,7 +55,7 @@ class REX_GPU_API GraphicsSettings final : public SettingOwner {
+  * Vd calls and GPU register accesses to a Xenos driver. With no driver a project that presents
+  * itself calls ReportFrame and UISystem::DrawOverlays from its own present.
+  */
+-REX_DECLARE_INTERFACE(IGraphicsSystem, 3)
++REX_DECLARE_INTERFACE(IGraphicsSystem, 4)
+   virtual GraphicsSettings& GetSettings() = 0;
+ 
+   virtual bool HasDriver() const = 0;
 diff --git a/include/rex/guest.h b/include/rex/guest.h
+index 1d64bcfa83270bb9dc85e774fcc8b5020b17b275..8cd5d11cc141d414abe87f653a14f0902357282b 100644
 --- a/include/rex/guest.h
 +++ b/include/rex/guest.h
-@@ -96,6 +96,9 @@
+@@ -96,6 +96,9 @@ class IPhysicalMemory {
     * @return The value, or an error when the address is outside physical memory.
     */
    [[nodiscard]] virtual Result<u32> LoadAcquire32(u32 address) = 0;
@@ -11,18 +38,22 @@ diff --git a/include/rex/guest.h b/include/rex/guest.h
  };
  
  class IPhysicalWriteWatch {
-diff --git a/src/kernel/title_context.h b/src/kernel/title_context.h
---- a/src/kernel/title_context.h
-+++ b/src/kernel/title_context.h
-@@ -45,6 +45,7 @@
-   [[nodiscard]] Result<std::span<std::byte>> GetWritablePhysicalSpan(PhysicalRange range) override;
-   [[nodiscard]] Result<void> StoreRelease32(u32 address, u32 value) override;
-   [[nodiscard]] Result<u32> LoadAcquire32(u32 address) override;
-+  [[nodiscard]] Result<void> NotifyPhysicalWrite(PhysicalRange range) override;
-   [[nodiscard]] ScopeGuard AddWriteListener(IPhysicalWriteListener& listener) override;
-   void WatchPhysicalWrites(PhysicalRange range) override;
-   [[nodiscard]] ScopeGuard LockWriteWatches() override;
+diff --git a/src/gpu/xenos/command_processor.cpp b/src/gpu/xenos/command_processor.cpp
+index 6bcea4c6e76fd557b638d399f1b661ee6b1f0c62..cd4aed88d55e4bb211ac6c1248158d869dbc878c 100644
+--- a/src/gpu/xenos/command_processor.cpp
++++ b/src/gpu/xenos/command_processor.cpp
+@@ -1224,6 +1224,9 @@ bool CommandProcessor::ExecutePacketType3_EVENT_WRITE_EXT(memory::RingBuffer* re
+     return true;
+   }
+   memory::copy_and_swap_16_unaligned(extents_destination, extents, rex::CountOf(extents));
++  if (auto notified = physical_memory_.NotifyPhysicalWrite({address, sizeof(extents)}); !notified) {
++    REXGPU_FAIL(false, "Cannot publish GPU extent write: {}", notified.error().message);
++  }
+   return true;
+ }
+ 
 diff --git a/src/kernel/title_context.cpp b/src/kernel/title_context.cpp
+index d0268a3322be18aa4999d7dc2c427601ba9d3790..fa5f34b45c5d302bfb6d4db656c1052c6d247664 100644
 --- a/src/kernel/title_context.cpp
 +++ b/src/kernel/title_context.cpp
 @@ -1,5 +1,6 @@
@@ -32,7 +63,7 @@ diff --git a/src/kernel/title_context.cpp b/src/kernel/title_context.cpp
  #include <array>
  #include <atomic>
  #include <cstring>
-@@ -24,8 +25,6 @@
+@@ -24,8 +25,6 @@ namespace {
  
  constexpr u64 kPhysicalSize = 0x20000000;
  constexpr std::array<u32, 3> kPhysicalViewBases = {0xA0000000, 0xC0000000, 0xE0000000};
@@ -41,7 +72,7 @@ diff --git a/src/kernel/title_context.cpp b/src/kernel/title_context.cpp
  constexpr u32 kHostThreadStackSize = 128 * 1024;
  
  thread_local bool t_host_thread = false;
-@@ -98,18 +97,23 @@
+@@ -98,18 +97,23 @@ Result<void> TitleContext::CopyToPhysical(u32 address, std::span<const std::byte
    }
    kernel::GuestAddressSpace& memory = *StateOf(runtime_).GetAddressSpace();
    std::memcpy(memory.TranslatePhysical<u8*>(address), data.data(), data.size());
@@ -77,7 +108,7 @@ diff --git a/src/kernel/title_context.cpp b/src/kernel/title_context.cpp
      }
    }
    return {};
-@@ -142,7 +146,7 @@
+@@ -142,7 +146,7 @@ Result<void> TitleContext::StoreRelease32(u32 address, u32 value) {
    }
    StateOf(runtime_).GetAddressSpace()->TranslatePhysical<be_u32*>(address)->Store(
        value, std::memory_order_release);
@@ -86,20 +117,20 @@ diff --git a/src/kernel/title_context.cpp b/src/kernel/title_context.cpp
  }
  
  Result<u32> TitleContext::LoadAcquire32(u32 address) {
-diff --git a/src/gpu/xenos/command_processor.cpp b/src/gpu/xenos/command_processor.cpp
---- a/src/gpu/xenos/command_processor.cpp
-+++ b/src/gpu/xenos/command_processor.cpp
-@@ -1221,6 +1221,9 @@
-     return true;
-   }
-   memory::copy_and_swap_16_unaligned(extents_destination, extents, rex::CountOf(extents));
-+  if (auto notified = physical_memory_.NotifyPhysicalWrite({address, sizeof(extents)}); !notified) {
-+    REXGPU_FAIL(false, "Cannot publish GPU extent write: {}", notified.error().message);
-+  }
-   return true;
- }
- 
+diff --git a/src/kernel/title_context.h b/src/kernel/title_context.h
+index cf11c1796e11538efc89ef21592d32feb7173d83..a0c2d1927613af03f5e7d4f1e5b1b9b77f118123 100644
+--- a/src/kernel/title_context.h
++++ b/src/kernel/title_context.h
+@@ -45,6 +45,7 @@ class TitleContext final : public IPhysicalMemory,
+   [[nodiscard]] Result<std::span<std::byte>> GetWritablePhysicalSpan(PhysicalRange range) override;
+   [[nodiscard]] Result<void> StoreRelease32(u32 address, u32 value) override;
+   [[nodiscard]] Result<u32> LoadAcquire32(u32 address) override;
++  [[nodiscard]] Result<void> NotifyPhysicalWrite(PhysicalRange range) override;
+   [[nodiscard]] ScopeGuard AddWriteListener(IPhysicalWriteListener& listener) override;
+   void WatchPhysicalWrites(PhysicalRange range) override;
+   [[nodiscard]] ScopeGuard LockWriteWatches() override;
 diff --git a/tests/unit/gpu/fake_title_context.h b/tests/unit/gpu/fake_title_context.h
+index ad1632c66fd58c80ffc9f37f83db9f13e008169e..031eaad73b508dcf860c5600d2ba52a92e8bbbee 100644
 --- a/tests/unit/gpu/fake_title_context.h
 +++ b/tests/unit/gpu/fake_title_context.h
 @@ -10,6 +10,7 @@
@@ -110,7 +141,7 @@ diff --git a/tests/unit/gpu/fake_title_context.h b/tests/unit/gpu/fake_title_con
  #include <cstring>
  #include <memory>
  #include <mutex>
-@@ -37,7 +38,7 @@
+@@ -37,7 +38,7 @@ class FakeTitleContext final : public IPhysicalMemory,
    }
    Result<void> CopyToPhysical(u32 address, std::span<const std::byte> data) override {
      std::memcpy(memory_.TranslatePhysical<u8*>(address), data.data(), data.size());
@@ -119,7 +150,7 @@ diff --git a/tests/unit/gpu/fake_title_context.h b/tests/unit/gpu/fake_title_con
    }
    Result<std::span<const std::byte>> GetReadOnlyPhysicalSpan(PhysicalRange range) override {
      return std::span<const std::byte>(memory_.TranslatePhysical<const std::byte*>(range.address),
-@@ -52,14 +53,20 @@
+@@ -52,14 +53,20 @@ class FakeTitleContext final : public IPhysicalMemory,
        stores_.push_back({address, value});
      }
      memory_.TranslatePhysical<be_u32*>(address)->Store(value, std::memory_order_release);
@@ -142,27 +173,3 @@ diff --git a/tests/unit/gpu/fake_title_context.h b/tests/unit/gpu/fake_title_con
    }
    void WatchPhysicalWrites(PhysicalRange) override {}
    ScopeGuard LockWriteWatches() override { return ScopeGuard(); }
-diff --git a/include/rex/driver_module.h b/include/rex/driver_module.h
---- a/include/rex/driver_module.h
-+++ b/include/rex/driver_module.h
-@@ -29,7 +29,7 @@
-  * A module that provides drivers to the runtime. The app opens only the modules named
-  * rexapu-<name>, rexhid-<name>, rexui-<name> and rexgpu-<family>-<name> for the selected drivers.
-  */
--REX_DECLARE_INTERFACE(IDriverModule, 1)
-+REX_DECLARE_INTERFACE(IDriverModule, 2)
-   virtual std::span<const DriverRegistration> GetDrivers() const = 0;
- };
- 
-diff --git a/include/rex/gpu/graphics_system.h b/include/rex/gpu/graphics_system.h
---- a/include/rex/gpu/graphics_system.h
-+++ b/include/rex/gpu/graphics_system.h
-@@ -51,7 +51,7 @@
-  * Vd calls and GPU register accesses to a Xenos driver. With no driver a project that presents
-  * itself calls ReportFrame and UISystem::DrawOverlays from its own present.
-  */
--REX_DECLARE_INTERFACE(IGraphicsSystem, 1)
-+REX_DECLARE_INTERFACE(IGraphicsSystem, 2)
-   virtual GraphicsSettings& GetSettings() = 0;
- 
-   virtual bool HasDriver() const = 0;

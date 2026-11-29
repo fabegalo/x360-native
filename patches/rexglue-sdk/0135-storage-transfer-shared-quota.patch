@@ -1,7 +1,8 @@
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
+index 48220679ed99776b5bf9411274fb72a056cab118..a14f99361f621f25ad1ad811a4c45f0e247b6f69 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
-@@ -646,6 +646,16 @@
+@@ -646,6 +646,16 @@ X_RESULT ContentManager::TransferContent(uint64_t xuid, const XCONTENT_AGGREGATE
      fs::create_directories(staged_package / dir, ec);
      if (ec) return X_ERROR_ACCESS_DENIED;
    }
@@ -18,7 +19,7 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
    uint64_t done = 0;
    if (progress && !progress(0, total, true)) return X_ERROR_CANCELLED;
    std::vector<uint8_t> buffer(1024 * 1024);
-@@ -655,9 +665,14 @@
+@@ -655,9 +665,14 @@ X_RESULT ContentManager::TransferContent(uint64_t xuid, const XCONTENT_AGGREGATE
      auto out = rex::platform::OpenFile(staged_package / relative, "wb");
      if (!out) { fclose(in); return X_ERROR_ACCESS_DENIED; }
      bool ok = true, cancelled = false;
@@ -34,7 +35,7 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
        left -= chunk;
        done += chunk;
        if (ok && progress && !progress(done, total, false)) { cancelled = true; break; }
-@@ -665,13 +680,16 @@
+@@ -665,13 +680,16 @@ X_RESULT ContentManager::TransferContent(uint64_t xuid, const XCONTENT_AGGREGATE
      fclose(in);
      if (fclose(out)) ok = false;
      if (cancelled) return X_ERROR_CANCELLED;

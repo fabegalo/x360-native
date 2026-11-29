@@ -1,0 +1,36 @@
+diff --git a/src/gpu/xenos/xenos_settings.h b/src/gpu/xenos/xenos_settings.h
+index 25b157ff797988a0ae3ebe3f2955b621c899a164..311b6eb825bdd86c802151a5fc912894f770a8a3 100644
+--- a/src/gpu/xenos/xenos_settings.h
++++ b/src/gpu/xenos/xenos_settings.h
+@@ -60,12 +60,12 @@ class XenosSettings : public SettingOwner {
+               "Keep current read-only depth when aliased color writes preserve its depth bits");
+   REX_SETTING(std::string, edram_tile_count, "standard",
+               "EDRAM capacity: standard 10 MiB or explicit extended 40 MiB",
+-              Allowed("standard", "extended"), kRestart);
++              Allowed("standard", "extended"), kRequiresRestart);
+   u32 GetEDRAMTileCount() const {
+     return edram_tile_count.Get() == "extended" ? xenos::kEDRAMTileCountMax : xenos::kEDRAMTileCount;
+   }
+   REX_SETTING(bool, mulsc_round_toward_zero, false,
+-              "Opt-in mulsc rounding toward zero; hardware behavior remains unconfirmed", kRestart);
++              "Opt-in mulsc rounding toward zero; hardware behavior remains unconfirmed", kRequiresRestart);
+   REX_SETTING(bool, draw_resolution_scaled_texture_offsets, true,
+               "Scale texture offsets with draw resolution");
+   REX_SETTING(std::string, dump_shaders, "", "Path to dump shaders to");
+@@ -108,11 +108,11 @@ class XenosSettings : public SettingOwner {
+               "Refresh the page valid state from GPU written memory at frame end. Turning it off "
+               "lowers CPU cost but may break memory coherency");
+   REX_SETTING(bool, occlusion_query_enable, true, "Enable host occlusion query handling");
+-  REX_SETTING(std::string, occlusion_query, "strict", "ZPD report mode", Allowed("fake", "fast", "fast-alt", "strict"), kRestart);
+-  REX_SETTING(bool, occlusion_query_viz, true, "Enable real visibility surveys and predication", kRestart);
+-  REX_SETTING(bool, occlusion_query_full_counters, false, "Count ZFail, stencil failures and total shader coverage", kRestart);
+-  REX_SETTING(i32, occlusion_query_fake_lower_threshold, 80, "Lower sample threshold in explicitly selected fake mode", kRestart);
+-  REX_SETTING(i32, occlusion_query_fake_upper_threshold, 100, "Upper sample threshold in explicitly selected fake mode", kRestart);
++  REX_SETTING(std::string, occlusion_query, "strict", "ZPD report mode", Allowed("fake", "fast", "fast-alt", "strict"), kRequiresRestart);
++  REX_SETTING(bool, occlusion_query_viz, true, "Enable real visibility surveys and predication", kRequiresRestart);
++  REX_SETTING(bool, occlusion_query_full_counters, false, "Count ZFail, stencil failures and total shader coverage", kRequiresRestart);
++  REX_SETTING(i32, occlusion_query_fake_lower_threshold, 80, "Lower sample threshold in explicitly selected fake mode", kRequiresRestart);
++  REX_SETTING(i32, occlusion_query_fake_upper_threshold, 100, "Upper sample threshold in explicitly selected fake mode", kRequiresRestart);
+   REX_SETTING(bool, readback_resolve_half_pixel_offset, false,
+               "When draw resolution scaling is active, sample from the center of each scaled block "
+               "during resolve readback downscale");

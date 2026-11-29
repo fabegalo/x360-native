@@ -1,4 +1,5 @@
 diff --git a/include/rex/xam/app_manager.h b/include/rex/xam/app_manager.h
+index 85c52611de2d5b666bc396499d09dc8365b752c6..2c4ccbd8c4ab181116d6a20da6f8de6784218bf8 100644
 --- a/include/rex/xam/app_manager.h
 +++ b/include/rex/xam/app_manager.h
 @@ -35,6 +35,7 @@
@@ -9,20 +10,21 @@ diff --git a/include/rex/xam/app_manager.h b/include/rex/xam/app_manager.h
  #include <rex/memory/stream.h>
  #include <rex/kernel/types/content.h>
  #include <rex/result.h>
-@@ -43,6 +44,12 @@
- #include <rex/title.h>
+@@ -44,6 +45,12 @@
  
  namespace rex::xam {
-+
+ 
 +// Canonical guest operations used by original-system import diagnostics. Calling these
 +// bodies directly avoids recursively resolving the diagnostic hook on ELF hosts.
 +REX_XAM_API u32 XMsgInProcessCall_entry(u32 app, u32 message, u32 arg1, u32 arg2);
 +REX_XAM_API u32 XMsgCancelIORequest_entry(memory::MappedPtr<kernel::XOVERLAPPED> overlapped, u32 wait);
 +REX_XAM_API void XamContentRegisterChangeCallback_entry(u32 callback);
- 
++
  /** Base class of an XAM app, which receives messages dispatched by app ID. */
  class REX_XAM_API XAMApplet {
+  public:
 diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
+index 0e1023370ff5537a15af6218e86879cdb86328e1..c7ca9e315814b0c9dda97bd72e6a371b75ef251f 100644
 --- a/src/xam/xam_content.cpp
 +++ b/src/xam/xam_content.cpp
 @@ -27,6 +27,7 @@

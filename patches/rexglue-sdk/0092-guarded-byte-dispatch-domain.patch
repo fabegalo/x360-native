@@ -1,7 +1,8 @@
 diff --git a/src/codegen/function_scanner.cpp b/src/codegen/function_scanner.cpp
+index 1ae3efe761127fdc7e2e7d42e4ca27d72cc47923..88446119bf04eb56dd4ee9a3f590db3b3f196316 100644
 --- a/src/codegen/function_scanner.cpp
 +++ b/src/codegen/function_scanner.cpp
-@@ -233,12 +233,55 @@
+@@ -233,12 +233,55 @@ std::optional<JumpTable> DetectByteDispatch(DecodedBinary& decoded, u32 bctr,
    if (!value || value->opcode != Opcode::lbzx || value->X.RT != offsetReg)
      return std::nullopt;
  

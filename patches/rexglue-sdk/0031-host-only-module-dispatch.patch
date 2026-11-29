@@ -1,91 +1,150 @@
 diff --git a/include/rex/kernel/function_dispatcher.h b/include/rex/kernel/function_dispatcher.h
+index 5369934017f4b5e254950596e1685e2a4890f1de..aa3561df12851576b7d1c7f7460508b5fc7a1bc3 100644
 --- a/include/rex/kernel/function_dispatcher.h
 +++ b/include/rex/kernel/function_dispatcher.h
-@@ -104,6 +104,9 @@
+@@ -105,6 +105,9 @@ class REX_KERNEL_API FunctionDispatcher : public IFunctionRegistrar {
     */
    bool InitializeFunctionTable(u32 code_base, u32 code_size, u32 image_base, u32 image_size,
-                                bool is_entrypoint = false);
+                                bool is_entrypoint = false, u32 table_base = 0);
 +  // Capability of the compiled module, matching its REX_LOOKUP_FUNC.
 +  bool InitializeFunctionTable(u32 code_base, u32 code_size, u32 image_base, u32 image_size,
-+                               bool is_entrypoint, bool host_function_table);
++                               bool is_entrypoint, bool host_function_table, u32 table_base = 0);
    /**
     * @return False when the address is outside every registered module.
     */
-@@ -155,6 +158,7 @@
-     u32 image_size;
+@@ -157,6 +160,7 @@ class REX_KERNEL_API FunctionDispatcher : public IFunctionRegistrar {
+     u32 table_base;
      u32 next_thunk_address;
      u32 thunk_limit;
 +    bool host_function_table;
    };
  
    ModuleTable* FindModuleByAddress(u32 guest_address);
+diff --git a/resources/templates/codegen/_indirect_call.inja b/resources/templates/codegen/_indirect_call.inja
+index c8121591ad561aef9a7a3c05e7a50e8fc9dea4f9..84279a51dd71e603b0c87f581755323473bd34d9 100644
+--- a/resources/templates/codegen/_indirect_call.inja
++++ b/resources/templates/codegen/_indirect_call.inja
+@@ -12,10 +12,14 @@
+ #define REX_PROFILE_INDIRECT_DISPATCH()
+ #endif
+ 
++#if defined(REX_HOST_FUNCTION_TABLE) && REX_HOST_FUNCTION_TABLE
++#define REX_LOOKUP_FUNC(x, y) nullptr
++#else
+ #define REX_LOOKUP_FUNC(x, y) \
+   (*reinterpret_cast<PPCFunc**>(                                                   \
+       x + REX_FUNCTION_TABLE_BASE +                                                \
+       (static_cast<u64>(static_cast<u32>(y) - REX_CODE_BASE) * 2)))
++#endif
+ 
+ #define REX_RESOLVE_INDIRECT_FUNC(x)                                                       \
+   REX_PROFILE_INDIRECT_DISPATCH();                                                         \
+diff --git a/resources/templates/codegen/register_cpp.inja b/resources/templates/codegen/register_cpp.inja
+index c471b35464b476236a23694d8a9a2af8626867b1..7aa9286cd9929d37e1fc45d558416c2db9ef7bf0 100644
+--- a/resources/templates/codegen/register_cpp.inja
++++ b/resources/templates/codegen/register_cpp.inja
+@@ -32,4 +32,14 @@ extern "C" REX_MODULE_EXPORT
+ const rex::ppc::PPCImage* ReXGetModuleImage() {
+   return &kPPCImageConfig;
+ }
++
++// Keep the public PPCImage layout unchanged; the loader queries this capability.
++extern "C" REX_MODULE_EXPORT
++bool ReXModule_UsesHostFunctionTable() {
++#if defined(REX_HOST_FUNCTION_TABLE) && REX_HOST_FUNCTION_TABLE
++  return true;
++#else
++  return false;
++#endif
++}
+ {% endif %}
 diff --git a/src/kernel/function_dispatcher.cpp b/src/kernel/function_dispatcher.cpp
+index 078f8c737e7aa1f299f893da878f09d7637dbb3c..e5d965c0cffef114530e78d79530ef1ba2c4e30b 100644
 --- a/src/kernel/function_dispatcher.cpp
 +++ b/src/kernel/function_dispatcher.cpp
-@@ -161,33 +161,42 @@
+@@ -159,47 +159,54 @@ void FunctionDispatcher::RaiseGraphicsInterrupt(u32 source, u32 cpu) {
+   ExecuteInterrupt(thread->GetThreadState(), callback, args, rex::CountOf(args));
+ }
  
- bool FunctionDispatcher::InitializeFunctionTable(u32 code_base, u32 code_size, u32 image_base,
-                                                  u32 image_size, bool is_entrypoint) {
--  std::lock_guard<std::recursive_mutex> lock(dispatch_mutex_);
--
-+  return InitializeFunctionTable(code_base, code_size, image_base, image_size, is_entrypoint, false);
++bool FunctionDispatcher::InitializeFunctionTable(u32 code_base, u32 code_size, u32 image_base,
++                                                 u32 image_size, bool is_entrypoint, u32 table_base) {
++  return InitializeFunctionTable(code_base, code_size, image_base, image_size, is_entrypoint, false,
++                                 table_base);
 +}
 +
-+bool FunctionDispatcher::InitializeFunctionTable(u32 code_base, u32 code_size, u32 image_base,
-+                                                 u32 image_size, bool is_entrypoint,
-+                                                 bool host_function_table) {
-+  std::lock_guard<std::recursive_mutex> lock(dispatch_mutex_);
+ bool FunctionDispatcher::InitializeFunctionTable(u32 code_base, u32 code_size, u32 image_base,
+                                                  u32 image_size, bool is_entrypoint,
+-                                                 u32 table_base) {
++                                                 bool host_function_table, u32 table_base) {
+   std::lock_guard<std::recursive_mutex> lock(dispatch_mutex_);
+-
    if (is_entrypoint && entrypoint_code_base_ != 0) {
      REXCPU_FAIL(false, "InitializeFunctionTable: entrypoint already registered at {:08X}",
                  entrypoint_code_base_);
    }
 -
--  u32 new_table_end = image_base + image_size + (code_size + kThunkReserveSize) * 2;
--  u32 new_code_end = code_base + code_size + kThunkReserveSize;
+-  if (!table_base) {
+-    table_base = image_base + image_size;
 +  if (!code_size || u64(code_base) + code_size + kThunkReserveSize > UINT32_MAX ||
 +      u64(image_base) + image_size > UINT32_MAX) {
 +    return false;
-+  }
-+  const u64 new_table_end = u64(image_base) + image_size +
+   }
+-  u32 new_table_end = table_base + (code_size + kThunkReserveSize) * 2;
+-  u32 new_code_end = code_base + code_size + kThunkReserveSize;
+-  u32 image_end = image_base + image_size;
+-  auto overlaps = [](u32 a0, u32 a1, u32 b0, u32 b1) { return a0 < b1 && b0 < a1; };
++  if (!table_base) table_base = image_base + image_size;
++  const u64 new_table_end = u64(table_base) +
 +      (host_function_table ? 0 : (u64(code_size) + kThunkReserveSize) * 2);
++  if (new_table_end > 0x100000000ull) return false;
 +  const u32 new_code_end = code_base + code_size + kThunkReserveSize;
++  const u64 image_end = u64(image_base) + image_size;
++  auto overlaps = [](u64 a0, u64 a1, u64 b0, u64 b1) { return a0 < b1 && b0 < a1; };
    for (const auto& existing : module_tables_) {
--    u32 existing_table_end =
--        existing.image_base + existing.image_size + (existing.code_size + kThunkReserveSize) * 2;
+-    u32 existing_table_end = existing.table_base + (existing.code_size + kThunkReserveSize) * 2;
+-    u32 existing_image_end = existing.image_base + existing.image_size;
 -    u32 existing_code_end = existing.code_base + existing.code_size + kThunkReserveSize;
-+    const u64 existing_table_end = u64(existing.image_base) + existing.image_size +
++    const u64 existing_table_end = u64(existing.table_base) +
 +        (existing.host_function_table ? 0 : (u64(existing.code_size) + kThunkReserveSize) * 2);
++    const u64 existing_image_end = u64(existing.image_base) + existing.image_size;
 +    const u32 existing_code_end = existing.code_base + existing.code_size + kThunkReserveSize;
-     if (image_base < existing_table_end && new_table_end > existing.image_base) {
--      REXCPU_FAIL(false, "Module image range [{:08X}, {:08X}) overlaps existing [{:08X}, {:08X})",
--                  image_base, new_table_end, existing.image_base, existing_table_end);
+     if (overlaps(image_base, image_end, existing.image_base, existing_image_end) ||
+-        overlaps(table_base, new_table_end, existing.image_base, existing_image_end) ||
+-        overlaps(image_base, image_end, existing.table_base, existing_table_end) ||
+-        overlaps(table_base, new_table_end, existing.table_base, existing_table_end)) {
+-      REXCPU_FAIL(false,
+-                  "Module image {:08X}-{:08X} / table {:08X}-{:08X} overlaps existing image "
+-                  "{:08X}-{:08X} / table {:08X}-{:08X}",
+-                  image_base, image_end, table_base, new_table_end, existing.image_base,
+-                  existing_image_end, existing.table_base, existing_table_end);
++        (!host_function_table && overlaps(table_base, new_table_end, existing.image_base, existing_image_end)) ||
++        (!existing.host_function_table && overlaps(image_base, image_end, existing.table_base, existing_table_end)) ||
++        (!host_function_table && !existing.host_function_table &&
++         overlaps(table_base, new_table_end, existing.table_base, existing_table_end))) {
 +      REXCPU_ERROR("Module image range overlaps existing image or function table");
 +      return false;
      }
      if (code_base < existing_code_end && new_code_end > existing.code_base) {
 -      REXCPU_FAIL(false, "Module code range [{:08X}, {:08X}) overlaps existing [{:08X}, {:08X})",
 -                  code_base, new_code_end, existing.code_base, existing_code_end);
--    }
--  }
--
--  if (!memory_->InitializeFunctionTable(code_base, code_size, image_base, image_size)) {
--    REXCPU_FAIL(false, "Failed to initialize guest memory function table");
--  }
--
 +      REXCPU_ERROR("Module code range overlaps existing code or thunk pool");
 +      return false;
-+    }
-+  }
+     }
+   }
+-
+-  if (!memory_->InitializeFunctionTable(code_base, code_size, table_base)) {
+-    REXCPU_FAIL(false, "Failed to initialize guest memory function table");
 +  if (!host_function_table &&
-+      !memory_->InitializeFunctionTable(code_base, code_size, image_base, image_size)) {
++      !memory_->InitializeFunctionTable(code_base, code_size, table_base)) {
 +    REXCPU_ERROR("Failed to initialize guest memory function table");
 +    return false;
-+  }
+   }
+-
    module_tables_.push_back({
        .code_base = code_base,
        .code_size = code_size,
-@@ -195,14 +204,11 @@
-       .image_size = image_size,
+@@ -208,14 +215,11 @@ bool FunctionDispatcher::InitializeFunctionTable(u32 code_base, u32 code_size, u
+       .table_base = table_base,
        .next_thunk_address = code_base + code_size,
        .thunk_limit = code_base + code_size + kThunkReserveSize,
 +      .host_function_table = host_function_table,
@@ -100,7 +159,7 @@ diff --git a/src/kernel/function_dispatcher.cpp b/src/kernel/function_dispatcher
    return true;
  }
  
-@@ -226,21 +232,18 @@
+@@ -239,21 +243,18 @@ u32 FunctionDispatcher::FindCallerModuleBase(u32 guest_address) {
  bool FunctionDispatcher::SetFunction(u32 guest_address, ::PPCFunc* func) {
    std::lock_guard<std::recursive_mutex> lock(dispatch_mutex_);
    REX_ASSERT(!module_tables_.empty());
@@ -108,13 +167,12 @@ diff --git a/src/kernel/function_dispatcher.cpp b/src/kernel/function_dispatcher
 -  if (!FindModuleByAddress(guest_address)) {
 -    REXCPU_FAIL(false, "SetFunction: address {:08X} outside all registered module ranges",
 -                guest_address);
--  }
--
 +  auto* table = FindModuleByAddress(guest_address);
 +  if (!table) {
 +    REXCPU_ERROR("SetFunction: address {:08X} outside all registered module ranges", guest_address);
 +    return false;
-+  }
+   }
+-
    function_table_[guest_address] = func;
 -
 -  if (!memory_->SetFunction(guest_address, func)) {
@@ -128,7 +186,7 @@ diff --git a/src/kernel/function_dispatcher.cpp b/src/kernel/function_dispatcher
    if (registering_) {
      registered_addresses_.push_back(guest_address);
    }
-@@ -369,7 +372,8 @@
+@@ -382,7 +383,8 @@ std::optional<std::pair<u32, u32>> FunctionDispatcher::UnregisterModule(
  
    for (u32 addr : it->second.addresses) {
      function_table_.erase(addr);
@@ -138,7 +196,7 @@ diff --git a/src/kernel/function_dispatcher.cpp b/src/kernel/function_dispatcher
    }
  
    std::optional<std::pair<u32, u32>> cleared_range;
-@@ -378,14 +382,14 @@
+@@ -391,14 +393,14 @@ std::optional<std::pair<u32, u32>> FunctionDispatcher::UnregisterModule(
      u32 pool_end = table_it->next_thunk_address;
      for (u32 addr = pool_start; addr < pool_end; addr += 4) {
        function_table_.erase(addr);
@@ -156,9 +214,10 @@ diff --git a/src/kernel/function_dispatcher.cpp b/src/kernel/function_dispatcher
    }
  
 diff --git a/src/kernel/module_registry.cpp b/src/kernel/module_registry.cpp
+index 5b8f1627a708d0a50cc72efb12719b8ba04bb2f7..1bc86c565052a90ad21244be8427503d7cb285c9 100644
 --- a/src/kernel/module_registry.cpp
 +++ b/src/kernel/module_registry.cpp
-@@ -459,6 +459,9 @@
+@@ -461,6 +461,9 @@ Result<X_HANDLE> ModuleRegistry::LoadUserModule(std::string_view raw_name, bool
        using GetImageInfoFn = const rex::ppc::PPCImage* (*)();
        auto get_image_info =
            reinterpret_cast<GetImageInfoFn>(library_local.GetRawSymbol("ReXGetModuleImage"));
@@ -168,49 +227,15 @@ diff --git a/src/kernel/module_registry.cpp b/src/kernel/module_registry.cpp
        if (!register_func) {
          REXSYS_ERROR("ReXRegisterModule not found in '{}'", recomp->shared_lib_name);
        } else if (!get_image_info) {
-@@ -480,7 +483,8 @@
+@@ -482,8 +485,9 @@ Result<X_HANDLE> ModuleRegistry::LoadUserModule(std::string_view raw_name, bool
                xex->GetBaseAddress() + xex->GetImageSize());
          } else if (!StateOf(runtime_).GetFunctionDispatcher()->InitializeFunctionTable(
                         image_info->code_base, image_info->code_size, image_info->image_base,
--                       image_info->image_size)) {
+-                       image_info->image_size, /*is_entrypoint=*/false,
+-                       image_info->function_table_base)) {
 +                       image_info->image_size, false,
-+                       host_function_table && host_function_table())) {
++                         host_function_table && host_function_table(),
++                         image_info->function_table_base)) {
            REXSYS_ERROR("InitializeFunctionTable failed for module '{}'", recomp->pe_name);
          } else {
            StateOf(runtime_).GetFunctionDispatcher()->RegisterModule(
-diff --git a/resources/templates/codegen/_indirect_call.inja b/resources/templates/codegen/_indirect_call.inja
---- a/resources/templates/codegen/_indirect_call.inja
-+++ b/resources/templates/codegen/_indirect_call.inja
-@@ -12,10 +12,14 @@
- #define REX_PROFILE_INDIRECT_DISPATCH()
- #endif
- 
-+#if defined(REX_HOST_FUNCTION_TABLE) && REX_HOST_FUNCTION_TABLE
-+#define REX_LOOKUP_FUNC(x, y) nullptr
-+#else
- #define REX_LOOKUP_FUNC(x, y) \
-   (*reinterpret_cast<PPCFunc**>(                                                   \
-       x + REX_IMAGE_BASE + REX_IMAGE_SIZE +                                        \
-       (static_cast<u64>(static_cast<u32>(y) - REX_CODE_BASE) * 2)))
-+#endif
- 
- #define REX_RESOLVE_INDIRECT_FUNC(x)                                                       \
-   REX_PROFILE_INDIRECT_DISPATCH();                                                         \
-diff --git a/resources/templates/codegen/register_cpp.inja b/resources/templates/codegen/register_cpp.inja
---- a/resources/templates/codegen/register_cpp.inja
-+++ b/resources/templates/codegen/register_cpp.inja
-@@ -32,4 +32,14 @@
- const rex::ppc::PPCImage* ReXGetModuleImage() {
-   return &kPPCImageConfig;
- }
-+
-+// Keep the public PPCImage layout unchanged; the loader queries this capability.
-+extern "C" REX_MODULE_EXPORT
-+bool ReXModule_UsesHostFunctionTable() {
-+#if defined(REX_HOST_FUNCTION_TABLE) && REX_HOST_FUNCTION_TABLE
-+  return true;
-+#else
-+  return false;
-+#endif
-+}
- {% endif %}

@@ -1,34 +1,23 @@
-diff --git a/src/ui/sdl3/sdl3_ui_driver.h b/src/ui/sdl3/sdl3_ui_driver.h
---- a/src/ui/sdl3/sdl3_ui_driver.h
-+++ b/src/ui/sdl3/sdl3_ui_driver.h
-@@ -28,6 +28,9 @@
-  public:
-   REX_SETTING(std::string, video_driver, "",
-               "SDL video driver, empty for SDL's default; dummy runs with no display",
-+              kStartupOnly);
-+
-+  REX_SETTING(u64, parent_window, 0, "Optional Windows parent HWND for an embedded title surface",
-               kStartupOnly);
- 
-   SDL3UIDriver();
 diff --git a/src/ui/sdl3/sdl3_ui_driver.cpp b/src/ui/sdl3/sdl3_ui_driver.cpp
+index 035393bfce66a4adef267badbfa6c0153c21a400..f8810bd06538f5a5b67cfdab1f0bfb4a6270e576 100644
 --- a/src/ui/sdl3/sdl3_ui_driver.cpp
 +++ b/src/ui/sdl3/sdl3_ui_driver.cpp
-@@ -25,6 +25,10 @@
- #include "ui/sdl3/sdl_helper.h"
+@@ -26,6 +26,10 @@
  #include "ui/sdl3/sdl_virtual_key.h"
  #include "ui/sdl3/video_scope.h"
-+
+ 
 +#if REX_PLATFORM_WIN32
 +#include <windows.h>
 +#endif
- 
++
  #if REX_PLATFORM_MAC
  #include <CoreFoundation/CoreFoundation.h>
-@@ -493,6 +497,15 @@
+ #include <SDL3/SDL_metal.h>
+@@ -492,6 +496,15 @@ Result<void> SDL3UIDriver::OpenWindow(const WindowConfig& config) {
+ #else
    const int width = static_cast<int>(config.width);
    const int height = static_cast<int>(config.height);
- #endif
++#endif
 +#if REX_PLATFORM_WIN32
 +  const auto parent = reinterpret_cast<HWND>(static_cast<uintptr_t>(parent_window.Get()));
 +  if (parent) {
@@ -37,11 +26,10 @@ diff --git a/src/ui/sdl3/sdl3_ui_driver.cpp b/src/ui/sdl3/sdl3_ui_driver.cpp
 +  }
 +#else
 +  if (parent_window.Get()) return Err(ErrorCategory::kNotImplemented, "embedding a Windows parent is unavailable on this host");
-+#endif
+ #endif
    s.window = SDL_CreateWindow(config.title.c_str(), width, height, flags);
    if (!s.window) {
-     return Err(ErrorCategory::kPlatform,
-@@ -506,7 +519,7 @@
+@@ -506,7 +519,7 @@ Result<void> SDL3UIDriver::OpenWindow(const WindowConfig& config) {
    s.monitor = config.monitor;
    SetLimits(config.min_width, config.min_height, config.aspect_ratio);
    s.CenterOnMonitor();
@@ -50,10 +38,11 @@ diff --git a/src/ui/sdl3/sdl3_ui_driver.cpp b/src/ui/sdl3/sdl3_ui_driver.cpp
      s.ApplyFullscreenMode();
      SDL_SetWindowFullscreen(s.window, true);
    }
-@@ -515,7 +528,41 @@
+@@ -514,8 +527,42 @@ Result<void> SDL3UIDriver::OpenWindow(const WindowConfig& config) {
+   CFPreferencesSetAppValue(CFSTR("ApplePressAndHoldEnabled"), kCFBooleanFalse,
                             kCFPreferencesCurrentApplication);
    CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication);
- #endif
++#endif
 +#if REX_PLATFORM_WIN32
 +  if (parent) {
 +    auto native = GetNativeWindow();
@@ -81,7 +70,7 @@ diff --git a/src/ui/sdl3/sdl3_ui_driver.cpp b/src/ui/sdl3/sdl3_ui_driver.cpp
 +    REXUI_INFO("parent_window attached: parent={}, child={}",
 +        reinterpret_cast<uintptr_t>(parent), reinterpret_cast<uintptr_t>(child));
 +  }
-+#endif
+ #endif
    SDL_ShowWindow(s.window);
 +#if REX_PLATFORM_WIN32
 +  if (parent) {
@@ -92,7 +81,7 @@ diff --git a/src/ui/sdl3/sdl3_ui_driver.cpp b/src/ui/sdl3/sdl3_ui_driver.cpp
    s.has_focus = (SDL_GetWindowFlags(s.window) & SDL_WINDOW_INPUT_FOCUS) != 0;
    return Ok();
  }
-@@ -570,6 +617,7 @@
+@@ -570,6 +617,7 @@ void SDL3UIDriver::SetFullscreen(bool fullscreen, bool exclusive, i32 monitor, u
    if (!s.window) {
      return;
    }
@@ -100,7 +89,22 @@ diff --git a/src/ui/sdl3/sdl3_ui_driver.cpp b/src/ui/sdl3/sdl3_ui_driver.cpp
    const bool monitor_changed = monitor != s.monitor;
    s.fullscreen = fullscreen;
    s.exclusive = exclusive;
+diff --git a/src/ui/sdl3/sdl3_ui_driver.h b/src/ui/sdl3/sdl3_ui_driver.h
+index 7e10ac947dfe8228d44073dbaf0e1510b0664670..380775685c76bfe97707b6b69fd4b27976bab550 100644
+--- a/src/ui/sdl3/sdl3_ui_driver.h
++++ b/src/ui/sdl3/sdl3_ui_driver.h
+@@ -29,6 +29,9 @@ class SDL3UIDriver final : public IUIDriver, public SettingOwner {
+   REX_SETTING(std::string, video_driver, "",
+               "SDL video driver, empty for SDL's default; dummy runs with no display", kInitOnly);
+ 
++  REX_SETTING(u64, parent_window, 0, "Optional Windows parent HWND for an embedded title surface",
++              kInitOnly);
++
+   SDL3UIDriver();
+   ~SDL3UIDriver() override;
+ 
 diff --git a/tests/unit/ui/sdl3_ui_test.cpp b/tests/unit/ui/sdl3_ui_test.cpp
+index 58ae0afebbc008cdb044e00cf25f8c8520e86d05..5927b335761bb3011d7ba56b34e054b0a3009597 100644
 --- a/tests/unit/ui/sdl3_ui_test.cpp
 +++ b/tests/unit/ui/sdl3_ui_test.cpp
 @@ -13,6 +13,10 @@
@@ -114,7 +118,7 @@ diff --git a/tests/unit/ui/sdl3_ui_test.cpp b/tests/unit/ui/sdl3_ui_test.cpp
  #include <SDL3/SDL_hints.h>
  #include <SDL3/SDL_video.h>
  
-@@ -104,3 +108,52 @@
+@@ -104,3 +108,52 @@ REX_TEST_CASE_METHOD(Fixture, "a window is resizable and scaled", "[ui][sdl3]")
    CHECK((flags & SDL_WINDOW_VULKAN) == 0);
    driver->Shutdown();
  }

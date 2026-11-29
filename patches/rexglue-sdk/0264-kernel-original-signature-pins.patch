@@ -1,7 +1,8 @@
 diff --git a/src/kernel/xboxkrnl/xboxkrnl_crypt.cpp b/src/kernel/xboxkrnl/xboxkrnl_crypt.cpp
+index 0f06f309e2d90761ca80ac3bf6121d1ae7b0a9be..29fab9a923988f4ec7cd3624da39196284fa7429 100644
 --- a/src/kernel/xboxkrnl/xboxkrnl_crypt.cpp
 +++ b/src/kernel/xboxkrnl/xboxkrnl_crypt.cpp
-@@ -742,6 +742,39 @@
+@@ -742,6 +742,39 @@ bool LoadLocalKey(const std::string& wanted, std::array<uint8_t, 0x110>& key, bo
    return found;
  }
  
@@ -41,7 +42,7 @@ diff --git a/src/kernel/xboxkrnl/xboxkrnl_crypt.cpp b/src/kernel/xboxkrnl/xboxkr
  bool IsRsaPub2048(const uint8_t* key) { return !key[0] && !key[1] && !key[2] && key[3] == 0x20; }
  
  bool LoadRsaPublicKey(uint32_t index, std::array<uint8_t, 0x110>& key) {
-@@ -850,6 +883,11 @@
+@@ -850,6 +883,11 @@ u32 XeCryptBnQwBeSigCreate_entry(MappedVoid sig, MappedVoid hash, MappedVoid sal
   */
  u32 XeCryptBnQwBeSigVerify_entry(MappedVoid sig, MappedVoid hash, MappedVoid salt,
                                   GuestPtrT<XECRYPT_RSA> rsa) {
@@ -53,7 +54,7 @@ diff --git a/src/kernel/xboxkrnl/xboxkrnl_crypt.cpp b/src/kernel/xboxkrnl/xboxkr
    const u32 exponent = rsa->public_exponent;
    if (rsa->size != kSigDigits || (exponent != 3 && exponent != 0x10001)) {
      return 0;
-@@ -869,6 +907,8 @@
+@@ -869,6 +907,8 @@ u32 XeCryptBnQwBeSigVerify_entry(MappedVoid sig, MappedVoid hash, MappedVoid sal
  u32 XeKeysVerifyRSASignature_entry(u32 key, MappedVoid digest, MappedVoid signature) {
    auto& memory = GetCurrent().GetGuestMemory();
    if (!digest || !signature || !memory.GetReadOnlySpan(digest.GetGuestAddress(), 20) || !memory.GetReadOnlySpan(signature.GetGuestAddress(), 256)) return 0;

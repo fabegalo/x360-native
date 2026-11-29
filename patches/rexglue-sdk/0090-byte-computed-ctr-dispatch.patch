@@ -1,22 +1,107 @@
-diff --git a/src/codegen/function_types.h b/src/codegen/function_types.h
---- a/src/codegen/function_types.h
-+++ b/src/codegen/function_types.h
-@@ -272,6 +272,7 @@
-   u32 table_address;
-   u8 index_register;        /**< Register holding the switch index */
-   std::vector<u32> targets; /**< Resolved case targets, internal labels */
-+  bool dispatch_by_target = false; /**< A finite CTR domain, not a table of slots. */
- };
+diff --git a/src/codegen/builder/control_flow.cpp b/src/codegen/builder/control_flow.cpp
+index 3689ffe0c5977913a1fcb4ac517fb742c546b4ee..1c87686cb8294cad6ec0f746f6d163d9b3084299 100644
+--- a/src/codegen/builder/control_flow.cpp
++++ b/src/codegen/builder/control_flow.cpp
+@@ -130,11 +130,17 @@ bool Build<PPC_INST_BCTR>(BuilderContext& ctx) {
+   }
  
- /** Internal jump awaiting resolution. */
-diff --git a/src/codegen/function_scanner.cpp b/src/codegen/function_scanner.cpp
---- a/src/codegen/function_scanner.cpp
-+++ b/src/codegen/function_scanner.cpp
-@@ -183,6 +183,75 @@
+   if (jt) {
+-    ctx.Println("\tswitch ({}.u32) {{", ctx.R(jt->index_register));
++    if (jt->dispatch_by_target)
++      ctx.Println("\tswitch ({}.u32 & ~3u) {{", ctx.CTR());
++    else
++      ctx.Println("\tswitch ({}.u32) {{", ctx.R(jt->index_register));
+ 
+     for (size_t i = 0; i < jt->targets.size(); i++) {
+-      ctx.Println("\tcase {}:", i);
+       auto label = jt->targets[i];
++      if (jt->dispatch_by_target)
++        ctx.Println("\tcase 0x{:X}:", label);
++      else
++        ctx.Println("\tcase {}:", i);
+ 
+       if (label == 0) {
+         ctx.Println("\t\t__builtin_trap(); // ERROR - detected jump to null value");
+@@ -175,7 +181,12 @@ bool Build<PPC_INST_BCTR>(BuilderContext& ctx) {
+     }
+ 
+     ctx.Println("\tdefault:");
+-    ctx.Println("\t\t__builtin_trap(); // Switch case out of range");
++    if (jt->dispatch_by_target) {
++      ctx.Println("\t\tREX_CALL_INDIRECT_FUNC({}.u32 & ~3u);", ctx.CTR());
++      ctx.Println("\t\treturn;");
++    } else {
++      ctx.Println("\t\t__builtin_trap(); // Switch case out of range");
++    }
+     ctx.Println("\t}}");
+ 
+     ctx.ResetJumpTable();
+diff --git a/src/codegen/decoded_binary.cpp b/src/codegen/decoded_binary.cpp
+index 0d3cff3923fbd855bd153731fe78f9072b58b514..a4a08205e576776a7748ab37182a78d14562def9 100644
+--- a/src/codegen/decoded_binary.cpp
++++ b/src/codegen/decoded_binary.cpp
+@@ -12,6 +12,7 @@ DecodedBinary::DecodedBinary(const BinaryView& binary) : binary_(binary) {}
+ void DecodedBinary::Decode() {
+   sections_.clear();
+   code_regions_.clear();
++  direct_call_targets_.clear();
+ 
+   for (const auto& section : binary_.GetSections()) {
+     Section sec;
+@@ -29,6 +30,8 @@ void DecodedBinary::Decode() {
+         u32 raw = memory::load<be_u32>(section.data + offset);
+ 
+         auto insn = rex::codegen::detail::DecodeInstruction(addr, raw);
++        if (insn.IsCall() && insn.branch_target && *insn.branch_target != addr + 4)
++          direct_call_targets_.push_back(*insn.branch_target);
+         sec.instructions.push_back(insn);
+       }
+     }
+@@ -40,6 +43,15 @@ void DecodedBinary::Decode() {
+             [](const Section& a, const Section& b) { return a.base < b.base; });
+ 
+   ComputeCodeRegions();
++  std::sort(direct_call_targets_.begin(), direct_call_targets_.end());
++  direct_call_targets_.erase(std::unique(direct_call_targets_.begin(), direct_call_targets_.end()),
++                              direct_call_targets_.end());
++  std::erase_if(direct_call_targets_, [this](u32 target) { return !FindInsn(target); });
++}
++
++std::optional<u32> DecodedBinary::NextDirectCallTarget(u32 lower_bound) const {
++  auto it = std::lower_bound(direct_call_targets_.begin(), direct_call_targets_.end(), lower_bound);
++  return it == direct_call_targets_.end() ? std::nullopt : std::optional<u32>(*it);
  }
  
- }  // anonymous namespace
+ DecodedInsn* DecodedBinary::FindInsn(u32 addr) {
+diff --git a/src/codegen/decoded_binary.h b/src/codegen/decoded_binary.h
+index 489ceb296324699c3145246a931338f20e426d5b..83c2130cb377dd15d5f6994c696d2dcbefaf5308 100644
+--- a/src/codegen/decoded_binary.h
++++ b/src/codegen/decoded_binary.h
+@@ -110,6 +110,8 @@ class DecodedBinary : public rex::NonCopyable {
+   /** Returns the code region containing an address, or null when none contains the address. */
+   const CodeRegion* FindRegionContaining(u32 addr) const;
+ 
++  std::optional<u32> NextDirectCallTarget(u32 lower_bound) const;
 +
+   size_t GetInstructionCount() const;
+ 
+  private:
+@@ -143,6 +145,7 @@ class DecodedBinary : public rex::NonCopyable {
+   const BinaryView& binary_;
+   std::vector<Section> sections_;
+   std::vector<CodeRegion> code_regions_;
++  std::vector<u32> direct_call_targets_;
+ 
+   void ComputeCodeRegions();
+ 
+diff --git a/src/codegen/function_scanner.cpp b/src/codegen/function_scanner.cpp
+index e4e449effa3c2f1e446cac63f028d3f770d38748..1ae3efe761127fdc7e2e7d42e4ca27d72cc47923 100644
+--- a/src/codegen/function_scanner.cpp
++++ b/src/codegen/function_scanner.cpp
+@@ -184,6 +184,75 @@ Bounds ScanForBounds(DecodedBinary& decoded, const Limits& limits, u32 bctr_addr
+ 
+ }  // anonymous namespace
+ 
 +std::optional<JumpTable> DetectByteDispatch(DecodedBinary& decoded, u32 bctr,
 +                                          u32 start, u32 end) {
 +  using namespace rex::codegen::detail;
@@ -85,10 +170,11 @@ diff --git a/src/codegen/function_scanner.cpp b/src/codegen/function_scanner.cpp
 +  jt.targets.erase(std::unique(jt.targets.begin(), jt.targets.end()), jt.targets.end());
 +  return jt;
 +}
- 
++
  /**
   * The scan runs back from the bctr through mtctr, the load, the optional add of a base, and the
-@@ -665,7 +734,19 @@
+  * lis and addi or ori pairs of the table and base addresses. It does not stop at conditional
+@@ -665,7 +734,19 @@ BlockDiscoveryResult DiscoverBlocks(
              }
            }
            if (!jt) {
@@ -109,96 +195,15 @@ diff --git a/src/codegen/function_scanner.cpp b/src/codegen/function_scanner.cpp
            }
            if (jt) {
              REXCG_TRACE("discoverBlocks: detected jump table at bctr 0x{:08X} with {} targets",
-diff --git a/src/codegen/builder/control_flow.cpp b/src/codegen/builder/control_flow.cpp
---- a/src/codegen/builder/control_flow.cpp
-+++ b/src/codegen/builder/control_flow.cpp
-@@ -130,11 +130,17 @@
-   }
+diff --git a/src/codegen/function_types.h b/src/codegen/function_types.h
+index 66f1d3f8c144e68b013454aa9a678ecf53b513cb..4376704f6b27a0d21e53af3f5777615a56724c82 100644
+--- a/src/codegen/function_types.h
++++ b/src/codegen/function_types.h
+@@ -272,6 +272,7 @@ struct JumpTable {
+   u32 table_address;
+   u8 index_register;        /**< Register holding the switch index */
+   std::vector<u32> targets; /**< Resolved case targets, internal labels */
++  bool dispatch_by_target = false; /**< A finite CTR domain, not a table of slots. */
+ };
  
-   if (jt) {
--    ctx.Println("\tswitch ({}.u32) {{", ctx.R(jt->index_register));
-+    if (jt->dispatch_by_target)
-+      ctx.Println("\tswitch ({}.u32 & ~3u) {{", ctx.CTR());
-+    else
-+      ctx.Println("\tswitch ({}.u32) {{", ctx.R(jt->index_register));
- 
-     for (size_t i = 0; i < jt->targets.size(); i++) {
--      ctx.Println("\tcase {}:", i);
-       auto label = jt->targets[i];
-+      if (jt->dispatch_by_target)
-+        ctx.Println("\tcase 0x{:X}:", label);
-+      else
-+        ctx.Println("\tcase {}:", i);
- 
-       if (label == 0) {
-         ctx.Println("\t\t__builtin_trap(); // ERROR - detected jump to null value");
-@@ -175,7 +181,12 @@
-     }
- 
-     ctx.Println("\tdefault:");
--    ctx.Println("\t\t__builtin_trap(); // Switch case out of range");
-+    if (jt->dispatch_by_target) {
-+      ctx.Println("\t\tREX_CALL_INDIRECT_FUNC({}.u32 & ~3u);", ctx.CTR());
-+      ctx.Println("\t\treturn;");
-+    } else {
-+      ctx.Println("\t\t__builtin_trap(); // Switch case out of range");
-+    }
-     ctx.Println("\t}}");
- 
-     ctx.ResetJumpTable();
-diff --git a/src/codegen/decoded_binary.h b/src/codegen/decoded_binary.h
---- a/src/codegen/decoded_binary.h
-+++ b/src/codegen/decoded_binary.h
-@@ -110,6 +110,8 @@
-   /** Returns the code region containing an address, or null when none contains the address. */
-   const CodeRegion* FindRegionContaining(u32 addr) const;
- 
-+  std::optional<u32> NextDirectCallTarget(u32 lower_bound) const;
-+
-   size_t GetInstructionCount() const;
- 
-  private:
-@@ -143,6 +145,7 @@
-   const BinaryView& binary_;
-   std::vector<Section> sections_;
-   std::vector<CodeRegion> code_regions_;
-+  std::vector<u32> direct_call_targets_;
- 
-   void ComputeCodeRegions();
- 
-diff --git a/src/codegen/decoded_binary.cpp b/src/codegen/decoded_binary.cpp
---- a/src/codegen/decoded_binary.cpp
-+++ b/src/codegen/decoded_binary.cpp
-@@ -12,6 +12,7 @@
- void DecodedBinary::Decode() {
-   sections_.clear();
-   code_regions_.clear();
-+  direct_call_targets_.clear();
- 
-   for (const auto& section : binary_.GetSections()) {
-     Section sec;
-@@ -29,6 +30,8 @@
-         u32 raw = memory::load<be_u32>(section.data + offset);
- 
-         auto insn = rex::codegen::detail::DecodeInstruction(addr, raw);
-+        if (insn.IsCall() && insn.branch_target && *insn.branch_target != addr + 4)
-+          direct_call_targets_.push_back(*insn.branch_target);
-         sec.instructions.push_back(insn);
-       }
-     }
-@@ -40,6 +43,15 @@
-             [](const Section& a, const Section& b) { return a.base < b.base; });
- 
-   ComputeCodeRegions();
-+  std::sort(direct_call_targets_.begin(), direct_call_targets_.end());
-+  direct_call_targets_.erase(std::unique(direct_call_targets_.begin(), direct_call_targets_.end()),
-+                              direct_call_targets_.end());
-+  std::erase_if(direct_call_targets_, [this](u32 target) { return !FindInsn(target); });
-+}
-+
-+std::optional<u32> DecodedBinary::NextDirectCallTarget(u32 lower_bound) const {
-+  auto it = std::lower_bound(direct_call_targets_.begin(), direct_call_targets_.end(), lower_bound);
-+  return it == direct_call_targets_.end() ? std::nullopt : std::optional<u32>(*it);
- }
- 
- DecodedInsn* DecodedBinary::FindInsn(u32 addr) {
+ /** Internal jump awaiting resolution. */

@@ -264,7 +264,7 @@ diferentes têm executáveis diferentes. Pinyon Shift faz o mesmo
 
 | # | Decisão | Motivo | Reversão |
 |---|---|---|---|
-| D1 | Fixar ReXGlue **v0.11.0** (`a3e1d826`) | release estável oficial; substitui o pin v0.10.0 (`f5337cdc`) após rebase e validação local, sem nightly | trocar o commit em `deps.lock.json` e no submódulo; invalidar AOT e runtime incompatíveis |
+| D1 | Fixar ReXGlue **v0.12.0** (`80d48f47`) | release estável oficial; substitui o pin v0.11.0 (`a3e1d826`) com rebase e validação das integrações, sem nightly | trocar o commit em `deps.lock.json` e no submódulo; invalidar AOT e runtime incompatíveis |
 | D2 | LLVM **22.1.8** portátil em `.local/toolchains` | o SDK exige Clang ≥ 18 (`CMakeLists.txt:83-93`) e o CI usa LLVM upstream (`choco install llvm`); 22.1.8 era a última estável na data da tag; sem admin nem PATH global | apagar o diretório; ajustar o lock |
 | D3 | SDK via `add_subdirectory` (modo "Git Submodule" da wiki), sem `install` | `install` executa `reg add HKCU\Software\Kitware\CMake\Packages\rexglue` (`cmake/rexglue_install.cmake:194-217`) | rodar o install quando o usuário autorizar |
 | D4 | Backport do commit upstream `b5e0cf8` no nosso CMake, só para o pin v0.10.0 | `include/rex/hash.h` (público) inclui `<xxhash.h>`, mas xxHash é ligado como PRIVATE; `unit_tests` não compila | removido automaticamente ao trocar o pin |

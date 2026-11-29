@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "sdk_commit": "a3e1d82678ca20d68d4837a8e9ee4652ff073745",
+  "sdk_commit": "80d48f47ea2e68a5edcc8aec8ba758d8de07fefe",
   "desktop_dependencies": [
     "tomlplusplus",
     "cli11",
@@ -14,7 +14,7 @@
     "excrypt",
     "xxHash"
   ],
-  "attributions_sha256": "2b223ee085b11b27d0c73c4590a3f818215def3d2f2d2171fd8d9efcd8ec4494",
+  "attributions_sha256": "983f6279d865a8103b76b5e5dc3173201151fd35456b1aea88b3b74f3b7f3ef0",
   "components": [
     {
       "id": "xenia-canary-gpu",
@@ -313,14 +313,14 @@
     {
       "id": "vulkan-headers",
       "origin": "https://github.com/KhronosGroup/Vulkan-Headers.git",
-      "revision": "SDL 147a8ee32dbf9ac02f3794964490687b6bbda1bc",
+      "revision": "SDK 9fbc2a782ee3f8a4db64e7d991e23da75e893f44; SDL 147a8ee32dbf9ac02f3794964490687b6bbda1bc",
       "spdx": "Apache-2.0 OR MIT",
       "original": "",
       "license_file": "licenses/vulkan-headers.txt",
       "scope": "binary-header",
-      "integration": "SDL's bundled Apache-2.0 Khronos Vulkan headers used by the existing dynamic environment probe; no separate Vulkan SDK or loader is linked.",
+      "integration": "SDL bundled headers for the desktop dynamic device probe; official SDK-pinned Vulkan-Headers for Xenos and Native Vulkan. No separate Vulkan SDK or loader is linked on Windows/Linux.",
       "obligations": "Preserve original notices and applicable source/binary license conditions.",
-      "license_sha256": "7a06c19cb0c27d91eb450f50f1faaaf08e05f0d4851cdcf5c3899b1d6992d9d2"
+      "license_sha256": "5cc60331757e1ebd54af6bdd99bdaa46fd699d811192f7d4c52cca15f7b24264"
     },
     {
       "id": "vulkan-loader",
@@ -337,14 +337,15 @@
     {
       "id": "vulkan-memory-allocator",
       "origin": "https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator.git",
-      "revision": "1d8f600fd424278486eade7ed3e877c99f0846b1",
+      "revision": "0f1a757da579831283413295cc7f3b47eb521c77",
       "spdx": "MIT",
-      "original": "thirdparty/vulkan-memory-allocator/LICENSE.txt",
+      "original": "thirdparty/VulkanMemoryAllocator/LICENSE.txt",
       "license_file": "licenses/vulkan-memory-allocator.txt",
-      "scope": "historical-source",
-      "integration": "Retained attribution from SDK v0.10.0; this dependency is absent from the v0.11.0 source and desktop build.",
+      "scope": "download",
+      "integration": "Official pinned VMA header used by optional Xenos and Native Vulkan modules; absent from desktop-only targets. The legacy v0.10 checkout is retained but not linked.",
       "obligations": "Preserve original notices and applicable source/binary license conditions.",
-      "license_sha256": "8d70e4cf2a9941f6454da71cd60e38484dd3e34810c824760d550e982af6d97a"
+      "license_sha256": "52df2c03d6cfc9ffec13c9d3626c530fc9ce0cbe41d5ea3d10cd46edeb1aeb38",
+      "historical_revision": "1d8f600fd424278486eade7ed3e877c99f0846b1"
     },
     {
       "id": "moltenvk",
@@ -361,12 +362,12 @@
     {
       "id": "rexglue-sdk",
       "origin": "https://github.com/rexglue/rexglue-sdk",
-      "revision": "a3e1d82678ca20d68d4837a8e9ee4652ff073745",
+      "revision": "80d48f47ea2e68a5edcc8aec8ba758d8de07fefe",
       "spdx": "BSD-3-Clause",
       "original": "LICENSE",
       "license_file": "licenses/rexglue-sdk.txt",
       "scope": "binary-and-source-patches",
-      "integration": "20 SDK translation units in extractor, headers and 38 local patches; full SDK downloaded separately",
+      "integration": "Canonical SDK base/filesystem/content services, local patches and optional GPU/runtime modules. SDK libraries remain BSD-3-Clause; the standalone rexglue tool is GPL-2.0-or-later.",
       "obligations": "Preserve copyright, conditions, disclaimer, no endorsement. Root license does not override thirdparty licenses.",
       "license_sha256": "8e065be1da2ff9a16b1f063d4636d8b67e6a654bb90583ea4332e66ac421bb18"
     },
@@ -1635,6 +1636,28 @@
       "integration": "Static compiler support and C++ exception unwinding from the existing pinned LLVM archive; used with the matching libc++ and libc++abi.",
       "obligations": "Preserve complete upstream license, LLVM exceptions and legacy notices.",
       "license_sha256": "b5efebcaca80879234098e52d1725e6d9eb8fb96a19fce625d39184b705f7b6d"
+    },
+    {
+      "id": "rexglue-tool",
+      "origin": "https://github.com/rexglue/rexglue-sdk",
+      "revision": "80d48f47ea2e68a5edcc8aec8ba758d8de07fefe",
+      "spdx": "GPL-2.0-or-later",
+      "scope": "download",
+      "original": "",
+      "license_file": "licenses/rexglue-tool.txt",
+      "license_sha256": "aad92be0e9f2f025d7b152b56a9e79d32eef5b9986a917b3a912904e7b48b9b8",
+      "integration": "Standalone AOT/codegen executable; not linked by titles, runtime or desktop binaries and excluded from desktop packages.",
+      "obligations": "Preserve the tool notice and GPL text; corresponding modified source is the pinned public SDK tag plus the versioned project patches.",
+      "source_evidence": [
+        {
+          "sdk_path": "src/rexglue/NOTICE",
+          "sha256": "18aff138754591a8499fde5f0a26f03db83b0b4f8a9cc92da0f0310a1d3d1bff"
+        },
+        {
+          "sdk_path": "docs/licenses/disasm/COPYING",
+          "sha256": "edaef632cbb643e4e7a221717a6c441a4c1a7c918e6e4d56debc3d8739b233f6"
+        }
+      ]
     }
   ],
   "header_attributions_sha256": "5c01d55d94e5109fedadc9518c8c26657aff01771b740614de727b4d3d61e45a",
@@ -2198,6 +2221,7 @@
         "src/base/settings/settings_internal.h",
         "src/base/settings/settings_registry.cpp",
         "src/base/settings/toml.cpp",
+        "src/base/sleep_state.h",
         "src/base/socket_win.cpp",
         "src/base/status.cpp",
         "src/base/string_buffer.cpp",
@@ -3248,6 +3272,7 @@
         "src/base/process_control.h",
         "src/base/settings/settings_control.h",
         "src/base/settings/settings_internal.h",
+        "src/base/sleep_state.h",
         "src/base/timer_queue_state.h",
         "src/base/utf8_codec.h",
         "src/filesystem/container.h",
@@ -10276,6 +10301,7 @@
         "src/base/settings/settings_internal.h",
         "src/base/settings/settings_registry.cpp",
         "src/base/settings/toml.cpp",
+        "src/base/sleep_state.h",
         "src/base/socket_win.cpp",
         "src/base/status.cpp",
         "src/base/string_buffer.cpp",
@@ -11325,6 +11351,7 @@
         "src/base/process_control.h",
         "src/base/settings/settings_control.h",
         "src/base/settings/settings_internal.h",
+        "src/base/sleep_state.h",
         "src/base/timer_queue_state.h",
         "src/base/utf8_codec.h",
         "src/filesystem/container.h",

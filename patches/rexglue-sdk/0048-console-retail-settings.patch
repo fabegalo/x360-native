@@ -1,7 +1,21 @@
+diff --git a/src/kernel/xboxkrnl/xboxkrnl_stub.cpp b/src/kernel/xboxkrnl/xboxkrnl_stub.cpp
+index b7b8c3e7cd8e00015547e176e6584e9b1c7aa28f..fa9511d9fc3e50a86a626d46a0d2207ede7839a9 100644
+--- a/src/kernel/xboxkrnl/xboxkrnl_stub.cpp
++++ b/src/kernel/xboxkrnl/xboxkrnl_stub.cpp
+@@ -48,7 +48,7 @@ REX_EXPORT_STUB(__imp__EmaExecute);
+ REX_EXPORT_STUB(__imp__ExRegisterThreadNotification);
+ REX_EXPORT_STUB(__imp__ExTerminateTitleProcess);
+ REX_EXPORT_STUB(__imp__ExFreeDebugPool);
+-REX_EXPORT_STUB(__imp__ExReadModifyWriteXConfigSettingUlong);
++
+ REX_EXPORT_STUB(__imp__ExRegisterXConfigNotification);
+ REX_EXPORT_STUB(__imp__ExCancelAlarm);
+ REX_EXPORT_STUB(__imp__ExInitializeAlarm);
 diff --git a/src/kernel/xboxkrnl/xboxkrnl_xconfig.cpp b/src/kernel/xboxkrnl/xboxkrnl_xconfig.cpp
+index cb91aa46cf419d6cf1706d6e4da863e3f48bf5f9..4b3fce574cb715b14a788b2d7ee33b5b1eb5cc15 100644
 --- a/src/kernel/xboxkrnl/xboxkrnl_xconfig.cpp
 +++ b/src/kernel/xboxkrnl/xboxkrnl_xconfig.cpp
-@@ -20,8 +20,76 @@
+@@ -20,9 +20,77 @@
  #include "kernel/stub_log.h"
  #include "kernel/kernel.h"
  #include "kernel/settings_access.h"
@@ -18,7 +32,7 @@ diff --git a/src/kernel/xboxkrnl/xboxkrnl_xconfig.cpp b/src/kernel/xboxkrnl/xbox
 +#endif
  
  namespace rex::kernel::xboxkrnl {
-+
+ 
 +namespace {
 +std::mutex retail_flags_mutex;
 +std::filesystem::path RetailFlagsPath() {
@@ -75,29 +89,28 @@ diff --git a/src/kernel/xboxkrnl/xboxkrnl_xconfig.cpp b/src/kernel/xboxkrnl/xbox
 +}
 +
 +
- 
++
  /**
   * Reads a console configuration setting.
-@@ -84,10 +152,14 @@
+  *
+@@ -84,10 +152,14 @@ X_STATUS ExGetXConfigSetting(u16 category, u16 setting, void* buffer, u16 buffer
            setting_size = 4;
            memory::store<be_u32>(value, 0x00010001);
            break;
 -        case 0x000C:
--          setting_size = 4;
--          memory::store<be_u32>(value, 0x40);
--          break;
 +        case 0x000C: {
 +          std::lock_guard lock(retail_flags_mutex);
 +          u32 flags;
 +          if (!ReadRetailFlags(flags)) return X_STATUS_UNSUCCESSFUL;
-+          setting_size = 4;
+           setting_size = 4;
+-          memory::store<be_u32>(value, 0x40);
 +          memory::store<be_u32>(value, flags);
-+          break;
+           break;
 +        }
          case 0x000E:
            setting_size = 1;
            value[0] =
-@@ -142,7 +214,21 @@
+@@ -142,7 +214,21 @@ u32 ExSetXConfigSetting_entry(u16, u16, MappedVoid, u16) {
    return X_STATUS_NOT_IMPLEMENTED;
  }
  
@@ -119,22 +132,11 @@ diff --git a/src/kernel/xboxkrnl/xboxkrnl_xconfig.cpp b/src/kernel/xboxkrnl/xbox
  REX_EXPORT(__imp__ExSetXConfigSetting, rex::kernel::xboxkrnl::ExSetXConfigSetting_entry)
 +
 +REX_EXPORT(__imp__ExReadModifyWriteXConfigSettingUlong, rex::kernel::xboxkrnl::ExReadModifyWriteXConfigSettingUlong_entry)
-diff --git a/src/kernel/xboxkrnl/xboxkrnl_stub.cpp b/src/kernel/xboxkrnl/xboxkrnl_stub.cpp
---- a/src/kernel/xboxkrnl/xboxkrnl_stub.cpp
-+++ b/src/kernel/xboxkrnl/xboxkrnl_stub.cpp
-@@ -48,7 +48,7 @@
- REX_EXPORT_STUB(__imp__ExRegisterThreadNotification);
- REX_EXPORT_STUB(__imp__ExTerminateTitleProcess);
- REX_EXPORT_STUB(__imp__ExFreeDebugPool);
--REX_EXPORT_STUB(__imp__ExReadModifyWriteXConfigSettingUlong);
-+
- REX_EXPORT_STUB(__imp__ExRegisterXConfigNotification);
- REX_EXPORT_STUB(__imp__ExCancelAlarm);
- REX_EXPORT_STUB(__imp__ExInitializeAlarm);
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
+index 365f40812e9f264e9810529a549e24ed300a4cf4..48ae39cac7c8721eed7a0111ba3a58be2e0e7a40 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -714,3 +714,43 @@
+@@ -775,3 +775,43 @@ REX_TEST_CASE("local retail queries and logon barriers preserve the original ABI
      CHECK(rex::xam::CurrentXAM().GetUserProfile().GetSigninState() == 0);
    });
  }

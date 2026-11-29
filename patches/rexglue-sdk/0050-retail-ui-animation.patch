@@ -1,26 +1,18 @@
-diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
---- a/src/xam/xam_info.cpp
-+++ b/src/xam/xam_info.cpp
-@@ -460,6 +460,9 @@
+diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
+index edaeb18762a9fdf5d9312a62ff871d48e72d0e3b..04c5c60fc59ca59846d7d94abd7f9bb71e0fef57 100644
+--- a/src/kernel/xam/xam_forwards.cpp
++++ b/src/kernel/xam/xam_forwards.cpp
+@@ -320,3 +320,5 @@ REX_XAM_FORWARD(__imp__XGetOverlappedExtendedError)
+ REX_XAM_FORWARD(__imp__XGetOverlappedResult)
  
- // Original retail console mode has no data-center flag.
- u32 XamIsDataCenterMode_entry() { return 0; }
+ REX_XAM_FORWARD(__imp__XamIsDataCenterMode)
 +
-+// Original retail 17559 returns false; r3 must never leak from the caller.
-+u32 XamIsNuiAutomationEnabled_entry() { return 0; }
- 
- }  // namespace xam
- }  // namespace rex
-@@ -506,3 +509,5 @@
- REX_XAM_BODY(__imp__XMemFree, rex::xam::XMemFree_entry)
- 
- REX_XAM_BODY(__imp__XamIsDataCenterMode, rex::xam::XamIsDataCenterMode_entry)
-+
-+REX_XAM_BODY(__imp__XamIsNuiAutomationEnabled, rex::xam::XamIsNuiAutomationEnabled_entry)
++REX_XAM_FORWARD(__imp__XamIsNuiAutomationEnabled)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
+index f712043a365e3667ecae075bd7713c37f7e2bbaa..dd8a1a0a40d0d7412adb5380e00e0008d3633c39 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -506,7 +506,7 @@
+@@ -506,7 +506,7 @@ REX_EXPORT_STUB(__imp__XamIsDvrRecording);
  REX_EXPORT_STUB(__imp__XamIsIptvEnabled);
  REX_EXPORT_STUB(__imp__XamIsNatalPlaybackEnabled);
  REX_EXPORT_STUB(__imp__XamIsNetworkCaptivePortal);
@@ -29,12 +21,23 @@ diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
  REX_EXPORT_STUB(__imp__XamIsOnPrivateNetwork);
  REX_EXPORT_STUB(__imp__XamIsOptionalMediaUpdateInstalled);
  REX_EXPORT_STUB(__imp__XamIsScreenSaverActive);
-diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
---- a/src/kernel/xam/xam_forwards.cpp
-+++ b/src/kernel/xam/xam_forwards.cpp
-@@ -320,3 +320,5 @@
- REX_XAM_FORWARD(__imp__XGetOverlappedResult)
+diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
+index b946b70e34b6fd5bdbc06ab2c5ccd6eedc250ae7..73108a4e6ff4e5ceb7c48cca9838e027be6da38f 100644
+--- a/src/xam/xam_info.cpp
++++ b/src/xam/xam_info.cpp
+@@ -461,6 +461,9 @@ u32 XamSwapDisc_entry(u32 disc_number) {
+ // Original retail console mode has no data-center flag.
+ u32 XamIsDataCenterMode_entry() { return 0; }
  
- REX_XAM_FORWARD(__imp__XamIsDataCenterMode)
++// Original retail 17559 returns false; r3 must never leak from the caller.
++u32 XamIsNuiAutomationEnabled_entry() { return 0; }
 +
-+REX_XAM_FORWARD(__imp__XamIsNuiAutomationEnabled)
+ }  // namespace xam
+ }  // namespace rex
+ 
+@@ -506,3 +509,5 @@ REX_XAM_BODY(__imp__XMemAlloc, rex::xam::XMemAlloc_entry)
+ REX_XAM_BODY(__imp__XMemFree, rex::xam::XMemFree_entry)
+ 
+ REX_XAM_BODY(__imp__XamIsDataCenterMode, rex::xam::XamIsDataCenterMode_entry)
++
++REX_XAM_BODY(__imp__XamIsNuiAutomationEnabled, rex::xam::XamIsNuiAutomationEnabled_entry)

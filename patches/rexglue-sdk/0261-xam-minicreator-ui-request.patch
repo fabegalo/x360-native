@@ -1,7 +1,43 @@
+diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
+index 689cacd2498e299e4cfc426aef006ef63a70fcb3..99fb112f80a20b6abc06252f97e2c361369b68c4 100644
+--- a/src/kernel/xam/xam_forwards.cpp
++++ b/src/kernel/xam/xam_forwards.cpp
+@@ -404,3 +404,5 @@ REX_XAM_FORWARD(__imp__XamShowAvatarAwardGamesUI)
+ REX_XAM_FORWARD(__imp__XamShowEditProfileUI)
+ 
+ REX_XAM_FORWARD(__imp__XamProfileRenameAccount)
++
++REX_XAM_FORWARD(__imp__XamShowAvatarMiniCreatorUI)
+diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
+index d51b156c091207c3a7d50f12024b0446cd0d853d..fe544fc1776762561a4a8a8211132c06b052ed49 100644
+--- a/src/kernel/xam/xam_stub.cpp
++++ b/src/kernel/xam/xam_stub.cpp
+@@ -1352,7 +1352,7 @@ REX_EXPORT_STUB(__imp__XamOverrideHudOpenType);
+ REX_EXPORT_STUB(__imp__XamShowAndWaitForMessageBoxEx);
+ 
+ REX_EXPORT_STUB(__imp__XamShowAvatarAwardsUI);
+-REX_EXPORT_STUB(__imp__XamShowAvatarMiniCreatorUI);
++
+ REX_EXPORT_STUB(__imp__XamShowBadDiscErrorUI);
+ REX_EXPORT_STUB(__imp__XamShowBeaconsUI);
+ 
+diff --git a/src/xam/app/xam_app.cpp b/src/xam/app/xam_app.cpp
+index 97ebb94a9fe8ebeb78fe322513b7902eca773f62..f88456533732dd13cff371b1cc79dc36b00168b8 100644
+--- a/src/xam/app/xam_app.cpp
++++ b/src/xam/app/xam_app.cpp
+@@ -45,6 +45,7 @@ kernel::X_HRESULT XAMApp::DispatchMessageSync(u32 message, u32 buffer_ptr, u32 b
+     case 0x0002100E:
+     case 0x00021015:
+     case 0x00021001:
++    case 0x00021018:
+     case 0x00021008: {
+       auto& ui = CurrentXAM().GetSystemUI();
+       if (ui.system_ui_request) return ui.system_ui_request(message, buffer_ptr, buffer_length);
 diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
+index d56b71c6b690a80da77b65eb0baea0672a4d8689..f189fe5b74c418dba26646ba96af5f8b8cf0f54a 100644
 --- a/src/xam/xam_user.cpp
 +++ b/src/xam/xam_user.cpp
-@@ -625,6 +625,11 @@
+@@ -625,6 +625,11 @@ u32 XamShowOptionsUI_entry(u32 user) {
    return DispatchProfileUi(0x21015, request, 3);
  }
  
@@ -13,48 +49,17 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
  u32 XamShowGuideUI_entry(u32 user) {
    if (user >= 4) return kernel::X_ERROR_INVALID_PARAMETER;
    const u32 request[] = {0, user, 0};
-@@ -1127,3 +1132,5 @@
+@@ -1127,3 +1132,5 @@ REX_XAM_BODY(__imp__XamShowGamesUI, rex::xam::XamShowGamesUI_entry)
  REX_XAM_BODY(__imp__XamShowAvatarAwardGamesUI, rex::xam::XamShowAvatarAwardGamesUI_entry)
  
  REX_XAM_BODY(__imp__XamShowEditProfileUI, rex::xam::XamShowEditProfileUI_entry)
 +
 +REX_XAM_BODY(__imp__XamShowAvatarMiniCreatorUI, rex::xam::XamShowAvatarMiniCreatorUI_entry)
-diff --git a/src/xam/app/xam_app.cpp b/src/xam/app/xam_app.cpp
---- a/src/xam/app/xam_app.cpp
-+++ b/src/xam/app/xam_app.cpp
-@@ -45,6 +45,7 @@
-     case 0x0002100E:
-     case 0x00021015:
-     case 0x00021001:
-+    case 0x00021018:
-     case 0x00021008: {
-       auto& ui = CurrentXAM().GetSystemUI();
-       if (ui.system_ui_request) return ui.system_ui_request(message, buffer_ptr, buffer_length);
-diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
---- a/src/kernel/xam/xam_stub.cpp
-+++ b/src/kernel/xam/xam_stub.cpp
-@@ -1352,7 +1352,7 @@
- REX_EXPORT_STUB(__imp__XamShowAndWaitForMessageBoxEx);
- 
- REX_EXPORT_STUB(__imp__XamShowAvatarAwardsUI);
--REX_EXPORT_STUB(__imp__XamShowAvatarMiniCreatorUI);
-+
- REX_EXPORT_STUB(__imp__XamShowBadDiscErrorUI);
- REX_EXPORT_STUB(__imp__XamShowBeaconsUI);
- 
-diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
---- a/src/kernel/xam/xam_forwards.cpp
-+++ b/src/kernel/xam/xam_forwards.cpp
-@@ -404,3 +404,5 @@
- REX_XAM_FORWARD(__imp__XamShowEditProfileUI)
- 
- REX_XAM_FORWARD(__imp__XamProfileRenameAccount)
-+
-+REX_XAM_FORWARD(__imp__XamShowAvatarMiniCreatorUI)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
+index 112fb8bc926b934622cb7b6e4bac0d1bedf38e78..602ffcbc774a29fcc80a9b3cd7e4a6e56c2a9974 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1994,3 +1994,26 @@
+@@ -2055,3 +2055,26 @@ REX_TEST_CASE("profile rename commits before profile notification and preserves
      CHECK(c.Kernel("NtClose", {listener}) == 0);
    });
  }

@@ -1,58 +1,20 @@
-diff --git a/src/xenos/texture_layout.cpp b/src/xenos/texture_layout.cpp
---- a/src/xenos/texture_layout.cpp
-+++ b/src/xenos/texture_layout.cpp
-@@ -70,6 +70,10 @@
+diff --git a/include/rex/xenos/texture.h b/include/rex/xenos/texture.h
+index da6816becceb0516c841f52142f940803f6eb5d5..d28d71aee53953c9835d2b50b273b4de11e2baea 100644
+--- a/include/rex/xenos/texture.h
++++ b/include/rex/xenos/texture.h
+@@ -32,6 +32,7 @@ namespace rex::xenos {
  
-   u32 base_page = fetch.base_address & 0x1FFFF;
-   u32 mip_page = fetch.mip_address & 0x1FFFF;
-+  // A packed level 0 and its tail share base storage, even with a separate mip address.
-+  if (base_page != 0 && fetch.packed_mips && fetch.dimension != xenos::DataDimension::k1D &&
-+      GetPackedMipLevel(width_minus_1 + 1, height_minus_1 + 1) == 0)
-+    mip_page = base_page;
- 
-   u32 mip_min_level, mip_max_level;
-   // Shader fetches may override mip_filter, so kBaseMap does not limit mip_max_level.
-@@ -82,12 +86,8 @@
-                              mip_min_level);
-   }
-   if (mip_max_level != 0) {
--    if (base_page == 0) {
--      mip_min_level = std::max(mip_min_level, static_cast<u32>(1));
--    }
--    if (mip_min_level != 0) {
--      base_page = 0;
--    }
-+    if (mip_min_level != 0 && base_page == mip_page) base_page = 0;
-+    if (base_page == 0) mip_min_level = std::max(mip_min_level, u32{1});
-   } else {
-     mip_page = 0;
-   }
-@@ -121,9 +121,11 @@
-   }
-   u32 packed_mip_base = (log2_size > 4) ? (log2_size - 4) : 0;
-   u32 packed_mip = mip - packed_mip_base;
-+  // A 2x1 tail uses the square-texture X layout (Canary 344fca7).
-+  const bool is_wide = log2_width > std::max(log2_height, u32{1});
- 
-   if (packed_mip < 3) {
--    if (log2_width > log2_height) {
-+    if (is_wide) {
-       x_blocks = 0;
-       y_blocks = 16 >> packed_mip;
-     } else {
-@@ -133,7 +135,7 @@
-     z_blocks = 0;
-   } else {
-     u32 offset;
--    if (log2_width > log2_height) {
-+    if (is_wide) {
-       offset = (1 << (log2_width - packed_mip_base)) >> (packed_mip - 2);
-       x_blocks = offset;
-       y_blocks = 0;
+ /**
+  * Reads the size and present levels from a fetch constant. Every output pointer may be null.
++ * Packed level 0 and its tail share base storage; other tails use the mip address.
+  *
+  * @param width_minus_1_out Receives the width in texels minus 1.
+  * @param height_minus_1_out Receives the height in texels minus 1.
 diff --git a/src/gpu/xenos/d3d12/texture_cache.cpp b/src/gpu/xenos/d3d12/texture_cache.cpp
+index c0da0ccbc7899a642c393e6eeaa5a3e956c2c852..6b7ac13e14154c667b11745b430e20f1dd19f53f 100644
 --- a/src/gpu/xenos/d3d12/texture_cache.cpp
 +++ b/src/gpu/xenos/d3d12/texture_cache.cpp
-@@ -898,11 +898,10 @@
+@@ -898,11 +898,10 @@ D3D12TextureCache::SamplerParameters D3D12TextureCache::GetSamplerParameters(
      parameters.border_color = xenos::BorderColor::k_ABGR_Black;
    }
  
@@ -67,7 +29,7 @@ diff --git a/src/gpu/xenos/d3d12/texture_cache.cpp b/src/gpu/xenos/d3d12/texture
  
    xenos::TextureFilter mag_filter = binding.mag_filter == xenos::TextureFilter::kUseFetchConst
                                          ? fetch.mag_filter
-@@ -918,6 +917,9 @@
+@@ -918,6 +917,9 @@ D3D12TextureCache::SamplerParameters D3D12TextureCache::GetSamplerParameters(
    bool mip_filter_bilinear_or_trilinear =
        mip_filter == xenos::TextureFilter::kPoint || mip_filter == xenos::TextureFilter::kLinear;
    bool mip_base_map = mip_filter == xenos::TextureFilter::kBaseMap;
@@ -77,10 +39,26 @@ diff --git a/src/gpu/xenos/d3d12/texture_cache.cpp b/src/gpu/xenos/d3d12/texture
  
    xenos::AnisoFilter aniso_filter = binding.aniso_filter == xenos::AnisoFilter::kUseFetchConst
                                          ? fetch.aniso_filter
+diff --git a/src/gpu/xenos/pipeline/texture/cache.h b/src/gpu/xenos/pipeline/texture/cache.h
+index c1bd5bae4f9f8b39b2a2bf0c62e8aeda5dab7c6d..9ac81a7c0f5393a008ad63b0e5e0e646315deed0 100644
+--- a/src/gpu/xenos/pipeline/texture/cache.h
++++ b/src/gpu/xenos/pipeline/texture/cache.h
+@@ -41,8 +41,8 @@ namespace rex::gpu {
+  *
+  * A texture with a base address and no mip address has only the largest level. With different
+  * nonzero base and mip addresses the host texture has mip_max_level+1 levels and mip_min_level is
+- * sampler state only. With a mip address and a base address of 0 or equal to the mip address it is
+- * mipmapped with min/max LOD clamped to at least 1.
++ * sampler state only. With a mip address and no base address, min/max LOD is clamped to at least 1.
++ * Equal base and mip addresses drop the base only when the minimum mip level is nonzero.
+  */
+ class REX_GPU_XENOS_API TextureCache : public rex::NonCopyable {
+  public:
 diff --git a/src/gpu/xenos/vulkan/texture_cache.cpp b/src/gpu/xenos/vulkan/texture_cache.cpp
+index c1c61d1085977ada31c13acfc068e7f8af92f111..ca2a4156657b447efadefe4cbb95976c8fd5632e 100644
 --- a/src/gpu/xenos/vulkan/texture_cache.cpp
 +++ b/src/gpu/xenos/vulkan/texture_cache.cpp
-@@ -678,9 +678,10 @@
+@@ -678,9 +678,10 @@ VulkanTextureCache::SamplerParameters VulkanTextureCache::GetSamplerParameters(
    bool mip_filter_bilinear_or_trilinear =
        mip_filter == xenos::TextureFilter::kPoint || mip_filter == xenos::TextureFilter::kLinear;
    parameters.mip_base_map = mip_filter == xenos::TextureFilter::kBaseMap;
@@ -93,28 +71,55 @@ diff --git a/src/gpu/xenos/vulkan/texture_cache.cpp b/src/gpu/xenos/vulkan/textu
    parameters.mip_min_level = mip_min_level;
    bool has_mips = mip_max_level > mip_min_level;
    i32 anisotropic_override = command_processor_.GetGraphicsDriver().GetAnisotropicOverride();
-diff --git a/src/gpu/xenos/pipeline/texture/cache.h b/src/gpu/xenos/pipeline/texture/cache.h
---- a/src/gpu/xenos/pipeline/texture/cache.h
-+++ b/src/gpu/xenos/pipeline/texture/cache.h
-@@ -41,8 +41,8 @@
-  *
-  * A texture with a base address and no mip address has only the largest level. With different
-  * nonzero base and mip addresses the host texture has mip_max_level+1 levels and mip_min_level is
-- * sampler state only. With a mip address and a base address of 0 or equal to the mip address it is
-- * mipmapped with min/max LOD clamped to at least 1.
-+ * sampler state only. With a mip address and no base address, min/max LOD is clamped to at least 1.
-+ * Equal base and mip addresses drop the base only when the minimum mip level is nonzero.
-  */
- class REX_GPU_XENOS_API TextureCache : public rex::NonCopyable {
-  public:
-diff --git a/include/rex/xenos/texture.h b/include/rex/xenos/texture.h
---- a/include/rex/xenos/texture.h
-+++ b/include/rex/xenos/texture.h
-@@ -32,6 +32,7 @@
+diff --git a/src/xenos/texture_layout.cpp b/src/xenos/texture_layout.cpp
+index 4428952ec232ed251183b00b5dcf1c3326fa1431..1d8e34b0ac2d74a6fabe9046d52dcd3737e262cf 100644
+--- a/src/xenos/texture_layout.cpp
++++ b/src/xenos/texture_layout.cpp
+@@ -70,6 +70,10 @@ void GetSubresourcesFromFetchConstant(const xenos::TextureFetch& fetch, u32* wid
  
- /**
-  * Reads the size and present levels from a fetch constant. Every output pointer may be null.
-+ * Packed level 0 and its tail share base storage; other tails use the mip address.
-  *
-  * @param width_minus_1_out Receives the width in texels minus 1.
-  * @param height_minus_1_out Receives the height in texels minus 1.
+   u32 base_page = fetch.base_address & 0x1FFFF;
+   u32 mip_page = fetch.mip_address & 0x1FFFF;
++  // A packed level 0 and its tail share base storage, even with a separate mip address.
++  if (base_page != 0 && fetch.packed_mips && fetch.dimension != xenos::DataDimension::k1D &&
++      GetPackedMipLevel(width_minus_1 + 1, height_minus_1 + 1) == 0)
++    mip_page = base_page;
+ 
+   u32 mip_min_level, mip_max_level;
+   // Shader fetches may override mip_filter, so kBaseMap does not limit mip_max_level.
+@@ -82,12 +86,8 @@ void GetSubresourcesFromFetchConstant(const xenos::TextureFetch& fetch, u32* wid
+                              mip_min_level);
+   }
+   if (mip_max_level != 0) {
+-    if (base_page == 0) {
+-      mip_min_level = std::max(mip_min_level, static_cast<u32>(1));
+-    }
+-    if (mip_min_level != 0) {
+-      base_page = 0;
+-    }
++    if (mip_min_level != 0 && base_page == mip_page) base_page = 0;
++    if (base_page == 0) mip_min_level = std::max(mip_min_level, u32{1});
+   } else {
+     mip_page = 0;
+   }
+@@ -121,9 +121,11 @@ bool GetPackedMipOffset(u32 width, u32 height, u32 depth, xenos::TextureFormat f
+   }
+   u32 packed_mip_base = (log2_size > 4) ? (log2_size - 4) : 0;
+   u32 packed_mip = mip - packed_mip_base;
++  // A 2x1 tail uses the square-texture X layout (Canary 344fca7).
++  const bool is_wide = log2_width > std::max(log2_height, u32{1});
+ 
+   if (packed_mip < 3) {
+-    if (log2_width > log2_height) {
++    if (is_wide) {
+       x_blocks = 0;
+       y_blocks = 16 >> packed_mip;
+     } else {
+@@ -133,7 +135,7 @@ bool GetPackedMipOffset(u32 width, u32 height, u32 depth, xenos::TextureFormat f
+     z_blocks = 0;
+   } else {
+     u32 offset;
+-    if (log2_width > log2_height) {
++    if (is_wide) {
+       offset = (1 << (log2_width - packed_mip_base)) >> (packed_mip - 2);
+       x_blocks = offset;
+       y_blocks = 0;

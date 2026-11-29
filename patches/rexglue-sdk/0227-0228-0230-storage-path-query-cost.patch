@@ -1,7 +1,8 @@
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
+index 81b905a3df3c88055024d8839efa7547effdcf07..ef6b2aea2624ac02f2c18d78177ead966281a18c 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
-@@ -56,13 +56,18 @@
+@@ -56,13 +56,18 @@ using namespace rex::kernel;
  bool IsUnlinkedStoragePath(const std::filesystem::path& path) {
    if (path.empty()) return false;
    for (auto p = std::filesystem::absolute(platform::OrdinaryPath(path)).lexically_normal(); !p.empty();) {
@@ -24,7 +25,7 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
  #endif
      auto parent = p.parent_path();
      if (parent == p) break;
-@@ -82,7 +87,15 @@
+@@ -82,7 +87,15 @@ u32 QueryContentDeviceSpace(ContentDeviceInfo& device) {
      std::filesystem::recursive_directory_iterator it(device.root, ec), end;
      if (ec) return kernel::X_ERROR_ACCESS_DENIED;
      for (; it != end; it.increment(ec)) {

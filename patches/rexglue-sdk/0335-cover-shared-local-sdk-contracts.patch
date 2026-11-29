@@ -1,0 +1,99 @@
+diff --git a/tests/unit/base/aliases_test.cpp b/tests/unit/base/aliases_test.cpp
+index 6e54f726c1242921a7208ce6d182cab2d87bcd30..2a94d1648c076c53ec555181de57d63e0c9afca9 100644
+--- a/tests/unit/base/aliases_test.cpp
++++ b/tests/unit/base/aliases_test.cpp
+@@ -149,7 +149,9 @@ constexpr OldName kOldCvars[] = {
+     {"xenos.depth_transfer_not_equal_test", "gpu.xenos.depth_transfer_not_equal_test"},
+     {"xenos.direct_host_resolve", "gpu.xenos.direct_host_resolve"},
+     {"xenos.draw_resolution_scaled_texture_offsets",
+-     "gpu.d3d12.draw_resolution_scaled_texture_offsets"},
++     "gpu.xenos.draw_resolution_scaled_texture_offsets"},
++    {"draw_resolution_scaled_texture_offsets", "gpu.xenos.draw_resolution_scaled_texture_offsets"},
++    {"gpu.d3d12.draw_resolution_scaled_texture_offsets", "gpu.xenos.draw_resolution_scaled_texture_offsets"},
+     {"xenos.dump_shaders", "gpu.xenos.dump_shaders"},
+     {"xenos.dxbc_source_map", "gpu.d3d12.dxbc_source_map"},
+     {"xenos.dxbc_switch", "gpu.d3d12.dxbc_switch"},
+@@ -263,11 +265,13 @@ struct Owners {
+   }
+ };
+ 
+-size_t Count(rex::log::LogCaptureSink& sink, const std::string& text) {
++size_t Count(rex::log::LogCaptureSink& sink, const std::string& text, bool exact = false) {
+   std::vector<rex::log::CapturedMessage> entries;
+   sink.CopySince(0, entries);
+   return static_cast<size_t>(std::ranges::count_if(
+-      entries, [&](const auto& entry) { return entry.text.find(text) != std::string::npos; }));
++      entries, [&](const auto& entry) {
++        return exact ? entry.text == text : entry.text.find(text) != std::string::npos;
++      }));
+ }
+ 
+ void CheckLanding(const OldName& old) {
+@@ -301,7 +305,7 @@ void CheckNotice(rex::log::LogCaptureSink& sink, const OldName& old) {
+   const std::string_view target = old.target;
+   const std::string text = target.empty() ? name + " was removed and is ignored"
+                                           : name + " is now " + std::string(target);
+-  CHECK(Count(sink, text) == 1);
++  CHECK(Count(sink, text, true) == 1);
+ }
+ 
+ }  // namespace
+diff --git a/tests/unit/gpu/texture_layout_test.cpp b/tests/unit/gpu/texture_layout_test.cpp
+index de6327c010de1ee19a1f7b007005ebe215360e4c..39eb2e116808e8352294495e6181d1c0672cef2f 100644
+--- a/tests/unit/gpu/texture_layout_test.cpp
++++ b/tests/unit/gpu/texture_layout_test.cpp
+@@ -10,6 +10,9 @@
+ 
+ #include "rex_test.h"
+ 
++#include <algorithm>
++#include <limits>
++
+ #include <rex/types.h>
+ #include <rex/xenos/texture.h>
+ #include <rex/xenos/fetch.h>
+@@ -43,7 +46,13 @@ REX_TEST_CASE("The 3D lower bound moves to the next tile at the tile depth", "[g
+   constexpr rex::u32 kTilesPerSlab = (kPitch / rex::xenos::kTextureTileWidthHeight) *
+                                      (kHeight / rex::xenos::kTextureTileWidthHeight);
+   constexpr rex::u32 kSlabBytes = kTilesPerSlab * (kTileBlocks << kBytesPerBlockLog2);
+-  constexpr rex::u32 kBankSwizzleBytes = 0x880;
+   CHECK(first == 0);
+-  CHECK(next == kSlabBytes + kBankSwizzleBytes);
++  CHECK(next == kSlabBytes);
++  rex::u64 lowest = std::numeric_limits<rex::u64>::max();
++  for (rex::u32 z = rex::xenos::kTextureTileDepth; z < 2 * rex::xenos::kTextureTileDepth; ++z)
++    for (rex::u32 y = 0; y < kHeight; ++y)
++      for (rex::u32 x = 0; x < kPitch; ++x)
++        lowest = std::min(lowest, rex::u64(rex::xenos::GetTiledOffset3D(
++            x, y, z, kPitch, kHeight, kBytesPerBlockLog2)));
++  CHECK(next == lowest);
+ }
+diff --git a/tests/unit/kernel/heap_allocation_test.cpp b/tests/unit/kernel/heap_allocation_test.cpp
+index 86122a15be9d02ba8b31500b27a9ea4b2f0e8a47..7196e14e762bc2dde221c279ead69fb387668dfe 100644
+--- a/tests/unit/kernel/heap_allocation_test.cpp
++++ b/tests/unit/kernel/heap_allocation_test.cpp
+@@ -606,7 +606,7 @@ REX_TEST_CASE("Heap queries reject the page past the heap end", "[kernel][heap]"
+   CHECK_FALSE(heap->QueryRegionInfo(past_end, &info));
+ }
+ 
+-REX_TEST_CASE("The title range of a virtual heap ends below its system range", "[kernel][heap]") {
++REX_TEST_CASE("Title heap limits coexist with system allocations in free holes", "[kernel][heap]") {
+   auto& memory = GetTestMemory();
+   constexpr u32 kFlags =
+       rex::kernel::kMemoryAllocationReserve | rex::kernel::kMemoryAllocationCommit;
+@@ -617,8 +617,14 @@ REX_TEST_CASE("The title range of a virtual heap ends below its system range", "
+     u32 title = 0;
+     u32 system = 0;
+     REQUIRE(heap->Alloc(0x10000, 0x10000, kFlags, kProtect, true, &title));
+-    REQUIRE(heap->AllocSystemHeap(0x10000, 0x10000, kFlags, kProtect, false, &system));
++    REQUIRE(heap->AllocSystemHeap(0x10000, 0x10000, kFlags, kProtect, true, &system));
+     CHECK(system >= title + 0x10000);
++    u32 shared = 0;
++    REQUIRE(heap->AllocSystemHeap(0x10000, 0x10000, kFlags, kProtect, false, &shared));
++    CHECK(shared >= heap->GetHeapBase());
++    CHECK(shared + 0x10000 <= title);
++    CHECK(memory.LookupHeap(shared) == heap);
++    CHECK(heap->Release(shared, nullptr));
+     heap->Release(title, nullptr);
+     heap->Release(system, nullptr);
+   }

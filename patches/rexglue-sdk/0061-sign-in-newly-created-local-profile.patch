@@ -1,7 +1,8 @@
 diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
+index 7807ef0796af73674abe01a972ed873e7005d1f0..aafe0e7742587497db4f7b6c5b0feb1b279dad98 100644
 --- a/src/xam/xam_user.cpp
 +++ b/src/xam/xam_user.cpp
-@@ -68,7 +68,7 @@
+@@ -68,7 +68,7 @@ static u32 LocalLogon(MappedVoid users, u32 flags, u32 overlapped, u32 stride) {
    if (!users) return static_cast<u32>(kernel::X_E_INVALIDARG);
    const bool append = stride == 392 && flags == 0x120424;
    if (flags && !(stride == 392 && (flags == 0x120420 || append)) &&
@@ -11,9 +12,10 @@ diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
    for (unsigned i = 1; i < 4; ++i)
      if (memory::load_and_swap<u64>(bytes + i * stride)) return 0x80004001u;
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
+index 73554ff33c866bab03a3b31b970cbd0413cd763c..06408a9afe168fc586631d2d385b1b3b364ccf08 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -611,3 +611,41 @@
+@@ -672,3 +672,41 @@ REX_TEST_CASE("local account collection migrates without replacing the legacy so
    std::ifstream corrupt(root / "profiles" / "local-v2.dat", std::ios::binary);
    CHECK(std::string(std::istreambuf_iterator<char>(corrupt), {}) == "invalid v2");
  }

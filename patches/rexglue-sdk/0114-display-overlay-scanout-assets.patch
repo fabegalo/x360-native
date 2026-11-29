@@ -1,5 +1,6 @@
 diff --git a/src/gpu/xenos/shaders/bytecode/d3d12_5_1/display_overlay_cs.h b/src/gpu/xenos/shaders/bytecode/d3d12_5_1/display_overlay_cs.h
 new file mode 100644
+index 0000000000000000000000000000000000000000..086f680afade1a6eda339fe17628b86dcf53a084
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/bytecode/d3d12_5_1/display_overlay_cs.h
 @@ -0,0 +1,130 @@
@@ -135,6 +136,7 @@ new file mode 100644
 +};
 diff --git a/src/gpu/xenos/shaders/display_overlay.hlsl b/src/gpu/xenos/shaders/display_overlay.hlsl
 new file mode 100644
+index 0000000000000000000000000000000000000000..e34dd65540f233c4867aa8ccf8d0428eb1342cfa
 --- /dev/null
 +++ b/src/gpu/xenos/shaders/display_overlay.hlsl
 @@ -0,0 +1,28 @@

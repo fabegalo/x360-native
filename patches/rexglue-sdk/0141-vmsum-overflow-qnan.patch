@@ -1,4 +1,5 @@
 diff --git a/include/rex/ppc/fpu.h b/include/rex/ppc/fpu.h
+index a7872e8b1d869af46238faaf231e7a74cafbf67f..0360aff23524a87b6b0038e165e5a26c812973dc 100644
 --- a/include/rex/ppc/fpu.h
 +++ b/include/rex/ppc/fpu.h
 @@ -14,6 +14,7 @@
@@ -9,7 +10,7 @@ diff --git a/include/rex/ppc/fpu.h b/include/rex/ppc/fpu.h
  #include <simde/x86/sse4.1.h>
  #include <simde/x86/fma.h>
  #if defined(__AVX2__)
-@@ -1386,3 +1387,61 @@
+@@ -1386,3 +1387,61 @@ inline simde__m128 MultiplyAdd(simde__m128 a, simde__m128 b, simde__m128 c, bool
  }
  
  }  // namespace rex::ppc::simd
@@ -72,9 +73,10 @@ diff --git a/include/rex/ppc/fpu.h b/include/rex/ppc/fpu.h
 +
 +}  // namespace rex::ppc
 diff --git a/src/codegen/builder/vector.cpp b/src/codegen/builder/vector.cpp
+index a01b65f65a81518abde1e9861e1c7e9e83b27828..6be671020b0bbe343af70b2aaa16525ee9a470c0 100644
 --- a/src/codegen/builder/vector.cpp
 +++ b/src/codegen/builder/vector.cpp
-@@ -187,8 +187,8 @@
+@@ -187,8 +187,8 @@ bool Build<PPC_INST_VMSUM3FP128>(BuilderContext& ctx) {
    ctx.EmitSetFlushMode(true);
    if (ctx.GetConfig().vector_math.vmsum3fp128 == VectorMath::kFast) {
      ctx.Println(
@@ -85,7 +87,7 @@ diff --git a/src/codegen/builder/vector.cpp b/src/codegen/builder/vector.cpp
          ctx.V(ctx.insn.operands[0]), ctx.V(ctx.insn.operands[1]), ctx.V(ctx.insn.operands[2]));
      return true;
    }
-@@ -205,8 +205,8 @@
+@@ -205,8 +205,8 @@ bool Build<PPC_INST_VMSUM4FP128>(BuilderContext& ctx) {
    ctx.EmitSetFlushMode(true);
    if (ctx.GetConfig().vector_math.vmsum4fp128 == VectorMath::kFast) {
      ctx.Println(

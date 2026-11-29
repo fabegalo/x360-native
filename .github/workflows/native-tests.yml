@@ -106,11 +106,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'SDK patch verification failed' }
           & scripts/setup/bootstrap-llvm.ps1 -AllowDownloads -Extractor 7zip
           if ($LASTEXITCODE -ne 0) { throw 'Pinned LLVM preparation failed' }
-          & scripts/setup/bootstrap-vulkan.ps1 -AllowDownloads
-          if ($LASTEXITCODE -ne 0) { throw 'Pinned Vulkan build prerequisites unavailable' }
       - name: Configure
         run: |
-          & scripts/devshell.cmd cmake --preset win-amd64 -C .local/toolchains/vulkan-1.4.313/vulkan.cmake
+          & scripts/devshell.cmd cmake --preset win-amd64
           if ($LASTEXITCODE -ne 0) { throw 'Configure failed' }
       - name: Build the Native plugin, replay, workloads and tests
         run: |

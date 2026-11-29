@@ -1,7 +1,8 @@
 diff --git a/src/gpu/xenos/command_processor.cpp b/src/gpu/xenos/command_processor.cpp
+index b15d7088c5ce2a6d39a6d7554336b94fc01e04d3..6e362fd77d1e7d581882e7d2ebd20fc1e111d423 100644
 --- a/src/gpu/xenos/command_processor.cpp
 +++ b/src/gpu/xenos/command_processor.cpp
-@@ -217,7 +217,7 @@
+@@ -217,7 +217,7 @@ void CommandProcessor::RunPendingFns() {
  }
  
  void CommandProcessor::CallInThread(rex::MoveOnlyFunction<void()> fn) {
@@ -10,7 +11,7 @@ diff --git a/src/gpu/xenos/command_processor.cpp b/src/gpu/xenos/command_process
      fn();
      return;
    }
-@@ -338,16 +338,18 @@
+@@ -338,16 +338,18 @@ void CommandProcessor::ShutdownContext() {
  }
  
  void CommandProcessor::InitializeRingBuffer(u32 ptr, u32 size_log2) {
@@ -31,8 +32,9 @@ diff --git a/src/gpu/xenos/command_processor.cpp b/src/gpu/xenos/command_process
 +  CallInThreadAndWait([this, ptr, block_size_log2]() {
      read_ptr_writeback_ptr_ = ptr;
      read_ptr_update_freq_ = static_cast<u32>(1) << block_size_log2 >> 2;
-   });
+     if (read_ptr_writeback_ptr_) {
 diff --git a/tests/unit/gpu/null_command_processor_test.cpp b/tests/unit/gpu/null_command_processor_test.cpp
+index 8f6ee60b6bb5de15841cae15acf3909508ebee54..ae86faed6b5699565237c7c4fc4ddc097df52e02 100644
 --- a/tests/unit/gpu/null_command_processor_test.cpp
 +++ b/tests/unit/gpu/null_command_processor_test.cpp
 @@ -10,6 +10,10 @@
@@ -46,8 +48,8 @@ diff --git a/tests/unit/gpu/null_command_processor_test.cpp b/tests/unit/gpu/nul
  #include <chrono>
  #include <thread>
  
-@@ -58,3 +62,63 @@
-   CHECK(std::chrono::steady_clock::now() - start < kShutdownBound);
+@@ -86,3 +90,63 @@ REX_TEST_CASE_METHOD(Fixture, "Enabling the read pointer write back stores the r
+   driver.DetachTitle();
    driver.Shutdown();
  }
 +

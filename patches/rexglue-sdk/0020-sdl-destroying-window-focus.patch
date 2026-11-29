@@ -1,7 +1,8 @@
 diff --git a/thirdparty/sdl3/src/video/windows/SDL_windowsevents.c b/thirdparty/sdl3/src/video/windows/SDL_windowsevents.c
+index 33575ea4c23d77120347ec2add04af04dbb3d1e5..5934c11817c2b480866c415f546f287709651520 100644
 --- a/thirdparty/sdl3/src/video/windows/SDL_windowsevents.c
 +++ b/thirdparty/sdl3/src/video/windows/SDL_windowsevents.c
-@@ -331,6 +331,11 @@
+@@ -331,6 +331,11 @@ static void WIN_CheckAsyncMouseRelease(Uint64 timestamp, SDL_WindowData *data)
  
  static void WIN_UpdateFocus(SDL_Window *window, bool expect_focus, LPPOINT pos)
  {

@@ -1,44 +1,35 @@
 diff --git a/include/rex/apu/audio_system.h b/include/rex/apu/audio_system.h
+index 12f4e7d1d793d17899765b7d3e3cc04df01054fd..bc7a1cb82f527f1a1872d6a5439df266521b2928 100644
 --- a/include/rex/apu/audio_system.h
 +++ b/include/rex/apu/audio_system.h
-@@ -61,7 +61,7 @@
+@@ -63,7 +63,7 @@ class REX_APU_API AudioSettings final : public SettingOwner {
   * A sample that is not finite becomes silence. With apu.peak_limit above 0, a stream whose peak
   * stays above it for two periods ramps to silence until a frame comes back under it.
   */
--REX_DECLARE_INTERFACE(IAudioSystem, 1)
-+REX_DECLARE_INTERFACE(IAudioSystem, 2)
+-REX_DECLARE_INTERFACE(IAudioSystem, 3)
++REX_DECLARE_INTERFACE(IAudioSystem, 4)
    static constexpr u32 kMaxStreams = 8;
  
    virtual AudioSettings& GetSettings() = 0;
-@@ -79,6 +79,13 @@
-    * Closes a stream. Queued frames are discarded. Returns after the stream's last callback.
+@@ -82,6 +82,13 @@ REX_DECLARE_INTERFACE(IAudioSystem, 3)
     */
    virtual void CloseStream(AudioStreamID stream) = 0;
-+
+ 
 +  /**
 +   * Waits at most two seconds for submitted frames to leave the mixer. The producer must
 +   * already be stopped. This is not a guarantee of audible playback on the host device.
 +   * Returns an error on timeout, stream replacement or a stopped mixer.
 +   */
 +  [[nodiscard]] virtual Result<void> DrainStream(AudioStreamID stream) = 0;
- 
++
    /**
     * Queues a copy of a frame. Never waits for the device.
-diff --git a/src/apu/audio_system.h b/src/apu/audio_system.h
---- a/src/apu/audio_system.h
-+++ b/src/apu/audio_system.h
-@@ -31,6 +31,7 @@
-   [[nodiscard]] Result<rex::apu::AudioStreamID> OpenStream(
-       MoveOnlyFunction<void()> on_frame_played) override;
-   void CloseStream(rex::apu::AudioStreamID stream) override;
-+  [[nodiscard]] Result<void> DrainStream(rex::apu::AudioStreamID stream) override;
-   [[nodiscard]] Result<void> Submit(rex::apu::AudioStreamID stream,
-                                     rex::apu::AudioFrame frame) override;
-   u32 GetOutputChannels() const override;
+    *
 diff --git a/src/apu/audio_system.cpp b/src/apu/audio_system.cpp
+index c90b8cb25b97e47f21a1aff7a5e2be1dea01d188..6a3313fb8232e460ebdd7e893f6cb3a4049211f4 100644
 --- a/src/apu/audio_system.cpp
 +++ b/src/apu/audio_system.cpp
-@@ -33,6 +33,7 @@
+@@ -33,6 +33,7 @@ struct QueuedFrame {
  
  struct Slot {
    bool open = false;
@@ -46,7 +37,7 @@ diff --git a/src/apu/audio_system.cpp b/src/apu/audio_system.cpp
    u32 generation = 0;
    std::deque<QueuedFrame> queue;
    MoveOnlyFunction<void()> on_frame_played;
-@@ -50,13 +51,14 @@
+@@ -50,13 +51,14 @@ struct AudioSystem::State {
    std::atomic<bool> focused{true};
  
    mutable std::mutex mutex;
@@ -62,7 +53,7 @@ diff --git a/src/apu/audio_system.cpp b/src/apu/audio_system.cpp
  
    std::atomic<u32> channels{2};
    std::atomic<u64> underruns{0};
-@@ -72,6 +74,17 @@
+@@ -72,6 +74,17 @@ struct AudioSystem::State {
    MoveOnlyFunction<void(u32)> mix_period;
  
    std::array<MixSlot, kMaxStreams> mix_slots;
@@ -80,7 +71,7 @@ diff --git a/src/apu/audio_system.cpp b/src/apu/audio_system.cpp
    f32 master_applied = 1.0f;
    bool device_open = false;
    bool reopen_failed = false;
-@@ -101,6 +114,7 @@
+@@ -101,6 +114,7 @@ Result<rex::apu::AudioStreamID> AudioSystem::OpenStream(MoveOnlyFunction<void()>
        continue;
      }
      slot.open = true;
@@ -88,7 +79,7 @@ diff --git a/src/apu/audio_system.cpp b/src/apu/audio_system.cpp
      slot.generation = state_->next_generation++;
      slot.queue.clear();
      slot.on_frame_played = std::move(on_frame_played);
-@@ -117,8 +131,29 @@
+@@ -117,10 +131,31 @@ void AudioSystem::CloseStream(rex::apu::AudioStreamID stream) {
    std::lock_guard lock(state_->mutex);
    Slot& slot = state_->slots[index - 1];
    slot.open = false;
@@ -96,8 +87,8 @@ diff --git a/src/apu/audio_system.cpp b/src/apu/audio_system.cpp
 +  state_->drained.notify_all();
    slot.queue.clear();
    slot.on_frame_played = nullptr;
-+}
-+
+ }
+ 
 +Result<void> AudioSystem::DrainStream(rex::apu::AudioStreamID stream) {
 +  State& s = *state_;
 +  const u32 index = static_cast<u32>(stream);
@@ -115,10 +106,12 @@ diff --git a/src/apu/audio_system.cpp b/src/apu/audio_system.cpp
 +  if (!ready || s.stop.load())
 +    return Err(ErrorCategory::kRuntime, "audio stream drain timed out or mixer stopped");
 +  return Ok();
- }
- 
++}
++
  Result<void> AudioSystem::Submit(rex::apu::AudioStreamID stream, rex::apu::AudioFrame frame) {
-@@ -176,6 +211,8 @@
+   const u32 index = static_cast<u32>(stream);
+   if (index == 0 || index > kMaxStreams) {
+@@ -176,6 +211,8 @@ Result<void> AudioSystem::Start(rex::apu::IAudioDriver* device) {
    s.out_samples = 0;
    s.out_pos = 0;
    s.out_channels = 0;
@@ -127,7 +120,7 @@ diff --git a/src/apu/audio_system.cpp b/src/apu/audio_system.cpp
  
    s.mix_period = [this](u32 out_channels) {
      State& s = *state_;
-@@ -198,6 +235,8 @@
+@@ -198,6 +235,8 @@ Result<void> AudioSystem::Start(rex::apu::IAudioDriver* device) {
          }
          taken[i] = slot.queue.front();
          slot.queue.pop_front();
@@ -136,7 +129,7 @@ diff --git a/src/apu/audio_system.cpp b/src/apu/audio_system.cpp
          have[i] = true;
          s.latency_sum_us += static_cast<u64>(
              std::chrono::duration_cast<std::chrono::microseconds>(now - taken[i].submitted)
-@@ -275,6 +314,7 @@
+@@ -275,6 +314,7 @@ Result<void> AudioSystem::Start(rex::apu::IAudioDriver* device) {
          std::copy_n(s.out.data() + s.out_pos, count, samples.data() + done);
          done += count;
          s.out_pos += static_cast<u32>(count);
@@ -144,7 +137,7 @@ diff --git a/src/apu/audio_system.cpp b/src/apu/audio_system.cpp
        }
      });
    };
-@@ -296,7 +336,7 @@
+@@ -297,7 +337,7 @@ Result<void> AudioSystem::Start(rex::apu::IAudioDriver* device) {
        {
          std::unique_lock lock(s.wake_mutex);
          if (s.wake.wait_until(lock, pulled ? Clock::now() + kDeviceWatch : next,
@@ -153,7 +146,7 @@ diff --git a/src/apu/audio_system.cpp b/src/apu/audio_system.cpp
            break;
          }
        }
-@@ -317,6 +357,7 @@
+@@ -318,6 +358,7 @@ Result<void> AudioSystem::Start(rex::apu::IAudioDriver* device) {
          {
            std::lock_guard lock(s.mix_mutex);
            s.mix_period(s.channels.load());
@@ -161,10 +154,11 @@ diff --git a/src/apu/audio_system.cpp b/src/apu/audio_system.cpp
          }
          if (s.driver) {
            if (s.reopen_wait > 0) {
-@@ -354,10 +395,19 @@
+@@ -353,11 +394,20 @@ void AudioSystem::Stop() {
+   if (!state_->thread.joinable()) {
      return;
    }
-   {
++  {
 +    std::unique_lock lock(state_->mutex);
 +    if (!state_->drained.wait_for(lock, std::chrono::seconds(2), [&] {
 +      return std::ranges::all_of(state_->slots, [](const Slot& slot) {
@@ -172,7 +166,7 @@ diff --git a/src/apu/audio_system.cpp b/src/apu/audio_system.cpp
 +      });
 +    })) REXAPU_WARN("Audio mixer stop: queued frames did not drain before timeout");
 +  }
-+  {
+   {
      std::lock_guard lock(state_->wake_mutex);
      state_->stop = true;
    }
@@ -181,33 +175,23 @@ diff --git a/src/apu/audio_system.cpp b/src/apu/audio_system.cpp
    state_->thread.join();
    state_->driver = nullptr;
    state_->channels = 2;
-diff --git a/src/kernel/apu.cpp b/src/kernel/apu.cpp
---- a/src/kernel/apu.cpp
-+++ b/src/kernel/apu.cpp
-@@ -153,6 +153,9 @@
-     if (!client.in_use) {
-       continue;
-     }
-+    if (auto drained = audio_->DrainStream(client.stream); !drained) {
-+      REXAPU_WARN("Guest audio drain failed, {}", drained.error().message);
-+    }
-     audio_->CloseStream(client.stream);
-     if (client.wrapped_callback_arg) {
-       StateOf(runtime_).GetAddressSpace()->SystemHeapFree(client.wrapped_callback_arg);
-@@ -191,6 +194,9 @@
-   if (index >= kMaxClients || !clients_[index].in_use) {
-     return;
-   }
-+  if (auto drained = audio_->DrainStream(clients_[index].stream); !drained) {
-+    REXAPU_WARN("Guest audio drain failed, {}", drained.error().message);
-+  }
-   audio_->CloseStream(clients_[index].stream);
-   StateOf(runtime_).GetAddressSpace()->SystemHeapFree(clients_[index].wrapped_callback_arg);
-   clients_[index] = {};
+diff --git a/src/apu/audio_system.h b/src/apu/audio_system.h
+index 0ace9d18359466a1b025b675fb961248957e7202..53e48ccbd9fbf5e1ced7156ba7470c2358cdbb5c 100644
+--- a/src/apu/audio_system.h
++++ b/src/apu/audio_system.h
+@@ -31,6 +31,7 @@ class AudioSystem final : public rex::apu::IAudioSystem {
+   [[nodiscard]] Result<rex::apu::AudioStreamID> OpenStream(
+       MoveOnlyFunction<void()> on_frame_played) override;
+   void CloseStream(rex::apu::AudioStreamID stream) override;
++  [[nodiscard]] Result<void> DrainStream(rex::apu::AudioStreamID stream) override;
+   [[nodiscard]] Result<void> Submit(rex::apu::AudioStreamID stream,
+                                     rex::apu::AudioFrame frame) override;
+   u32 GetOutputChannels() const override;
 diff --git a/src/apu/sdl3/sdl3_audio_driver.cpp b/src/apu/sdl3/sdl3_audio_driver.cpp
+index 966bb1546684bdf0d711b9ca55feb3377782626c..c44cc4c3a1d5be62524f37cbf43ddfc6cc107e56 100644
 --- a/src/apu/sdl3/sdl3_audio_driver.cpp
 +++ b/src/apu/sdl3/sdl3_audio_driver.cpp
-@@ -99,6 +99,30 @@
+@@ -99,6 +99,30 @@ Result<u32> SDL3AudioDriver::OpenDevice(u32 channels, AudioFill fill) {
  
  void SDL3AudioDriver::CloseDevice() {
    if (stream_) {
@@ -238,10 +222,35 @@ diff --git a/src/apu/sdl3/sdl3_audio_driver.cpp b/src/apu/sdl3/sdl3_audio_driver
      SDL_DestroyAudioStream(stream_);
      stream_ = nullptr;
    }
+diff --git a/src/kernel/apu.cpp b/src/kernel/apu.cpp
+index 10a2c359e2ab8908c3a8d151300bb16c624024f5..d97037d61b34fd9ffcc735dcb012a4c288273d7a 100644
+--- a/src/kernel/apu.cpp
++++ b/src/kernel/apu.cpp
+@@ -153,6 +153,9 @@ void APU::Shutdown() {
+     if (!client.in_use) {
+       continue;
+     }
++    if (auto drained = audio_->DrainStream(client.stream); !drained) {
++      REXAPU_WARN("Guest audio drain failed, {}", drained.error().message);
++    }
+     audio_->CloseStream(client.stream);
+     if (client.wrapped_callback_arg) {
+       StateOf(runtime_).GetAddressSpace()->SystemHeapFree(client.wrapped_callback_arg);
+@@ -191,6 +194,9 @@ void APU::UnregisterClient(u32 index) {
+   if (index >= kMaxClients || !clients_[index].in_use) {
+     return;
+   }
++  if (auto drained = audio_->DrainStream(clients_[index].stream); !drained) {
++    REXAPU_WARN("Guest audio drain failed, {}", drained.error().message);
++  }
+   audio_->CloseStream(clients_[index].stream);
+   StateOf(runtime_).GetAddressSpace()->SystemHeapFree(clients_[index].wrapped_callback_arg);
+   clients_[index] = {};
 diff --git a/tests/unit/apu/audio_system_test.cpp b/tests/unit/apu/audio_system_test.cpp
+index a221b4031e5dee9fefb7ec3e2aa143d23a203101..2740ef9db72bcb105ef1a3186567293b03b7f652 100644
 --- a/tests/unit/apu/audio_system_test.cpp
 +++ b/tests/unit/apu/audio_system_test.cpp
-@@ -666,3 +666,76 @@
+@@ -705,3 +705,76 @@ REX_TEST_CASE("the driver setting is frozen and the gain setting is not", "[apu]
      CHECK_FALSE(REX_SETTINGS().Find("apu.gain").value()->IsFrozen());
    });
  }

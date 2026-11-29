@@ -1,0 +1,23 @@
+diff --git a/docs/site/pages/appendix/third-party.md b/docs/site/pages/appendix/third-party.md
+index f7da63b006d1acba9f1f6d07d3e164fb76490dbc..578c1b6435d5bbb74ffd6cbf293df93a5c9c77d8 100644
+--- a/docs/site/pages/appendix/third-party.md
++++ b/docs/site/pages/appendix/third-party.md
+@@ -34,6 +34,18 @@ The configure fails when a folder or submodule in `thirdparty` has no row in the
+ | renderdoc | vendored | [baldurk/renderdoc](https://github.com/baldurk/renderdoc) `renderdoc_app.h`, API 1.0.1 | MIT | `docs/licenses/renderdoc/LICENSE` | Xenos GPU modules | attribution |
+ | stb | vendored | [nothings/stb](https://github.com/nothings/stb) `stb_image.h` v2.29 | MIT OR Unlicense | `docs/licenses/stb/LICENSE` | `rexbase`, `rexui` | none under the Unlicense |
+ 
++| fmt | preserved legacy checkout | [fmt](https://github.com/fmtlib/fmt.git) at SDK v0.10.0's Git pin | MIT | `fmt/LICENSE` | not compiled or installed | retained notices; see x360-native's historical source inventory |
++| moltenvk | preserved legacy checkout | [moltenvk](https://github.com/KhronosGroup/MoltenVK.git) at SDK v0.10.0's Git pin | Apache-2.0 | `moltenvk/LICENSE` | not compiled or installed | retained notices; see x360-native's historical source inventory |
++| o1heap | preserved legacy checkout | [o1heap](https://github.com/pavel-kirienko/o1heap.git) at SDK v0.10.0's Git pin | MIT | `o1heap/LICENSE` | not compiled or installed | retained notices; see x360-native's historical source inventory |
++| spirv-headers | preserved legacy checkout | [spirv-headers](https://github.com/KhronosGroup/SPIRV-Headers.git) at SDK v0.10.0's Git pin | NOASSERTION | `spirv-headers/LICENSE` | not compiled or installed | retained notices; see x360-native's historical source inventory |
++| spirv-tools | preserved legacy checkout | [spirv-tools](https://github.com/KhronosGroup/SPIRV-Tools.git) at SDK v0.10.0's Git pin | Apache-2.0 | `spirv-tools/LICENSE` | not compiled or installed | retained notices; see x360-native's historical source inventory |
++| utfcpp | preserved legacy checkout | [utfcpp](https://github.com/nemtrif/utfcpp.git) at SDK v0.10.0's Git pin | BSL-1.0 | `utfcpp/LICENSE` | not compiled or installed | retained notices; see x360-native's historical source inventory |
++| vulkan-loader | preserved legacy checkout | [vulkan-loader](https://github.com/KhronosGroup/Vulkan-Loader.git) at SDK v0.10.0's Git pin | NOASSERTION | `vulkan-loader/LICENSE.txt` | not compiled or installed | retained notices; see x360-native's historical source inventory |
++| vulkan-memory-allocator | preserved legacy checkout | [vulkan-memory-allocator](https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator.git) at SDK v0.10.0's Git pin | MIT | `vulkan-memory-allocator/LICENSE.txt` | not compiled or installed | retained notices; see x360-native's historical source inventory |
++| vulkan-headers | legacy checkout or case-insensitive alias | SDK v0.10.0 Git pin, or the canonical Vulkan-Headers row above on Windows | Apache-2.0 AND MIT | `vulkan-headers/LICENSE.md`, `vulkan-headers/LICENSES` | only the canonical rex-vulkan-headers target is linked | license text |
++
++Historical submodule checkouts may remain during an in-place upgrade. Their rows preserve provenance without linking them or relaxing the check for unlisted folders.
++
+ ## Other Third Party Code
+ 
+ | Name | Upstream and version | License | License files | Included in | Obligation |

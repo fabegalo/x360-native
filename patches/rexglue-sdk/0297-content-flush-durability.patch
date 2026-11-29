@@ -1,7 +1,8 @@
 diff --git a/include/rex/kernel/object/file_object.h b/include/rex/kernel/object/file_object.h
+index 3e21521736147adb2ecfb6395ac915261af95542..7068a26b02e5f6e334a6c58d493c8f7b4d810dd9 100644
 --- a/include/rex/kernel/object/file_object.h
 +++ b/include/rex/kernel/object/file_object.h
-@@ -104,6 +104,7 @@
+@@ -104,6 +104,7 @@ REX_STATIC_ASSERT_SIZE(X_FILE_DIRECTORY_INFORMATION, 0x48);
  class IOpenedFile {
   public:
    virtual ~IOpenedFile() = default;
@@ -9,7 +10,7 @@ diff --git a/include/rex/kernel/object/file_object.h b/include/rex/kernel/object
  
    /**
     * Reads into guest memory and notifies the IO completion ports of the file.
-@@ -271,6 +272,7 @@
+@@ -275,6 +276,7 @@ struct FileObject : IOpenedFile {
    REX_KERNEL_API void SetPosition(u64 value);
  
    REX_KERNEL_API u64 GetPosition();
@@ -18,25 +19,26 @@ diff --git a/include/rex/kernel/object/file_object.h b/include/rex/kernel/object
    REX_KERNEL_API void SetFindPattern(std::string_view pattern) override;
  
 diff --git a/include/rex/kernel/object/object_table.h b/include/rex/kernel/object/object_table.h
+index 5cb3c0c1a73b0a79e93ea49e07acb20eaca27983..6b2c79fe7c854c96b4907e51ef22799e272186c1 100644
 --- a/include/rex/kernel/object/object_table.h
 +++ b/include/rex/kernel/object/object_table.h
-@@ -39,7 +39,7 @@
+@@ -39,7 +39,7 @@ struct AddOptions {
   * Owns every kernel object and maps handle values to them. Handles are 0xF8000000 plus 4 times
   * the slot. The pseudo handle 0xFFFFFFFF translates to 0 and 0xFFFFFFFE to the calling thread.
   */
--REX_DECLARE_INTERFACE(IObjectTable, 2)
-+REX_DECLARE_INTERFACE(IObjectTable, 3)
+-REX_DECLARE_INTERFACE(IObjectTable, 4)
++REX_DECLARE_INTERFACE(IObjectTable, 5)
    virtual ~IObjectTable() = default;
  
    /**
 diff --git a/src/kernel/object/file_object.cpp b/src/kernel/object/file_object.cpp
+index 6a22a56f295f1f60a69056f579a31f2cfa65e44b..23c2db88b65d09ecff2148ded29ab9158e2c3139 100644
 --- a/src/kernel/object/file_object.cpp
 +++ b/src/kernel/object/file_object.cpp
-@@ -28,6 +28,15 @@
- #include "kernel/title_state.h"
+@@ -29,6 +29,15 @@
  
  namespace rex::kernel {
-+
+ 
 +X_STATUS FileObject::Flush() {
 +  std::lock_guard lock(file_lock);
 +  if (!file->IsAccessible()) return X_STATUS_ACCESS_DENIED;
@@ -45,13 +47,15 @@ diff --git a/src/kernel/object/file_object.cpp b/src/kernel/object/file_object.c
 +  const auto flushed = file->Flush();
 +  return flushed ? X_STATUS_SUCCESS : ToXStatus(flushed.error());
 +}
- 
++
  namespace {
  
+ void NotifyIOCompletionPorts(TitleRuntime& runtime, FileObject& file,
 diff --git a/src/kernel/xboxkrnl/xboxkrnl_io.cpp b/src/kernel/xboxkrnl/xboxkrnl_io.cpp
+index be68c0bf4f0ad0e26333cb19be2c6f36332ca3b4..755d19c0d51c38480e572fe8ecfbd138f2052a7a 100644
 --- a/src/kernel/xboxkrnl/xboxkrnl_io.cpp
 +++ b/src/kernel/xboxkrnl/xboxkrnl_io.cpp
-@@ -549,8 +549,7 @@
+@@ -561,8 +561,7 @@ u32 NtQueryDirectoryFile_entry(u32 file_handle, u32 event_handle, u32 apc_routin
  u32 NtFlushBuffersFile_entry(u32 file_handle, GuestPtrT<X_IO_STATUS_BLOCK> io_status_block) {
    X_STATUS result = X_STATUS_INVALID_HANDLE;
    if (auto file = kernel::GetCurrent().GetObjectTable().Get<FileObject>(file_handle)) {
@@ -61,25 +65,14 @@ diff --git a/src/kernel/xboxkrnl/xboxkrnl_io.cpp b/src/kernel/xboxkrnl/xboxkrnl_
    }
  
    if (io_status_block) {
-diff --git a/src/xam/content_manager.h b/src/xam/content_manager.h
---- a/src/xam/content_manager.h
-+++ b/src/xam/content_manager.h
-@@ -89,6 +89,7 @@
-   ContentManager(const XAMTitle& title, rex::xam::UserProfile& user_profile);
-   ~ContentManager() override;
-   void RetireStaleSaves();
-+  u32 FlushContent(std::string_view root_name);
- 
-   std::vector<kernel::XCONTENT_AGGREGATE_DATA> ListContent(u32 device_id, u64 xuid,
-                                                            rex::kernel::XContentType content_type,
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
+index dd8238ea1c1ef18732f6ab80a3a66b7fb93965bd..0f717ea317b4ca7662d8a57ed8a5f3c0226c126b 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
-@@ -115,6 +115,25 @@
-     : title_(title), root_path_(title.user_data_root), user_profile_(user_profile) {}
+@@ -116,6 +116,25 @@ ContentManager::ContentManager(const XAMTitle& title, rex::xam::UserProfile& use
  
  ContentManager::~ContentManager() = default;
-+
+ 
 +u32 ContentManager::FlushContent(std::string_view root_name) {
 +  auto session_lock = user_profile_.LockSettings();
 +  std::lock_guard lock(mutex_);
@@ -98,10 +91,11 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
 +  }
 +  return kernel::X_ERROR_SUCCESS;
 +}
- 
++
  void ContentManager::RetireStaleSaves() {
    std::lock_guard lock(mutex_);
-@@ -456,6 +475,8 @@
+   const auto epoch = user_profile_.GetStorageEpoch();
+@@ -456,6 +475,8 @@ Result<void> ContentManager::CloseContent(const std::string_view root_name) {
      open_root_name = it->first.GetView();
      saved = it->second->GetPackageContentData().content_type == kernel::XContentType::kSavedGame;
    }
@@ -110,10 +104,23 @@ diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
    if (!saved) CloseOpenedFilesFromContent(open_root_name);
    DetachPackage(open_root_name);
    return Ok();
+diff --git a/src/xam/content_manager.h b/src/xam/content_manager.h
+index b2904bd82d9f576dedf174b2337126a00d4be562..1304e5deba4cd784ae6d2946f58cc6008bc2830f 100644
+--- a/src/xam/content_manager.h
++++ b/src/xam/content_manager.h
+@@ -89,6 +89,7 @@ class ContentManager final : public rex::xam::IContentManager {
+   ContentManager(const XAMTitle& title, rex::xam::UserProfile& user_profile);
+   ~ContentManager() override;
+   void RetireStaleSaves();
++  u32 FlushContent(std::string_view root_name);
+ 
+   std::vector<kernel::XCONTENT_AGGREGATE_DATA> ListContent(u32 device_id, u64 xuid,
+                                                            rex::kernel::XContentType content_type,
 diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
+index bee2e800e4cf0cad0e8007d32c8ca26faa6499e2..6779b40489d60b37e46c74efbf3fe213bd203c1f 100644
 --- a/src/xam/xam_content.cpp
 +++ b/src/xam/xam_content.cpp
-@@ -320,8 +320,9 @@
+@@ -320,8 +320,9 @@ u32 XamContentOpenFile_entry([[maybe_unused]] u32 user_index,
    return kernel::X_ERROR_FILE_NOT_FOUND;
  }
  
@@ -126,9 +133,10 @@ diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
      CurrentTitle().overlapped_dispatcher.Complete(overlapped_ptr.GetGuestAddress(),
                                                    {.result = result});
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
+index bdeea297403ff21a647955adf36c4cf2b6ce5538..1035e2a81dbc01edfb7b6342724d889e8fb2f34b 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1486,3 +1486,27 @@
+@@ -1547,3 +1547,27 @@ REX_TEST_CASE("save mount generations retire on logout and profile switch while
      REQUIRE(manager.CloseContent("DLC"));
    });
  }

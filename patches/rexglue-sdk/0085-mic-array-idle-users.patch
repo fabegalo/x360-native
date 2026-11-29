@@ -1,4 +1,26 @@
+diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
+index 3021878c3fa63164059798a9e7a7656799d31b39..7b1aadd7a8c12bdcadf641b6fafa24b303f515b8 100644
+--- a/src/kernel/xam/xam_forwards.cpp
++++ b/src/kernel/xam/xam_forwards.cpp
+@@ -251,3 +251,5 @@ REX_XAM_FORWARD(__imp__XamSetCountry)
+ REX_XAM_FORWARD(__imp__XTLGetLanguageV2)
+ 
+ REX_XAM_FORWARD(__imp__XamLookupCommonStringByIndex)
++
++REX_XAM_FORWARD(__imp__XamVoiceSetMicArrayIdleUsers)
+diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
+index 110a5cdd1c0541c246400a26f741540d3b99ff1a..b3804257753187a0431632bb8e16327e789f0897 100644
+--- a/src/kernel/xam/xam_stub.cpp
++++ b/src/kernel/xam/xam_stub.cpp
+@@ -1532,5 +1532,5 @@ REX_EXPORT_STUB(__imp__XamVoiceMuteMicArray);
+ REX_EXPORT_STUB(__imp__XamVoiceRecordUserPrivileges);
+ REX_EXPORT_STUB(__imp__XamVoiceSetAudioCaptureRoutine);
+ REX_EXPORT_STUB(__imp__XamVoiceSetMicArrayBeamAngle);
+-REX_EXPORT_STUB(__imp__XamVoiceSetMicArrayIdleUsers);
++
+ REX_EXPORT_STUB(__imp__XamVoiceSubmitPacket);
 diff --git a/src/xam/xam_state.h b/src/xam/xam_state.h
+index 6dfbba92d2467a2470e3cca8c8946ffeca9b5225..836f48fef32c52c065d92f17b341bffcc94dfa9b 100644
 --- a/src/xam/xam_state.h
 +++ b/src/xam/xam_state.h
 @@ -16,6 +16,7 @@
@@ -9,7 +31,7 @@ diff --git a/src/xam/xam_state.h b/src/xam/xam_state.h
  #include <string>
  #include <unordered_map>
  #include <vector>
-@@ -148,6 +149,22 @@
+@@ -148,6 +149,22 @@ class XAMState : public rex::NonCopyable {
  
    u32 GetLanguageLocaleFallback(u32 language);
  
@@ -32,7 +54,7 @@ diff --git a/src/xam/xam_state.h b/src/xam/xam_state.h
    const XAMTitle& GetTitle() const { return title_; }
  
    XAMLoaderState& GetLoaderState() { return loader_state_; }
-@@ -165,6 +182,9 @@
+@@ -165,6 +182,9 @@ class XAMState : public rex::NonCopyable {
    std::unique_ptr<rex::xam::UserProfile> user_profile_;
    std::unique_ptr<ContentManager> content_manager_;
    std::unique_ptr<AchievementManager> achievement_manager_;
@@ -43,6 +65,7 @@ diff --git a/src/xam/xam_state.h b/src/xam/xam_state.h
    u32 language_fallback_table_ = 0;
    std::mutex heap_mutex_;
 diff --git a/src/xam/xam_voice.cpp b/src/xam/xam_voice.cpp
+index 772db184132d07662ba5098b0b9cb76bdfcaa89f..dd129c261651785549d673545b7fc52283536679 100644
 --- a/src/xam/xam_voice.cpp
 +++ b/src/xam/xam_voice.cpp
 @@ -10,6 +10,7 @@
@@ -53,40 +76,21 @@ diff --git a/src/xam/xam_voice.cpp b/src/xam/xam_voice.cpp
  #include <rex/logging/log_category.h>
  #include <rex/ppc/hook.h>
  #include <rex/memory/mapped_ptr.h>
-@@ -20,6 +21,11 @@
- 
+@@ -21,6 +22,11 @@
  namespace rex {
  namespace xam {
-+
+ 
 +u32 XamVoiceSetMicArrayIdleUsers_entry(u32 mask, u32 request_update) {
 +  CurrentXAM().SetMicArrayIdleUsers(mask, request_update != 0);
 +  return kernel::X_ERROR_SUCCESS;
 +}
- 
++
  u32 XamVoiceIsActiveProcess_entry() {
    // Returning 0 skips most of the voice handling.
-@@ -47,3 +53,5 @@
+   return 0;
+@@ -47,3 +53,5 @@ REX_XAM_BODY(__imp__XamVoiceIsActiveProcess, rex::xam::XamVoiceIsActiveProcess_e
  REX_XAM_BODY(__imp__XamVoiceCreate, rex::xam::XamVoiceCreate_entry)
  REX_XAM_BODY(__imp__XamVoiceClose, rex::xam::XamVoiceClose_entry)
  REX_XAM_BODY(__imp__XamVoiceHeadsetPresent, rex::xam::XamVoiceHeadsetPresent_entry)
 +
 +REX_XAM_BODY(__imp__XamVoiceSetMicArrayIdleUsers, rex::xam::XamVoiceSetMicArrayIdleUsers_entry)
-diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
---- a/src/kernel/xam/xam_stub.cpp
-+++ b/src/kernel/xam/xam_stub.cpp
-@@ -1532,5 +1532,5 @@
- REX_EXPORT_STUB(__imp__XamVoiceRecordUserPrivileges);
- REX_EXPORT_STUB(__imp__XamVoiceSetAudioCaptureRoutine);
- REX_EXPORT_STUB(__imp__XamVoiceSetMicArrayBeamAngle);
--REX_EXPORT_STUB(__imp__XamVoiceSetMicArrayIdleUsers);
-+
- REX_EXPORT_STUB(__imp__XamVoiceSubmitPacket);
-diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
---- a/src/kernel/xam/xam_forwards.cpp
-+++ b/src/kernel/xam/xam_forwards.cpp
-@@ -251,3 +251,5 @@
- REX_XAM_FORWARD(__imp__XTLGetLanguageV2)
- 
- REX_XAM_FORWARD(__imp__XamLookupCommonStringByIndex)
-+
-+REX_XAM_FORWARD(__imp__XamVoiceSetMicArrayIdleUsers)

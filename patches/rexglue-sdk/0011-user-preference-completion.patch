@@ -1,7 +1,8 @@
 diff --git a/include/rex/xam/user_profile.h b/include/rex/xam/user_profile.h
+index 1bf94288f37cbfafeb5b86165c729acf290ae84d..7bbc89827df89d58cd4af70c3507c7c0f0a7ce7d 100644
 --- a/include/rex/xam/user_profile.h
 +++ b/include/rex/xam/user_profile.h
-@@ -132,6 +132,7 @@
+@@ -132,6 +132,7 @@ class UserProfile {
      Type type;
      size_t size;
      bool is_set;
@@ -9,7 +10,7 @@ diff --git a/include/rex/xam/user_profile.h b/include/rex/xam/user_profile.h
      u32 loaded_title_id; /**< ID of the title whose saved value was loaded, 0 when none. */
      /**
       * @param is_set True when the setting holds a value.
-@@ -249,6 +250,7 @@
+@@ -249,6 +250,7 @@ class UserProfile {
    };
  
    REX_XAM_API UserProfile();
@@ -17,7 +18,7 @@ diff --git a/include/rex/xam/user_profile.h b/include/rex/xam/user_profile.h
  
    void SetSessionChangedCallback(std::function<void()> callback) { session_changed_ = std::move(callback); }
  
-@@ -303,6 +305,7 @@
+@@ -303,6 +305,7 @@ class UserProfile {
    bool storage_ready_ = false;
    bool PersistProfiles(const std::vector<Identity>& next, const Identity& selected);
    std::function<void()> session_changed_;
@@ -25,90 +26,21 @@ diff --git a/include/rex/xam/user_profile.h b/include/rex/xam/user_profile.h
    std::vector<std::unique_ptr<Setting>> setting_list_;
    std::unordered_map<u32, Setting*> settings_;
    IContentManager* content_ = nullptr;
-diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
---- a/src/xam/user_profile.cpp
-+++ b/src/xam/user_profile.cpp
-@@ -275,6 +275,7 @@
- }
+diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
+index 971acb20aee11859fe67e3454313065fcf95e1eb..78336b736780b8c12810fc2ba27a5f7ea98f785e 100644
+--- a/src/kernel/xam/xam_forwards.cpp
++++ b/src/kernel/xam/xam_forwards.cpp
+@@ -376,3 +376,5 @@ REX_XAM_FORWARD(__imp__XamShowOptionsUI)
  
- u32 UserProfile::SetLocalSession(u64 xuid) {
-+  auto settings_lock = LockSettings();
-   std::lock_guard lock(identity_mutex_);
-   if (!identity_.xuid) return xuid ? X_ERROR_NO_SUCH_USER : X_ERROR_SUCCESS;
-   auto next = profiles_;
-@@ -306,6 +307,7 @@
- 
- 
- void UserProfile::AddSetting(std::unique_ptr<Setting> setting) {
-+  auto settings_lock = LockSettings();
-   Setting* previous_setting = setting.get();
-   std::swap(settings_[setting->setting_id], previous_setting);
- 
-@@ -326,6 +328,7 @@
- }
- 
- UserProfile::Setting* UserProfile::GetSetting(u32 setting_id) {
-+  auto settings_lock = LockSettings();
-   const auto& it = settings_.find(setting_id);
-   if (it == settings_.end()) {
-     return nullptr;
-diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
---- a/src/xam/xam_user.cpp
-+++ b/src/xam/xam_user.cpp
-@@ -200,6 +200,7 @@
-                                  be_u64* xuids, u32 setting_count, be_u32* setting_ids,
-                                  [[maybe_unused]] u32 unk, be_u32* buffer_size_ptr, u8* buffer,
-                                  kernel::XOVERLAPPED* overlapped) {
-+  auto settings_lock = CurrentXAM().GetUserProfile().LockSettings();
-   const bool by_xuid = xuid_count && xuids;
-   const u32 xuid_entries = by_xuid ? xuid_count : 1;
- 
-@@ -320,6 +321,7 @@
-                                       u32 setting_count,
-                                       GuestPtrT<rex::xam::X_USER_PROFILE_SETTING> settings,
-                                       GuestPtrT<kernel::XOVERLAPPED> overlapped) {
-+  auto settings_lock = CurrentXAM().GetUserProfile().LockSettings();
-   if (!setting_count || !settings) {
-     return kernel::X_ERROR_INVALID_PARAMETER;
-   }
-@@ -483,6 +485,27 @@
-     REX_ASSERT_ALWAYS();
-     return kernel::X_ERROR_INVALID_PARAMETER;
-   }
-+}
+ REX_XAM_FORWARD(__imp__XamAppLoad)
+ REX_XAM_FORWARD(__imp__XamAppRequestLoad)
 +
-+struct XMSGSTARTIOREQUEST_UNKNOWNARG;
-+kernel::X_HRESULT XMsgStartIORequestEx(u32, u32, u32, u32, u32, XMSGSTARTIOREQUEST_UNKNOWNARG*);
-+
-+u32 XamUserReadUserPreference_entry(u32 user, u32 preference, u32 output, u32 overlapped) {
-+  auto& title = CurrentTitle();
-+  const auto writable = kernel::kMemoryProtectRead | kernel::kMemoryProtectWrite;
-+  if (user >= 4 || !title.heap.IsGuestRangeAccessible(output, 4, writable) ||
-+      (overlapped && !title.heap.IsGuestRangeAccessible(overlapped, sizeof(kernel::XOVERLAPPED), writable)))
-+    return kernel::X_ERROR_INVALID_PARAMETER;
-+  const auto request = title.heap.SystemHeapAlloc(12);
-+  if (!request) return kernel::X_ERROR_FUNCTION_FAILED;
-+  rex::ScopeGuard release([&] { title.heap.SystemHeapFree(request); });
-+  auto* words = title.membase.TranslateVirtual<be_u32*>(request);
-+  words[0] = user; words[1] = preference; words[2] = output;
-+  const auto result = XMsgStartIORequestEx(0xFB, 0xB0082, overlapped, request, 12, nullptr);
-+  if (result == 0x80070001u) return 259;
-+  if (result == kernel::X_ERROR_IO_PENDING || result == kernel::XHRESULTFromWin32(kernel::X_ERROR_IO_PENDING))
-+    return kernel::X_ERROR_IO_PENDING;
-+  return kernel::XFAILED(result) ? kernel::X_ERROR_FUNCTION_FAILED : kernel::X_ERROR_SUCCESS;
- }
- 
- static u32 DispatchProfileUi(u32 message, const u32* words, size_t count) {
-@@ -945,3 +968,5 @@
- REX_XAM_BODY(__imp__XamHudGetUserIndex, rex::xam::XamHudGetUserIndex_entry)
- 
- REX_XAM_BODY(__imp__XamShowOptionsUI, rex::xam::XamShowOptionsUI_entry)
-+
-+REX_XAM_BODY(__imp__XamUserReadUserPreference, rex::xam::XamUserReadUserPreference_entry)
++REX_XAM_FORWARD(__imp__XamUserReadUserPreference)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
+index ddd6a7a8328a3cd36dce00a1992f9bca2f8c8c2e..4890f3cd9b557f3d0ad06b709a43d729ea072cae 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1508,7 +1508,7 @@
+@@ -1508,7 +1508,7 @@ REX_EXPORT_STUB(__imp__XamUserOverrideGlobalState);
  REX_EXPORT_STUB(__imp__XamUserOverrideUserInfo);
  REX_EXPORT_STUB(__imp__XamUserPrefetchProfileSettings);
  REX_EXPORT_STUB(__imp__XamUserProfileSync);
@@ -117,16 +49,8 @@ diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
  REX_EXPORT_STUB(__imp__XamUserResetSubscriptionType);
  REX_EXPORT_STUB(__imp__XamUserUnlockLogonPreviewMode);
  REX_EXPORT_STUB(__imp__XamUserUpdateRecentPlayer);
-diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
---- a/src/kernel/xam/xam_forwards.cpp
-+++ b/src/kernel/xam/xam_forwards.cpp
-@@ -376,3 +376,5 @@
- 
- REX_XAM_FORWARD(__imp__XamAppLoad)
- REX_XAM_FORWARD(__imp__XamAppRequestLoad)
-+
-+REX_XAM_FORWARD(__imp__XamUserReadUserPreference)
 diff --git a/src/xam/app/xgi_app.cpp b/src/xam/app/xgi_app.cpp
+index f0bed6d97bb73261721d1f07e4545dd2b1f43a83..4c2f3fbfd70b44d29cdf616672dc54bc0772a2e6 100644
 --- a/src/xam/app/xgi_app.cpp
 +++ b/src/xam/app/xgi_app.cpp
 @@ -18,6 +18,8 @@
@@ -138,7 +62,7 @@ diff --git a/src/xam/app/xgi_app.cpp b/src/xam/app/xgi_app.cpp
  
  namespace rex {
  namespace xam {
-@@ -31,6 +33,32 @@
+@@ -31,6 +33,32 @@ XGIApp::XGIApp(const XAMKernelInterfaces& title, rex::xam::IAchievementManager&
  
  kernel::X_HRESULT XGIApp::DispatchMessageSync(u32 message, u32 buffer_ptr, u32 buffer_length) {
    switch (message) {
@@ -171,10 +95,93 @@ diff --git a/src/xam/app/xgi_app.cpp b/src/xam/app/xgi_app.cpp
      case 0x000B0006: {
        REX_ASSERT(!buffer_length || buffer_length == 24);
        struct {
+diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
+index 9aa3ac7894304ebd58efa6485fc6407f0273eeda..2ac7f32591c4461a9ee06356fb83615d4ece2dce 100644
+--- a/src/xam/user_profile.cpp
++++ b/src/xam/user_profile.cpp
+@@ -275,6 +275,7 @@ u32 UserProfile::CreateLocal(const std::string& name, u64* created_xuid) {
+ }
+ 
+ u32 UserProfile::SetLocalSession(u64 xuid) {
++  auto settings_lock = LockSettings();
+   std::lock_guard lock(identity_mutex_);
+   if (!identity_.xuid) return xuid ? X_ERROR_NO_SUCH_USER : X_ERROR_SUCCESS;
+   auto next = profiles_;
+@@ -306,6 +307,7 @@ u32 UserProfile::SetLocalSession(u64 xuid) {
+ 
+ 
+ void UserProfile::AddSetting(std::unique_ptr<Setting> setting) {
++  auto settings_lock = LockSettings();
+   Setting* previous_setting = setting.get();
+   std::swap(settings_[setting->setting_id], previous_setting);
+ 
+@@ -326,6 +328,7 @@ void UserProfile::AddSetting(std::unique_ptr<Setting> setting) {
+ }
+ 
+ UserProfile::Setting* UserProfile::GetSetting(u32 setting_id) {
++  auto settings_lock = LockSettings();
+   const auto& it = settings_.find(setting_id);
+   if (it == settings_.end()) {
+     return nullptr;
+diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
+index 05ca81ad2db398610b39af300cb738d4efd46f19..a00c2517a3a51183d0fe31fa07b78330f15623a0 100644
+--- a/src/xam/xam_user.cpp
++++ b/src/xam/xam_user.cpp
+@@ -200,6 +200,7 @@ u32 XamUserReadProfileSettingsEx([[maybe_unused]] u32 title_id, u32 user_index,
+                                  be_u64* xuids, u32 setting_count, be_u32* setting_ids,
+                                  [[maybe_unused]] u32 unk, be_u32* buffer_size_ptr, u8* buffer,
+                                  kernel::XOVERLAPPED* overlapped) {
++  auto settings_lock = CurrentXAM().GetUserProfile().LockSettings();
+   const bool by_xuid = xuid_count && xuids;
+   const u32 xuid_entries = by_xuid ? xuid_count : 1;
+ 
+@@ -320,6 +321,7 @@ u32 XamUserWriteProfileSettings_entry([[maybe_unused]] u32 title_id, u32 user_in
+                                       u32 setting_count,
+                                       GuestPtrT<rex::xam::X_USER_PROFILE_SETTING> settings,
+                                       GuestPtrT<kernel::XOVERLAPPED> overlapped) {
++  auto settings_lock = CurrentXAM().GetUserProfile().LockSettings();
+   if (!setting_count || !settings) {
+     return kernel::X_ERROR_INVALID_PARAMETER;
+   }
+@@ -485,6 +487,27 @@ u32 XamUserAreUsersFriends_entry(u32 user_index, [[maybe_unused]] u32 unk1,
+   }
+ }
+ 
++struct XMSGSTARTIOREQUEST_UNKNOWNARG;
++kernel::X_HRESULT XMsgStartIORequestEx(u32, u32, u32, u32, u32, XMSGSTARTIOREQUEST_UNKNOWNARG*);
++
++u32 XamUserReadUserPreference_entry(u32 user, u32 preference, u32 output, u32 overlapped) {
++  auto& title = CurrentTitle();
++  const auto writable = kernel::kMemoryProtectRead | kernel::kMemoryProtectWrite;
++  if (user >= 4 || !title.heap.IsGuestRangeAccessible(output, 4, writable) ||
++      (overlapped && !title.heap.IsGuestRangeAccessible(overlapped, sizeof(kernel::XOVERLAPPED), writable)))
++    return kernel::X_ERROR_INVALID_PARAMETER;
++  const auto request = title.heap.SystemHeapAlloc(12);
++  if (!request) return kernel::X_ERROR_FUNCTION_FAILED;
++  rex::ScopeGuard release([&] { title.heap.SystemHeapFree(request); });
++  auto* words = title.membase.TranslateVirtual<be_u32*>(request);
++  words[0] = user; words[1] = preference; words[2] = output;
++  const auto result = XMsgStartIORequestEx(0xFB, 0xB0082, overlapped, request, 12, nullptr);
++  if (result == 0x80070001u) return 259;
++  if (result == kernel::X_ERROR_IO_PENDING || result == kernel::XHRESULTFromWin32(kernel::X_ERROR_IO_PENDING))
++    return kernel::X_ERROR_IO_PENDING;
++  return kernel::XFAILED(result) ? kernel::X_ERROR_FUNCTION_FAILED : kernel::X_ERROR_SUCCESS;
++}
++
+ static u32 DispatchProfileUi(u32 message, const u32* words, size_t count) {
+   auto& heap = CurrentTitle().heap;
+   const auto bytes = static_cast<u32>(count * 4);
+@@ -945,3 +968,5 @@ REX_XAM_BODY(__imp__XamShowSigninUIp, rex::xam::XamShowSigninUIp_entry)
+ REX_XAM_BODY(__imp__XamHudGetUserIndex, rex::xam::XamHudGetUserIndex_entry)
+ 
+ REX_XAM_BODY(__imp__XamShowOptionsUI, rex::xam::XamShowOptionsUI_entry)
++
++REX_XAM_BODY(__imp__XamUserReadUserPreference, rex::xam::XamUserReadUserPreference_entry)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
+index f2c94a4f9cf18bede911bb0e91a5f37811d192f8..551401f3e6bd034128adfe9fefb191a67f196b28 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1402,3 +1402,43 @@
+@@ -1463,3 +1463,43 @@ REX_TEST_CASE("original app loading preserves host routing, bounded payload and
      CHECK_FALSE(ui.GetSystemUiSession().visible);
    });
  }

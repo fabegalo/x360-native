@@ -1,7 +1,8 @@
 diff --git a/src/xam/xam_input.cpp b/src/xam/xam_input.cpp
+index 7a938292b63989273dbb35297d0af136c49025ae..3b59392c929e490366c5ad29b2c1622040dcae19 100644
 --- a/src/xam/xam_input.cpp
 +++ b/src/xam/xam_input.cpp
-@@ -221,11 +221,12 @@
+@@ -221,11 +221,12 @@ u32 XamInputGetKeystrokeHudEx_entry(u32 user, [[maybe_unused]] u32 flags,
                                     GuestPtrT<X_INPUT_KEYSTROKE> stroke) {
    if (!stroke || (user >= 4 && user != 0xFF)) return kernel::X_ERROR_BAD_ARGUMENTS;
    const auto ui = CurrentXAM().GetSystemUI().GetSystemUiSession();

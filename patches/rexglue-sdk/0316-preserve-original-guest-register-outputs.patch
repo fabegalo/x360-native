@@ -1,7 +1,8 @@
 diff --git a/include/rex/kernel/function_dispatcher.h b/include/rex/kernel/function_dispatcher.h
+index d6071991af7c7ac754ba12fa8c77ae42b7d12765..e5f76c295acc3dd6eeba402b4bd83ba05bdf6a7f 100644
 --- a/include/rex/kernel/function_dispatcher.h
 +++ b/include/rex/kernel/function_dispatcher.h
-@@ -62,6 +62,12 @@
+@@ -62,6 +62,12 @@ class REX_KERNEL_API FunctionDispatcher : public IFunctionRegistrar {
     * @return The value in r3 when the call returns, or 0xDEADBABE when no function is set there.
     */
    u64 Execute(ThreadState* thread_state, u32 address, u64 args[], size_t arg_count);
@@ -14,7 +15,7 @@ diff --git a/include/rex/kernel/function_dispatcher.h b/include/rex/kernel/funct
    /**
     * Runs recompiled code as a DPC level interrupt, then queued DPCs when the outermost ends.
     *
-@@ -150,7 +156,6 @@
+@@ -151,7 +157,6 @@ class REX_KERNEL_API FunctionDispatcher : public IFunctionRegistrar {
    std::optional<std::pair<u32, u32>> UnregisterModule(const std::string& module_id);
  
   private:

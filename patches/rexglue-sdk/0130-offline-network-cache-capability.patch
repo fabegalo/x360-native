@@ -1,25 +1,18 @@
-diff --git a/src/xam/xam_net.cpp b/src/xam/xam_net.cpp
---- a/src/xam/xam_net.cpp
-+++ b/src/xam/xam_net.cpp
-@@ -1216,6 +1216,8 @@
- u32 XamNetworkStorageIsUserInSync_entry() { return 0; }
- u32 XamNetworkStorageUserHasPrivilege_entry() { return 0; }
- u32 XamNetworkStorageShouldHideFromTitle_entry() { return 1; }
-+// BOOL capability: no cloud cache exists on an offline local device.
-+u32 XamNetworkStorageDeviceHasCacheFile_entry() { return 0; }
+diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
+index 3b0e3ee6a084aff50e8be40292671668df584705..66c02d05c99cf73a11ee6a54582510ff04b74dfc 100644
+--- a/src/kernel/xam/xam_forwards.cpp
++++ b/src/kernel/xam/xam_forwards.cpp
+@@ -380,3 +380,5 @@ REX_XAM_FORWARD(__imp__XamAppRequestLoad)
+ REX_XAM_FORWARD(__imp__XamUserReadUserPreference)
  
- }  // namespace xam
- }  // namespace rex
-@@ -1278,3 +1280,5 @@
- REX_XAM_BODY(__imp__XamNetworkStorageIsUserInSync, rex::xam::XamNetworkStorageIsUserInSync_entry)
- REX_XAM_BODY(__imp__XamNetworkStorageUserHasPrivilege, rex::xam::XamNetworkStorageUserHasPrivilege_entry)
- REX_XAM_BODY(__imp__XamNetworkStorageShouldHideFromTitle, rex::xam::XamNetworkStorageShouldHideFromTitle_entry)
+ REX_XAM_FORWARD(__imp__XamContentGetMetaDataInternal)
 +
-+REX_XAM_BODY(__imp__XamNetworkStorageDeviceHasCacheFile, rex::xam::XamNetworkStorageDeviceHasCacheFile_entry)
++REX_XAM_FORWARD(__imp__XamNetworkStorageDeviceHasCacheFile)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
+index d4f12c170121c5a5aa1d72a364cb3cfe22878c0e..5536249a1883080047b10dbf180884bc1ac40841 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -571,7 +571,7 @@
+@@ -571,7 +571,7 @@ REX_EXPORT_STUB(__imp__XamNetworkStorageAppLauncherLaunchIfRunning);
  REX_EXPORT_STUB(__imp__XamNetworkStorageCheckOutTitle);
  REX_EXPORT_STUB(__imp__XamNetworkStorageCreateCacheOnDevice);
  REX_EXPORT_STUB(__imp__XamNetworkStorageDeleteCacheOnDevice);
@@ -28,19 +21,30 @@ diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
  REX_EXPORT_STUB(__imp__XamNetworkStorageGetBackingDevice);
  REX_EXPORT_STUB(__imp__XamNetworkStorageGetLastSyncTime);
  REX_EXPORT_STUB(__imp__XamNetworkStorageGetNetworkDevice);
-diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
---- a/src/kernel/xam/xam_forwards.cpp
-+++ b/src/kernel/xam/xam_forwards.cpp
-@@ -380,3 +380,5 @@
- REX_XAM_FORWARD(__imp__XamUserReadUserPreference)
+diff --git a/src/xam/xam_net.cpp b/src/xam/xam_net.cpp
+index ad85b1a9972a391a699589e260a6d4b076447bfc..2596f8b0cb549d32487339b55e20eef78b946dbd 100644
+--- a/src/xam/xam_net.cpp
++++ b/src/xam/xam_net.cpp
+@@ -1231,6 +1231,8 @@ u32 XamNetworkStorageIsSupportedContentType_entry() { return 0; }
+ u32 XamNetworkStorageIsUserInSync_entry() { return 0; }
+ u32 XamNetworkStorageUserHasPrivilege_entry() { return 0; }
+ u32 XamNetworkStorageShouldHideFromTitle_entry() { return 1; }
++// BOOL capability: no cloud cache exists on an offline local device.
++u32 XamNetworkStorageDeviceHasCacheFile_entry() { return 0; }
  
- REX_XAM_FORWARD(__imp__XamContentGetMetaDataInternal)
+ }  // namespace xam
+ }  // namespace rex
+@@ -1293,3 +1295,5 @@ REX_XAM_BODY(__imp__XamNetworkStorageIsSupportedContentType, rex::xam::XamNetwor
+ REX_XAM_BODY(__imp__XamNetworkStorageIsUserInSync, rex::xam::XamNetworkStorageIsUserInSync_entry)
+ REX_XAM_BODY(__imp__XamNetworkStorageUserHasPrivilege, rex::xam::XamNetworkStorageUserHasPrivilege_entry)
+ REX_XAM_BODY(__imp__XamNetworkStorageShouldHideFromTitle, rex::xam::XamNetworkStorageShouldHideFromTitle_entry)
 +
-+REX_XAM_FORWARD(__imp__XamNetworkStorageDeviceHasCacheFile)
++REX_XAM_BODY(__imp__XamNetworkStorageDeviceHasCacheFile, rex::xam::XamNetworkStorageDeviceHasCacheFile_entry)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
+index 767b8405015576335a660a7adfa0fbc5ee6ae431..dc6e36ced8102a669d662dc64809c77a603b2a4f 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1270,6 +1270,8 @@
+@@ -1331,6 +1331,8 @@ REX_TEST_CASE("offline cloud storage capabilities never advertise a remote devic
            "XamNetworkStorageIsSupportedContentType", "XamNetworkStorageIsUserInSync", "XamNetworkStorageUserHasPrivilege"})
          CHECK(c.XAM(name, {user, 0xFFFFFFFF}) == 0);
        CHECK(c.XAM("XamNetworkStorageShouldHideFromTitle", {user, 0xFFFFFFFF}) == 1);

@@ -53,7 +53,7 @@ if(REXGLUE_USE_VULKAN)
   target_compile_definitions(rexgpu-native PRIVATE X360N_NATIVE_VULKAN=1)
   # Native owns execution/resources; share only the guest shader translator.
   # Manual backend selection is explicit; launcher availability requires title validation.
-  set(_native_vulkan_libraries Vulkan::Headers glslang::SPIRV glslang
+  set(_native_vulkan_libraries rex-vulkan-headers glslang::SPIRV glslang
       MachineIndependent GenericCodeGen OSDependent OGLCompiler)
   target_sources(rexgpu-native PRIVATE vulkan/vulkan_core.cpp vulkan/vulkan_scanout.cpp
       vulkan/vulkan_shader_cache.cpp vulkan/vulkan_render.cpp vulkan/vulkan_draw.cpp
@@ -334,7 +334,7 @@ add_executable(x360n_native_probe ../../tests/native/probe.cpp)
 target_compile_definitions(x360n_native_probe PRIVATE REX_GPU_XENOS_STATIC
     X360N_PROBE_HAS_VULKAN=$<BOOL:${REXGLUE_USE_VULKAN}>)
 if(REXGLUE_USE_VULKAN)
-  target_link_libraries(x360n_native_probe PRIVATE Vulkan::Headers)
+  target_link_libraries(x360n_native_probe PRIVATE rex-vulkan-headers)
 endif()
 # The probe includes the SDK's Vulkan provider, whose headers include renderdoc_app.h.
 target_include_directories(x360n_native_probe PRIVATE ${X360_REXGLUE_DIR}/thirdparty/renderdoc ${X360_REXGLUE_DIR}/src)

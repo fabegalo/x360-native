@@ -1,4 +1,5 @@
 diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
+index b01783f4e35518d1cda460032751a18ba3a533da..4777529340bca60aed57ca69949927f9d2745833 100644
 --- a/src/gpu/xenos/d3d12/command_processor.cpp
 +++ b/src/gpu/xenos/d3d12/command_processor.cpp
 @@ -9,6 +9,7 @@
@@ -9,7 +10,7 @@ diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/com
  #include <bit>
  #include "gpu/xenos/zpd_report.h"
  #include <algorithm>
-@@ -2392,6 +2393,12 @@
+@@ -2393,6 +2394,12 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
          continue;
        }
        xenos::VertexFetch vfetch_constant = regs.GetVertexFetch(vfetch_index);
@@ -24,6 +25,7 @@ diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/com
            break;
 diff --git a/src/gpu/xenos/d3d12/inactive_vertex_fetch.h b/src/gpu/xenos/d3d12/inactive_vertex_fetch.h
 new file mode 100644
+index 0000000000000000000000000000000000000000..2b6ccf9dbeebb0d09e590135f7e239a8b3c328b4
 --- /dev/null
 +++ b/src/gpu/xenos/d3d12/inactive_vertex_fetch.h
 @@ -0,0 +1,119 @@

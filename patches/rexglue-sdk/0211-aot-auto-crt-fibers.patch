@@ -1,7 +1,8 @@
 diff --git a/src/codegen/codegen_context.h b/src/codegen/codegen_context.h
+index 1cbe613775e6c8282f6f658e1464347e9999f6e3..d68919458315de78e37960a8cb19e4a7f99d24af 100644
 --- a/src/codegen/codegen_context.h
 +++ b/src/codegen/codegen_context.h
-@@ -74,6 +74,7 @@
+@@ -74,6 +74,7 @@ struct AnalysisState {
  
    std::unordered_set<u32> setjmp_addresses;
    std::unordered_set<u32> longjmp_addresses;
@@ -9,10 +10,26 @@ diff --git a/src/codegen/codegen_context.h b/src/codegen/codegen_context.h
  
    std::string format; /**< "xex" or "elf" */
    /** Guest address the image is loaded at, copied from the BinaryView base address. */
+diff --git a/src/codegen/codegen_writer.cpp b/src/codegen/codegen_writer.cpp
+index 6306d075e4f603cce87adc54ad24560cef4e0f5d..02fadede33f1c6c35b1f1454e4e75ab9a2d638da 100644
+--- a/src/codegen/codegen_writer.cpp
++++ b/src/codegen/codegen_writer.cpp
+@@ -293,7 +293,9 @@ bool CodegenWriter::Write(bool force, u32 threads) {
+   std::sort(functions.begin(), functions.end(),
+             [](const auto* a, const auto* b) { return a->GetBase() < b->GetBase(); });
+ 
+-  std::unordered_map<u32, std::string> shim_by_addr;
++  auto shim_by_addr = GetAnalysisState().crt_fiber_shims;
++  for (const auto& [address, name] : shim_by_addr)
++    if (auto* node = GetGraph().GetFunction(address)) node->SetName(name);
+   for (const auto& [name, addr] : GetConfig().shim_functions) {
+     auto shim_name = std::format("rexshim_{}", name);
+     shim_by_addr[addr] = shim_name;
 diff --git a/src/codegen/phase_register.cpp b/src/codegen/phase_register.cpp
+index 6961adc96ce83389069d0bb13e3a230230b60f3e..bde97d037ecd5fb0040c285dee77f03c0130faa6 100644
 --- a/src/codegen/phase_register.cpp
 +++ b/src/codegen/phase_register.cpp
-@@ -652,6 +652,152 @@
+@@ -652,6 +652,152 @@ void DetectNonlocalJumps(CodegenContext& ctx) {
    }
  }
  
@@ -165,7 +182,7 @@ diff --git a/src/codegen/phase_register.cpp b/src/codegen/phase_register.cpp
  /**
   * Registers imports, millicode helpers, config functions and PDATA functions. An __except handler
   * is inline and becomes a label.
-@@ -680,6 +826,7 @@
+@@ -680,6 +826,7 @@ void DetectNonlocalJumps(CodegenContext& ctx) {
  
    DetectMillicodeRuns(binary, state);
    DetectNonlocalJumps(ctx);
@@ -173,17 +190,3 @@ diff --git a/src/codegen/phase_register.cpp b/src/codegen/phase_register.cpp
    for (u32 address : state.longjmp_addresses) graph.DeclareNoReturn(address);
  
    {
-diff --git a/src/codegen/codegen_writer.cpp b/src/codegen/codegen_writer.cpp
---- a/src/codegen/codegen_writer.cpp
-+++ b/src/codegen/codegen_writer.cpp
-@@ -284,7 +284,9 @@
-   std::sort(functions.begin(), functions.end(),
-             [](const auto* a, const auto* b) { return a->GetBase() < b->GetBase(); });
- 
--  std::unordered_map<u32, std::string> shim_by_addr;
-+  auto shim_by_addr = GetAnalysisState().crt_fiber_shims;
-+  for (const auto& [address, name] : shim_by_addr)
-+    if (auto* node = GetGraph().GetFunction(address)) node->SetName(name);
-   for (const auto& [name, addr] : GetConfig().shim_functions) {
-     auto shim_name = std::format("rexshim_{}", name);
-     shim_by_addr[addr] = shim_name;
