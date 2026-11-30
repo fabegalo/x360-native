@@ -5912,7 +5912,7 @@
           "tests/unit/hid/sdl3_input_test.cpp": "db7863889d32c0634c430e9ec8db0c846f21b920ccbd88977526377c6905e00e"
         },
         "files": {
-          "src/hid/sdl3/sdl3_input_driver.cpp": "ed1446fef5ad32cd4fe80409b352aed5cd34914c5e0abdc7aa694cfe086ef487",
+          "src/hid/sdl3/sdl3_input_driver.cpp": "f9645c0fe6decaac2407e9d8a3c63f0843cf6f9bb92312636f737e9b6304b83f",
           "tests/unit/app/app_test.cpp": "1d698afcd850062b367f6dae2ef1bff3f24a847bb62a24c63532dc4fd858aa70",
           "tests/unit/hid/sdl3_input_test.cpp": "5513f3b9e1fd142fa2cae83a17767dafed7518ce8207e0510f376bf8128a3872"
         },
@@ -7817,6 +7817,17 @@
         },
         "files": {
           "src/ui/sdl3/sdl3_ui_driver.cpp": "786b76be6cda4fe58075e1adea069947b00e28e44d0433a74221790d2815435b"
+        },
+        "test": "Existing CMake configure, build and affected sdkcheck regressions"
+      },
+      {
+        "file": "patches/rexglue-sdk/0337-avoid-sdl-input-ui-lock-inversion.patch",
+        "sha256": "47ffe0b0fbfa6851fc4b7b0b8cfefa9a5bf9cea566481df31732a3597f1a9340",
+        "base_files": {
+          "src/hid/sdl3/sdl3_input_driver.cpp": "ed1446fef5ad32cd4fe80409b352aed5cd34914c5e0abdc7aa694cfe086ef487"
+        },
+        "files": {
+          "src/hid/sdl3/sdl3_input_driver.cpp": "f9645c0fe6decaac2407e9d8a3c63f0843cf6f9bb92312636f737e9b6304b83f"
         },
         "test": "Existing CMake configure, build and affected sdkcheck regressions"
       }

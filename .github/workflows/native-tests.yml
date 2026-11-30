@@ -118,12 +118,14 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Canary GPU contract build failed' }
       - name: Run session host, focus and runtime staging contracts
         run: |
-          & scripts/devshell.cmd cmake --build --preset win-amd64-release --target cross_module_tests x360n_sdk_runtime_checks
+          & scripts/devshell.cmd cmake --build --preset win-amd64-release --target cross_module_tests x360n_sdk_runtime_checks x360n_sdl_hotplug_probe
           if ($LASTEXITCODE -ne 0) { throw 'Session host allocation contract build failed' }
           & scripts/devshell.cmd ctest --preset win-amd64-release -R '^unit[.]Session.host.containers.and.allocations.cross.the.SDK.library.boundary$' --output-on-failure --no-tests=error
           if ($LASTEXITCODE -ne 0) { throw 'Session host allocation contract failed' }
           & scripts/devshell.cmd ctest --preset win-amd64-release -R '^sdkcheck[.]embedded.title.focus.never.blocks.the.platform.while.the.title.UI.is.busy$' --output-on-failure --no-tests=error
           if ($LASTEXITCODE -ne 0) { throw 'Embedded title focus contract failed' }
+          & scripts/devshell.cmd ctest --preset win-amd64-release -R '^sdkcheck[.]sdl-hotplug-events$' --output-on-failure --no-tests=error
+          if ($LASTEXITCODE -ne 0) { throw 'SDL input thread contract failed' }
           $root = $env:GITHUB_WORKSPACE.Replace('\', '/')
           & scripts/devshell.cmd cmake "-DROOT=$root" "-DSCRATCH=$root/.local/tmp/staging-reuse-ci" -P tests/build_isolation/staging_reuse_test.cmake
           if ($LASTEXITCODE -ne 0) { throw 'Runtime staging reuse contract failed' }
@@ -221,7 +223,7 @@ jobs:
           $cmake --preset linux-amd64
           $cmake --build --preset linux-amd64-release --target rexgpu-native x360n_native_replay x360n_native_frame_probe \
             x360n_native_pipeline_probe x360n_native_pipeline_tests x360n_native_memexport_probe x360n_native_occlusion_probe \
-            x360n_native_vulkan_probe x360n_scaled_texture_offsets_flag_checks
+            x360n_native_vulkan_probe x360n_scaled_texture_offsets_flag_checks x360n_sdl_hotplug_probe
           $cmake --build --preset linux-amd64-release --target x360n_query_state_checks x360n_zpd_report_checks \
             x360n_spirv_canary_checks x360n_canary_texture_layout_checks x360n_canary_texture_bounds_checks \
             x360n_canary_resolve_dest_checks x360n_gamma_resolve_checks x360n_register_memory_checks x360n_edram_window_checks
@@ -230,6 +232,8 @@ jobs:
           .local/toolchains/posix-linux-x64/cmake/bin/ctest --preset linux-amd64-release \
             -R 'sdkcheck[.]canary-(query-state|zpd-report|spirv|texture-layout|texture-bounds|resolve-dest|gamma-resolve|edram-window)$|sdkcheck[.]register-memory-coherence$|native[.](scalar-precision|texture-fetch)-.*-vulkan-|native[.]scaled-3d-texture-vulkan$|native[.]depth-alias-vulkan-' \
             --output-on-failure --timeout 180 --no-tests=error
+          .local/toolchains/posix-linux-x64/cmake/bin/ctest --preset linux-amd64-release \
+            -R '^sdkcheck[.]sdl-hotplug-events$' --output-on-failure --no-tests=error
       - name: Run Native contracts on lavapipe
         run: |
           .local/toolchains/posix-linux-x64/cmake/bin/ctest --preset linux-amd64-release \

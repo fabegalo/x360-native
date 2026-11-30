@@ -12,10 +12,19 @@ class HeadlessContext final : public rex::IDriverContext {
  public:
   rex::ISettingsRegistry& GetSettingsRegistry() override {return REX_SETTINGS();}
   rex::ILogger& GetLogger() override {return REX_LOGGER();}
-  rex::Result<void> RunOnUIThread(rex::MoveOnlyFunction<void()> fn) override {fn();return rex::Ok();}
+  rex::Result<void> RunOnUIThread(rex::MoveOnlyFunction<void()> fn) override {
+    if (std::this_thread::get_id() != ui_thread) {
+      ++guest_waits;
+      return rex::Err(rex::ErrorCategory::kPlatform, "guest input must not wait for the UI");
+    }
+    fn();return rex::Ok();
+  }
   void PostToUIThread(rex::MoveOnlyFunction<void()> fn) override {posted.push_back(std::move(fn));}
   void RunPosted() {auto run=std::move(posted);posted.clear();for(auto& fn:run)fn();}
+  size_t PostedCount() const {return posted.size();}
+  unsigned guest_waits = 0;
  private:
+  const std::thread::id ui_thread = std::this_thread::get_id();
   std::vector<rex::MoveOnlyFunction<void()>> posted;
 };
 int main() {
@@ -71,9 +80,22 @@ int main() {
   // Schedule SDL_PumpEvents from a guest thread, then retire the driver before
   // executing that UI callback. The queued work must not retain `this`.
   std::thread guest([&] {
-    (void)driver->GetDeviceState(pending_devices.front().id);
+    for (unsigned poll = 0; poll < 128; ++poll) {
+      (void)driver->GetDeviceRevision();
+      (void)driver->GetDeviceState(pending_devices.front().id);
+      (void)driver->GetDeviceCapabilities(pending_devices.front().id);
+    }
   });
   guest.join();
+  if (context.guest_waits || context.PostedCount() != 1) {
+    std::cerr << "FAIL: guest UI waits=" << context.guest_waits
+              << "; queued pumps=" << context.PostedCount() << '\n';
+    return 13;
+  }
+  context.RunPosted();
+  std::thread next_poll([&] {(void)driver->GetDeviceRevision();});
+  next_poll.join();
+  if (context.PostedCount() != 1) return 14;
   driver->Shutdown();driver.reset();
   // The canonical owner calls Shutdown before destroying the driver. Pending
   // UI work must retain no live driver, watch or SDL subsystem afterward.

@@ -4,8 +4,8 @@ The active chain targets stable **v0.12.0**, commit
 `80d48f47ea2e68a5edcc8aec8ba758d8de07fefe`. All 279 original patches are
 accounted for: 270 are ported into 252 ordered rebased entries, and nine are
 superseded by verified upstream implementations (0002, 0004, 0007, 0029,
-0126, 0127, 0212, 0251, 0281). The lock contains 286 entries: those 252 ports,
-27 retained v0.11 migration entries and seven v0.12 integration entries.
+0126, 0127, 0212, 0251, 0281). The lock contains 287 entries: those 252 ports,
+27 retained v0.11 migration entries and eight v0.12 integration entries.
 Official pinned VulkanMemoryAllocator replaces the former private-header
 patch 0307; its dependency and license evidence remain in the lock.
 Each rebased entry records its v0.11 predecessor and original patch hashes,
@@ -14,6 +14,15 @@ replacement proofs are recorded in `rexglue_sdk.upstream_equivalents`.
 The sections below retain historical rationale; active names and order
 come from `deps.lock.json`. This SDK rebase alone does not certify the
 project integrations, original dashboard, games or real GPU behavior.
+
+## 0337 — SDL guest polling without a UI lock inversion
+
+Guest pad reads must not wait for the UI thread while holding the input-system
+mutex: keyboard/focus callbacks acquire that same mutex. The SDL driver coalesces
+background pump requests through `PostToUIThread`, keeps direct UI-thread pumping
+and retains its state until queued work finishes. `sdkcheck.sdl-hotplug-events`
+checks that repeated guest polls never wait for the UI, queue only one pump,
+allow another pump after draining and safely discard pending work at shutdown.
 
 ## 0336 — Asynchronous embedded title focus
 

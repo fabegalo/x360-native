@@ -1,5 +1,6 @@
 # Called by the sole staging producer for a destination. Never expose a partial
 # DLL at its loadable name; a failed copy/rename leaves the previous file intact.
+cmake_policy(PUSH)
 cmake_policy(SET CMP0007 NEW)
 file(MAKE_DIRECTORY "${destination}")
 list(REMOVE_DUPLICATES sources)
@@ -38,3 +39,4 @@ foreach(source IN LISTS sources)
     endif()
     set(X360N_STAGED_SOURCE_${output_key} "${source}")
 endforeach()
+cmake_policy(POP)

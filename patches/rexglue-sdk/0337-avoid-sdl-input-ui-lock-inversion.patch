@@ -1,0 +1,53 @@
+diff --git a/src/hid/sdl3/sdl3_input_driver.cpp b/src/hid/sdl3/sdl3_input_driver.cpp
+index ca65bd44a23945aec7fa3e16bdeafd84a18e27c6..dc11ec2ecc9a5e585967eaee6077419d630586d2 100644
+--- a/src/hid/sdl3/sdl3_input_driver.cpp
++++ b/src/hid/sdl3/sdl3_input_driver.cpp
+@@ -158,7 +158,7 @@ i32 GetXInputSlot([[maybe_unused]] SDL_Gamepad* gamepad) {
+ 
+ }  // namespace
+ 
+-struct SDL3InputDriver::State {
++struct SDL3InputDriver::State : std::enable_shared_from_this<State> {
+   struct Controller {
+     SDL_Gamepad* sdl = nullptr;
+     SDL_JoystickID instance = 0;
+@@ -172,6 +172,7 @@ struct SDL3InputDriver::State {
+   std::atomic<u64> revision{1};
+   std::atomic<bool> running{false};
+   std::atomic<size_t> unflushed{0};
++  std::atomic<bool> pump_queued{false};
+ 
+   std::mutex event_mutex;
+   std::vector<SDL_Event> pending;
+@@ -194,7 +195,7 @@ struct SDL3InputDriver::State {
+   void OnButtonLocked(const SDL_Event& event);
+   Controller* FindByInstance(SDL_JoystickID instance);
+   Controller* FindByID(PadDeviceID id);
+-  void Pump() const;
++  void Pump();
+ };
+ 
+ bool SDL3InputDriver::State::EventWatch(void* userdata, SDL_Event* event) {
+@@ -400,12 +401,19 @@ SDL3InputDriver::State::Controller* SDL3InputDriver::State::FindByID(PadDeviceID
+   return nullptr;
+ }
+ 
+-void SDL3InputDriver::State::Pump() const {
++void SDL3InputDriver::State::Pump() {
+   if (!running || !events_up) {
+     return;
+   }
+-  std::ignore = context->RunOnUIThread([this] {
+-    if (running && events_up) SDL_PumpEvents();
++  if (SDL_IsMainThread()) {
++    SDL_PumpEvents();
++    return;
++  }
++  // Guest polls hold the input-system lock, which UI input callbacks also need.
++  if (pump_queued.exchange(true)) return;
++  context->PostToUIThread([state = shared_from_this()] {
++    if (state->running && state->events_up) SDL_PumpEvents();
++    state->pump_queued = false;
+   });
+ }
+ 
