@@ -4,8 +4,8 @@ The active chain targets stable **v0.12.0**, commit
 `80d48f47ea2e68a5edcc8aec8ba758d8de07fefe`. All 279 original patches are
 accounted for: 270 are ported into 252 ordered rebased entries, and nine are
 superseded by verified upstream implementations (0002, 0004, 0007, 0029,
-0126, 0127, 0212, 0251, 0281). The lock contains 285 entries: those 252 ports,
-27 retained v0.11 migration entries and six v0.12 integration entries.
+0126, 0127, 0212, 0251, 0281). The lock contains 286 entries: those 252 ports,
+27 retained v0.11 migration entries and seven v0.12 integration entries.
 Official pinned VulkanMemoryAllocator replaces the former private-header
 patch 0307; its dependency and license evidence remain in the lock.
 Each rebased entry records its v0.11 predecessor and original patch hashes,
@@ -14,6 +14,14 @@ replacement proofs are recorded in `rexglue_sdk.upstream_equivalents`.
 The sections below retain historical rationale; active names and order
 come from `deps.lock.json`. This SDK rebase alone does not certify the
 project integrations, original dashboard, games or real GPU behavior.
+
+## 0336 — Asynchronous embedded title focus
+
+The platform posts its focus request to the title's SDL event loop. That loop
+checks the actual foreground root before changing native focus; the platform
+never waits across process input queues. `parent-focus-responsive` holds a
+synthetic title's native window callback while checking the platform's response;
+`child-focus` retains the real focus gain, loss and regain contract.
 
 ## 0274 — Canary ZPD report conversion
 

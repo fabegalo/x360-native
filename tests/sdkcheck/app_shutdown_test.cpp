@@ -18,6 +18,9 @@
 #include <windows.h>
 
 #include <filesystem>
+#include <chrono>
+#include <functional>
+#include <rex/utility.h>
 #include <fstream>
 #include <sstream>
 #include <string>
@@ -39,7 +42,8 @@ struct ProbeResult {
   std::string log;
 };
 
-ProbeResult RunProbe(const Workdir& w, const std::wstring& extra_args, const fs::path& game = {}) {
+ProbeResult RunProbe(const Workdir& w, const std::wstring& extra_args, const fs::path& game = {},
+                     const std::function<void()>& on_tick = {}) {
   const fs::path probe = fs::path(X360N_SHUTDOWN_PROBE).make_preferred();
   REQUIRE(fs::is_regular_file(probe));
   const fs::path log = w.dir / "probe.log";
@@ -48,6 +52,7 @@ ProbeResult RunProbe(const Workdir& w, const std::wstring& extra_args, const fs:
   spec.exe = probe; spec.working_dir = w.dir;
   spec.stdout_file = w.dir / "stdout.log"; spec.stderr_file = w.dir / "stderr.log";
   spec.timeout = std::chrono::seconds(60); spec.capture_crash = extra_args.find(L"--ui.sdl.parent_window=") != std::wstring::npos;
+  spec.on_tick = on_tick;
   spec.args = {"--title.game_root=" + (game.empty() ? w.dir / "game" : game).string(),
                "--app.user_root=" + (w.dir / "user").string(),
                "--app.log_root=" + w.dir.string(), "--log.file_name=" + log.string(), "--log.level=debug", "--ui.fullscreen=false", "--app.config_file="};
@@ -150,6 +155,47 @@ TEST_CASE("embedded SDL surface recognizes actual keyboard focus and releases it
   CHECK(Contains(r.log, "child-focus gain: native=true, sdk=true"));
   CHECK(Contains(r.log, "child-focus loss: native=true, sdk=true"));
   CHECK(Contains(r.log, "child-focus regain: native=true, sdk=true"));
+}
+
+TEST_CASE("embedded title focus never blocks the platform while the title UI is busy",
+          "[sdk][app][parent-focus-responsive]") {
+  x360n::SessionWindow host(false);
+  Workdir w("x360n_focus_busy", "native");
+  PrepareGameRoot(w);
+  const auto name = L"x360n-focus-" + std::to_wstring(GetCurrentProcessId()) + L"-" +
+                    std::to_wstring(std::chrono::steady_clock::now().time_since_epoch().count());
+  const auto ready = CreateEventW(nullptr, TRUE, FALSE, (name + L"-ready").c_str());
+  const auto release = CreateEventW(nullptr, TRUE, FALSE, (name + L"-release").c_str());
+  rex::ScopeGuard close([&] { if (ready) CloseHandle(ready); if (release) { SetEvent(release); CloseHandle(release); } });
+  REQUIRE(ready);
+  REQUIRE(release);
+  const auto parent = host.parent_argument();
+  bool tested = false, foreground = false, responsive = false;
+  std::chrono::milliseconds elapsed{};
+  const auto r = RunProbe(w, L"--gpu.driver=none " + std::wstring(parent.begin(), parent.end()) +
+      L" --x360n_probe_focus_ready=" + name + L"-ready --x360n_probe_focus_release=" + name + L"-release", {}, [&] {
+    if (tested || WaitForSingleObject(ready, 0) != WAIT_OBJECT_0) return;
+    tested = true;
+    const auto window = reinterpret_cast<HWND>(host.handle());
+    const auto start = std::chrono::steady_clock::now();
+    ShowWindowAsync(window, SW_SHOW);
+    SetForegroundWindow(window);
+    foreground = GetForegroundWindow() == window;
+    if (foreground) {
+      DWORD_PTR result = 0;
+      responsive = SendMessageTimeoutW(window, WM_APP + 0x361, 0, 0,
+          SMTO_ABORTIFHUNG | SMTO_BLOCK, 250, &result) != 0;
+    }
+    elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start);
+    SetEvent(release);
+  });
+  INFO(r.log);
+  REQUIRE(tested);
+  if (!foreground) SKIP("Windows denied foreground activation; focus integration requires an interactive foreground session");
+  CHECK(responsive);
+  CHECK(elapsed < std::chrono::seconds(1));
+  CHECK(r.finished);
+  CHECK(r.exit_code == 0);
 }
 
 // Patch 0255: ReXApp checked --game_data_root and the entry XEX by their

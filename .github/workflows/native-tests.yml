@@ -116,12 +116,17 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
           & scripts/devshell.cmd cmake --build --preset win-amd64-release --target x360n_query_state_checks x360n_zpd_report_checks x360n_dxbc_canary_checks x360n_canary_texture_layout_checks x360n_canary_texture_bounds_checks x360n_canary_resolve_dest_checks x360n_gamma_resolve_checks x360n_register_memory_checks x360n_edram_window_checks
           if ($LASTEXITCODE -ne 0) { throw 'Canary GPU contract build failed' }
-      - name: Run shared session host allocation contract
+      - name: Run session host, focus and runtime staging contracts
         run: |
-          & scripts/devshell.cmd cmake --build --preset win-amd64-release --target cross_module_tests
+          & scripts/devshell.cmd cmake --build --preset win-amd64-release --target cross_module_tests x360n_sdk_runtime_checks
           if ($LASTEXITCODE -ne 0) { throw 'Session host allocation contract build failed' }
           & scripts/devshell.cmd ctest --preset win-amd64-release -R '^unit[.]Session.host.containers.and.allocations.cross.the.SDK.library.boundary$' --output-on-failure --no-tests=error
           if ($LASTEXITCODE -ne 0) { throw 'Session host allocation contract failed' }
+          & scripts/devshell.cmd ctest --preset win-amd64-release -R '^sdkcheck[.]embedded.title.focus.never.blocks.the.platform.while.the.title.UI.is.busy$' --output-on-failure --no-tests=error
+          if ($LASTEXITCODE -ne 0) { throw 'Embedded title focus contract failed' }
+          $root = $env:GITHUB_WORKSPACE.Replace('\', '/')
+          & scripts/devshell.cmd cmake "-DROOT=$root" "-DSCRATCH=$root/.local/tmp/staging-reuse-ci" -P tests/build_isolation/staging_reuse_test.cmake
+          if ($LASTEXITCODE -ne 0) { throw 'Runtime staging reuse contract failed' }
       - name: Run Canary shader, texture, resolve and query contracts
         run: |
           # These checks do not require a hardware adapter. Pixel execution on
@@ -188,7 +193,7 @@ jobs:
     timeout-minutes: 120
     env:
       # lavapipe compiles translated shaders on the CPU at first submission.
-      REX_NATIVE_GPU_TIMEOUT_MS: 120000
+      REX_GPU_NATIVE_GPU_TIMEOUT_MS: 120000
     steps:
       - name: Check out the exact event commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

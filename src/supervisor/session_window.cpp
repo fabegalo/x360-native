@@ -11,6 +11,7 @@ namespace x360n {
 namespace {
 constexpr UINT kAttachTitle = WM_APP + 0x360;
 constexpr UINT kSyncTitleFocus = WM_APP + 0x361;
+constexpr UINT kRequestTitleFocus = WM_APP + 0x363;
 // Posted by the title (Alt+Enter/F11) or handled here when the frame has focus.
 constexpr UINT kToggleFullscreen = WM_APP + 0x362;
 struct FrameState {
@@ -31,11 +32,9 @@ void SizeChild(HWND window, HWND child) {
 void SyncTitleFocus(HWND window, HWND child) {
   if (!IsWindow(child) || GetParent(child) != window) return;
   const bool active = GetForegroundWindow() == window && !IsIconic(window);
-  if (active && GetFocus() != child) SetFocus(child);
-  // Activation belongs to the top-level frame, while SDL owns the child.
-  // The child may already have native queue focus from background startup,
-  // so SetFocus alone produces no new WM_SETFOCUS. Let SDL reconcile against
-  // actual native focus and the foreground root using its existing handler.
+  // SetFocus across process input queues can wait for a busy title window.
+  // Its own event loop changes native focus, keeping this frame responsive.
+  if (active) PostMessageW(child, kRequestTitleFocus, 0, 0);
   PostMessageW(child, WM_ACTIVATE, active ? WA_ACTIVE : WA_INACTIVE, 0);
 }
 // SDL renders inside this frame. Fullscreen belongs to the frame so it survives

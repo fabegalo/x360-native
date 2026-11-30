@@ -1,0 +1,42 @@
+diff --git a/src/ui/sdl3/sdl3_ui_driver.cpp b/src/ui/sdl3/sdl3_ui_driver.cpp
+index f8810bd06538f5a5b67cfdab1f0bfb4a6270e576..d5d2116fb0635dcd273f92feecb9433f75245a5d 100644
+--- a/src/ui/sdl3/sdl3_ui_driver.cpp
++++ b/src/ui/sdl3/sdl3_ui_driver.cpp
+@@ -39,6 +39,19 @@ namespace rex::ui::sdl3 {
+ 
+ namespace {
+ 
++#if REX_PLATFORM_WIN32
++bool SDLCALL EmbeddedFocusMessage(void* userdata, MSG* message) {
++  const auto child = static_cast<HWND>(userdata);
++  if (message->hwnd != child || message->message != WM_APP + 0x363) return true;
++  // The embedding host posts this request instead of waiting across input queues.
++  if ((GetWindowLongPtrW(child, GWL_STYLE) & WS_CHILD) &&
++      GetForegroundWindow() == GetAncestor(child, GA_ROOT) && GetFocus() != child) {
++    SetFocus(child);
++  }
++  return false;
++}
++#endif
++
+ std::unique_ptr<IDriver> CreateDriver() {
+   return std::make_unique<SDL3UIDriver>();
+ }
+@@ -554,6 +567,7 @@ Result<void> SDL3UIDriver::OpenWindow(const WindowConfig& config) {
+     }
+     REXUI_INFO("parent_window attached: parent={}, child={}",
+         reinterpret_cast<uintptr_t>(parent), reinterpret_cast<uintptr_t>(child));
++    SDL_SetWindowsMessageHook(EmbeddedFocusMessage, child);
+   }
+ #endif
+   SDL_ShowWindow(s.window);
+@@ -569,6 +583,9 @@ Result<void> SDL3UIDriver::OpenWindow(const WindowConfig& config) {
+ 
+ void SDL3UIDriver::CloseUIWindow() {
+   State& s = *state_;
++#if REX_PLATFORM_WIN32
++  if (parent_window.Get()) SDL_SetWindowsMessageHook(nullptr, nullptr);
++#endif
+ #if REX_PLATFORM_MAC
+   if (s.metal_view) {
+     SDL_Metal_DestroyView(static_cast<SDL_MetalView>(s.metal_view));

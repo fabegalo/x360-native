@@ -4528,7 +4528,7 @@
           "tests/unit/ui/sdl3_ui_test.cpp": "57831a0231116dffdf3e824571a418a8b3fc25a7de374a79261d80f6747e3d76"
         },
         "files": {
-          "src/ui/sdl3/sdl3_ui_driver.cpp": "64c5aa89a07cbfbc5d425e790c89520df3b60cca95fa477d8c9ec722ca2762a7",
+          "src/ui/sdl3/sdl3_ui_driver.cpp": "786b76be6cda4fe58075e1adea069947b00e28e44d0433a74221790d2815435b",
           "src/ui/sdl3/sdl3_ui_driver.h": "3ac83b5671039aeba57de8e8775cf08842857ea7fa73940cfa9d80daf0311d9f",
           "tests/unit/ui/sdl3_ui_test.cpp": "ee6c2b6ced41cb45f4d8917f3f3810d8a47851142f70139943ec00b304bf9561"
         },
@@ -7806,6 +7806,17 @@
           "tests/unit/base/aliases_test.cpp": "c3b824ca489235731327cc2c9d73a1aad266af1d3d3689c6bb373767e8d68cc7",
           "tests/unit/kernel/heap_allocation_test.cpp": "25b231b89af259457f037b646d3292c28f407ac8e6101076211118deebe2c670",
           "tests/unit/gpu/texture_layout_test.cpp": "5e65db7ba39ad5bafbc405dc87b940f5cd1d6bd8492ddfdc6095e0b54cc178fc"
+        },
+        "test": "Existing CMake configure, build and affected sdkcheck regressions"
+      },
+      {
+        "file": "patches/rexglue-sdk/0336-async-embedded-title-focus.patch",
+        "sha256": "a24b7ae9c9da645010ccfa9bc2d5f7888784c7b9371ae1b47f4053e038bc9006",
+        "base_files": {
+          "src/ui/sdl3/sdl3_ui_driver.cpp": "64c5aa89a07cbfbc5d425e790c89520df3b60cca95fa477d8c9ec722ca2762a7"
+        },
+        "files": {
+          "src/ui/sdl3/sdl3_ui_driver.cpp": "786b76be6cda4fe58075e1adea069947b00e28e44d0433a74221790d2815435b"
         },
         "test": "Existing CMake configure, build and affected sdkcheck regressions"
       }
