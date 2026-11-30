@@ -122,7 +122,8 @@ TEST_CASE("title surfaces reuse a persistent host window across guest exits", "[
   for (unsigned i = 0; i < 2; ++i) {
     Workdir w("x360n_parent_window", std::to_string(i).c_str());
     PrepareGameRoot(w);
-    const auto r = RunProbe(w, L"--gpu.driver=d3d12 --ui.sdl.parent_window=" + std::to_wstring(handle));
+    const auto parent = host.parent_argument();
+    const auto r = RunProbe(w, L"--gpu.driver=d3d12 " + std::wstring(parent.begin(), parent.end()));
     INFO(r.log);
     REQUIRE(r.finished);
     CHECK(r.exit_code == 0);

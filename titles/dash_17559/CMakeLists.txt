@@ -57,6 +57,7 @@ add_library(dash_17559_session_ui SHARED src/session_ui_host.cpp src/system_ui.c
     ../../src/supervisor/digest_batch.cpp)
 target_compile_definitions(dash_17559_session_ui PRIVATE X360N_SYSTEM_UI_PLUGIN=1)
 target_link_libraries(dash_17559_session_ui PRIVATE rex::sdk)
+rexglue_link_host_allocator(dash_17559_session_ui)
 if(WIN32)
     target_link_libraries(dash_17559_session_ui PRIVATE bcrypt)
 endif()

@@ -12,6 +12,8 @@
 #include <rex/hid/input_system.h>
 #include <rex/path_settings.h>
 #include <rex/kernel/heap.h>
+#include <rex/platform/dynlib.h>
+#include "modules/alloc/alloc_module.h"
 #include <rex/xam/title_lifecycle.h>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers.hpp>
@@ -310,6 +312,27 @@ TEST_CASE("Missing session UI modules fail configuration before title loading",
 }
 
 #if defined(X360N_TEST_SYSTEM_UI_HOST)
+TEST_CASE("Session host containers and allocations cross the SDK library boundary",
+          "[sdk][service-contracts][session-host][session-host-allocator]") {
+  rex::platform::DynamicLibrary library;
+  REQUIRE(library.Load(X360N_TEST_SYSTEM_UI_HOST, rex::platform::SymbolResolution::kImmediate));
+  const auto get = library.GetSymbol<const rex::test::AllocEntries* (*)()>("GetAllocEntries");
+  REQUIRE(get);
+  const auto* entries = get();
+  REQUIRE(entries);
+  auto* values = entries->make_vector(1000);
+  REQUIRE(values);
+  CHECK(values->size() == 1000);
+  values->push_back(7);
+  CHECK(values->back() == 7);
+  delete values;
+  std::string text;
+  entries->fill_string(text, 4096);
+  CHECK(text.size() == 4096);
+  entries->delete_int(new int(5));
+  entries->delete_array(new int[64]);
+}
+
 TEST_CASE("The real session UI library registers legacy settings before driver startup",
           "[sdk][service-contracts][session-host][session-ui-module]") {
   SessionFixtureApp app(rex::test::MakeTitleImage(rex::test::kReturningEntry));

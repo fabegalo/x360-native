@@ -154,6 +154,8 @@ TEST_CASE("session UI host belongs to its dashboard build and receipt", "[sessio
   CHECK_THROWS(LoadSessionProfile(ProjectPaths{dir}, manifest, false));
   write("system_ui.dll", "args=['--content_data_root=another-console']\n");
   CHECK_THROWS(LoadSessionProfile(ProjectPaths{dir}, manifest, false));
+  write("system_ui.dll", "args=['--ui.sdl.parent_window=1']\n");
+  CHECK_THROWS(LoadSessionProfile(ProjectPaths{dir}, manifest, false));
   fs::remove_all(dir);
 }
 

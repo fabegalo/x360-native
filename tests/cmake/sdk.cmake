@@ -456,9 +456,11 @@ if(WIN32)
   target_link_libraries(x360n_sdk_runtime_checks PRIVATE ws2_32 winmm)
   add_library(x360n_session_ui_fixture SHARED
       ../titles/dash_17559/src/session_ui_host.cpp
-      ../titles/dash_17559/src/system_ui.cpp ../titles/common/dashboard_assets.cpp)
+      ../titles/dash_17559/src/system_ui.cpp ../titles/common/dashboard_assets.cpp
+      "${X360_REXGLUE_DIR}/tests/modules/alloc/alloc_module.cpp")
   target_compile_definitions(x360n_session_ui_fixture PRIVATE X360N_SYSTEM_UI_PLUGIN=1)
   target_link_libraries(x360n_session_ui_fixture PRIVATE ${X360N_SDK_LIBRARIES} x360n_core)
+  rexglue_link_host_allocator(x360n_session_ui_fixture)
   target_compile_definitions(x360n_sdk_runtime_checks PRIVATE
       X360N_TEST_SYSTEM_UI_HOST="$<TARGET_FILE:x360n_session_ui_fixture>")
   add_dependencies(x360n_sdk_runtime_checks x360n_session_ui_fixture)

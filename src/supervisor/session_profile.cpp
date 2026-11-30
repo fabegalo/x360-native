@@ -137,7 +137,7 @@ SessionProfile LoadSessionProfile(const ProjectPaths& paths, const std::filesyst
           arg.starts_with("--x360n_dashboard_version") ||
           arg.starts_with("--x360n_system_ui_") ||
           arg.starts_with("--x360n_avatar_") ||
-          arg.starts_with("--parent_window"))
+          arg.starts_with("--parent_window") || arg.starts_with("--ui.sdl.parent_window"))
         throw std::runtime_error("reserved session argument: " + arg);
       destination.push_back(arg);
     }

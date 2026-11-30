@@ -33,9 +33,11 @@ if(TARGET cross_module_tests)
   add_library(x360n_session_ui_contract SHARED
     "${PROJECT_SOURCE_DIR}/titles/dash_17559/src/session_ui_host.cpp"
     "${PROJECT_SOURCE_DIR}/titles/dash_17559/src/system_ui.cpp"
-    "${PROJECT_SOURCE_DIR}/titles/common/dashboard_assets.cpp")
+    "${PROJECT_SOURCE_DIR}/titles/common/dashboard_assets.cpp"
+    "${X360_REXGLUE_DIR}/tests/modules/alloc/alloc_module.cpp")
   target_compile_definitions(x360n_session_ui_contract PRIVATE X360N_SYSTEM_UI_PLUGIN=1)
   target_link_libraries(x360n_session_ui_contract PRIVATE rex::sdk x360n_core)
+  rexglue_link_host_allocator(x360n_session_ui_contract)
   target_sources(cross_module_tests PRIVATE
     "${PROJECT_SOURCE_DIR}/tests/sdkcheck/session_title_app_test.cpp"
     "${PROJECT_SOURCE_DIR}/titles/common/launch_handoff.cpp"

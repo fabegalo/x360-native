@@ -494,7 +494,7 @@ int Run(const ProjectPaths& p, const fs::path& exe_in, std::vector<std::string> 
     if (io::exists(*handoff)) return kExitUsage;
     args.push_back("--x360n_handoff_out=" + PathUtf8(*handoff));
   }
-  if (window) args.push_back("--parent_window=" + std::to_string(window->handle()));
+  if (window) args.push_back(window->parent_argument());
   // Legacy wrapping keys are local user material, excluded from source payloads.
   // Use the same explicit local file as apply-patch; never embed its contents.
   const char* selected_keys = std::getenv("X360N_XEX_KEYS");
