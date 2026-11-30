@@ -1,5 +1,14 @@
 # Dashboard original: diagnóstico
 
+Retail **17559 — ReXGlue v0.12.0** (30/11/2026): três ciclos interativos
+dashboard → My Games → Castle Crashers (Trial) → dashboard completados em
+Windows x64 Release, Xenos D3D12, RTX 4070. O mantenedor confirmou intro, Guide,
+controles e som, sem o travamento da terceira abertura após corrigir a espera
+SDL pela UI sob o mutex de entrada. Pedidos originais de retorno, módulos e
+hashes foram conferidos; regressões de entrada e CI WARP/lavapipe aprovadas.
+Isso não certifica partidas prolongadas, outros títulos ou outros sistemas.
+AOT de versões anteriores exige nova preparação e continua sendo recusado.
+
 Retail **1888/17559 — atalho do Guide** (19/10/2026): o primeiro botão de
 BACK+START deixou de chegar à dashboard em controles que só sinalizam GUIDE com
 o segundo botão; LB/RB da captura de abertura corrigidos. Testes focados
