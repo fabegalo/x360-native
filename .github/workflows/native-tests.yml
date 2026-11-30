@@ -116,6 +116,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
           & scripts/devshell.cmd cmake --build --preset win-amd64-release --target x360n_query_state_checks x360n_zpd_report_checks x360n_dxbc_canary_checks x360n_canary_texture_layout_checks x360n_canary_texture_bounds_checks x360n_canary_resolve_dest_checks x360n_gamma_resolve_checks x360n_register_memory_checks x360n_edram_window_checks
           if ($LASTEXITCODE -ne 0) { throw 'Canary GPU contract build failed' }
+      - name: Run shared session host allocation contract
+        run: |
+          & scripts/devshell.cmd cmake --build --preset win-amd64-release --target cross_module_tests
+          if ($LASTEXITCODE -ne 0) { throw 'Session host allocation contract build failed' }
+          & scripts/devshell.cmd ctest --preset win-amd64-release -R '^unit[.]Session.host.containers.and.allocations.cross.the.SDK.library.boundary$' --output-on-failure --no-tests=error
+          if ($LASTEXITCODE -ne 0) { throw 'Session host allocation contract failed' }
       - name: Run Canary shader, texture, resolve and query contracts
         run: |
           # These checks do not require a hardware adapter. Pixel execution on
