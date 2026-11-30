@@ -36,7 +36,7 @@ user_data_root = "../../.local/user/motocross_madness"
 # The title builds texture fetch constants with type 0 on purpose: its GPU DXT1
 # compression of terrain color tiles samples them in every draw (2026-10-16,
 # docs/reports/titles/validation-motocross-madness.md). Without this the terrain is black.
-args = ["--gpu_plugin=xenos", "--mnk_mode=true", "--gpu_allow_invalid_fetch_constants=true"]
+args = ["--gpu_plugin=xenos", "--mnk_mode=true", "--gpu.xenos.allow_invalid_fetch_constants=true"]
 # Shared avatar service (titles/common/avatar, docs/avatar-system.md §17). It calls
 # addresses of this exact XAM, running in the session dashboard's single XAM image
 # (shared with its Guide). That dashboard must be this version, register this xam.xex

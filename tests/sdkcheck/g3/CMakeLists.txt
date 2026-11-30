@@ -354,6 +354,8 @@ add_executable(x360n_canary_msaa_checks ../canary_msaa_probe.cpp
     ${X360_REXGLUE_DIR}/src/gpu/xenos/../../xenos/register.cpp
     ${X360_REXGLUE_DIR}/src/gpu/xenos/xenos_settings.h)
 target_link_libraries(x360n_canary_msaa_checks PRIVATE ${X360N_SDK_LIBRARIES})
+target_link_libraries(x360n_canary_msaa_checks PRIVATE tomlplusplus)
+target_compile_definitions(x360n_canary_msaa_checks PRIVATE X360N_SOURCE_ROOT="${PROJECT_SOURCE_DIR}")
 target_include_directories(x360n_canary_msaa_checks PRIVATE ${X360_REXGLUE_DIR}/thirdparty/renderdoc)
 x360n_stage_runtime_dlls(x360n_canary_msaa_checks)
 add_test(NAME sdkcheck.canary-msaa COMMAND x360n_canary_msaa_checks)
