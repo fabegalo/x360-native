@@ -659,6 +659,15 @@ TEST_CASE("unchanged AOT generation does not invalidate preparation and preserve
   ImportGame(f.paths, {}, f.source, f.source);
   const auto game = ReadCatalog(f.paths).front();
   GenerateAotProject(f.paths, game);
+  const auto lock = nlohmann::json::parse(std::ifstream(fs::path(X360N_SOURCE_ROOT) / "deps.lock.json"));
+  const auto tag = lock.at("rexglue_sdk").at("tag").get<std::string>();
+  REQUIRE(tag.starts_with("v"));
+  const auto version = tag.substr(1);
+  const auto config = toml::parse_file(game.manifest.string());
+  CHECK(config["project"]["sdk_version"].value_or("") == version);
+  std::ifstream manifest(game.manifest, std::ios::binary);
+  const std::string text{std::istreambuf_iterator<char>(manifest), {}};
+  CHECK(text.find("sdk_version = \"" + version + "\"") != std::string::npos);
   const auto marker = PreparationMarker(f.paths, game);
   REQUIRE(fs::exists(marker));
   fs::remove(marker); // fixture's simulated completed preparation

@@ -133,7 +133,7 @@ void GenerateAotProject(const ProjectPaths& paths, const Target& t) {
   publish(owner_file, owner);
   const auto xex_hash = identities[0].sha256;
   toml::table manifest{
-    {"project", toml::table{{"name", t.id}, {"sdk_version", "0.11.0"}, {"game_root", Path(t.game_root)}}},
+    {"project", toml::table{{"name", t.id}, {"sdk_version", "0.12.0"}, {"game_root", Path(t.game_root)}}},
     {"entrypoint", toml::table{{"file_path", Path(t.game_root / "default.xex")}, {"out_directory_path", Path(generated)}}},
     {"x360n", toml::table{{"xex_sha256", xex_hash}, {"native_exe", Path(t.exe)},
       {"user_data_root", Path(paths.local() / "user" / t.id)}, {"args", toml::array{"--mnk_mode=true"}}}}
@@ -181,7 +181,7 @@ void GenerateAotProject(const ProjectPaths& paths, const Target& t) {
   auto manifest_text = Toml(manifest);
   // The pinned codegen's version updater canonicalizes this one assignment.
   // Emit its spelling up front so the producer cannot mutate a certified input.
-  Replace(manifest_text, "sdk_version = '0.11.0'", "sdk_version = \"0.11.0\"");
+  Replace(manifest_text, "sdk_version = '0.12.0'", "sdk_version = \"0.12.0\"");
   publish(t.manifest, manifest_text);
   publish(dir / "preparation.toml", Toml(setup));
   auto module_integration = ReadText(paths.root / "titles/common/generic/modules.cmake");
