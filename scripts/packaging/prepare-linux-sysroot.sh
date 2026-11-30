@@ -21,6 +21,12 @@ apt="$dest/apt"
 mkdir -p "$apt/etc/apt/apt.conf.d" "$apt/etc/apt/preferences.d" "$apt/var/lib/apt/lists/partial" \
   "$apt/var/cache/apt/archives/partial" "$apt/var/lib/dpkg" "$dest/debs" "$dest/root"
 : > "$apt/var/lib/dpkg/status"
+# APT loads host configuration before command-line Dir overrides (CNF, hooks).
+cat > "$apt/apt.conf" <<EOF
+Dir::Etc::parts "$apt/etc/apt/apt.conf.d";
+Dir::Etc::main "/dev/null";
+EOF
+export APT_CONFIG="$apt/apt.conf"
 cat > "$apt/etc/apt/sources.list" <<EOF
 deb [arch=$arch signed-by=$keyring] $archive jammy main universe
 deb [arch=$arch signed-by=$keyring] $archive jammy-updates main universe

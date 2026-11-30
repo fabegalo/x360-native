@@ -2,7 +2,11 @@
 
 import io
 import json
+import os
 from pathlib import Path
+import shlex
+import shutil
+import subprocess
 import tarfile
 import tempfile
 import unittest
@@ -446,6 +450,32 @@ class PublicationTests(unittest.TestCase):
         self.assertIn("--verify-tag", mutations[0])
         self.assertIn("--prerelease=true", mutations[-1])
         self.assertIn("--latest=false", mutations[-1])
+
+
+class SysrootConfigurationTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("apt-get") and Path("/usr/share/keyrings/ubuntu-archive-keyring.gpg").is_file(),
+                         "Requires Ubuntu APT; no packages are downloaded")
+    def test_sysroot_requests_packages_without_host_command_suggestions(self):
+        script = Path(__file__).resolve().parents[2] / "scripts/packaging/prepare-linux-sysroot.sh"
+        apt_get = shutil.which("apt-get")
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            wrapper = root / "apt-get"
+            # Inspect real APT acquisition targets, then stop before download/extraction.
+            wrapper.write_text("#!/bin/sh\n" + shlex.quote(apt_get) + ' "$@" --print-uris\nexit 77\n')
+            wrapper.chmod(0o755)
+            config = root / "host.conf"
+            config.write_text('Acquire::IndexTargets::deb::CNF { '
+                              'MetaKey "$(COMPONENT)/cnf/Commands-$(NATIVE_ARCHITECTURE)"; '
+                              'ShortDescription "Commands"; Description "Host command suggestions"; };\n')
+            environment = dict(os.environ, PATH=str(root) + os.pathsep + os.environ["PATH"], APT_CONFIG=str(config))
+            for architecture in ("amd64", "arm64"):
+                with self.subTest(architecture=architecture):
+                    result = subprocess.run(["sh", str(script), str(root / architecture), str(root / "unused.lock"), architecture],
+                                            env=environment, text=True, capture_output=True, timeout=20)
+                    self.assertEqual(result.returncode, 77, result.stdout + result.stderr)
+                    self.assertIn(f"/binary-{architecture}/Packages", result.stdout)
+                    self.assertNotIn("/cnf/", result.stdout)
 
 
 if __name__ == "__main__":
