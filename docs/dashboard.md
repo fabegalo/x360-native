@@ -1208,6 +1208,20 @@ XamLoaderLaunchTitle(NULL,0x100) às 07:22:11.494; exit 0, zero stubs/erros/crí
 20261012T102213Z-session-2-dash_17559 importa o contexto e retorna sem intro.
 Usuário: “parece que melhorou”; ainda não é aprovação integral da fidelidade.
 
+**Reteste em 01/12/2026, ReXGlue v0.12.0 / Windows x64 / RTX 4070 / Xenos D3D12:**
+o corte seco foi reproduzido ao iniciar Castle Crashers por My Games. O buffer
+original de VdPersistDisplay continha somente zeros; os 33 quadros de gamma eram
+enviados sobre essa imagem preta. Controle diagnóstico com
+`gpu.xenos.readback_resolve=full`, sem alterar preferências salvas, preservou a
+imagem e mostrou o fade original: soma RGB da saída inicial/intermediária/final
+386761859 / 165765804 / 0, contra 0 / 0 / 0 no padrão `none`. Native publica os
+writes de resolve na memória da CPU nos pontos de sincronização; Xenos permite
+mantê-los apenas na GPU. O bloqueio é a coerência antes da cópia original feita
+pela CPU, não o envio da LUT. A instrumentação temporária foi retirada. Readback
+global não foi adotado como correção: seu impacto de desempenho não foi medido;
+a sincronização seletiva desse caminho, Vulkan e outras revisões continuam
+pendentes. Este reteste certifica a transição observada, não gameplay.
+
 O diagnóstico mostrou descarte de 8 frames convidados/1792 bytes após a intro
 e 256/1536 bytes de saída nas trocas. 0025 desliga o callback de preenchimento,
 processa a fila pelo conversor/mix normal, faz flush e aguarda esvaziamento antes
