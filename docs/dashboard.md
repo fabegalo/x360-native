@@ -1218,9 +1218,19 @@ imagem e mostrou o fade original: soma RGB da saída inicial/intermediária/fina
 writes de resolve na memória da CPU nos pontos de sincronização; Xenos permite
 mantê-los apenas na GPU. O bloqueio é a coerência antes da cópia original feita
 pela CPU, não o envio da LUT. A instrumentação temporária foi retirada. Readback
-global não foi adotado como correção: seu impacto de desempenho não foi medido;
-a sincronização seletiva desse caminho, Vulkan e outras revisões continuam
-pendentes. Este reteste certifica a transição observada, não gameplay.
+global não foi adotado como correção. Medição posterior com Ryzen 7 5700X3D e
+RTX 4070 (driver 617.42), três pares alternados por cena e contadores do SDK,
+comparou `none`/`full` sem alterar limites, resolução ou áudio. Na dashboard,
+após 8 s de aquecimento e janela de 20 s, as medianas ficaram 60,00/60,00 FPS;
+CPU total por frame 18,75/20,42 ms, aumento pareado de 8,9% (8,7–9,0%). Na tela
+inicial animada de Castle Crashers, janela 22–40 s, 59,33/59,33 FPS; CPU variou
+de -2,7% a +0,9% nos pares, sem aumento consistente. O intervalo p95 dos frames
+subiu 16,95/18,43 ms na dashboard e 17,59/18,82 ms no jogo. As 12 amostras usaram
+o mesmo executável por cena, sem traduções de shaders ou falhas de swap na janela
+medida; os timeouts de encerramento eram intencionais. FPS limitado em cenas
+leves não mede a margem de desempenho em gameplay. A sincronização seletiva,
+Vulkan e outras revisões continuam pendentes. A animação observada é a original;
+a opção global de diagnóstico não ficou ativada nas preferências salvas.
 
 O diagnóstico mostrou descarte de 8 frames convidados/1792 bytes após a intro
 e 256/1536 bytes de saída nas trocas. 0025 desliga o callback de preenchimento,
