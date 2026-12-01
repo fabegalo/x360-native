@@ -237,9 +237,10 @@ std::map<uint32_t, uint32_t> PdataEntries(rex::codegen::ToolRuntime* rt, rex::ke
     return std::string_view(s.name) == ".pdata";
   });
   if (sec == sections.end()) return out;
-  const uint64_t begin = uint64_t(xex->GetBaseAddress()) + sec->address;
+  // XEXModule publishes loaded guest addresses, already including the image base.
+  const uint64_t begin = sec->address;
   const uint64_t end = begin + sec->size;
-  if (end > uint64_t(xex->GetBaseAddress()) + xex->GetImageSize())
+  if (begin < xex->GetBaseAddress() || end > uint64_t(xex->GetBaseAddress()) + xex->GetImageSize())
     throw std::runtime_error("PDATA lies outside the loaded image");
   for (uint64_t a = begin; a + 8 <= end; a += 8) {
     uint32_t start = GuestWord(rt, uint32_t(a)), packed = GuestWord(rt, uint32_t(a + 4));
@@ -312,7 +313,6 @@ int Xref(const fs::path& game_root, const std::string& xex_rel, uint32_t lo, uin
   // at 0x83341560, the image at 0x83330000); only the mapped part is scanned.
   const uint64_t img_lo = xex->GetBaseAddress(), img_hi = img_lo + xex->GetImageSize();
   for (auto sec : xex->GetPE().sections) {
-    sec.address += xex->GetBaseAddress();
     const uint64_t sec_end = std::min<uint64_t>(uint64_t(sec.address) + sec.size, img_hi);
     if (sec.address < img_lo || sec.address >= sec_end) {
       std::print(stderr, "xref: section {} at 0x{:08X} is outside the loaded image; skipped\n",
@@ -421,7 +421,6 @@ int Callers(const fs::path& game_root, const std::string& xex_rel, uint32_t targ
   if (!runtime) return 1;
   auto pdata = PdataEntries(runtime.get(), xex);
   for (auto sec : xex->GetPE().sections) {
-    sec.address += xex->GetBaseAddress();
     if (!(sec.flags & rex::filesystem::kPESectionMemoryExecute)) continue;
     for (uint32_t a = sec.address; a + 4 <= sec.address + sec.size; a += 4) {
       uint32_t w = GuestWord(runtime.get(), a), op = w >> 26, t = 0;

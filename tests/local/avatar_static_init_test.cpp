@@ -62,3 +62,28 @@ TEST_CASE("17559 xam.xex avatar static initializer block", "[local][avatar]") {
   std::error_code ec;
   fs::remove_all(dir, ec);
 }
+
+TEST_CASE("content inspection uses loaded guest section addresses", "[local][content-sections]") {
+  const fs::path root = fs::path(X360N_SOURCE_ROOT) / ".local/inputs/dashboards/17559/runtime";
+  if (!fs::exists(root / "system/xam_ui.xex")) SKIP("17559 original XAM not supplied");
+  const fs::path dir = UniqueTempPath("content_sections_test");
+  fs::create_directories(dir);
+  struct Cleanup {
+    fs::path dir;
+    ~Cleanup() { std::error_code ec; fs::remove_all(dir, ec); }
+  } cleanup{dir};
+  const auto inspect = [&](std::vector<std::string> args, const std::string& expected) {
+    args.insert(args.begin() + 1, {root.string(), "system/xam_ui.xex"});
+    const auto result = RunProcess({X360N_CONTENT_EXE, args, dir, dir / "out.log", dir / "err.log", 30s});
+    REQUIRE_FALSE(result.timed_out);
+    REQUIRE(result.exit_code == 0);
+    std::ifstream in(dir / "out.log", std::ios::binary);
+    const std::string output{std::istreambuf_iterator<char>(in), {}};
+    REQUIRE(output.find(expected) != std::string::npos);
+  };
+  // Export 7DB and its original entry are inside XAM's .pdata/.text, not base + VA.
+  inspect({"exports"}, "07DB 0x816E2ED0  inside .pdata function");
+  inspect({"disasm", "816E2ED0", "1"}, "816E2ED0  7D8802A6  mflr");
+  inspect({"callers", "817F59F8"}, "816E2F40");
+  inspect({"xref", "815FB3F8", "815FB3F8"}, "816E2F34");
+}
