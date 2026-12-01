@@ -1,0 +1,15 @@
+cmake_minimum_required(VERSION 3.25)
+project(avatar_editor_17559 LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+include(../../cmake/sdk/x360n_title_sdk.cmake)
+x360n_setup_rexglue(${PROJECT_NAME} OUTPUT_DIR generated/editor)
+include(../../cmake/sdk/x360n_sdk_backports.cmake)
+x360n_apply_sdk_backports("${REXSDK_DIR}")
+add_executable(avatar_editor_17559 WIN32 src/main.cpp
+    ../common/launch_handoff.cpp ../common/guest_fault_context.cpp
+    ../dash_17559/src/typeface.cpp ../dash_17559/src/system_ui_images.cpp)
+rexglue_setup_target(avatar_editor_17559)
+include(../common/avatar/avatar_service_17559.cmake)
+x360n_add_avatar_service_17559(avatar_editor_17559)
+x360n_stage_runtime_dlls(avatar_editor_17559)

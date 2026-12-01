@@ -1,0 +1,96 @@
+diff --git a/include/rex/xam/user_profile.h b/include/rex/xam/user_profile.h
+index 0abf828df32003d2580e1d2a59c70a7d475e712d..5283a6765880ac999e9223ccf2257b1964025967 100644
+--- a/include/rex/xam/user_profile.h
++++ b/include/rex/xam/user_profile.h
+@@ -303,6 +303,8 @@ class UserProfile {
+    * @param setting The setting, owned by the profile afterwards.
+    */
+   REX_XAM_API bool AddSetting(std::unique_ptr<Setting> setting);
++  // Flush the selected local account through the same durable settings store.
++  REX_XAM_API u32 SynchronizeLocal();
+   /**
+    * Returns a setting, loading a title specific one from disk if the title has not loaded it, null
+    * when the ID is unknown.
+diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
+index 72ad76590c00f03fff912b0e86f30e583e5da13b..7ce48fc28ba47a975bf8be2cbb2892402a4d4bb5 100644
+--- a/src/kernel/xam/xam_forwards.cpp
++++ b/src/kernel/xam/xam_forwards.cpp
+@@ -206,6 +206,7 @@ REX_XAM_FORWARD(__imp__XamUserGetName)
+ REX_XAM_FORWARD(__imp__XamUserGetSigninInfo)
+ REX_XAM_FORWARD(__imp__XamUserGetSigninState)
+ REX_XAM_FORWARD(__imp__XamUserGetXUID)
++REX_XAM_FORWARD(__imp__XamUserProfileSync)
+ REX_XAM_FORWARD(__imp__XamUserIsOnlineEnabled)
+ REX_XAM_FORWARD(__imp__XamUserReadProfileSettings)
+ REX_XAM_FORWARD(__imp__XamUserReadProfileSettingsEx)
+diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
+index 5172641edfaef669082c064d7f067ffc25d36c9b..13bbf6e54cad4d95e99f3178d7af603e29a026fa 100644
+--- a/src/kernel/xam/xam_stub.cpp
++++ b/src/kernel/xam/xam_stub.cpp
+@@ -1497,7 +1497,6 @@ REX_EXPORT_STUB(__imp__XamUserOverrideDeviceBindings);
+ REX_EXPORT_STUB(__imp__XamUserOverrideGlobalState);
+ REX_EXPORT_STUB(__imp__XamUserOverrideUserInfo);
+ REX_EXPORT_STUB(__imp__XamUserPrefetchProfileSettings);
+-REX_EXPORT_STUB(__imp__XamUserProfileSync);
+ 
+ REX_EXPORT_STUB(__imp__XamUserResetSubscriptionType);
+ REX_EXPORT_STUB(__imp__XamUserUnlockLogonPreviewMode);
+diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
+index a7c8f9f86a7fa196099e261b00d783196da7bbb3..8c8e6abb02dd387cc0a5cb0094fae6fb8220d7bf 100644
+--- a/src/xam/user_profile.cpp
++++ b/src/xam/user_profile.cpp
+@@ -911,6 +911,24 @@ bool UserProfile::AddSetting(std::unique_ptr<Setting> setting) {
+   return true;
+ }
+ 
++u32 UserProfile::SynchronizeLocal() {
++  auto settings_lock = LockSettings();
++  const auto account = identity();
++  if (!account.xuid || !account.signin_state) return X_ERROR_NO_SUCH_USER;
++  if (account.signin_state != 1) return 50; // No remote profile synchronization is implemented.
++  if (!storage_ready_ || DeviceRoot(account.device_id).empty() ||
++      (content_ && !content_->GetDevice(account.device_id))) return X_ERROR_DEVICE_NOT_CONNECTED;
++  if (const auto error = RecoverPictures(account.xuid)) return error;
++  if (!WritePackage(account)) return X_ERROR_FUNCTION_FAILED;
++  const auto title = title_id_ ? title_id_() : 0;
++  for (const auto& setting : setting_list_) {
++    if (!setting->is_set || setting->loaded_xuid != account.xuid ||
++        (setting->IsTitleSpecific() && setting->loaded_title_id != title)) continue;
++    if (setting->load_failed || !SaveSetting(setting.get())) return X_ERROR_FUNCTION_FAILED;
++  }
++  return X_ERROR_SUCCESS;
++}
++
+ UserProfile::Setting* UserProfile::GetSetting(uint32_t setting_id) {
+   auto settings_lock = LockSettings();
+   const auto picture_error = setting_id == 0x4064000F && GetXUID() ? RecoverPictures(GetXUID()) : 0;
+diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
+index 3d298b3ffdf00fb6782971bf4dbccd16716b7e30..edeaee8f994a11dbb3b008241409c812d8bbae67 100644
+--- a/src/xam/xam_user.cpp
++++ b/src/xam/xam_user.cpp
+@@ -1262,6 +1262,25 @@ u32 XamReadTile_entry(u32 tile_type, u32 title_id, u64 tile_id, u32 user_index,
+ u32 XamUserIsGuest_entry([[maybe_unused]] u32 user_index) { return 0; }
+ u32 XamUserGetCachedUserFlags_entry([[maybe_unused]] u32 user_index) { return 0; }
+ 
++// Retail 17559 export 21F: user mask in r3, optional XOVERLAPPED in r4.
++u32 XamUserProfileSync_entry(u32 user_mask, u32 overlapped) {
++  if ((user_mask & ~15u) || (overlapped && !AchievementGuestSpan(overlapped,
++      sizeof(XOVERLAPPED), kernel::kMemoryProtectRead | kernel::kMemoryProtectWrite)))
++    return X_ERROR_INVALID_PARAMETER;
++  const u32 error = (user_mask & ~1u) ? X_ERROR_NO_SUCH_USER :
++      (user_mask & 1u) ? CurrentXAM().GetUserProfile().SynchronizeLocal() : X_ERROR_SUCCESS;
++  const u32 result = error ? u32(XHRESULTFromWin32(error)) : 0;
++  if (overlapped) {
++    CurrentTitle().overlapped_dispatcher.Complete(overlapped,
++        {.result = error ? X_ERROR_FUNCTION_FAILED : X_ERROR_SUCCESS,
++         .extended_error = result, .length = 0});
++    return X_ERROR_IO_PENDING;
++  }
++  CurrentTitle().threads.GetCallingThread()->SetLastError(result);
++  return error ? X_ERROR_FUNCTION_FAILED : X_ERROR_SUCCESS;
++}
++REX_XAM_BODY(__imp__XamUserProfileSync, rex::xam::XamUserProfileSync_entry)
++
+ static bool ValidProfilePng(std::span<const uint8_t> bytes, uint32_t side) {
+   constexpr uint8_t magic[]{137,80,78,71,13,10,26,10};
+   if (bytes.size() < 45 || std::memcmp(bytes.data(), magic, 8) ||

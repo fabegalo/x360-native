@@ -13,6 +13,22 @@
 #include <rex/filesystem/file_system.h>
 #include <rex/platform/file.h>
 #include <rex/platform/dynlib.h>
+#include <rex/ppc/hook.h>
+
+extern "C" REX_FUNC(__imp__XamLoaderLaunchTitle);
+
+// LaunchTitleEx 17559 (816A0D70) adds two optional paths and puts flags in r6.
+// Preserve the existing generic launch/return path when no mount override is used.
+namespace x360n {
+void LaunchTitleEx(PPCContext& ctx, uint8_t* base) {
+  if (ctx.r4.u32 || ctx.r5.u32) { ctx.r3.u64 = 0x80004001; return; }
+  ctx.r4.u64 = ctx.r6.u32;
+  __imp__XamLoaderLaunchTitle(ctx, base);
+}
+}
+#ifndef X360N_RUNTIME_IMPORT_TESTS
+REX_HOOK_RAW(__imp__XamLoaderLaunchTitleEx) { x360n::LaunchTitleEx(ctx, base); }
+#endif
 
 namespace x360n {
 LaunchSettings& GetLaunchSettings() { static LaunchSettings settings; return settings; }
@@ -81,7 +97,8 @@ void UnconfigureSessionUi(rex::SettingsRegistry& settings) {
   if (const auto release = std::exchange(system_ui_unconfigure, nullptr)) release(&settings);
   configured_ui_host.clear();
 }
-void ImportLaunchData(rex::kernel::TitleRuntime& runtime, std::string bound_xam_path) {
+void ImportLaunchData(rex::kernel::TitleRuntime& runtime, std::string bound_xam_path,
+                      bool system_application) {
   system_xam_path = std::move(bound_xam_path);
   dashboard_return = false;
   const auto ui_host = GetLaunchSettings().system_ui_host.Get();
@@ -118,7 +135,7 @@ void ImportLaunchData(rex::kernel::TitleRuntime& runtime, std::string bound_xam_
         identity.xuid, identity.signin_state, profile_root);
     // A game launched with a signed-in account joins that account's played
     // titles; the dashboard and other system titles are not recorded.
-    if (runtime.GetModuleRegistry().GetExecutable()) {
+    if (!system_application && runtime.GetModuleRegistry().GetExecutable()) {
       const auto title_id = runtime.GetTitleID();
       const auto version_text = GetLaunchSettings().dashboard_version.Get();
       const auto version = ParseDashboardVersion(version_text);

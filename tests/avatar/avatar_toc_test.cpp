@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "../../titles/common/avatar/avatar_toc.h"
+#include "../../titles/common/avatar/avatar_metadata.h"
 
 using namespace x360n::avatar;
 
@@ -74,6 +75,41 @@ const std::vector<Rec> kRecs = {{2, u"Shirt", {'S', 'T', 'R', 'B', 1}}, {0x400, 
                                 {8, u"Shoes", {'S', 'T', 'R', 'B', 2, 3}}};
 
 }  // namespace
+
+TEST_CASE("avatar binaries include clothing dependency modifiers", "[avatar][avatar-dependencies]") {
+  auto document = [](uint8_t payload_tag) {
+    std::vector<uint8_t> bytes(32, 0);
+    std::copy_n("STRB", 4, bytes.begin());
+    bytes[4] = 1; bytes[22] = 1; bytes[23] = 4; bytes[26] = 4;
+    for (uint8_t tag : {uint8_t(8), payload_tag}) {
+      const auto at = bytes.size(); bytes.resize(at + 16, 0);
+      bytes[at] = tag; Put32(bytes, at + 1, 4); bytes[at + 12] = tag;
+    }
+    return bytes;
+  };
+  const auto geometry = document(3), modifier = document(4);
+  auto bytes = Make(kCurrent, 48, 18, {{8, u"Clothing", geometry}, {0x1000000, u"Modifier", modifier}});
+  bytes[48 + 4] = bytes[48 + 0x10C + 4] = 1;
+  AssetId id{8, 0, 0, 1, 0xC000000000000000ull};
+  auto dependency = AssetId{0x1000000, 1, 0, 1, id.stamp}.ToBytes();
+  bool valid = true, has_dependency = true;
+  SECTION("dependency field four follows geometry without replacing document metadata") {}
+  SECTION("no dependency preserves the original binary") { has_dependency = false; }
+  SECTION("missing dependency fails") { dependency[5] = 3; valid = false; }
+  SECTION("truncated dependency field fails") {
+    Put32(bytes, bytes.size() - modifier.size() + 49, 0xFFFFFFFF); valid = false;
+  }
+  if (has_dependency) std::copy(dependency.begin(), dependency.end(), bytes.begin() + 48 + 156);
+  std::string error;
+  auto toc = AvatarToc::Parse(std::move(bytes), &error); INFO(error); REQUIRE(toc);
+  auto binary = BuildAssetBinary(*toc, id, &error); INFO(error);
+  if (!valid) { CHECK_FALSE(binary); return; }
+  REQUIRE(binary);
+  auto expected = geometry;
+  if (has_dependency) expected.insert(expected.end(), modifier.begin() + 48, modifier.end());
+  CHECK(*binary == expected);
+  CHECK(std::equal(geometry.begin(), geometry.end(), toc->Blob(0).begin()));
+}
 
 TEST_CASE("avatar catalog: current format with 18 columns", "[avatar]") {
   std::string error;

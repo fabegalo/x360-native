@@ -27,7 +27,7 @@ std::vector<ContentIdentity> IdentifyContent(const std::vector<Target>& targets,
     if (!digest) throw std::runtime_error("Não foi possível ler: " + Utf8(file.filename()));
     item.sha256 = digest->sha256;
     for (const auto& t : targets) {
-      if (!t.aot) continue;
+      if (!t.aot || t.kind == "system") continue;
       const auto match = std::find_if(t.inputs.begin(), t.inputs.end(), [&](const auto& i) { return i.sha256 == digest->sha256; });
       if (match != t.inputs.end()) {
         item.recognized = true; item.target_id = t.id; item.label = t.label; item.kind = t.kind;

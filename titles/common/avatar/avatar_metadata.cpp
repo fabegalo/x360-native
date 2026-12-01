@@ -70,6 +70,47 @@ std::optional<size_t> ResolveAsset(const AvatarToc& toc, const AssetId& id, std:
   return size_t(id.index);
 }
 
+std::optional<std::vector<uint8_t>> BuildAssetBinary(
+    const AvatarToc& toc, const AssetId& id, std::string* error) {
+  const auto index = ResolveAsset(toc, id, error);
+  if (!index) return std::nullopt;
+  const auto base = toc.Blob(*index);
+  auto fail = [&](const char* why) -> std::optional<std::vector<uint8_t>> {
+    if (error) *error = why;
+    return std::nullopt;
+  };
+  if (base.size() < 32 || base.size() > 0x400000) return fail("invalid asset document size");
+  std::vector<uint8_t> result(base.begin(), base.end());
+  const auto record = toc.Opaque(*index);
+  // Original enum record +196/+212 comes from catalog record +156/+172.
+  for (size_t slot = 0; slot < 2; ++slot) {
+    const auto dependency = AssetId::FromBytes(
+        std::span<const uint8_t, 16>(record.data() + 152 + slot * 16, 16));
+    if (dependency.IsZero()) break;
+    const auto child = ResolveAsset(toc, dependency, error);
+    if (!child) return std::nullopt;
+    const auto bytes = toc.Blob(*child);
+    if (bytes.size() < 32 || bytes.size() > 0x400000 ||
+        !std::equal(base.begin(), base.begin() + 27, bytes.begin()) ||
+        !(dependency.compatibility & id.compatibility))
+      return fail("incompatible asset dependency document");
+    for (size_t at = 32; at < bytes.size();) {
+      if (bytes.size() - at < 12) return fail("truncated asset dependency field");
+      const uint64_t padded = (uint64_t(Be32(bytes.data() + at + 1)) + 3) & ~uint64_t(3);
+      if (padded > bytes.size() - at - 12) return fail("asset dependency field outside document");
+      const auto end = at + 12 + size_t(padded);
+      // Original 8196A500 copies all payload fields except references (6) and
+      // document metadata (8); the selected asset supplies those contracts.
+      if (bytes[at] != 6 && bytes[at] != 8) {
+        if (end - at > 0x400000 - result.size()) return fail("combined asset document too large");
+        result.insert(result.end(), bytes.begin() + at, bytes.begin() + end);
+      }
+      at = end;
+    }
+  }
+  return result;
+}
+
 uint32_t BodyType(std::span<const uint8_t, kMetadataSize> metadata) {
   const uint8_t* body = metadata.data() + kBodyAssetAt;
   if (std::equal(kBodyType1.begin(), kBodyType1.end(), body)) return 1;

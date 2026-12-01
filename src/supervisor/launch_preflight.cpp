@@ -14,7 +14,9 @@ void BindLibraryLaunchTargets(SessionProfile& profile,
   if (dashboard == catalog.end()) return; // Explicit non-library session profiles.
   std::erase_if(profile.launch_targets, [&](const auto& manifest) {
     return std::none_of(catalog.begin(), catalog.end(), [&](const auto& game) {
-      return desktop::InGameLibrary(game) && game.aot && game.import_error.empty() &&
+      const bool system_dependency = game.kind == "system" &&
+          std::find(dashboard->dependencies.begin(), dashboard->dependencies.end(), game.id) != dashboard->dependencies.end();
+      return (desktop::InGameLibrary(game) || system_dependency) && game.aot && game.import_error.empty() &&
           io::weakly_canonical(game.manifest) == io::weakly_canonical(manifest);
     });
   });

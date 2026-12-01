@@ -79,8 +79,50 @@ uint32_t EncodeOriginalPng(PPCContext& ctx, bool extended) {
   }
   return result;
 }
+
+uint32_t DecodeOriginalPng(PPCContext& ctx) {
+  auto* thread = rex::kernel::KernelThread::GetCallingThread();
+  if (!thread) return 0x80070057;
+  auto* memory = thread->GetAddressSpace();
+  const auto input = ctx.r3.u32, bytes = ctx.r4.u32, output = ctx.r5.u32,
+             capacity = ctx.r6.u32, texture = ctx.r7.u32,
+             surface = ctx.r8.u32, overlap = ctx.r9.u32;
+  const auto rw = rex::kernel::kMemoryProtectRead | rex::kernel::kMemoryProtectWrite;
+  if (!input || !bytes || !output || !capacity ||
+      !memory->IsGuestRangeAccessible(input, bytes, rex::kernel::kMemoryProtectRead) ||
+      !memory->IsGuestRangeAccessible(output, capacity, rw) ||
+      (overlap && !memory->IsGuestRangeAccessible(overlap, sizeof(rex::kernel::XOVERLAPPED), rw)))
+    return 0x80070057;
+  // Raw pixel decode is used by original system applications. The optional
+  // guest D3D texture/surface descriptors need their own verified ABI bounds.
+  if (texture || surface) return 0x80004001;
+  if (!thread->CanCallGuestFunction(0x816B0D98)) return 0x80004001;
+  const auto packet = memory->SystemHeapAlloc(32);
+  if (!packet) return 0x8007000E;
+  struct FreePacket {
+    rex::kernel::GuestAddressSpace* memory;
+    uint32_t packet;
+    ~FreePacket() { memory->SystemHeapFree(packet); }
+  } cleanup{memory, packet};
+  auto* words = memory->TranslateVirtual<rex::be_u32*>(packet);
+  words[0] = input; words[1] = bytes; words[2] = output; words[3] = capacity;
+  words[4] = texture; words[5] = surface; words[6] = overlap; words[7] = 0;
+  uint64_t args[]{packet, packet + 28};
+  const auto result = rex::xam::RunSystemTask([&] {
+    uint64_t decoded = 0;
+    if (!thread->CallGuestFunction(0x816B0D98, args, &decoded)) return uint32_t(0x80004001);
+    return uint32_t(decoded);
+  });
+  if (!overlap) return result;
+  auto* dispatcher = REX_INTERFACE(rex::kernel::IOverlappedDispatcher);
+  REX_CHECK(dispatcher, "17559 PNG completion service unavailable");
+  dispatcher->Complete(overlap, {.result = int32_t(result) < 0 ? 1627u : 0u,
+                                .extended_error = result, .length = uint32_t(words[7])});
+  return 0x800703E5;
+}
 }
 // ExecuteTrap also reaches this context through ThreadState; do not promise
 // a restrict-qualified reference across that alias.
 extern "C" REX_DETAIL_ENTRY_EXPORT void __imp__XamPngEncode(PPCContext& ctx, uint8_t*) { ctx.r3.u64 = EncodeOriginalPng(ctx, false); }
 extern "C" REX_DETAIL_ENTRY_EXPORT void __imp__XamPngEncodeEx(PPCContext& ctx, uint8_t*) { ctx.r3.u64 = EncodeOriginalPng(ctx, true); }
+extern "C" REX_DETAIL_ENTRY_EXPORT void __imp__XamPngDecode(PPCContext& ctx, uint8_t*) { ctx.r3.u64 = DecodeOriginalPng(ctx); }

@@ -181,7 +181,7 @@ std::vector<std::string> DetectImportTargets(const std::vector<Target>& targets,
     if (it->is_redirect() || !IsWithin(it->path(), source)) { it.disable_recursion_pending(); continue; }
     if (!it->is_regular_file()) continue;
     for (const auto& t : targets) {
-      if (t.inputs.empty() || std::find(matches.begin(), matches.end(), t.id) != matches.end()) continue;
+      if (t.kind == "system" || t.inputs.empty() || std::find(matches.begin(), matches.end(), t.id) != matches.end()) continue;
       const auto& anchor = t.inputs.front();
       if (it->path().filename() == PathFromUtf8(anchor.source_name) && Matches(it->path(), anchor.sha256)) matches.push_back(t.id);
     }

@@ -22,6 +22,7 @@
 #include <rex/kernel/object/module_object.h>
 #include <rex/kernel/object/object_table.h>
 #include <rex/kernel/thread_registry.h>
+#include <rex/kernel/types/io.h>
 
 #include <algorithm>
 #include <cstring>
@@ -33,6 +34,7 @@
 #include "../launch_handoff.h"
 #include "avatar_aot_catalog.h"
 #include "xam17559_static_init.h"
+#include "xam17559_profile.h"
 #include "../../../src/supervisor/fs_io.h"
 
 namespace {
@@ -71,25 +73,11 @@ struct Allocation {
     if (p) Memory()->SystemHeapFree(p);
   }
 };
-struct Profile {
-  uint32_t protocol = Read(0x81B4B238), coordinates = Read(0x81A975E0);
-  std::array<uint8_t, 20> callbacks;
-  explicit Profile(uint32_t table) {
-    std::memcpy(callbacks.data(), Host(0x81A975CC), 20);
-    Put(0x81B4B238, 4);
-    Put(0x81A975E0, 1);
-    std::memcpy(Host(0x81A975CC), Host(table), 20);
-  }
-  ~Profile() {
-    Put(0x81B4B238, protocol);
-    Put(0x81A975E0, coordinates);
-    std::memcpy(Host(0x81A975CC), callbacks.data(), 20);
-  }
-};
 struct Service {
   AvatarToc toc;
   AotAvatarCatalog catalog{*Memory(), Call};
   Allocation callbacks{4096};
+  uint32_t coordinates = 1;
 };
 // Explicit Shutdown destroys guest resources while Runtime is still alive.
 // A process exit without Shutdown leaves cleanup to the owning Runtime.
@@ -97,6 +85,8 @@ Service* service = nullptr;
 bool mounted = false;
 uint32_t Complete(uint32_t overlap, uint32_t hr) {
   if (!overlap) return hr;
+  if (!Memory()->IsGuestRangeAccessible(overlap, sizeof(rex::kernel::XOVERLAPPED),
+      rex::kernel::kMemoryProtectRead | rex::kernel::kMemoryProtectWrite)) return kAssetsInvalid;
   // XAM message APIs return an HRESULT for submission (0 when accepted).
   // XOVERLAPPED.InternalLow is Win32; ExtendedError is the operation HRESULT.
   auto* dispatcher = REX_INTERFACE(rex::kernel::IOverlappedDispatcher);
@@ -136,7 +126,7 @@ bool RunAvatarStaticInitializers() {
 uint32_t Initialize(uint32_t version, uint32_t coord, uint32_t processor,
                     uint32_t callbacks, uint32_t buffer, uint32_t size) {
   if (!x360n::GetLaunchSettings().avatar_service.Get()) return kAssetsFailure;
-  if (service || version != 4 || coord != 1 || processor > 5 || !callbacks ||
+  if (service || version != 4 || coord > 1 || processor > 5 || !callbacks ||
       !buffer || (buffer & 15) || size < 0x300000)
     return kAssetsInvalid;
   const auto xam = rex::string::to_path(x360n::GetLaunchSettings().avatar_xam_17559.Get());
@@ -186,8 +176,10 @@ uint32_t Initialize(uint32_t version, uint32_t coord, uint32_t processor,
   REXLOG_INFO("avatar-service: using the session XAM image {}", shared);
   if (!RunAvatarStaticInitializers()) return kAssetsFailure;
   for (uint32_t i = 0; i < 5; ++i)
-    if (!Functions()->GetFunction(Read(callbacks + 4 * i)))
+    if (!Functions()->GetFunction(Read(callbacks + 4 * i))) {
+      REXLOG_ERROR("avatar-service: callback {} has no AOT entry: {:08X}", i, Read(callbacks + 4 * i));
       return kAssetsInvalid;
+    }
   x360n::io::ifstream in(path, std::ios::binary);
   std::string error;
   auto toc = AvatarToc::Parse({std::istreambuf_iterator<char>(in), {}}, &error);
@@ -196,10 +188,11 @@ uint32_t Initialize(uint32_t version, uint32_t coord, uint32_t processor,
     return kAssetsFailure;
   }
   auto candidate = std::make_unique<Service>();
+  candidate->coordinates = coord;
   candidate->toc = std::move(*toc);
   if (!candidate->callbacks.p) return kAssetsNoMemory;
   std::memcpy(Host(candidate->callbacks.p), Host(callbacks), 20);
-  Profile profile(candidate->callbacks.p);
+  ScopedXamProfile profile(*Memory(), candidate->callbacks.p, coord);
   auto hr =
       candidate->catalog.Open("\\Device\\X360nAvatarCatalog\\" +
                               path.filename().string());
@@ -212,7 +205,7 @@ uint32_t Initialize(uint32_t version, uint32_t coord, uint32_t processor,
   AotAssetsStats stats;
   AssetsRequest request(
       MakeAotMetadataAssetsBackend(*Memory(), Call, candidate->toc, metadata[0],
-                                   0xFFF, candidate->callbacks.p, stats));
+                                   0xFFF, candidate->callbacks.p, stats, {}, coord));
   while (request.status() == kAssetsPending) request.Step();
   hr = request.status();
   request.Release();
@@ -296,6 +289,8 @@ REX_HOOK_RAW(__imp__XamAvatarInitialize) {
                  processor = ctx.r5.u32, callbacks = ctx.r6.u32,
                  buffer = ctx.r7.u32, size = ctx.r8.u32;
   Invoke(ctx, "Initialize", [&] {
+    REXLOG_INFO("avatar-service: Initialize version={} coordinates={} processor={} callbacks={:08X} buffer={:08X} size={:X}",
+                version, coord, processor, callbacks, buffer, size);
     return Initialize(version, coord, processor, callbacks, buffer, size);
   });
 }
@@ -311,7 +306,7 @@ REX_HOOK_RAW(__imp__XamAvatarGetMetadataRandom) {
              overlap = ctx.r6.u32;
   Invoke(ctx, "GetMetadataRandom", [&] {
     if (!service || !output) return kAssetsInvalid;
-    Profile profile(service->callbacks.p);
+    ScopedXamProfile profile(*Memory(), service->callbacks.p, service->coordinates);
     std::vector<std::array<uint8_t, kMetadataSize>> metadata;
     auto hr = service->catalog.Generate(body, count, metadata);
     if (!hr)
@@ -345,25 +340,31 @@ REX_HOOK_RAW(__imp__XamAvatarGetAssets) {
   const auto metadata = ctx.r3.u32, mask = ctx.r4.u32, flags = ctx.r5.u32,
              result = ctx.r6.u32, gpu = ctx.r7.u32, overlap = ctx.r8.u32;
   Invoke(ctx, "GetAssets", [&] {
-    if (!service || !metadata || !mask || (mask & ~0x1FFFu) || flags > 1 ||
-        !result || !gpu)
+    // Retail 81967858 accepts 0x30000 for caller-supplied partial previews:
+    // neither insert default clothing nor require a complete dressed avatar.
+    const bool partial_preview = flags == 0x30000;
+    if (!service || !metadata || !mask || (mask & ~0x1FFFu) || (flags > 1 && !partial_preview) ||
+        !result || !gpu) {
+      REXLOG_WARN("avatar-service: rejected assets mask={:X} flags={:08X} metadata={:08X} result={:08X} gpu={:08X}",
+                  mask, flags, metadata, result, gpu);
       return kAssetsInvalid;
-    Profile profile(service->callbacks.p);
+    }
+    ScopedXamProfile profile(*Memory(), service->callbacks.p, service->coordinates);
     auto size = ResultSizeFor(uint16_t(mask));
     AotAssetsStats stats;
     AssetsRequest request(MakeAotMetadataAssetsBackend(
         *Memory(), Call, service->toc,
         std::span<const uint8_t, kMetadataSize>(Host(metadata), kMetadataSize),
         uint16_t(mask), service->callbacks.p, stats,
-        {result, size.result, gpu, size.gpu_resources}));
+        {result, size.result, gpu, size.gpu_resources}, service->coordinates));
     while (request.status() == kAssetsPending) request.Step();
     auto hr = request.status();
     request.Release();
     REXLOG_INFO(
         "avatar-service: assets mask={:X} flags={} decoded={} applied={} "
-        "finalized={} guards={}",
+        "finalized={} guards={} result={:08X}",
         mask, flags, stats.decoded, stats.applied, stats.finalized,
-        stats.guards);
+        stats.guards, hr);
     return Complete(overlap, hr);
   });
 }
@@ -372,7 +373,7 @@ REX_HOOK_RAW(__imp__XamAvatarGenerateMipMaps) {
              overlap = ctx.r7.u32;
   Invoke(ctx, "GenerateMipMaps", [&] {
     if (!service) return kAssetsFailure;
-    Profile profile(service->callbacks.p);
+    ScopedXamProfile profile(*Memory(), service->callbacks.p, service->coordinates);
     return Complete(overlap, MipMaps(result, size, output));
   });
 }
@@ -381,10 +382,47 @@ REX_HOOK_RAW(__imp__XamAvatarLoadAnimation) {
              overlap = ctx.r6.u32;
   Invoke(ctx, "LoadAnimation", [&] {
     if (!service) return kAssetsFailure;
-    Profile profile(service->callbacks.p);
+    ScopedXamProfile profile(*Memory(), service->callbacks.p, service->coordinates);
     return Complete(overlap, Animation(id, flags, output));
   });
 }
 REX_HOOK_RAW(__imp__XamAvatarSetCustomAsset) {
   Invoke(ctx, "SetCustomAsset", [] { return 0x80004001u; });
+}
+
+REX_HOOK_RAW(__imp__XamAvatarBeginEnumAssets) {
+  const auto user = ctx.r3.u32, type = ctx.r4.u32, mask = ctx.r5.u32,
+             body = ctx.r6.u32, flags = ctx.r7.u32, overlap = ctx.r8.u32;
+  Invoke(ctx, "BeginEnumAssets", [&] {
+    if (!service) return kAssetsInvalid;
+    ScopedXamProfile profile(*Memory(), service->callbacks.p, service->coordinates);
+    return Complete(overlap, service->catalog.BeginEnumeration(user, type, mask, uint8_t(body), flags));
+  });
+}
+REX_HOOK_RAW(__imp__XamAvatarEnumAssets) {
+  const auto output = ctx.r3.u32, count = ctx.r4.u32, overlap = ctx.r5.u32;
+  Invoke(ctx, "EnumAssets", [&] {
+    if (!service) return kAssetsInvalid;
+    ScopedXamProfile profile(*Memory(), service->callbacks.p, service->coordinates);
+    return Complete(overlap, service->catalog.Enumerate(output, count));
+  });
+}
+REX_HOOK_RAW(__imp__XamAvatarEndEnumAssets) {
+  const auto overlap = ctx.r3.u32;
+  Invoke(ctx, "EndEnumAssets", [&] {
+    if (!service) return kAssetsInvalid;
+    ScopedXamProfile profile(*Memory(), service->callbacks.p, service->coordinates);
+    return Complete(overlap, service->catalog.EndEnumeration());
+  });
+}
+REX_HOOK_RAW(__imp__XamAvatarGetAssetIcon) {
+  const auto id = ctx.r3.u32, flags = ctx.r4.u32, count = ctx.r5.u32,
+             output = ctx.r6.u32, overlap = ctx.r7.u32;
+  Invoke(ctx, "GetAssetIcon", [&] {
+    if (!service) return kAssetsInvalid;
+    ScopedXamProfile profile(*Memory(), service->callbacks.p, service->coordinates);
+    const auto hr = service->catalog.LoadIcon(id, flags, count, output);
+    REXLOG_INFO("avatar-service: icon id={:08X} output={:08X} result={:08X}", id, output, hr);
+    return Complete(overlap, hr);
+  });
 }

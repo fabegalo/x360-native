@@ -62,6 +62,7 @@ user_data_root = "../../.local/user/dash17559"
 args = ["--gpu_plugin=xenos", "--mnk_mode=true", "--dash17559_boot_intro=true"]
 skip_boot_intro_args = ["--dash17559_boot_intro=false"]
 launch_library = true
+launch_targets = ["../avatar_editor_17559/avatar_editor_17559_manifest.toml"]
 system_ui_host = "dash_17559_session_ui.dll"
 avatar_service = "2.0.17559.0"
 avatar_xam_sha256 = "78b3dbd8ae866f4258f5444205486ea9f8451afaa30f469c875dcf345f828467"

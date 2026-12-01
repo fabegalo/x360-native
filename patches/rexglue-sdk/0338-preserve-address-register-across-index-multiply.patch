@@ -1,0 +1,13 @@
+diff --git a/src/codegen/phase_gapfill.cpp b/src/codegen/phase_gapfill.cpp
+index bca2968d5164043140203d078448fc6f9fb270e3..03849373d41b9659746bb6e049adf3adfd369b3b 100644
+--- a/src/codegen/phase_gapfill.cpp
++++ b/src/codegen/phase_gapfill.cpp
+@@ -600,7 +600,7 @@ void DiscoverReferencedEntries(CodegenContext& ctx) {
+           }
+           bool preserved = false;
+           switch (code >> 26) {
+-            case 14: case 15: case 32: case 34: case 40: case 42:
++            case 7: case 14: case 15: case 32: case 34: case 40: case 42:
+               preserved = ((code >> 21) & 31) != source; break;
+             case 20: case 21: case 23: case 24: case 25:
+               preserved = ((code >> 16) & 31) != source; break;

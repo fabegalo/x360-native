@@ -1,4 +1,5 @@
 #include "avatar_aot_assets.h"
+#include "xam17559_profile.h"
 
 #include <rex/kernel/heap.h>
 #include <rex/memory.h>
@@ -12,7 +13,6 @@
 namespace x360n::avatar {
 namespace {
 constexpr uint32_t kGuard = 0x1000, kScratch = 0x10000, kLdi = 0x1CA0F;
-constexpr uint32_t kProtocol = 0x81B4B238, kCallbacks = 0x81A975CC;
 uint32_t Read(const uint8_t* p) {
   return rex::memory::load_and_swap<uint32_t>(p);
 }
@@ -20,34 +20,13 @@ void Put(uint8_t* p, uint32_t n) {
   rex::memory::store_and_swap<uint32_t>(p, n);
 }
 
-// Caller must serialize all 17559 avatar calls sharing these guest globals.
-// The title service holds its mutex for the entire request; probes are exclusive.
-struct ScopedXamProfile {
-  rex::kernel::GuestAddressSpace& memory;
-  std::array<uint8_t, 20> callbacks;
-  uint32_t protocol, coordinates;
-  ScopedXamProfile(rex::kernel::GuestAddressSpace& m, uint32_t table) : memory(m) {
-    protocol = Read(m.TranslateVirtual<const uint8_t*>(kProtocol));
-    coordinates = Read(m.TranslateVirtual<const uint8_t*>(0x81A975E0));
-    Put(m.TranslateVirtual<uint8_t*>(0x81A975E0), 1);
-    std::memcpy(callbacks.data(), m.TranslateVirtual(kCallbacks), 20);
-    Put(m.TranslateVirtual<uint8_t*>(kProtocol), 4);
-    std::memcpy(m.TranslateVirtual(kCallbacks), m.TranslateVirtual(table), 20);
-  }
-  ~ScopedXamProfile() {
-    Put(memory.TranslateVirtual<uint8_t*>(kProtocol), protocol);
-    Put(memory.TranslateVirtual<uint8_t*>(0x81A975E0), coordinates);
-    std::memcpy(memory.TranslateVirtual(kCallbacks), callbacks.data(), 20);
-  }
-};
-
 class AotAssetsBackend final : public AssetsBackend {
  public:
   AotAssetsBackend(rex::kernel::GuestAddressSpace& memory, AvatarAotCall call,
                    const AvatarToc& toc, std::vector<AssetSelection> selection,
                    uint32_t protocol, uint32_t body, uint32_t callbacks,
                    AotAssetsStats& stats, float height = 0, float weight = 0,
-                   AssetsBuffers destination = {})
+                   AssetsBuffers destination = {}, uint32_t coordinates = 1)
       : memory_(memory),
         call_(std::move(call)),
         toc_(toc),
@@ -58,28 +37,32 @@ class AotAssetsBackend final : public AssetsBackend {
         stats_(stats),
         height_(height),
         weight_(weight),
-        destination_(destination) {}
+        destination_(destination), coordinates_(coordinates) {}
   ~AotAssetsBackend() override { Reset(); }
   size_t Count() const override { return selection_.size(); }
 
   uint32_t Begin() override {
-    if (!blocks_.empty() || protocol_ != 4 || (body_ != 1 && body_ != 2) ||
+    if (!blocks_.empty() || protocol_ != 4 || coordinates_ > 1 || (body_ != 1 && body_ != 2) ||
         !callbacks_ || selection_.empty() || selection_.size() > 32)
       return kAssetsInvalid;
     uint16_t mask = 0;
     for (const auto& s : selection_) {
       std::string error;
       auto index = ResolveAsset(toc_, s.id, &error);
-      const auto cat = s.id.category;
-      // Special component 0x1000 and multi-category records are a separate
-      // contract; reject rather than publish an incomplete special object.
-      if (!index || !cat || (cat & (cat - 1)) ||
+      // Original 81965F58 clears the outfit flag before comparing the mesh mask.
+      const auto cat = s.kind == 1 ? s.id.category & ~0x00800000u : s.id.category;
+      // Original 819669A0 preserves the whole category mask in one mesh ref.
+      // Component 0x1000 uses the separate 81966C98 special-object contract.
+      if (!index || !cat ||
           !(s.id.compatibility & body_) || s.kind < 1 || s.kind > 3 ||
           (s.kind == 1 && ((cat & ~0xFFFu) || (cat & mask))) ||
+          (s.kind != 1 && (cat & (cat - 1))) ||
           (s.kind == 2 && s.modifier_slot >= 6) ||
           (s.kind == 3 && s.modifier_slot >= 3))
         return kAssetsInvalid;
-      const auto blob = toc_.Blob(*index);
+      const auto binary = BuildAssetBinary(toc_, s.id, &error);
+      if (!binary) return kAssetsInvalid;
+      const auto& blob = *binary;
       if (blob.size() < 32 || blob.size() > 0x400000 ||
           std::memcmp(blob.data(), "STRB", 4) || blob[4] != 1 || blob[5] != 0 ||
           blob[22] != 1 || blob[23] != 4 || blob[26] != 4)
@@ -123,13 +106,17 @@ class AotAssetsBackend final : public AssetsBackend {
     if (!buffers_.result || !buffers_.gpu || !control_ || !scratch_ || !ldi_)
       return kAssetsNoMemory;
     for (const auto& s : selection_) {
-      auto source = toc_.Blob(s.id.index);
+      std::string error;
+      const auto binary = BuildAssetBinary(toc_, s.id, &error);
+      if (!binary) return kAssetsInvalid;
+      const auto& source = *binary;
       const auto p = Allocate(uint32_t(source.size()));
       if (!p) return kAssetsNoMemory;
       std::memcpy(Host(p), source.data(), source.size());
       sources_.push_back(p);
+      source_sizes_.push_back(uint32_t(source.size()));
     }
-    ScopedXamProfile profile(memory_, callbacks_);
+    ScopedXamProfile profile(memory_, callbacks_, coordinates_);
     call_(0x81965FD0, {control_});
     const std::array<uint32_t, 10> allocator = {sizes.result,
                                                 sizes.gpu_resources,
@@ -152,7 +139,7 @@ class AotAssetsBackend final : public AssetsBackend {
   uint32_t Decode(size_t index, bool& needs_apply) override {
     if (index >= sources_.size()) return kAssetsInvalid;
     PrepareSelection(index);
-    ScopedXamProfile profile(memory_, callbacks_);
+    ScopedXamProfile profile(memory_, callbacks_, coordinates_);
     const auto hr = call_(
         0x81966FC8, {control_, control_ + 0x1000, body_, 1, control_ + 0x1200});
     needs_apply = Host(control_)[0x1200] != 0;
@@ -164,7 +151,7 @@ class AotAssetsBackend final : public AssetsBackend {
   uint32_t Apply(size_t index) override {
     if (index >= sources_.size()) return kAssetsInvalid;
     PrepareSelection(index);
-    ScopedXamProfile profile(memory_, callbacks_);
+    ScopedXamProfile profile(memory_, callbacks_, coordinates_);
     // Apply field 4 only after all assets have populated the shared aggregate.
     const auto hr = call_(0x819672F8, {control_, control_ + 0x1000});
     ++stats_.applied;
@@ -173,7 +160,7 @@ class AotAssetsBackend final : public AssetsBackend {
   }
 
   uint32_t Finish() override {
-    ScopedXamProfile profile(memory_, callbacks_);
+    ScopedXamProfile profile(memory_, callbacks_, coordinates_);
     auto* ctx = rex::kernel::ThreadState::Get()->GetContext();
     const auto f1 = ctx->f1, f2 = ctx->f2;
     ctx->f1.f64 = height_;
@@ -198,6 +185,7 @@ class AotAssetsBackend final : public AssetsBackend {
     }
     blocks_.clear();
     sources_.clear();
+    source_sizes_.clear();
     buffers_ = {};
     control_ = scratch_ = ldi_ = 0;
   }
@@ -241,7 +229,7 @@ class AotAssetsBackend final : public AssetsBackend {
     for (size_t i = 0; i < 3; ++i) Put(record + 52 + i * 4, s.colors[i]);
     Put(record + (s.kind == 2 ? 384 : 388), s.modifier_slot);
     Put(record + 400, sources_[index]);
-    Put(record + 404, uint32_t(toc_.Blob(s.id.index).size()));
+    Put(record + 404, source_sizes_[index]);
     Host(control_)[0x1200] = 0;
   }
   static bool Within(uint32_t p, uint64_t size, uint32_t base, uint32_t cap) {
@@ -275,7 +263,7 @@ class AotAssetsBackend final : public AssetsBackend {
       }
       if (found == selection_.size() || seen[found] ||
           rex::memory::load_and_swap<uint16_t>(ref + 16) !=
-              selection_[found].id.category)
+              uint16_t(selection_[found].id.category))
         return false;
       seen[found] = true;
       const auto* d = Host(descriptors + i * 52);
@@ -290,8 +278,10 @@ class AotAssetsBackend final : public AssetsBackend {
         !Gpu(Read(Host(control_) + 36), 0))
       return false;
     for (size_t i = 0; i < sources_.size(); ++i) {
-      auto source = toc_.Blob(selection_[i].id.index);
-      if (std::memcmp(Host(sources_[i]), source.data(), source.size()))
+      std::string error;
+      const auto source = BuildAssetBinary(toc_, selection_[i].id, &error);
+      if (!source || source->size() != source_sizes_[i] ||
+          std::memcmp(Host(sources_[i]), source->data(), source->size()))
         return false;
     }
     return true;
@@ -305,7 +295,9 @@ class AotAssetsBackend final : public AssetsBackend {
   float height_, weight_;
   std::vector<Block> blocks_;
   std::vector<uint32_t> sources_;
+  std::vector<uint32_t> source_sizes_;
   AssetsBuffers buffers_, destination_;
+  uint32_t coordinates_;
   bool finished_ = false;
   uint32_t control_ = 0, scratch_ = 0, ldi_ = 0;
 };
@@ -315,15 +307,15 @@ std::unique_ptr<AssetsBackend> MakeAotAssetsBackend(
     rex::kernel::GuestAddressSpace& memory, AvatarAotCall call, const AvatarToc& toc,
     std::vector<AssetSelection> selection, uint32_t protocol,
     uint32_t body_type, uint32_t callbacks, AotAssetsStats& stats,
-    AssetsBuffers destination) {
+    AssetsBuffers destination, uint32_t coordinates) {
   return std::make_unique<AotAssetsBackend>(
       memory, std::move(call), toc, std::move(selection), protocol, body_type,
-      callbacks, stats, 0, 0, destination);
+      callbacks, stats, 0, 0, destination, coordinates);
 }
 std::unique_ptr<AssetsBackend> MakeAotMetadataAssetsBackend(
     rex::kernel::GuestAddressSpace& memory, AvatarAotCall call, const AvatarToc& toc,
     std::span<const uint8_t, kMetadataSize> metadata, uint16_t mask,
-    uint32_t callbacks, AotAssetsStats& stats, AssetsBuffers destination) {
+    uint32_t callbacks, AotAssetsStats& stats, AssetsBuffers destination, uint32_t coordinates) {
   const auto body = BodyType(metadata);
   const auto height = rex::memory::load_and_swap<float>(metadata.data() + 4);
   const auto weight = rex::memory::load_and_swap<float>(metadata.data() + 8);
@@ -381,7 +373,7 @@ std::unique_ptr<AssetsBackend> MakeAotMetadataAssetsBackend(
   }
   return std::make_unique<AotAssetsBackend>(
       memory, std::move(call), toc, std::move(selections), 4, body, callbacks,
-      stats, height, weight, destination);
+      stats, height, weight, destination, coordinates);
 }
 
 }  // namespace x360n::avatar

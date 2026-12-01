@@ -1,0 +1,24 @@
+label = "Editor de avatar original 17559"
+label_en = "Original avatar editor 17559"
+kind = "system"
+importable = false
+limitations = "Componente da dashboard 17559; iniciado pela interface original."
+limitations_en = "Dashboard 17559 component; launched through the original interface."
+runtime_files = ["rexbase.dll", "rexppc.dll", "rexapp.dll", "rexkernel.dll", "rexfilesystem.dll", "rexgpu.dll", "rexxam.dll", "rexapu.dll", "rexhid.dll", "rexui.dll", "rexxbdm.dll", "SDL3.dll"]
+
+[[files]]
+path = "AvatarEditor.xex"
+source_name = "AvatarEditor.xex"
+sha256 = "4f322fe7b9956cf1faa74345b0c723b0ec92541d7b83655a3c823a3bdf4e2598"
+[[files]]
+path = "L.AvatarEditor.xex.common.xzp"
+source_name = "L.AvatarEditor.xex.common.xzp"
+sha256 = "814fbd2aed7ccaf1b18e67d4dbc4d0eaf3980a0370532f0ebebdfd5d023019a3"
+[[files]]
+path = "L.AvatarEditor.xex.controlp.xzp"
+source_name = "L.AvatarEditor.xex.controlp.xzp"
+sha256 = "14c11de95d47e2c5693e10cfc34c302715ea26c15fa2afcd57a191861ce84ee6"
+[[files]]
+path = "L.AvatarEditor.xex.MEDIA.xzp"
+source_name = "L.AvatarEditor.xex.MEDIA.xzp"
+sha256 = "c220a5c3143b3ce269943c139cffb9d49e21d1a02c7261e46024ab75a48a4a32"

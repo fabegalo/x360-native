@@ -8,7 +8,7 @@ using namespace x360n::test;
 
 TEST_CASE("Callbacks materialized by gap discovered code remain callable",
           "[sdk][codegen][gapfill][late-callback]") {
-  for (unsigned variant = 0; variant < 6; ++variant) {
+  for (unsigned variant = 0; variant < 8; ++variant) {
     CAPTURE(variant);
     auto bytes = BuildXex({}, nullptr, 0, Entry::kReturnZero);
     const auto put = [&](uint32_t address, uint32_t word) {
@@ -24,6 +24,12 @@ TEST_CASE("Callbacks materialized by gap discovered code remain callable",
     // This constructor is found by gap fill, after the initial reference scan.
     put(kXexText + 64, 0x3D608201); // lis r11,0x8201
     put(kXexText + 68, variant == 2 ? 0x39600000 : 0x60000000);
+    // Indexed callback arrays may multiply an independent index between lis/addi.
+    // A multiply that writes the address register still invalidates that value.
+    if (variant >= 6) {
+      const uint32_t index = variant == 6 ? 9 : 11;
+      put(kXexText + 68, (7u << 26) | (index << 21) | (index << 16) | 28);
+    }
     put(kXexText + 72, 0x392B0020); // addi r9,r11,callback@l
     put(kXexText + 76, 0x91230000); // stw r9,0(r3)
     put(kXexText + 80, 0x4E800020);
@@ -38,12 +44,13 @@ TEST_CASE("Callbacks materialized by gap discovered code remain callable",
     auto pipeline = rex::codegen::CodegenPipeline::Create(work.dir / "test.toml", work.GetTools());
     REQUIRE(pipeline.has_value());
     REQUIRE(pipeline->RunAnalyze().has_value());
-    CHECK(pipeline->GetContext().graph.IsEntryPoint(kXexText + 32) == (variant < 2));
+    const bool callable = variant < 2 || variant == 6;
+    CHECK(pipeline->GetContext().graph.IsEntryPoint(kXexText + 32) == callable);
     REQUIRE(pipeline->RunWrite().has_value());
     std::ifstream init(work.dir / "out" / "late_callback_init.cpp");
     REQUIRE(init.good());
     const std::string registration(std::istreambuf_iterator<char>(init), {});
     CHECK((registration.find("0x82010020, sub_82010020") != std::string::npos) ==
-          (variant < 2));
+          callable);
   }
 }

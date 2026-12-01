@@ -89,7 +89,16 @@ if(TARGET unit_tests)
     "${root}/titles/dash_17559/src/createprofile_imports.cpp" "${root}/titles/dash_17559/src/vk_imports.cpp"
     "${root}/titles/dash_17559/src/system_ui_images.cpp")
   target_sources(unit_tests PRIVATE "${root}/titles/common/avatar/avatar_profile_manifest.cpp"
-    "${root}/tests/sdkcheck/avatar_profile_manifest_test.cpp")
+    "${root}/tests/sdkcheck/avatar_profile_manifest_test.cpp"
+    "${root}/titles/common/avatar/avatar_aot_catalog.cpp"
+    "${root}/titles/common/avatar/avatar_aot_assets.cpp"
+    "${root}/titles/common/avatar/avatar_assets_request.cpp"
+    "${root}/titles/common/avatar/avatar_metadata.cpp" "${root}/titles/common/avatar/avatar_toc.cpp"
+    "${root}/tests/sdkcheck/avatar_editor_launch_test.cpp"
+    "${root}/titles/dash_17559/src/avatar_editor_launch.cpp")
+  set_property(SOURCE "${root}/titles/common/launch_handoff.cpp"
+    "${root}/titles/dash_17559/src/avatar_editor_launch.cpp" TARGET_DIRECTORY unit_tests
+    APPEND PROPERTY COMPILE_DEFINITIONS X360N_RUNTIME_IMPORT_TESTS=1)
   set_source_files_properties("${root}/titles/common/avatar/avatar_profile_manifest.cpp"
     "${root}/tests/sdkcheck/avatar_profile_manifest_test.cpp" TARGET_DIRECTORY unit_tests PROPERTIES
     COMPILE_DEFINITIONS "__imp__XamAvatarGetManifestLocalUser=x360n_test_XamAvatarGetManifestLocalUser;__imp__XamAvatarSetManifest=x360n_test_XamAvatarSetManifest")

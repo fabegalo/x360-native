@@ -23,7 +23,8 @@ class LaunchSettings final : public rex::SettingOwner {
 };
 LaunchSettings& GetLaunchSettings();
 rex::Result<void> RegisterLaunchSettings(rex::SettingsRegistry& settings);
-void ImportLaunchData(rex::kernel::TitleRuntime& runtime, std::string bound_xam_path = {});
+void ImportLaunchData(rex::kernel::TitleRuntime& runtime, std::string bound_xam_path = {},
+                      bool system_application = false);
 bool IsDashboardReturn();
 // Guest path of the session dashboard's original XAM image, bound by its system
 // UI host (one image per process, shared by the Guide and the avatar service).

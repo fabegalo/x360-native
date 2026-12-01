@@ -86,6 +86,8 @@ TEST_CASE("real installed Arcade license controls Games Played in both dashboard
       REQUIRE(settings.handoff_in.Set(handoff.string()));
       REQUIRE(settings.profile_root.Set(work.dir.string()));
       REQUIRE(settings.dashboard_version.Set(version));
+      x360n::ImportLaunchData(rt, {}, true);
+      CHECK(user->TitlesPlayed(account) == std::vector<uint32_t>{0x12345678});
       x360n::ImportLaunchData(rt);
       x360n::ImportLaunchData(rt); // replay must not increment twice
       CHECK(user->TitlesPlayed(account).size() == (full ? 2 : 1));

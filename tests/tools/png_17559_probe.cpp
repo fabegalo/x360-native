@@ -14,6 +14,7 @@
 
 extern "C" REX_FUNC(__imp__XamPngEncode);
 extern "C" REX_FUNC(__imp__XamPngEncodeEx);
+extern "C" REX_FUNC(__imp__XamPngDecode);
 extern "C" REX_FUNC(__imp__XamWriteGamerTileEx);
 
 int main(int argc, char** argv) {
@@ -94,6 +95,27 @@ int main(int argc, char** argv) {
         const std::array<uint8_t, 4> expected = flags
             ? std::array<uint8_t, 4>{17,34,51,68} : std::array<uint8_t, 4>{34,51,68,255};
         for (size_t i = 0; i < pixels.size(); ++i) valid &= pixels[i] == expected[i % 4];
+        if (public_api) {
+          auto* ctx = context.thread_state()->GetContext();
+          ctx->r3.u64 = block + 4096; ctx->r4.u64 = size;
+          ctx->r5.u64 = block + 40000; ctx->r6.u64 = 256;
+          ctx->r7.u64 = 0; ctx->r8.u64 = 0; ctx->r9.u64 = 0;
+          __imp__XamPngDecode(*ctx, base);
+          std::cout << "raw_decode result=" << std::hex << ctx->r3.u32 << std::dec << " ARGB=";
+          for (unsigned c = 0; c < 4; ++c)
+            std::cout << (c ? "," : "") << unsigned(base[block + 40000 + c]);
+          std::cout << std::endl;
+          // The original system API writes ARGB; the editor rotates each word
+          // before consuming RGBA. Compare independently decoded source pixels.
+          valid &= ctx->r3.u32 == 0 && base[block + 39999] == 0xCD && base[block + 40256] == 0xCD;
+          for (size_t i = 0; i < 256; ++i)
+            valid &= base[block + 40000 + i] == expected[(i + 3) % 4];
+          ctx->r3.u64 = block + 4096; ctx->r4.u64 = size;
+          ctx->r5.u64 = block + 40000; ctx->r6.u64 = 255;
+          ctx->r7.u64 = 0; ctx->r8.u64 = 0; ctx->r9.u64 = 0;
+          __imp__XamPngDecode(*ctx, base);
+          valid &= int32_t(ctx->r3.u32) < 0;
+        }
       }
       passed &= valid;
       std::cout << "flags=" << flags << " capacity=" << capacity << " result=" << std::hex << result << std::dec

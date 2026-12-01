@@ -1,6 +1,7 @@
 #include "avatar_aot_catalog.h"
 
 #include <rex/kernel/heap.h>
+#include <rex/memory/endian.h>
 
 #include <cstring>
 #include <utility>
@@ -61,5 +62,45 @@ uint32_t AotAvatarCatalog::Generate(
     result.push_back(metadata);
   }
   return 0;
+}
+
+uint32_t AotAvatarCatalog::BeginEnumeration(uint32_t user, uint32_t type, uint32_t mask,
+                                           uint8_t body, uint32_t flags) {
+  if (!ready_) return kAssetsInvalid;
+  // Original reader vtable +0C; the F2/60000C adapter passes these five fields.
+  return call_(0x8197C398, {workspace_, user, type, mask, body, flags});
+}
+
+uint32_t AotAvatarCatalog::Enumerate(uint32_t output, uint32_t count) {
+  const auto rw = rex::kernel::kMemoryProtectRead | rex::kernel::kMemoryProtectWrite;
+  if (!ready_ || !count || !memory_.IsGuestRangeAccessible(count, 4, rw)) return kAssetsInvalid;
+  const auto capacity = rex::memory::load_and_swap<uint32_t>(memory_.TranslateVirtual(count));
+  // Original 8197CE48 writes 708-byte records and the number actually returned.
+  const uint64_t bytes = uint64_t(capacity) * 708;
+  if (bytes > UINT32_MAX || (capacity && (!output || !memory_.IsGuestRangeAccessible(
+          output, uint32_t(bytes), rex::kernel::kMemoryProtectWrite)))) return kAssetsInvalid;
+  return call_(0x8197CE48, {workspace_, capacity, output, count});
+}
+
+uint32_t AotAvatarCatalog::EndEnumeration() {
+  if (!ready_) return kAssetsInvalid;
+  call_(0x8197C420, {workspace_});
+  return 0;  // Original F2/60000E returns success after this void reader method.
+}
+
+uint32_t AotAvatarCatalog::LoadIcon(uint32_t asset_id, uint32_t flags,
+                                    uint32_t count, uint32_t output) {
+  const auto rw = rex::kernel::kMemoryProtectRead | rex::kernel::kMemoryProtectWrite;
+  if (!ready_ || !asset_id || !count ||
+      !memory_.IsGuestRangeAccessible(asset_id, 16, rex::kernel::kMemoryProtectRead) ||
+      !memory_.IsGuestRangeAccessible(count, 4, rw)) return kAssetsInvalid;
+  const auto bytes = rex::memory::load_and_swap<uint32_t>(memory_.TranslateVirtual(count));
+  if (bytes && (!output || !memory_.IsGuestRangeAccessible(
+          output, bytes, rex::kernel::kMemoryProtectWrite))) return kAssetsInvalid;
+  // Built-in catalog IDs take the original synchronous branch. Downloaded
+  // assets require XAM's cache/task service, outside this local catalog reader.
+  const auto* id = memory_.TranslateVirtual<const uint8_t*>(asset_id);
+  if (id[6] & 15) return 0x80004001;
+  return call_(0x8196AB10, {asset_id, 1, flags, count, output, 0});
 }
 }  // namespace x360n::avatar

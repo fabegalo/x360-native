@@ -252,6 +252,24 @@ TEST_CASE("prepared recipes outside the imported library never block or populate
   BindLibraryLaunchTargets(profile, {dashboard, game});
   CHECK(profile.launch_targets.empty());
 }
+TEST_CASE("dashboard retains only its declared internal system applications", "[system-component]") {
+  Fixture f;
+  auto component = f.target;
+  component.kind = "system"; component.catalogued = false;
+  Target dashboard; dashboard.id = "dashboard"; dashboard.session = true;
+  dashboard.launch_library = true; dashboard.manifest = f.root / "dashboard.toml";
+  SessionProfile profile; profile.manifest = dashboard.manifest;
+  profile.launch_targets = {component.manifest};
+  BindLibraryLaunchTargets(profile, {dashboard, component});
+  CHECK(profile.launch_targets.empty());
+  dashboard.dependencies = {component.id};
+  profile.launch_targets = {component.manifest};
+  BindLibraryLaunchTargets(profile, {dashboard, component});
+  CHECK(profile.launch_targets == std::vector<fs::path>{component.manifest});
+  component.import_error = "invalid original";
+  BindLibraryLaunchTargets(profile, {dashboard, component});
+  CHECK(profile.launch_targets.empty());
+}
 TEST_CASE("dashboard sessions without library opt-in do not require or install games", "[dashboard-library-optin]") {
   Fixture f;
   Import(f.paths, f.target, f.source);
@@ -509,6 +527,21 @@ TEST_CASE("import detects the exact target and reports a mixed folder as ambiguo
   Write(f.source / "older/dash.xex", "older dashboard");
   CHECK(DetectImportTargets({f.target, older}, f.source).size() == 2);
   CHECK_FALSE(fs::exists(f.target.inputs.front().destination));
+}
+TEST_CASE("original system components do not become independent imports", "[system-component]") {
+  Fixture f;
+  f.target.kind = "dashboard";
+  auto component = f.target;
+  component.id = "system_component"; component.kind = "system"; component.importable = false;
+  const std::vector<Target> catalog{component, f.target};
+  const auto matches = DetectImportTargets(catalog, f.source);
+  REQUIRE(matches.size() == 1);
+  CHECK(matches.front() == f.target.id);
+  const auto identity = IdentifyContent(catalog, f.source / "dash.xex");
+  REQUIRE(identity.size() == 1);
+  CHECK(identity.front().target_id == f.target.id);
+  CHECK_FALSE(InGameLibrary(component));
+  CHECK(DigestFile(f.source / "dash.xex")->sha256 == Hash("dashboard"));
 }
 TEST_CASE("an existing different destination is never overwritten") {
   Fixture f; Write(f.target.inputs[0].destination, "keep existing");

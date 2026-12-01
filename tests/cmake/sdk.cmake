@@ -73,6 +73,7 @@ target_include_directories(x360n_crt_fiber_probe PRIVATE ${X360_REXGLUE_DIR}/src
   target_link_libraries(x360n_png_17559_probe PRIVATE ${X360N_SDK_LIBRARIES} x360n_core)
   target_compile_definitions(x360n_png_17559_probe PRIVATE
       __imp__XamPngEncode=x360n_test_XamPngEncode
+      __imp__XamPngDecode=x360n_test_XamPngDecode
       __imp__XamPngEncodeEx=x360n_test_XamPngEncodeEx)
   target_link_libraries(x360n_png_17559_probe PRIVATE rexcodegen)
   target_include_directories(x360n_png_17559_probe PRIVATE ${X360_REXGLUE_DIR}/src)
@@ -364,10 +365,19 @@ endif()
 target_sources(x360n_sdk_runtime_checks PRIVATE sdkcheck/local_profile_test.cpp)
 target_sources(x360n_sdk_runtime_checks PRIVATE sdkcheck/profile_settings_test.cpp)
 target_sources(x360n_sdk_runtime_checks PRIVATE sdkcheck/avatar_profile_manifest_test.cpp
-    ../titles/common/avatar/avatar_profile_manifest.cpp)
+    ../titles/common/avatar/avatar_profile_manifest.cpp
+    ../titles/common/avatar/avatar_aot_catalog.cpp
+    ../titles/common/avatar/avatar_aot_assets.cpp ../titles/common/avatar/avatar_assets_request.cpp
+    ../titles/common/avatar/avatar_metadata.cpp ../titles/common/avatar/avatar_toc.cpp)
 target_sources(x360n_sdk_runtime_checks PRIVATE sdkcheck/xekeys_rsa_signature_test.cpp)
 target_sources(x360n_sdk_runtime_checks PRIVATE sdkcheck/package_mount_test.cpp)
 target_sources(x360n_sdk_runtime_checks PRIVATE sdkcheck/avatar_minicreator_request_test.cpp)
+target_sources(x360n_sdk_runtime_checks PRIVATE sdkcheck/avatar_editor_launch_test.cpp
+    ../titles/dash_17559/src/avatar_editor_launch.cpp)
+# The static SDK fixture already contains these two stubs; test their host bodies.
+set_property(SOURCE ../titles/common/launch_handoff.cpp
+    ../titles/dash_17559/src/avatar_editor_launch.cpp APPEND PROPERTY
+    COMPILE_DEFINITIONS X360N_RUNTIME_IMPORT_TESTS=1)
 target_sources(x360n_sdk_runtime_checks PRIVATE sdkcheck/profile_tile_key_test.cpp)
 target_sources(x360n_sdk_runtime_checks PRIVATE sdkcheck/save_storage_test.cpp)
 target_sources(x360n_sdk_runtime_checks PRIVATE sdkcheck/utility_drive_test.cpp)
@@ -451,7 +461,7 @@ set_source_files_properties(sdkcheck/dashboard_typeface_test.cpp ../titles/dash_
     "__imp__XamGetLanguageTypeface=x360n_test_XamGetLanguageTypeface;__imp__XamGetLanguageTypefacePatch=x360n_test_XamGetLanguageTypefacePatch")
 set_source_files_properties(sdkcheck/original_image_service_test.cpp sdkcheck/png_17559_service_test.cpp
     ../titles/dash_17559/src/system_ui_images.cpp PROPERTIES COMPILE_DEFINITIONS
-    "__imp__XamReadImage=x360n_test_XamReadImage;__imp__XamInitializeGameTileCache=x360n_test_XamInitializeGameTileCache;__imp__XamDestroyGameTileCache=x360n_test_XamDestroyGameTileCache;__imp__XamReadGameTileImage=x360n_test_XamReadGameTileImage;__imp__XamPngEncode=x360n_test_XamPngEncode;__imp__XamPngEncodeEx=x360n_test_XamPngEncodeEx")
+    "__imp__XamReadImage=x360n_test_XamReadImage;__imp__XamInitializeGameTileCache=x360n_test_XamInitializeGameTileCache;__imp__XamDestroyGameTileCache=x360n_test_XamDestroyGameTileCache;__imp__XamReadGameTileImage=x360n_test_XamReadGameTileImage;__imp__XamPngEncode=x360n_test_XamPngEncode;__imp__XamPngDecode=x360n_test_XamPngDecode;__imp__XamPngEncodeEx=x360n_test_XamPngEncodeEx")
 if(WIN32)
   target_link_libraries(x360n_sdk_runtime_checks PRIVATE ws2_32 winmm)
   add_library(x360n_session_ui_fixture SHARED

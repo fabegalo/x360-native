@@ -7,15 +7,167 @@
 #include <rex/kernel/title_runtime.h>
 #include <rex/kernel/guest_memory.h>
 #include <rex/kernel/heap.h>
+#include <rex/kernel/types/io.h>
 #include <rex/ppc/recompiled_code.h>
 #include <rex/xam/title_lifecycle.h>
 #include <rex/xam/user_profile.h>
 #include <chrono>
 #include <cstring>
 #include <filesystem>
+#include "../../titles/common/avatar/xam17559_profile.h"
+#include "../../titles/common/avatar/avatar_aot_catalog.h"
 
 extern "C" REX_FUNC(__imp__XamAvatarGetManifestLocalUser);
 extern "C" REX_FUNC(__imp__XamAvatarSetManifest);
+extern "C" REX_FUNC(__imp__XamUserProfileSync);
+
+TEST_CASE("combined clothing categories retain one mesh and the union allocation mask", "[sdk][avatar-combined-clothing]") {
+  using namespace x360n::avatar;
+  using namespace rex::kernel;
+  uint32_t category = 0x208;
+  SECTION("combined categories") {}
+  SECTION("original outfit flag") { category |= 0x00800000; }
+  std::vector<uint8_t> bytes(296, 0);
+  const std::array<uint8_t, 16> guid{0x58,0x0A,0x07,0xD6,0x4B,0xCD,0x40,0xBE,
+                                    0xBF,0x37,0x25,0x4B,0xE8,0x26,0xFB,0x0B};
+  std::copy(guid.begin(), guid.end(), bytes.begin());
+  auto put = [&](size_t offset, uint32_t value) { rex::memory::store_and_swap<uint32_t>(bytes.data() + offset, value); };
+  put(0x18, 2); put(0x1C, 1); put(0x28, 1);
+  put(48, category); bytes[52] = 1;
+  put(48 + 0xBC, 248); put(48 + 0xC0, 252); put(48 + 0xC4, 44);
+  bytes[249] = 'x';
+  std::memcpy(bytes.data() + 252, "STRB", 4);
+  bytes[256] = 1; bytes[274] = 1; bytes[275] = 4; bytes[278] = 4; bytes[284] = 3;
+  std::string error;
+  auto toc = AvatarToc::Parse(std::move(bytes), &error); INFO(error); REQUIRE(toc);
+  GuestAddressSpace memory; REQUIRE(memory.Initialize());
+  for (uint32_t page : {0x81A90000u, 0x81B40000u})
+    REQUIRE(memory.LookupHeap(page)->AllocFixed(page, 0x10000, 0x10000,
+        kMemoryAllocationReserve | kMemoryAllocationCommit, kMemoryProtectRead | kMemoryProtectWrite));
+  const auto callbacks = memory.SystemHeapAlloc(4096); REQUIRE(callbacks);
+  AssetSelection selection;
+  selection.id = {category, 0, 0, 1, AssetStampFor(*toc)};
+  unsigned allocated = 0;
+  AvatarAotCall call = [&](uint32_t fn, std::initializer_list<uint64_t> arguments) {
+    if (fn != 0x81967628) return 0u;
+    ++allocated;
+    CHECK((std::vector<uint64_t>(arguments).at(1) == 0x208));
+    // Stop before decoding: this fixture checks the original selection/allocation ABI.
+    return kAssetsFailure;
+  };
+  AotAssetsStats stats;
+  {
+    AssetsRequest request(MakeAotAssetsBackend(memory, call, *toc, {selection}, 4, 1, callbacks, stats));
+    CHECK(request.Step() == kAssetsFailure); CHECK(allocated == 1);
+    CHECK(request.result().result == 0);
+  }
+  CHECK(stats.guards); CHECK(stats.allocations == stats.frees);
+  allocated = 0;
+  AssetsRequest overlap(MakeAotAssetsBackend(memory, call, *toc, {selection, selection}, 4, 1, callbacks, stats));
+  CHECK(overlap.Step() == kAssetsInvalid); CHECK(allocated == 0);
+}
+
+TEST_CASE("avatar catalog enumeration validates guest capacity before dispatch", "[sdk][avatar-enumeration]") {
+  using namespace x360n::avatar;
+  rex::kernel::GuestAddressSpace memory;
+  REQUIRE(memory.Initialize());
+  const auto block = memory.SystemHeapAlloc(4096);
+  REQUIRE(block);
+  auto* data = memory.TranslateVirtual<uint8_t*>(block);
+  unsigned dispatched = 0;
+  AotAvatarCatalog catalog(memory, [&](uint32_t function, std::initializer_list<uint64_t> arguments) {
+    ++dispatched;
+    if (function == 0x8197CE48) {
+      const std::vector<uint64_t> args(arguments);
+      REQUIRE(args.size() == 4);
+      CHECK((args[2] == block + 64 || args[1] == 0));
+      CHECK(args[3] == block);
+      rex::memory::store_and_swap<uint32_t>(data, args[1] ? 1u : 0u);
+    }
+    return 0u;
+  });
+  CHECK(catalog.Enumerate(block + 64, block) == kAssetsInvalid);
+  REQUIRE(catalog.Open("synthetic-catalog") == 0);
+  REQUIRE(catalog.BeginEnumeration(0, 0, 0xFFF, 1, 0) == 0);
+  const auto before = dispatched;
+  CHECK(catalog.Enumerate(block + 64, UINT32_MAX) == kAssetsInvalid);
+  rex::memory::store_and_swap<uint32_t>(data, UINT32_MAX);
+  CHECK(catalog.Enumerate(block + 64, block) == kAssetsInvalid);
+  rex::memory::store_and_swap<uint32_t>(data, 2);
+  CHECK(catalog.Enumerate(0, block) == kAssetsInvalid);
+  CHECK(dispatched == before);
+  REQUIRE(catalog.Enumerate(block + 64, block) == 0);
+  CHECK(rex::memory::load_and_swap<uint32_t>(data) == 1);
+  rex::memory::store_and_swap<uint32_t>(data, 0);
+  REQUIRE(catalog.Enumerate(0, block) == 0);
+  CHECK(rex::memory::load_and_swap<uint32_t>(data) == 0);
+  CHECK(catalog.EndEnumeration() == 0);
+}
+
+TEST_CASE("avatar icon calls validate the size reference and separate buffer", "[sdk][avatar-icon]") {
+  using namespace x360n::avatar;
+  rex::kernel::GuestAddressSpace memory;
+  REQUIRE(memory.Initialize());
+  const auto block = memory.SystemHeapAlloc(0x10000);
+  REQUIRE(block);
+  auto* data = memory.TranslateVirtual<uint8_t*>(block);
+  std::memset(data, 0, 64);
+  rex::memory::store_and_swap<uint32_t>(data + 32, 65536 - 64);
+  unsigned icons = 0;
+  AotAvatarCatalog catalog(memory, [&](uint32_t fn, std::initializer_list<uint64_t> arguments) {
+    if (fn == 0x8196AB10) {
+      ++icons;
+      CHECK((std::vector<uint64_t>(arguments) ==
+             std::vector<uint64_t>{block, 1, 0, block + 32, block + 64, 0}));
+      return 0x80004005u;
+    }
+    return 0u;
+  });
+  CHECK(catalog.LoadIcon(block, 0, block + 32, block + 64) == kAssetsInvalid);
+  REQUIRE(catalog.Open("synthetic-catalog") == 0);
+  CHECK(catalog.LoadIcon(0xFFFFFFF8, 0, block + 32, block + 64) == kAssetsInvalid);
+  CHECK(catalog.LoadIcon(block, 0, 0xFFFFFFF0, block + 64) == kAssetsInvalid);
+  CHECK(catalog.LoadIcon(block, 0, block + 32, 0xFFFFFFF0) == kAssetsInvalid);
+  CHECK(icons == 0);
+  CHECK(catalog.LoadIcon(block, 0, block + 32, block + 64) == 0x80004005);
+  CHECK(icons == 1);
+  data[6] = 1;
+  CHECK(catalog.LoadIcon(block, 0, block + 32, block + 64) == 0x80004001);
+  CHECK(icons == 1);
+}
+
+TEST_CASE("avatar calls preserve both coordinate modes and nested XAM state", "[sdk][avatar-coordinates]") {
+  using namespace rex::kernel;
+  GuestAddressSpace memory;
+  REQUIRE(memory.Initialize());
+  for (uint32_t page : {0x81A90000u, 0x81B40000u})
+    REQUIRE(memory.LookupHeap(page)->AllocFixed(page, 0x10000, 0x10000,
+        kMemoryAllocationReserve | kMemoryAllocationCommit, kMemoryProtectRead | kMemoryProtectWrite));
+  constexpr uint32_t table = 0x81A90100, callbacks = 0x81A975CC,
+                     coordinates = 0x81A975E0, protocol = 0x81B4B238;
+  auto put = [&](uint32_t address, uint32_t value) {
+    rex::memory::store_and_swap<uint32_t>(memory.TranslateVirtual(address), value);
+  };
+  auto read = [&](uint32_t address) {
+    return rex::memory::load_and_swap<uint32_t>(memory.TranslateVirtual(address));
+  };
+  std::memset(memory.TranslateVirtual(table), 0x5A, 20);
+  std::memset(memory.TranslateVirtual(callbacks), 0xA5, 20);
+  put(coordinates, 9); put(protocol, 2);
+  for (uint32_t mode : {0u, 1u}) {
+    {
+      x360n::avatar::ScopedXamProfile outer(memory, table, mode);
+      CHECK(read(coordinates) == mode);
+      CHECK(read(protocol) == 4);
+      CHECK(read(callbacks) == 0x5A5A5A5A);
+      { x360n::avatar::ScopedXamProfile nested(memory, table, mode ^ 1); CHECK(read(coordinates) == (mode ^ 1)); }
+      CHECK(read(coordinates) == mode);
+    }
+    CHECK(read(coordinates) == 9);
+    CHECK(read(protocol) == 2);
+    CHECK(read(callbacks) == 0xA5A5A5A5);
+  }
+}
 
 namespace {
 struct ManifestFixture {
@@ -77,4 +229,39 @@ TEST_CASE("Profile avatar metadata persists in the signed-in profile", "[sdk][av
   for (uint32_t i = 0; i < 1000; ++i) f.base()[f.block + i] = uint8_t(i * 7 + 3);
   REQUIRE(f.Get(0) == 0);
   CHECK(std::memcmp(f.base() + f.block, f.base() + f.block + 2048, 1000) == 0);
+}
+
+TEST_CASE("profile sync commits local settings and reports durable write failure", "[sdk][profile-sync]") {
+  ManifestFixture f;
+  auto sync = [&](uint32_t mask, uint32_t overlap = 0) {
+    uint32_t result = 0;
+    f.fixture->RunOnGuestThread([&](rex::test::Caller& caller) {
+      auto& ctx = caller.GetContext(); ctx.r3.u64 = mask; ctx.r4.u64 = overlap;
+      __imp__XamUserProfileSync(ctx, caller.GetBase()); result = ctx.r3.u32;
+    });
+    return result;
+  };
+  CHECK(sync(0x10) == 87);
+  CHECK(sync(1) == 1627);
+  REQUIRE(f.profile()->CreateLocal("Sync") == 0);
+  REQUIRE(f.profile()->SetLocalSession(f.profile()->GetXUID()) == 0);
+  const auto xuid = f.profile()->GetXUID();
+  for (uint32_t i = 0; i < 1000; ++i) f.base()[f.block + i] = uint8_t(i * 3 + 7);
+  REQUIRE(f.Set(0) == 0);
+  CHECK(sync(1, 0xFFFFFFF0) == 87);
+  REQUIRE(sync(1) == 0);
+  const auto overlap = f.block + 3072;
+  std::memset(f.base() + overlap, 0, sizeof(rex::kernel::XOVERLAPPED));
+  REQUIRE(sync(1, overlap) == 997);
+  auto* io = reinterpret_cast<rex::kernel::XOVERLAPPED*>(f.base() + overlap);
+  CHECK(io->result == 0); CHECK(io->extended_error == 0);
+  const auto package = f.profile()->PackagePath(xuid);
+  REQUIRE(std::filesystem::create_directory(package / "account.dat.tmp"));
+  REQUIRE(sync(1, overlap) == 997);
+  CHECK(io->result == 1627); CHECK(io->extended_error != 0);
+  CHECK(sync(1) == 1627);
+  REQUIRE(std::filesystem::remove(package / "account.dat.tmp"));
+  f.Open(); REQUIRE(f.profile()->SetLocalSession(xuid) == 0);
+  REQUIRE(f.Get(0) == 0);
+  for (uint32_t i = 0; i < 1000; ++i) CHECK(f.base()[f.block + 2048 + i] == uint8_t(i * 3 + 7));
 }

@@ -40,11 +40,11 @@ std::unique_ptr<AssetsBackend> MakeAotAssetsBackend(
     rex::kernel::GuestAddressSpace& memory, AvatarAotCall call, const AvatarToc& toc,
     std::vector<AssetSelection> selection, uint32_t protocol,
     uint32_t body_type, uint32_t callbacks, AotAssetsStats& stats,
-    AssetsBuffers destination = {});
+    AssetsBuffers destination = {}, uint32_t coordinates = 1);
 
 std::unique_ptr<AssetsBackend> MakeAotMetadataAssetsBackend(
     rex::kernel::GuestAddressSpace& memory, AvatarAotCall call, const AvatarToc& toc,
     std::span<const uint8_t, kMetadataSize> metadata, uint16_t mask,
-    uint32_t callbacks, AotAssetsStats& stats, AssetsBuffers destination = {});
+    uint32_t callbacks, AotAssetsStats& stats, AssetsBuffers destination = {}, uint32_t coordinates = 1);
 
 }  // namespace x360n::avatar

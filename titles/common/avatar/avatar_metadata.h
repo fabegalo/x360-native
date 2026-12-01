@@ -51,6 +51,12 @@ uint64_t AssetStampFor(const AvatarToc& toc);
 // category or compatibility byte does not match a used record.
 std::optional<size_t> ResolveAsset(const AvatarToc& toc, const AssetId& id, std::string* error);
 
+// Retail 8196A500 combines a built-in asset with its two catalog dependencies.
+// Keep geometry/modifier fields together; dependency document headers do not
+// replace the selected asset's document metadata.
+std::optional<std::vector<uint8_t>> BuildAssetBinary(
+    const AvatarToc& toc, const AssetId& id, std::string* error);
+
 // XamAvatarManifestGetBodyType (XAM 0x816753C8 -> 0x8196CA80): 1 if the body ID at
 // +0x120 equals the constant at XAM 0x81632E68, 2 for the one at 0x81632E78, else 0.
 uint32_t BodyType(std::span<const uint8_t, kMetadataSize> metadata);

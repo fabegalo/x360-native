@@ -38,7 +38,7 @@ class SessionTitleApp : public rex::app::TitleApp, private rex::ui::IUIEventList
   rex::Result<void> OnTitleLaunch(rex::kernel::TitleRuntime& runtime) override {
     title_unload_ = runtime.OnTitleUnload([this] { OnSessionUnload(GetTitleRuntime()); });
     REX_TRY_VOID(OnSessionLaunch(runtime));
-    ImportLaunchData(runtime, GetSystemXamPath());
+    ImportLaunchData(runtime, GetSystemXamPath(), IsSystemApplication());
     // Export while XAM still owns launch data, before UI shutdown can unload it.
     title_exit_ = runtime.OnTitleExit([this](rex::kernel::TitleExitReason) {
       ExportLaunchRequest(GetTitleRuntime());
@@ -52,6 +52,7 @@ class SessionTitleApp : public rex::app::TitleApp, private rex::ui::IUIEventList
     return rex::Ok();
   }
   virtual std::string GetSystemXamPath() const { return {}; }
+  virtual bool IsSystemApplication() const { return false; }
   virtual rex::Result<void> OnSessionLaunch(rex::kernel::TitleRuntime&) { return rex::Ok(); }
   virtual void OnSessionUnload(rex::kernel::TitleRuntime& runtime) {
     ReleaseSessionUi(runtime);

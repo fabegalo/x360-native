@@ -17,6 +17,10 @@ class AotAvatarCatalog {
   uint32_t Open(const std::string& guest_path);
   uint32_t Generate(uint32_t body_mask, uint32_t count,
                     std::vector<std::array<uint8_t, kMetadataSize>>& result);
+  uint32_t BeginEnumeration(uint32_t user, uint32_t type, uint32_t mask, uint8_t body, uint32_t flags);
+  uint32_t Enumerate(uint32_t output, uint32_t count);
+  uint32_t EndEnumeration();
+  uint32_t LoadIcon(uint32_t asset_id, uint32_t flags, uint32_t count, uint32_t output);
   void Close();
 
  private:
