@@ -1232,6 +1232,12 @@ leves não mede a margem de desempenho em gameplay. A sincronização seletiva,
 Vulkan e outras revisões continuam pendentes. A animação observada é a original;
 a opção global de diagnóstico não ficou ativada nas preferências salvas.
 
+**Decisão do mantenedor (01/12/2026):** manter por enquanto a configuração atual
+do Xenos, com `gpu.xenos.readback_resolve=none`. O corte preto na transição fica
+registrado como limitação conhecida; `full` permanece uma opção de diagnóstico.
+A sincronização seletiva não foi implementada e depende de nova validação antes
+de mudar o contrato compartilhado de memória/GPU.
+
 O diagnóstico mostrou descarte de 8 frames convidados/1792 bytes após a intro
 e 256/1536 bytes de saída nas trocas. 0025 desliga o callback de preenchimento,
 processa a fila pelo conversor/mix normal, faz flush e aguarda esvaziamento antes
