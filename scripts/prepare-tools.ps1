@@ -170,7 +170,7 @@ if ($submodules | Where-Object { $_ -match '^[+U]' }) { throw 'SDK submodule rev
 if ($submodules | Where-Object { $_ -match '^-' }) {
     if (-not $AllowDownloads) { throw 'Download consent required for missing SDK dependencies.' }
     Stage 'download SDK dependencies'
-    & $git -c core.longpaths=true -C $sdk submodule update --init --recursive --jobs 8
+    & $git -c core.longpaths=true -C $sdk submodule update --init --recursive --depth 1 --jobs 8
     if ($LASTEXITCODE -ne 0) { throw 'SDK dependency download failed; retry preparation.' }
 }
 Stage 'verify SDK patches'

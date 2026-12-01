@@ -254,6 +254,19 @@ não inclui download, importação ou execução da dashboard. Medição única,
 workers externos nas amostras; três processos antigos do CMake permaneceram
 ociosos. Resumo local em `.local/evidence/performance/dashboard-full-20261113/`.
 
+30/11 — O driver oficial da release 1.45.8, com ReXGlue v0.12.0, concluiu uma
+nova geração do SDK e uma saída isolada da 17559 em **832,801 s (13min52,8s)**:
+975 compilações nativas do SDK e 370 do título, incluindo `safe-rebuild`,
+codegen, publicação e recibo. Ferramentas e originais já estavam presentes;
+downloads e importação ficam fora desse tempo. O mantenedor permitiu carga
+compartilhada, portanto não é uma comparação A/B controlada com 13/11.
+
+O bootstrap Windows passou a usar o mesmo `--depth 1` dos fluxos POSIX e da CI
+Native, mantendo os gitlinks fixados e a verificação dos patches. A transferência
+do FFmpeg fixado preservou o commit e a árvore de fontes, com pack de 15,7 MiB
+contra 241,6 MiB do histórico completo (−93,5%). Isso reduz os dados baixados;
+não estabelece um tempo total da primeira preparação pela interface com downloads.
+
 ## Instrumentação
 
 O patch 0070 reutiliza `rex::perf` e seu CSV. `perf_log_csv` passa a ser conectado
