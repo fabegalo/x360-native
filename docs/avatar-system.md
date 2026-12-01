@@ -1182,14 +1182,25 @@ aplicativo de sistema pelo mesmo AOT, runtime e supervisor. O executável ocupa
 existente, com perfil, GPU e retorno à dashboard preservados. A preparação o
 registra como dependência de sistema; ele não é um jogo da biblioteca.
 
-**Validação de 01/12/2026 (ReXGlue v0.12.0):** dois ciclos originais dashboard
-→ editor → dashboard foram observados com o mantenedor. O serviço aceita os
+**Validação de 01/12/2026 (ReXGlue v0.12.0, projeto `171a9e9`):** além dos dois
+ciclos observados com o mantenedor, quatro ciclos completos dashboard → editor
+→ dashboard passaram por controle visual em Windows x64, RTX 4070, Xenos D3D12,
+sem Enhanced; os quatro editores terminaram com código 0, sem crash ou timeout.
+Uma abertura adicional foi interrompida pelo limite externo de 20 minutos e não
+conta como ciclo completo. O serviço aceita os
 trajes com máscara combinada e preserva o avatar salvo. As dependências de roupa
 do catálogo agora fornecem também o campo 4 de modificadores, como em 8196A500:
 comparação do mesmo perfil/roupa por SHA-256 confirmou o desaparecimento das
 falhas nos ombros/quadris em Xenos D3D12. `XamUserProfileSync` deixou de ser stub;
 gravação, falha real de armazenamento e reabertura passaram nos testes, e o
-editor gravou e pediu retorno à dashboard com a correção. As miniaturas usam
-prévias parciais com flags 0x30000 (81967858), agora aceitas; a validação visual
-dessas prévias e o reteste de outras peças/GPUs ainda estão pendentes. Nada
+editor mostrou "Salvando", a animação de comemoração e voltou à dashboard sem
+o falso aviso de armazenamento. As miniaturas usam prévias parciais com flags
+0x30000 (81967858), agora aceitas: carregaram nas cinco páginas de camisas
+percorridas e nas páginas testadas de chapéus/bonés, calças, calçados e trajes.
+As prévias de Long Sleeved Tee, Formal Suit e Morning Suit ficaram sem os
+recortes anteriores; cancelar restaurou a roupa original. Reabrir preservou o
+avatar, e o SHA-256 dos 1000 bytes salvos permaneceu igual após os testes.
+O log ainda registra falha de pacote GPU no encerramento do editor, depois do
+pedido de retorno, sem impedir as transições observadas. Outras peças, Vulkan,
+Native, outras plataformas e Guide não foram certificados neste reteste; nada
 desta validação certifica Xbox Live, a loja ou assets baixados.
