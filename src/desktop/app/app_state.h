@@ -16,6 +16,7 @@
 #include "environment.h"
 #include "renderer_settings.h"
 #include "update.h"
+#include "storage.h"
 
 namespace x360n::desktop {
 // Commands. Navigation, actions and every Settings option share one space so
@@ -28,8 +29,10 @@ enum : int {
   kEffectBilinear, kEffectCas, kEffectFsr, kSharpnessLabel, kSharpness,
   kScaleLabel, kScale1, kScale2, kScale3, kScale4,
   kAnisoLabel, kAnisoGuest, kAniso2, kAniso4, kAniso8, kAniso16,
-  kAaNone, kAaFxaa, kAaExtreme, kUltrawide, kAaLabel, kOpenLogs, kGoBack, kViewIssue };
-enum class Page { Home, Library, Import, Dashboard, Settings, Diagnostics };
+  kAaNone, kAaFxaa, kAaExtreme, kUltrawide, kAaLabel, kOpenLogs, kGoBack, kViewIssue,
+  kStoragePage, kMeasureStorage, kBackupUserData, kOpenBackup, kSelectBackup, kRestoreBackup,
+  kCleanLogs, kCleanPreparation, kDeleteUserData, kApplyCleanup };
+enum class Page { Home, Library, Import, Dashboard, Settings, Diagnostics, Storage };
 enum class Row { Ready, Preparing, Imported, Unsupported, Error, Pending, Unchecked };
 enum class Tone { Neutral, Ok, Warn, Err, Info };
 enum class Activity { None = 0, Import = 1, Prepare = 2, Session = 3, Check = 4 };
@@ -81,6 +84,14 @@ struct App {
   bool installing = false;
   bool settings = false, games = false, importing = false, initializing = false;
   bool home = true, import_view = false;
+  bool storage_view = false;
+  StorageUsage storage_usage;
+  std::vector<std::filesystem::path> user_folders;
+  std::filesystem::path last_backup;
+  std::filesystem::path restore_source;
+  std::vector<BackupStore> backup_stores;
+  size_t restore_store = 0;
+  bool storage_deleting = false;
   bool import_recognized = false;
   std::string imported_id;
   int next_action = kFolder;

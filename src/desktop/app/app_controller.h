@@ -84,6 +84,8 @@ void StartHints(App& a);
 void CheckEnvironmentAsync(App& a, const std::filesystem::path& root, bool verify_contents = false);
 void CheckForUpdate(App& a);
 void StartUpdate(App& a);
+void StartStorageOperation(App& a, int command = kMeasureStorage, std::filesystem::path source = {},
+                           size_t store = 0, std::optional<CleanupPlan> cleanup = {});
 void Start(App& a, int action, std::filesystem::path source = {});
 void ApplyPreview(App& a, int state);
 // Stage index of a supervisor "X360N_STAGE <title> <name>" line, -1 unknown.

@@ -96,12 +96,13 @@ if(TARGET Catch2::Catch2WithMain)
     set_tests_properties(desktop.launcher-contracts PROPERTIES LABELS project TIMEOUT 120)
   endif()
   add_executable(x360n_desktop_tests ../../tests/desktop/catalog_test.cpp ../../tests/desktop/imported_games_test.cpp
-    ../../tests/desktop/update_test.cpp ../../tests/desktop/handheld_test.cpp)
+    ../../tests/desktop/update_test.cpp ../../tests/desktop/handheld_test.cpp ../../tests/desktop/storage_test.cpp)
   target_sources(x360n_desktop_tests PRIVATE ../../tests/sdkcheck/sdk_portability_test.cpp)
   add_executable(x360n_update_crash_probe ../../tests/desktop/update_crash_probe.cpp)
   target_link_libraries(x360n_update_crash_probe PRIVATE x360n_desktop_model)
   add_dependencies(x360n_desktop_tests x360n_update_crash_probe x360n)
   target_compile_definitions(x360n_desktop_tests PRIVATE
+    X360N_DESKTOP_STORAGE_TESTS=1
     X360N_UPDATE_PROBE="$<TARGET_FILE:x360n_update_crash_probe>"
     X360N_RECOVERY_EXE="$<TARGET_FILE:x360n>")
   target_include_directories(x360n_desktop_tests PRIVATE ${X360_REXGLUE_DIR}/thirdparty/inja/third_party/include)
@@ -138,6 +139,8 @@ if(TARGET Catch2::Catch2WithMain)
     endif()
   endif()
   add_test(NAME desktop.catalog COMMAND x360n_desktop_tests "~[update-crash]")
+  add_test(NAME desktop.storage COMMAND x360n_desktop_tests "[storage]")
+  set_tests_properties(desktop.storage PROPERTIES LABELS project TIMEOUT 60)
   if(WIN32 AND TARGET excrypt)
     # Exercise the POSIX crypto implementation against the same known answers on Windows.
     add_executable(x360n_excrypt_tests ../../tests/content/xex_crypto_test.cpp ../content/xex_crypto.cpp)

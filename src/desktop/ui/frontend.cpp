@@ -25,7 +25,7 @@ float Banner(Ui& ui, const Frame& f, float yc) {
   const bool stages = busy && !a.stage_names.empty();
   const float right = cx + cw - s(24);
   std::vector<int> actions;
-  if (!busy && a.result == 3) actions = {kBannerDetails, kRetry};
+  if (!busy && a.result == 3) actions = a.last_action == kApplyCleanup ? std::vector<int>{kBannerDetails} : std::vector<int>{kBannerDetails, kRetry};
   else if (!busy && a.result == 1 && a.importing) actions = {kBannerLibrary};
   float actions_w = 0;
   for (int id : actions) actions_w += ButtonWidth(ui, id, true) + s(8);
@@ -134,6 +134,7 @@ void Sidebar(Ui& ui, const Frame& f) {
   by -= nh; Button(ui, kLanguage, Kind::Nav, Rect(nx, by, nw, nh), "language", 1);
   by -= nh + s(4); Button(ui, kDetails, Kind::Nav, Rect(nx, by, nw, nh), "info", 1);
   by -= nh + s(4); Button(ui, kSettings, Kind::Nav, Rect(nx, by, nw, nh), "settings", 1);
+  by -= nh + s(4); Button(ui, kStoragePage, Kind::Nav, Rect(nx, by, nw, nh), "save", 1);
   if (ui.a.update) { by -= nh + s(12); Button(ui, kUpdate, Kind::Primary, Rect(nx, by, nw, nh), "download", 1); }
   ui.card = {};
 }
@@ -282,6 +283,7 @@ void DrawFrame(Ui& ui) {
     case Page::Import: ImportPage(ui, f); break;
     case Page::Settings: SettingsPage(ui, f); break;
     case Page::Diagnostics: DiagnosticsPage(ui, f); break;
+    case Page::Storage: StoragePage(ui, f); break;
   }
   ImGui::PopID();
   PromptModal(ui);

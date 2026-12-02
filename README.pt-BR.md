@@ -94,6 +94,10 @@ O pacote não contém conteúdo do Xbox. Importado ou preparado não significa q
 
 **Atualização:** o aplicativo consulta a lista pública do GitHub Releases e oferece versões estáveis mais novas, preservando perfis, saves e conteúdo importado. Para atualizar manualmente, faça backup da pasta `data/` e extraia numa pasta nova, não sobre uma instalação em uso. Títulos preparados podem precisar de nova preparação quando o SDK ou o runtime mudam.
 
+**Armazenamento (builds de desenvolvimento):** a aba **Armazenamento** do launcher mede o tamanho dos arquivos em GB por categoria, incluindo caches externos de build e as pastas de usuário configuradas. Oferece exclusão com confirmação de logs, da preparação de um conteúdo ou dos seus dados completos de usuário; use a Biblioteca para remover jogos importados. Os originais de origem e o SDK compartilhado são protegidos.
+
+**Backup de usuário (builds de desenvolvimento):** **Fazer backup** cria uma nova pasta, verifica cada arquivo por SHA-256 e registra os dados em `backup.json`. As pastas completas incluem perfis, avatares, saves, caches e cópias de conteúdo; originais e builds separados ficam de fora. Em outro PC, use **Importar backup**, selecione a pasta do backup e um conjunto de dados, depois **Restaurar pasta**. São usados os caminhos de armazenamento do PC atual. A substituição exige confirmação e preserva os dados anteriores numa pasta `before-restore` ao lado. Encerre as sessões do console antes de backup, restauração ou limpeza.
+
 ## Como funciona
 
 ![Arquitetura do x360-native: o conteúdo local é recompilado estaticamente e roda com serviços de compatibilidade e tradução gráfica no computador](docs/assets/architecture.svg)

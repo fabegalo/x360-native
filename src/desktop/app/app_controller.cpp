@@ -59,6 +59,7 @@ void Pump(App& a) {
 Page PageOf(const App& a) {
   if (a.settings) return Page::Settings;
   if (a.show_details) return Page::Diagnostics;
+  if (a.storage_view) return Page::Storage;
   if (a.home) return Page::Home;
   if (a.import_view) return Page::Import;
   return a.games ? Page::Library : Page::Dashboard;
@@ -75,6 +76,8 @@ PageText PageTexts(const App& a) {
       Tr("Selecione uma versão para preparar ou iniciar o Xbox 360.", "Select a version to prepare or start Xbox 360.")};
     case Page::Settings: return {Tr("Configurações", "Settings"),
       Tr("Idioma, armazenamento e opções gráficas.", "Language, storage and graphics options.")};
+    case Page::Storage: return {Tr("Armazenamento", "Storage"),
+      Tr("Espaço usado pelo projeto e backup dos seus dados.", "Project disk usage and backups of your data.")};
     case Page::Diagnostics: return {Tr("Diagnóstico", "Diagnostics"),
       Tr("Ambiente, conteúdo selecionado e registros da última operação.", "Environment, selected content and the latest operation.")};
   }
@@ -425,7 +428,7 @@ void InspectSelected(App& a) {
 void Load(App& a, const fs::path& root, InspectionMode mode) {
   ActionTrace trace("ui.load");
   if (a.busy && a.initializing) return;
-  if (a.root != root) { a.targets.clear(); a.checked.clear(); a.catalog_loaded = false; }
+  if (a.root != root) { a.targets.clear(); a.checked.clear(); a.catalog_loaded = false; a.storage_usage = {}; a.user_folders.clear(); a.last_backup.clear(); a.restore_source.clear(); a.backup_stores.clear(); }
   a.dashboard_indices.clear(); a.rows.clear(); a.selected = 0;
   // Hardware probing is independent of navigation between pages.
   const bool probe = a.environment.description.empty() || a.root != root;
@@ -476,9 +479,10 @@ void Navigate(App& a, int id) {
   a.result = 0;
   a.home = id == kHome; a.games = id == kGames || id == kLibrary;
   a.import_view = id == kImportPage || id == kAddContent;
+  a.storage_view = id == kStoragePage;
   a.settings = a.show_details = false;
 }
-void GoBack(App& a) { if (a.settings || a.show_details) { a.settings = a.show_details = false; InspectSelected(a); } }
+void GoBack(App& a) { if (a.settings || a.show_details || a.storage_view) { a.settings = a.show_details = a.storage_view = false; InspectSelected(a); } }
 
 // ---------- Worker results ----------
 void OnInspected(App& a, const std::string& error) {
@@ -671,6 +675,7 @@ void Open(App& a) {
 bool RequestClose(App& a) {
   if (!a.busy) return true;
   a.prompt = Prompt{Tr("Operação em andamento", "Operation running"),
+    a.storage_deleting ? Tr("A exclusão já foi confirmada. Aguarde a conclusão.", "Deletion has been confirmed. Wait for completion.") :
     a.installing ? Tr("Conclua ou cancele pelo instalador Microsoft e aguarde o retorno.", "Finish or cancel in the Microsoft installer and wait for it to return.") :
     a.session ? Tr("Encerre pela janela da plataforma. Voltar pelo menu do jogo retorna à dashboard.", "End it from the platform window. Returning through the game's menu goes back to the dashboard.") :
     a.finishing_session ? Tr("A sessão já encerrou. Aguarde a conclusão dos registros locais.", "The session has ended. Wait for local diagnostics to finish.") :
@@ -695,7 +700,13 @@ bool Enabled(const App& a, int id) {
     case kGameList: return !a.initializing && a.checked.size() == a.targets.size();
     case kDetails: case kDismiss: case kGoBack: case kViewIssue: return true;
     case kData: case kOpenLogs: return !a.root.empty();
-    case kCancel: return a.busy && !a.session && !a.finishing_session && !a.installing;
+    case kCancel: return a.busy && !a.session && !a.finishing_session && !a.installing && !a.storage_deleting;
+    case kStoragePage: return !a.initializing;
+    case kMeasureStorage: case kBackupUserData: case kSelectBackup: case kCleanLogs: return configured;
+    case kRestoreBackup: return configured && a.restore_store < a.backup_stores.size();
+    case kCleanPreparation: return configured && has && !a.targets[a.selected].exe.empty();
+    case kDeleteUserData: return configured && has && !a.targets[a.selected].user_root.empty();
+    case kOpenBackup: return !a.last_backup.empty();
     case kStorage: case kRenderer: case kNativeDevelopment: case kFullscreen: case kConsoleLanguage: case kConsoleCountry: return configured;
     case kRendererNative: return configured && native && windows;
     case kApiD3D12: return configured && windows;
@@ -731,6 +742,7 @@ bool Selected(const App& a, int id) {
     case kImportPage: return page == Page::Import;
     case kDashboards: return page == Page::Dashboard;
     case kSettings: return page == Page::Settings;
+    case kStoragePage: return page == Page::Storage;
     case kDetails: return page == Page::Diagnostics;
     case kFilter0: case kFilter1: case kFilter2: case kFilter3: return a.filter == id - kFilter0;
     case kLangPt: return !english;
@@ -769,6 +781,11 @@ std::string Label(const App& a, int id) {
        {kCheck, "Verificar computador", "Check computer"},
        {kDetails, "Diagnóstico", "Diagnostics"}, {kData, "Abrir dados locais", "Open local data"},
        {kCancel, "Cancelar", "Cancel"}, {kStorage, "Pasta de saves", "Save data folder"},
+       {kStoragePage, "Armazenamento", "Storage"}, {kMeasureStorage, "Atualizar uso", "Refresh usage"},
+       {kBackupUserData, "Fazer backup", "Back up user data"}, {kOpenBackup, "Abrir backup", "Open backup"},
+       {kSelectBackup, "Importar backup", "Import backup"}, {kRestoreBackup, "Restaurar pasta", "Restore folder"},
+       {kCleanLogs, "Limpar logs", "Clear logs"}, {kCleanPreparation, "Excluir preparação", "Delete preparation"},
+       {kDeleteUserData, "Excluir perfis e saves", "Delete profiles and saves"}, {kApplyCleanup, "Excluindo arquivos", "Deleting files"},
        {kSettings, "Configurações", "Settings"}, {kImportFolder, "Escolher pasta", "Choose folder"},
        {kDashboards, "Dashboard", "Dashboard"}, {kGames, "Biblioteca", "Library"}, {kHome, "Início", "Home"},
        {kImportPage, "Importar", "Import"}, {kAddContent, "Adicionar conteúdo", "Add content"}, {kLibrary, "Ver biblioteca", "View library"},
@@ -874,7 +891,7 @@ void Command(App& a, int id) {
     if (id == kBannerDetails) id = kDetails;
     if (id == kBannerLibrary) id = kLibrary;
     if (a.busy && id != kDetails && id != kData && id != kOpenLogs && id != kCancel && id != kDismiss &&
-        id != kHome && id != kDashboards && id != kGames && id != kImportPage && id != kLibrary &&
+        id != kHome && id != kDashboards && id != kGames && id != kImportPage && id != kLibrary && id != kStoragePage &&
         id != kSearch && id != kGameList && !(id >= kFilter0 && id <= kFilter3)) return;
     if (id == kDetails || id == kSettings) {
       if (id == kDetails) { a.show_details = !a.show_details; a.settings = false; }
@@ -882,13 +899,47 @@ void Command(App& a, int id) {
       if (!a.show_details && !a.settings && !a.busy) InspectSelected(a);
       return;
     }
+    if (id == kStoragePage) {
+      if (a.initializing) return;
+      Navigate(a, id);
+      if (!a.busy && !a.root.empty() && !a.storage_usage.ready) StartStorageOperation(a);
+      return;
+    }
+    if (id == kMeasureStorage) { if (Enabled(a, id)) StartStorageOperation(a); return; }
+    if (id == kBackupUserData) {
+      if (Enabled(a, id)) a.pick = PickRequest{id, true, Tr("Escolha onde guardar o backup de perfis e saves", "Choose where to store the profiles and saves backup")};
+      return;
+    }
+    if (id == kSelectBackup) {
+      if (Enabled(a, id)) a.pick = PickRequest{id, true, Tr("Escolha a pasta que contém backup.json", "Choose the folder containing backup.json")};
+      return;
+    }
+    if (id == kRestoreBackup) {
+      if (!Enabled(a, id)) return;
+      const auto& store = a.backup_stores[a.restore_store];
+      const auto destination = RestoreDestination(ProjectPaths{a.root}, a.targets, store);
+      a.prompt = Prompt{Tr("Restaurar dados de usuário", "Restore user data"),
+        Tr("Origem no backup: ", "Backup source: ") + store.source + "\n" +
+        Tr("Destino neste computador: ", "Destination on this computer: ") + Utf8(destination) + "\n\n" +
+        std::to_string(store.files) + Tr(" arquivos · ", " files · ") + FormatBytes(store.bytes) + "\n\n" +
+        Tr("A pasta selecionada substituirá os dados desse destino. Os dados atuais serão preservados ao lado em uma pasta before-restore. Encerre todas as sessões que usam esses dados. Os hashes serão verificados antes da troca.",
+           "The selected folder will replace data at this destination. Current data will be preserved beside it in a before-restore folder. End all sessions using these data. Hashes will be verified before the swap."),
+        {Tr("Cancelar", "Cancel"), Tr("Restaurar", "Restore")}, true,
+        [source = a.restore_source, index = a.restore_store](App& app, int answer) { if (answer == 1) StartStorageOperation(app, kRestoreBackup, source, index); }};
+      return;
+    }
+    if (id == kCleanLogs || id == kCleanPreparation || id == kDeleteUserData) {
+      if (Enabled(a, id)) StartStorageOperation(a, id);
+      return;
+    }
+    if (id == kOpenBackup) { if (a.open_path && !a.last_backup.empty()) a.open_path(a.last_backup); return; }
     if ((id == kData || id == kOpenLogs) && !a.root.empty()) {
       auto p = id == kOpenLogs && !a.logs.empty() && io::is_directory(a.logs) ? a.logs : a.root / ".local";
       io::create_directories(p);
       if (a.open_path) a.open_path(p);
       return;
     }
-    if (id == kCancel) { a.cancel = true; a.activity_text = Tr("Cancelando... Aguarde a etapa atual terminar com segurança.", "Cancelling... Wait for the current step to finish safely."); return; }
+    if (id == kCancel) { if (Enabled(a, id)) { a.cancel = true; a.activity_text = Tr("Cancelando... Aguarde a etapa atual terminar com segurança.", "Cancelling... Wait for the current step to finish safely."); } return; }
     if (id == kCaptureCrash) { a.capture_crash = !a.capture_crash; return; }
     if (id == kEnhanced || (id >= kFps30 && id <= kFps144) || id == kTimingApply || (id >= kEffectBilinear && id <= kEffectFsr) ||
         (id >= kScale1 && id <= kScale4) || (id >= kAnisoGuest && id <= kAniso16) || (id >= kAaNone && id <= kAaExtreme) || id == kUltrawide) {
@@ -966,7 +1017,10 @@ void Command(App& a, int id) {
     }
     if (id == kRetry) {
       a.result = 0;
-      if (a.last_action == kUpdate) StartUpdate(a);
+      if (a.last_action == kMeasureStorage || a.last_action == kBackupUserData || a.last_action == kSelectBackup)
+        StartStorageOperation(a, a.last_action, a.last_source);
+      else if (a.last_action == kRestoreBackup) Command(a, kRestoreBackup);
+      else if (a.last_action == kUpdate) StartUpdate(a);
       else if (a.last_action == kImport && !a.last_source.empty()) Start(a, kImport, a.last_source);
       else if (a.last_action == kPrepare || a.last_action == kLaunch || a.last_action == kVerifyTarget) {
         const auto index = IndexOf(a, a.operation_target);
@@ -1012,6 +1066,7 @@ void Picked(App& a, int command, const fs::path& path) {
   if (path.empty()) return;
   Guard(a, [&] {
     if (command == kImport) { Start(a, kImport, path); return; }
+    if (command == kBackupUserData || command == kSelectBackup) { if (Enabled(a, command)) StartStorageOperation(a, command, path); return; }
     if (command == kStorage) {
       a.prompt = Prompt{"x360-native", Tr("Usar esta pasta nas próximas sessões? Os dados anteriores permanecem na pasta original e não serão movidos ou apagados. Para reutilizar saves existentes, escolha a pasta que contém os diretórios dos títulos.", "Use this folder in future sessions? Previous data stays in its original folder and will not be moved or deleted. To reuse existing saves, choose the folder containing the title directories."),
                         {Tr("Usar pasta", "Use folder"), Tr("Cancelar", "Cancel")}, false,
@@ -1019,6 +1074,7 @@ void Picked(App& a, int command, const fs::path& path) {
                           if (answer != 0) return;
                           WorkspaceLease lease(ProjectPaths{app.root}); SetUserDataRoot(ProjectPaths{app.root}, path);
                           app.targets.clear(); app.catalog_loaded = false; Load(app, app.root);
+                          app.storage_usage = {}; app.user_folders.clear();
                         }};
       return;
     }

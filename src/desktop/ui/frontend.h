@@ -17,6 +17,7 @@ void DashboardNeeds(Ui& ui, const ImRect& detail);
 void ImportPage(Ui& ui, const Frame& f);
 void SettingsPage(Ui& ui, const Frame& f);
 void DiagnosticsPage(Ui& ui, const Frame& f);
+void StoragePage(Ui& ui, const Frame& f);
 // Package icon of a game as a texture (decoded once per SHA-256), or null.
 ImTextureData* Thumbnail(Ui& ui, const desktop::Target& t);
 // Read-only, selectable multi-line text (diagnostics and the build identification).

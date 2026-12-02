@@ -94,6 +94,10 @@ The package contains no Xbox content. Imported or prepared does not mean a game 
 
 **Updating:** the launcher checks the public GitHub Releases list and offers newer stable versions, keeping profiles, saves and imported content. To update by hand, back up `data/` and extract into a new folder rather than over an active installation. Prepared titles may need to be prepared again when the SDK or runtime changes.
 
+**Storage (development builds):** the launcher's **Storage** page measures file sizes in GB by category, including external build caches and configured user folders. It offers confirmed deletion of logs, one content's preparation, or its complete user data; use the Library to remove imported games. Original sources and the shared SDK are protected.
+
+**User backups (development builds):** **Back up user data** creates a new folder, verifies every file with SHA-256 and records the stores in `backup.json`. Complete user folders include their profiles, avatars, saves, caches and content copies; separate originals and builds are excluded. On another PC, use **Import backup**, select the backup folder and a store, then **Restore folder**. The current PC's storage paths are used. Replacing a store requires confirmation and preserves its previous data in a sibling `before-restore` folder. Close console sessions before backup, restore or cleanup.
+
 ## How it works
 
 ![x360-native architecture: local content is statically recompiled, then runs with compatibility services and host graphics translation](docs/assets/architecture.svg)

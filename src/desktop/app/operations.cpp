@@ -13,6 +13,7 @@
 #include "preparation.h"
 #include "session_notification.h"
 #include "app_text.h"
+#include "workspace_lease.h"
 
 namespace fs = std::filesystem;
 namespace x360n::desktop {
@@ -86,6 +87,112 @@ void CheckEnvironmentAsync(App& a, const fs::path& root, bool verify_contents) {
       a.pending_payload_current = a.pending_payload.current && installed && packaged && installed->sha256 == packaged->sha256;
     } catch (const std::exception& e) { error = e.what(); }
     Post(a, [error](App& app) { OnEnvironmentChecked(app, error); });
+  });
+}
+
+void StartStorageOperation(App& a, int action, fs::path destination, size_t store, std::optional<CleanupPlan> cleanup) {
+  if (a.busy || a.root.empty()) return;
+  if (a.worker.joinable()) a.worker.join();
+  if (a.hint_check.joinable()) a.hint_check.join();
+  const bool backup = action == kBackupUserData;
+  const bool inspect = action == kSelectBackup;
+  const bool restore = action == kRestoreBackup;
+  const bool plan = action == kCleanLogs || action == kCleanPreparation || action == kDeleteUserData;
+  const bool remove = action == kApplyCleanup;
+  a.busy = true; a.cancel = false; a.failed = false; a.result = 0; a.importing = false;
+  a.last_action = action; a.last_source = destination; a.storage_deleting = remove;
+  a.operation_target = a.selected < a.targets.size() ? a.targets[a.selected].id : std::string{};
+  const auto target = a.operation_target;
+  const auto signature = restore && store < a.backup_stores.size() ? a.backup_stores[store].signature : std::string{};
+  if (inspect) { a.backup_stores.clear(); a.restore_source = destination; a.restore_store = 0; }
+  SetActivity(a, Activity::Check, Label(a, action), remove ? Tr("Excluindo os caminhos confirmados. Aguarde a conclusão.", "Deleting the confirmed paths. Wait for completion.") :
+    Tr("Conferindo os arquivos em segundo plano. Você pode cancelar.", "Checking files in the background. You can cancel."));
+  const auto application = a.self.parent_path();
+  a.worker = std::thread([&a, root = a.root, targets = a.targets, application, destination, backup, inspect, restore, plan, remove, action, store, signature, target, cleanup] {
+    StorageUsage usage; BackupResult saved; RestoreResult restored; std::vector<BackupStore> stores;
+    std::optional<CleanupPlan> proposed; std::vector<fs::path> folders; std::string error;
+    try {
+      const ProjectPaths paths{root};
+      folders = UserDataFolders(paths, targets);
+      if (backup) {
+        WorkspaceLease lease(paths);
+        ValidateBackupDestination(paths, targets, destination);
+        auto last = App::Clock::now();
+        saved = BackupUserData(folders, destination, [&a] { return a.cancel.load(); }, [&](uintmax_t done, uintmax_t total) {
+          if (App::Clock::now() - last < std::chrono::milliseconds(250)) return;
+          last = App::Clock::now();
+          const auto text = Tr("Copiado e verificado: ", "Copied and verified: ") + FormatBytes(done) + " / " + FormatBytes(total);
+          Post(a, [text](App& app) { OnProgress(app, text); });
+        }, targets);
+      } else if (inspect) stores = InspectUserBackup(destination);
+      else if (restore) {
+        WorkspaceLease lease(paths);
+        restored = RestoreUserData(paths, targets, destination, store, [&a] { return a.cancel.load(); }, signature);
+      } else if (plan) {
+        proposed = PlanStorageCleanup(paths, targets, action == kCleanLogs ? StorageCleanup::Diagnostics :
+            action == kCleanPreparation ? StorageCleanup::Preparation : StorageCleanup::UserData, target, [&a] { return a.cancel.load(); });
+      } else if (remove) {
+        if (!cleanup) throw std::runtime_error("Cleanup confirmation missing.");
+        ApplyStorageCleanup(paths, targets, *cleanup, [&a] { return a.cancel.load(); });
+      } else {
+        auto locations = StorageLocations(paths, targets);
+        if (!application.empty()) locations.push_back({StorageKind::Application, application});
+        usage = MeasureStorage(locations, root, [&a] { return a.cancel.load(); });
+      }
+    } catch (const std::exception& e) { error = e.what(); }
+    Post(a, [usage, saved, restored, stores = std::move(stores), proposed, cleanup, folders = std::move(folders), error, backup, inspect, restore, plan, remove](App& app) {
+      if (app.worker.joinable()) app.worker.join();
+      app.busy = false; app.storage_deleting = false; app.failed = !error.empty();
+      app.user_folders = folders;
+      app.result = error.empty() ? 1 : app.cancel ? 2 : 3;
+      app.result_title = !error.empty() ? (app.cancel ? Tr("Operação cancelada", "Operation cancelled") : Tr("Não foi possível concluir", "Could not finish")) :
+          backup ? Tr("Backup concluído", "Backup complete") : restore ? Tr("Backup restaurado", "Backup restored") :
+          inspect ? Tr("Backup identificado", "Backup identified") : plan ? Tr("Confira a limpeza", "Review cleanup") :
+          remove ? Tr("Limpeza concluída", "Cleanup complete") : Tr("Medição concluída", "Storage measured");
+      if (!error.empty()) app.activity_text = error;
+      else if (backup) {
+        app.last_backup = saved.directory;
+        app.activity_text = std::to_string(saved.files) + Tr(" arquivos verificados · ", " verified files · ") + FormatBytes(saved.bytes) + "\n" + Utf8(saved.directory);
+        app.storage_usage.ready = false;
+      } else if (inspect) {
+        app.backup_stores = stores;
+        app.activity_text = Tr("Selecione uma pasta do backup e use Restaurar pasta. Os destinos serão os deste computador.", "Select a backup folder and use Restore folder. Destinations will be on this computer.");
+      } else if (restore) {
+        app.activity_text = std::to_string(restored.files) + Tr(" arquivos verificados. Destino: ", " verified files. Destination: ") + Utf8(restored.directory);
+        if (!restored.previous.empty()) app.activity_text += Tr("\nDados anteriores preservados em: ", "\nPrevious data preserved at: ") + Utf8(restored.previous);
+        app.storage_usage.ready = false;
+      } else if (plan && proposed) {
+        app.result = 0;
+        std::string text = std::to_string(proposed->files) + Tr(" arquivos · ", " files · ") + FormatBytes(proposed->bytes) + "\n";
+        for (const auto& directory : proposed->directories) text += "\n" + Utf8(directory);
+        text += proposed->kind == StorageCleanup::UserData ?
+            Tr("\n\nApaga os dados completos dessa pasta, incluindo perfis, avatares, saves, caches e cópias de conteúdo. A pasta pode ser compartilhada pela dashboard e por outros conteúdos. Faça backup antes. A exclusão é permanente.",
+               "\n\nDeletes this folder's complete data, including profiles, avatars, saves, caches and content copies. The folder may be shared by the dashboard and other content. Back up first. Deletion is permanent.") :
+            proposed->kind == StorageCleanup::Preparation ? Tr("\n\nSerá necessário preparar este conteúdo novamente. O SDK compartilhado, os originais e os saves são mantidos.",
+               "\n\nThis content must be prepared again. The shared SDK, originals and saves are kept.") :
+            Tr("\n\nApaga logs e relatórios de sessões deste projeto. Caches de preparação e dados de usuário são mantidos.",
+               "\n\nDeletes this project's logs and session reports. Preparation caches and user data are kept.");
+        if (proposed->directories.empty()) { app.result = 1; app.activity_text = Tr("Nada para limpar nesta seleção.", "Nothing to clean in this selection."); }
+        else app.prompt = Prompt{Tr("Confirmar exclusão", "Confirm deletion"), text,
+            {Tr("Cancelar", "Cancel"), Tr("Excluir permanentemente", "Permanently delete")}, true,
+            [confirmed = *proposed](App& next, int answer) { if (answer == 1) StartStorageOperation(next, kApplyCleanup, {}, 0, confirmed); }};
+      } else if (remove) {
+        app.activity_text = Tr("Os caminhos confirmados foram excluídos. Atualize o uso para medir novamente.", "The confirmed paths were deleted. Refresh usage to measure again.");
+        app.storage_usage.ready = false;
+        if (cleanup && cleanup->kind == StorageCleanup::Preparation) for (size_t i = 0; i < app.targets.size(); ++i)
+          if (app.targets[i].id == cleanup->target && i < app.checked.size()) {
+            auto& state = app.checked[i].state;
+            state.prepared = state.launch_candidate = state.receipt_current = state.verification_pending = false;
+          }
+        InspectSelected(app);
+      } else {
+        app.storage_usage = usage;
+        app.activity_text = usage.unreadable ? Tr("Medição parcial: alguns arquivos não puderam ser lidos.", "Partial measurement: some files could not be read.") :
+            Tr("Contagem concluída. Use Atualizar uso após mudanças nos arquivos.", "Count complete. Refresh usage after file changes.");
+        if (usage.unreadable) app.result = 2;
+      }
+      app.operation_details = app.activity_text;
+    });
   });
 }
 
@@ -194,6 +301,7 @@ void Start(App& a, int action, fs::path source) {
   if (a.root.empty()) throw std::runtime_error("Choose an environment before importing content.");
   if (action == kLaunch && !a.targets[a.selected].session) return;
   if (a.worker.joinable()) a.worker.join();
+  a.storage_usage.ready = false;
   a.logs = a.root / ".local/evidence/logs/desktop" / std::to_string(Stamp());
   a.cancel = false; a.failed = false; a.busy = true; a.session = false; a.installing = action == kInstall; a.importing = action == kImport; a.import_recognized = false; a.imported_id.clear();
   a.result = 0; a.last_action = action; a.last_source = source;

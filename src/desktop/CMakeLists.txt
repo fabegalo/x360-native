@@ -1,5 +1,5 @@
 # Launcher installation, updates and host presentation settings.
-add_library(x360n_desktop_model STATIC model/workspace.cpp model/update.cpp model/update_transaction.cpp model/handheld.cpp)
+add_library(x360n_desktop_model STATIC model/workspace.cpp model/update.cpp model/update_transaction.cpp model/handheld.cpp model/storage.cpp)
 target_sources(x360n_desktop_model PRIVATE ../supervisor/launch_preflight.cpp)
 target_include_directories(x360n_desktop_model PRIVATE ${X360_REXGLUE_DIR}/thirdparty/inja/third_party/include)
 target_link_libraries(x360n_desktop_model PUBLIC x360n_catalog PRIVATE tomlplusplus)
@@ -33,7 +33,7 @@ if(NOT X360_SUPERVISOR_ONLY)
   # without the title runtime; no title or SDK runtime library is linked.
   include(${PROJECT_SOURCE_DIR}/cmake/desktop/x360n_launcher_deps.cmake)
   add_library(x360n_launcher_ui STATIC ui/theme.cpp ui/icons.cpp ui/components.cpp ui/frontend.cpp ui/soft_raster.cpp ui/renderer.cpp
-    ui/pages/home.cpp ui/pages/library.cpp ui/pages/dashboard.cpp ui/pages/import.cpp ui/pages/settings.cpp ui/pages/diagnostics.cpp)
+    ui/pages/home.cpp ui/pages/library.cpp ui/pages/dashboard.cpp ui/pages/import.cpp ui/pages/settings.cpp ui/pages/diagnostics.cpp ui/pages/storage.cpp)
   target_include_directories(x360n_launcher_ui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/ui)
   target_link_libraries(x360n_launcher_ui PUBLIC x360n_desktop_app x360n_launcher_imgui)
   x360n_embed_file(x360n_launcher_ui x360n_font_noto_regular "${CMAKE_CURRENT_SOURCE_DIR}/resources/fonts/NotoSansCJKjp-Regular.otf")

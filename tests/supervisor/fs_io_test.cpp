@@ -32,6 +32,9 @@
 #include "scratch.h"
 #include "sha256.h"
 #include "toml_file.h"
+#ifdef X360N_DESKTOP_STORAGE_TESTS
+#include "storage.h"
+#endif
 
 namespace fs = std::filesystem;
 namespace io = x360n::io;
@@ -204,6 +207,25 @@ bool MakeJunction(const fs::path& link, const fs::path& target) {
 #endif
 
 }  // namespace
+
+#if defined(_WIN32) && defined(X360N_DESKTOP_STORAGE_TESTS)
+TEST_CASE("storage scans and destructive actions refuse internal junctions", "[storage]") {
+  using namespace x360n::desktop;
+  Root root("storage_junction");
+  const auto user = root.path / ".local/user/title", backup = root.path / "backups";
+  io::create_directories(user); io::create_directory(backup);
+  { io::ofstream out(user / "profile"); out << "profile"; }
+  REQUIRE(MakeJunction(user / "loop", user));
+  const auto measured = MeasureStorage({{StorageKind::User, user}}, root.path);
+  CHECK(measured.total == 7); CHECK(measured.redirects == 1);
+  CHECK_THROWS(BackupUserData({user}, backup));
+  Target target; target.id = "title"; target.user_root = user;
+  CHECK_THROWS(PlanStorageCleanup(x360n::ProjectPaths{root.path}, {target}, StorageCleanup::UserData, target.id));
+  CHECK(io::is_empty(backup));
+  CHECK(io::remove(user / "loop"));
+  CHECK(Slurp(user / "profile") == "profile");
+}
+#endif
 
 TEST_CASE("host names are extended only on Windows and only for I/O", "[paths][fs-io]") {
 #ifdef _WIN32

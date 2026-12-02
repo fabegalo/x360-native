@@ -23,6 +23,7 @@
 #include "../supervisor/preparation_fixture.h"
 #include "../supervisor/scratch.h"
 #include "catalog_paths.h"
+#include "workspace_lease.h"
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -486,7 +487,8 @@ TEST_CASE("visible launcher buttons have independent hover identities", "[launch
   ui::ApplyStyle(1);
   auto& io = ImGui::GetIO();
   REQUIRE(io.ConfigDebugHighlightIdConflicts);
-  for (int page : {kHome, kGames, kImportPage, kDashboards, kSettings, kDetails}) {
+  f.app.storage_usage.ready = true;
+  for (int page : {kHome, kGames, kImportPage, kDashboards, kSettings, kDetails, kStoragePage}) {
     Command(f.app, kHome); Command(f.app, page);
     for (int frame = 0; frame != 3; ++frame) headless.Frame(view, 1220, 800);
     const auto controls = view.placed;
@@ -782,6 +784,8 @@ TEST_CASE("launcher layout keeps controls inside the window, their cards and the
   Frontend f; f.Seed(f.TargetFixture());
   // The sidebar update action takes room only while a newer release is known.
   f.app.update = AvailableUpdate{"10.100.100", "x360-native-10.100.100-" + PackagePlatform(), "", "", ""};
+  f.app.restore_source = f.root / "portable-backup";
+  f.app.backup_stores = {{"D:/previous-pc/users/portable-store", "", "", 12345678, 42, "synthetic"}};
   const char* capture = std::getenv("X360N_LAYOUT_CAPTURE");
   const fs::path captures = capture ? fs::path(capture) : fs::path();
   if (!captures.empty()) fs::create_directories(captures);
@@ -793,7 +797,7 @@ TEST_CASE("launcher layout keeps controls inside the window, their cards and the
   view.record = true;
   struct PageCase { const char* name; int command; int preview; int diagnostic_tab = 0; };  // preview 6: game list, 7: empty library
   const PageCase pages[] = {{"home", kHome, 0}, {"library", kGames, 7}, {"library-list", kGames, 6}, {"import", kImportPage, 0},
-                            {"dashboard", kDashboards, 0}, {"settings", kSettings, 0}, {"diagnostics", kDetails, 0},
+                            {"dashboard", kDashboards, 0}, {"settings", kSettings, 0}, {"diagnostics", kDetails, 0}, {"storage", kStoragePage, 0},
                             {"diagnostics-content", kDetails, 0, 1}, {"diagnostics-operation", kDetails, 0, 2}};
   struct BannerCase { const char* name; int preview; };
   const BannerCase banners[] = {{"idle", 5}, {"busy", 2}, {"error", 3}, {"imported", 4}};
@@ -809,6 +813,7 @@ TEST_CASE("launcher layout keeps controls inside the window, their cards and the
     // Window pixels equal the outer size the window would have at this scale.
     const float W = float(int(size.w * scale)), H = float(int(size.h * scale));
     ApplyPreview(f.app, 5);
+    f.app.storage_usage.ready = true;
     f.app.settings = f.app.show_details = false;
     Command(f.app, page.command == kSettings || page.command == kDetails ? kHome : page.command);
     if (page.preview) ApplyPreview(f.app, page.preview);
@@ -891,4 +896,78 @@ TEST_CASE("every page opens from an empty environment and navigates by command",
   }
   CHECK(PageOf(f.app) == Page::Dashboard);
   CHECK_FALSE(english);
+}
+
+TEST_CASE("storage commands measure and back up the shared stores without launching content", "[launcher-ui][launcher-storage]") {
+  Frontend f;
+  f.Seed(f.TargetFixture());
+  const auto profile = f.paths.local() / "user/dashboard/profiles/profile.bin";
+  io::create_directories(profile.parent_path());
+  { io::ofstream out(profile); out << "synthetic profile"; }
+  Command(f.app, kStoragePage);
+  CHECK(PageOf(f.app) == Page::Storage);
+  REQUIRE(f.Until([&] { return !f.app.busy; }));
+  REQUIRE(f.app.storage_usage.ready);
+  CHECK(f.app.storage_usage.bytes[size_t(StorageKind::User)] == 17);
+  const auto destination = f.root / "backups";
+  io::create_directory(destination);
+  Command(f.app, kBackupUserData);
+  REQUIRE(f.app.pick);
+  CHECK(f.app.pick->folder);
+  Picked(f.app, kBackupUserData, destination);
+  REQUIRE(f.Until([&] { return !f.app.busy; }));
+  CHECK(f.app.result == 1);
+  CHECK(io::is_regular_file(f.app.last_backup / "backup.json"));
+  CHECK(DigestFile(profile)->sha256 == DigestFile(f.app.last_backup / "user-1/dashboard/profiles/profile.bin")->sha256);
+  CHECK(PageOf(f.app) == Page::Storage);
+  fs::path opened;
+  f.app.open_path = [&](const auto& path) { opened = path; };
+  Command(f.app, kOpenBackup); CHECK(opened == f.app.last_backup);
+  Command(f.app, kGoBack); CHECK(PageOf(f.app) != Page::Storage);
+}
+TEST_CASE("backup refuses an active session in this or another launcher", "[launcher-ui][launcher-storage]") {
+  Frontend f; f.Seed(f.TargetFixture());
+  const auto destination = f.root / "backup"; io::create_directory(destination);
+  f.app.busy = f.app.session = true;
+  CHECK_FALSE(Enabled(f.app, kBackupUserData));
+  Command(f.app, kBackupUserData); CHECK_FALSE(f.app.pick);
+  Picked(f.app, kBackupUserData, destination); CHECK_FALSE(f.app.worker.joinable());
+  f.app.busy = f.app.session = false;
+  WorkspaceLease session(f.paths);
+  Picked(f.app, kBackupUserData, destination);
+  REQUIRE(f.Until([&] { return !f.app.busy; }));
+  CHECK(f.app.result == 3); CHECK(f.app.last_backup.empty()); CHECK(io::is_empty(destination));
+}
+TEST_CASE("cleanup waits for confirmation and declining preserves every file", "[launcher-ui][launcher-storage]") {
+  Frontend f; f.Seed(f.TargetFixture());
+  const auto log = f.paths.local() / "evidence/logs/session/log";
+  io::create_directories(log.parent_path()); { io::ofstream out(log); out << "log"; }
+  Command(f.app, kCleanLogs);
+  REQUIRE(f.Until([&] { return !f.app.busy; })); REQUIRE(f.app.prompt);
+  CHECK(f.app.prompt->warning); CHECK(f.app.prompt->buttons.size() == 2);
+  CHECK(io::exists(log)); Answer(f.app, 0); CHECK(io::exists(log));
+  Command(f.app, kCleanLogs); REQUIRE(f.Until([&] { return !f.app.busy; })); REQUIRE(f.app.prompt);
+  Answer(f.app, 1); REQUIRE(f.Until([&] { return !f.app.busy; }));
+  CHECK(f.app.result == 1); CHECK_FALSE(io::exists(log));
+  f.app.busy = f.app.storage_deleting = true; f.app.cancel = false;
+  CHECK_FALSE(Enabled(f.app, kCancel)); Command(f.app, kCancel); CHECK_FALSE(f.app.cancel.load());
+  f.app.busy = f.app.storage_deleting = false;
+}
+TEST_CASE("backup import asks before replacing current user data", "[launcher-ui][launcher-storage]") {
+  Frontend f; f.Seed(f.TargetFixture());
+  const auto old_store = f.root / "old-pc-user", destination = f.root / "backup";
+  io::create_directories(old_store / "dashboard"); io::create_directory(destination);
+  { io::ofstream out(old_store / "dashboard/profile"); out << "old-pc-profile"; }
+  const auto saved = BackupUserData({old_store}, destination);
+  const auto current = f.paths.local() / "user/current-profile";
+  io::create_directories(current.parent_path()); { io::ofstream out(current); out << "current"; }
+  Command(f.app, kSelectBackup); REQUIRE(f.app.pick);
+  Picked(f.app, kSelectBackup, saved.directory); REQUIRE(f.Until([&] { return !f.app.busy; }));
+  REQUIRE(f.app.backup_stores.size() == 1);
+  Command(f.app, kRestoreBackup); REQUIRE(f.app.prompt); Answer(f.app, 0);
+  CHECK(io::exists(current)); CHECK_FALSE(io::exists(current.parent_path() / "dashboard/profile"));
+  Command(f.app, kRestoreBackup); REQUIRE(f.app.prompt); Answer(f.app, 1);
+  REQUIRE(f.Until([&] { return !f.app.busy; })); CHECK(f.app.result == 1);
+  CHECK(io::exists(current.parent_path() / "dashboard/profile")); CHECK_FALSE(io::exists(current));
+  CHECK(f.app.activity_text.find("before-restore") != std::string::npos);
 }
