@@ -26,6 +26,7 @@ float Banner(Ui& ui, const Frame& f, float yc) {
   const float right = cx + cw - s(24);
   std::vector<int> actions;
   if (!busy && a.result == 3) actions = a.last_action == kApplyCleanup ? std::vector<int>{kBannerDetails} : std::vector<int>{kBannerDetails, kRetry};
+  else if (!busy && a.result == 2 && a.importing && a.import_incomplete) actions = {kBannerDetails};
   else if (!busy && a.result == 1 && a.importing) actions = {kBannerLibrary};
   float actions_w = 0;
   for (int id : actions) actions_w += ButtonWidth(ui, id, true) + s(8);

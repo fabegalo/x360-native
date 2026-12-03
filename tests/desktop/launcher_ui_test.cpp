@@ -24,6 +24,7 @@
 #include "../supervisor/scratch.h"
 #include "catalog_paths.h"
 #include "workspace_lease.h"
+#include "../../titles/dash_17559/src/original_assets.h"
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -970,4 +971,61 @@ TEST_CASE("backup import asks before replacing current user data", "[launcher-ui
   REQUIRE(f.Until([&] { return !f.app.busy; })); CHECK(f.app.result == 1);
   CHECK(io::exists(current.parent_path() / "dashboard/profile")); CHECK_FALSE(io::exists(current));
   CHECK(f.app.activity_text.find("before-restore") != std::string::npos);
+}
+TEST_CASE("launcher labels partial imports and exposes source hash mismatches", "[launcher-ui][launcher-import-fonts]") {
+  Frontend f; auto target = f.TargetFixture();
+  const auto setup = f.root / "titles/dashboard/preparation.toml";
+  const auto expected = Sha256Hex(std::span{reinterpret_cast<const uint8_t*>("complete font"), size_t(13)});
+  { io::ofstream out(setup, std::ios::app); out << "[[files]]\npath='XenonJKLatin.xtt'\nsource_name='xenonjklatin.xtt'\nsha256='" << expected << "'\n"; }
+  target = ReadCatalog(f.paths).front(); f.Seed(target);
+  const auto source = f.root / "source"; io::create_directory(source);
+  io::copy_file(target.game_root / "dash.xex", source / "dash.xex");
+  { io::ofstream out(source / "xenonjklatin.xtt"); out << "renamed patch"; }
+  Start(f.app, kImport, source); REQUIRE(f.Until([&] { return !f.app.busy; }));
+  CHECK_FALSE(f.app.failed.load()); CHECK(f.app.import_incomplete); CHECK(f.app.result == 2);
+  CHECK(f.app.operation_details.find("SHA-256 esperado: " + expected) != std::string::npos);
+  CHECK_FALSE(io::exists(target.game_root / "XenonJKLatin.xtt"));
+  Headless headless; ui::Ui view(f.app); view.record = true; ui::ApplyStyle(1);
+  headless.Frame(view, 1000, 700);
+  CHECK(std::any_of(view.placed.begin(), view.placed.end(), [](const auto& item) { return item.id == kBannerDetails; }));
+  Command(f.app, kBannerDetails); CHECK(PageOf(f.app) == Page::Diagnostics);
+  CHECK(DiagnosticReport(f.app, DiagnosticSection::Operation).find(expected) != std::string::npos);
+  { io::ofstream out(source / "xenonjklatin.xtt"); out << "complete font"; }
+  Start(f.app, kImport, source); REQUIRE(f.Until([&] { return !f.app.busy; }));
+  CHECK_FALSE(f.app.failed.load()); CHECK_FALSE(f.app.import_incomplete); CHECK(f.app.result == 1);
+  CHECK(Inspect(f.paths, target).inputs_ok);
+}
+TEST_CASE("launcher imports local lowercase retail fonts and diagnoses renamed official patches", "[.local-launcher-import-fonts]") {
+  const auto* source_value = std::getenv("X360N_TEST_FONT_SOURCE");
+  const auto* patch_value = std::getenv("X360N_TEST_FONT_PATCH_SOURCE");
+  REQUIRE(source_value); REQUIRE(patch_value);
+  const auto source = PathFromUtf8(source_value), patches = PathFromUtf8(patch_value);
+  Frontend f;
+  const auto recipe = f.root / "titles/dashboard"; io::create_directories(recipe);
+  { io::ofstream out(recipe / "dashboard_manifest.toml"); out << "[project]\nname='dashboard'\ngame_root='../../.local/inputs/dashboard'\n[entrypoint]\nfile_path='../../.local/inputs/dashboard/dash.xex'\n"; }
+  { io::ofstream out(recipe / "preparation.toml");
+    out << "label='retail import fixture'\nlimitations='import validation only'\nkind='dashboard'\nsession=true\n";
+    for (const auto& asset : dash17559::kOriginalAssets) {
+      if (asset.path != "dash.xex" && asset.path != "XenonJKLatin.xtt" && asset.path != "XenonCLatin.xtt") continue;
+      std::string lower(asset.path); for (auto& c : lower) if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+      out << "[[files]]\npath='" << asset.path << "'\nsource_name='" << lower << "'\nsha256='" << asset.sha256 << "'\n";
+    }
+  }
+  const auto target = ReadCatalog(f.paths).front(); f.Seed(target);
+  const auto save = f.paths.local() / "user/profile/save";
+  io::create_directories(save.parent_path()); { io::ofstream out(save); out << "preserved"; }
+  const auto incomplete = f.root / "renamed-patches"; io::create_directory(incomplete);
+  io::copy_file(source / "dash.xex", incomplete / "dash.xex");
+  for (const auto* name : {"xenonjklatin.xtt", "xenonclatin.xtt"}) io::copy_file(patches / ("$flash_" + std::string(name) + "p"), incomplete / name);
+  Start(f.app, kImport, incomplete); REQUIRE(f.Until([&] { return !f.app.busy; }, 60000));
+  CHECK_FALSE(f.app.failed.load()); CHECK(f.app.result == 2); CHECK(f.app.import_incomplete);
+  CHECK(f.app.operation_details.find("SHA-256 esperado") != std::string::npos);
+  CHECK_FALSE(Inspect(f.paths, target).inputs_ok);
+  Start(f.app, kImport, source); REQUIRE(f.Until([&] { return !f.app.busy; }, 60000));
+  INFO(f.app.operation_details);
+  CHECK_FALSE(f.app.failed.load()); CHECK(f.app.result == 1); CHECK_FALSE(f.app.import_incomplete);
+  CHECK(Inspect(f.paths, target).inputs_ok); CHECK_FALSE(Inspect(f.paths, target).prepared);
+  for (const auto& input : target.inputs) CHECK(DigestFile(source / input.source_name)->sha256 == input.sha256);
+  const auto digest = DigestFile(save); REQUIRE(digest);
+  CHECK(digest->sha256 == Sha256Hex(std::span{reinterpret_cast<const uint8_t*>("preserved"), size_t(9)}));
 }

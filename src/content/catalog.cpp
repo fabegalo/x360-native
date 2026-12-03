@@ -302,13 +302,15 @@ Target VerifyCatalogLaunch(const ProjectPaths& paths, const std::vector<Target>&
   return selected;
 }
 size_t Import(const ProjectPaths& paths, const Target& t, const fs::path& source,
-              const std::function<bool()>& cancelled, bool allow_partial, bool consume_source) {
+              const std::function<bool()>& cancelled, bool allow_partial, bool consume_source, std::vector<std::string>* source_issues) {
   Inside(t.game_root, paths.inputs());
   if (!t.importable) throw std::runtime_error("Importação guiada ainda não disponível para este alvo.");
   auto stop = [&] { if (cancelled && cancelled()) throw std::runtime_error("Importação cancelada; arquivos já verificados foram preservados."); };
   const bool single = io::is_regular_file(source);
   if (!single && !io::is_directory(source)) throw std::runtime_error("Selecione um arquivo ou uma pasta de conteúdo extraído.");
   std::map<fs::path, fs::path> copies;
+  std::map<fs::path, std::string> incompatible;
+  if (source_issues) source_issues->clear();
   // A renamed standalone file is compared against the whole inventory. Hash it
   // once, not once per asset; the staged copy is independently verified below.
   const auto single_digest = single ? DigestFile(source) : std::optional<FileDigest>{};
@@ -324,6 +326,10 @@ size_t Import(const ProjectPaths& paths, const Target& t, const fs::path& source
     auto check = [&](const Input& i) {
       if (!single && !i.source_relative.empty() && FileKey(file.lexically_relative(source)) != FileKey(i.source_relative)) return;
       if (digest->sha256 == i.sha256) copies[i.destination] = file;
+      else if (FileKey(file.filename()) == FileKey(PathFromUtf8(i.source_name)) || FileKey(file.filename()) == FileKey(i.destination.filename()))
+        incompatible.try_emplace(i.destination, "Arquivo encontrado com conteúdo diferente do conjunto verificado: " + Utf8(file) +
+          "\nSHA-256 esperado: " + i.sha256 + "\nSHA-256 encontrado: " + digest->sha256 +
+          "\nMaiúsculas/minúsculas no nome são aceitas. Forneça o arquivo completo do conjunto correto; renomear um patch não o transforma no arquivo completo.");
     };
     if (single) for (const auto& i : t.inputs) check(i);
     else if (auto it = by_name.find(FileKey(file.filename())); it != by_name.end()) for (const auto* i : it->second) check(*i);
@@ -345,8 +351,11 @@ size_t Import(const ProjectPaths& paths, const Target& t, const fs::path& source
         throw std::runtime_error("Destino já contém outro arquivo; nada será sobrescrito: " + Utf8(i.destination));
       copies.erase(i.destination);
     } else if (!copies.contains(i.destination)) {
-      if (allow_partial || i.optional) continue;
-      throw std::runtime_error("Conjunto incompleto. Falta o arquivo verificado: " + i.source_name);
+      if (i.optional) continue;
+      const auto rejected = incompatible.find(i.destination);
+      const auto message = rejected == incompatible.end() ? "Conjunto incompleto. Falta o arquivo verificado: " + i.source_name : rejected->second;
+      if (!allow_partial) throw std::runtime_error(message);
+      if (source_issues) source_issues->push_back(message);
     } else needed += io::file_size(copies.at(i.destination));
   }
   WorkspaceLease lease(paths);

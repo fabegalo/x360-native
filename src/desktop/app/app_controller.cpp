@@ -582,6 +582,8 @@ void OnFinished(App& a, const std::string& text) {
     a.result_title = cancelled ? Tr("Operação cancelada", "Operation cancelled") : Tr("Não foi possível concluir", "Could not finish");
   } else if (a.importing && !a.import_recognized) {
     a.result = 2; a.result_title = Tr("Nenhum conteúdo importado", "Nothing was imported");
+  } else if (a.importing && a.import_incomplete) {
+    a.result = 2; a.result_title = Tr("Importação parcial", "Partial import");
   } else {
     a.result = 1;
     a.result_title = a.importing ? Tr("Importação concluída", "Import finished") :

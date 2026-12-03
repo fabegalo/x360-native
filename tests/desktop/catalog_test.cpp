@@ -1,5 +1,6 @@
 #include "update.h"
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 #include "../../src/content/catalog.h"
 #include "sha256.h"
 #include "digest_batch.h"
@@ -7,10 +8,12 @@
 #include "session_profile.h"
 #include "workspace_lease.h"
 #include "../supervisor/preparation_fixture.h"
+#include "../../titles/dash_17559/src/original_assets.h"
 #include <chrono>
 #include <fstream>
 #include <cstdlib>
 #include <algorithm>
+#include <iostream>
 
 namespace fs = std::filesystem;
 using namespace x360n;
@@ -519,6 +522,80 @@ TEST_CASE("wrong module version rejects the entire import before writing") {
   Fixture f; Write(f.source / "system/xam.xex", "other version");
   REQUIRE_THROWS(Import(f.paths, f.target, f.source));
   CHECK_FALSE(fs::exists(f.target.inputs[0].destination));
+}
+TEST_CASE("verified imports accept source filename case without weakening hashes", "[catalog-import-fonts]") {
+  Fixture f;
+  f.target.inputs.push_back({f.target.game_root / "XenonJKLatin.xtt", "xenonjklatin.xtt", Hash("complete JK font")});
+  f.target.inputs.push_back({f.target.game_root / "XenonCLatin.xtt", "xenonclatin.xtt", Hash("complete C font")});
+  Write(f.source / "xenonjklatin.xtt", "complete JK font");
+  Write(f.source / "XENONCLATIN.XTT", "complete C font");
+  REQUIRE(Import(f.paths, f.target, f.source) == 4);
+  CHECK(Inspect(f.paths, f.target).inputs_ok);
+  CHECK(DigestFile(f.source / "xenonjklatin.xtt")->sha256 == Hash("complete JK font"));
+}
+TEST_CASE("wrong bytes under an accepted name report hash mismatch instead of missing", "[catalog-import-fonts]") {
+  Fixture f;
+  f.target.inputs.push_back({f.target.game_root / "XenonJKLatin.xtt", "xenonjklatin.xtt", Hash("complete font")});
+  Write(f.source / "xenonjklatin.xtt", "renamed patch");
+  REQUIRE_THROWS_WITH(Import(f.paths, f.target, f.source), Catch::Matchers::ContainsSubstring("SHA-256 esperado"));
+  CHECK_FALSE(fs::exists(f.target.inputs.front().destination));
+}
+TEST_CASE("partial imports report incompatible sources and ignore them when a verified candidate exists", "[catalog-import-fonts]") {
+  Fixture f;
+  const auto font = f.target.game_root / "XenonJKLatin.xtt";
+  f.target.inputs.push_back({font, "xenonjklatin.xtt", Hash("complete font")});
+  Write(f.source / "xenonjklatin.xtt", "renamed patch");
+  std::vector<std::string> issues;
+  CHECK(Import(f.paths, f.target, f.source, {}, true, false, &issues) == 2);
+  REQUIRE(issues.size() == 1);
+  CHECK(issues[0].find(Hash("renamed patch")) != std::string::npos);
+  CHECK(issues[0].find(Hash("complete font")) != std::string::npos);
+  CHECK_FALSE(fs::exists(font));
+  Write(f.source / "complete/XenonJKLatin.xtt", "complete font");
+  CHECK(Import(f.paths, f.target, f.source, {}, true, false, &issues) == 1);
+  CHECK(issues.empty());
+  CHECK(Inspect(f.paths, f.target).inputs_ok);
+  Write(f.source / "complete/XenonJKLatin.xtt", "wrong source now");
+  CHECK(Import(f.paths, f.target, f.source, {}, true, false, &issues) == 0);
+  CHECK(issues.empty());
+  CHECK(DigestFile(font)->sha256 == Hash("complete font"));
+}
+TEST_CASE("local original font import distinguishes full fonts from renamed update patches", "[.local-import-fonts]") {
+  const auto* source_value = std::getenv("X360N_TEST_FONT_SOURCE");
+  const auto* patch_value = std::getenv("X360N_TEST_FONT_PATCH_SOURCE");
+  REQUIRE(source_value); REQUIRE(patch_value);
+  const auto source = PathFromUtf8(source_value), patches = PathFromUtf8(patch_value);
+  Fixture f; f.target.inputs.clear(); f.target.aot = false;
+  for (const auto* name : {"XenonJKLatin.xtt", "XenonCLatin.xtt"}) {
+    const auto asset = std::find_if(std::begin(dash17559::kOriginalAssets), std::end(dash17559::kOriginalAssets),
+                                  [&](const auto& entry) { return entry.path == name; });
+    REQUIRE(asset != std::end(dash17559::kOriginalAssets));
+    std::string lower = name; for (auto& c : lower) if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+    f.target.inputs.push_back({f.target.game_root / name, lower, std::string(asset->sha256)});
+  }
+  Write(f.paths.local() / "user/profile/save", "preserved");
+  SECTION("complete lowercase fonts are accepted") {
+    CHECK(Import(f.paths, f.target, source) == 2);
+    CHECK(Inspect(f.paths, f.target).inputs_ok);
+  }
+  SECTION("patch bytes renamed to xtt remain rejected") {
+    for (const auto& input : f.target.inputs) {
+      const auto patch = patches / ("$flash_" + input.source_name + "p");
+      fs::copy_file(patch, f.source / input.source_name);
+      const auto digest = DigestFile(patch); REQUIRE(digest);
+      std::cout << input.source_name << " patch bytes=" << digest->size << " SHA-256=" << digest->sha256 << '\n';
+    }
+    CHECK_THROWS_WITH(Import(f.paths, f.target, f.source), Catch::Matchers::ContainsSubstring("SHA-256 esperado"));
+    std::vector<std::string> issues;
+    CHECK(Import(f.paths, f.target, f.source, {}, true, false, &issues) == 0);
+    REQUIRE(issues.size() == 2);
+    CHECK(issues[0].find("7e9c994d3535af394d5338264690ed0df38ff0b4b7bdaa1dbce86e17e491fd6b") != std::string::npos);
+    CHECK_FALSE(fs::exists(f.target.inputs.front().destination));
+    CHECK(Import(f.paths, f.target, source) == 2);
+    CHECK(Inspect(f.paths, f.target).inputs_ok);
+  }
+  for (const auto& input : f.target.inputs) CHECK(DigestFile(source / input.source_name)->sha256 == input.sha256);
+  CHECK(DigestFile(f.paths.local() / "user/profile/save")->sha256 == Hash("preserved"));
 }
 TEST_CASE("import detects the exact target and reports a mixed folder as ambiguous") {
   Fixture f; auto older = f.target; older.id = "older"; older.inputs.front().sha256 = Hash("older dashboard");

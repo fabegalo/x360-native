@@ -93,6 +93,7 @@ struct App {
   size_t restore_store = 0;
   bool storage_deleting = false;
   bool import_recognized = false;
+  bool import_incomplete = false;
   std::string imported_id;
   int next_action = kFolder;
   int filter = 0;

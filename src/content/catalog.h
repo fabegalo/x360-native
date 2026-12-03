@@ -127,9 +127,11 @@ std::filesystem::path PreparationMarker(const ProjectPaths& paths, const Target&
 // `consume_source`: `source` is this import's own extraction (ImportSource),
 // deleted afterwards; its verified files become the imported ones by hard link
 // where the volume allows, never by a second copy. Never for user originals.
+// `source_issues` receives required components not supplied by a partial import,
+// distinguishing absent sources from matching names with incompatible bytes.
 size_t Import(const ProjectPaths& paths, const Target& target,
               const std::filesystem::path& source,
               const std::function<bool()>& cancelled = {}, bool allow_partial = false,
-              bool consume_source = false);
+              bool consume_source = false, std::vector<std::string>* source_issues = nullptr);
 
 }

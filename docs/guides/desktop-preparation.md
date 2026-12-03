@@ -21,6 +21,15 @@ verificadas; versões desconhecidas passam pelo leitor XEX do supervisor e são
 mostradas como identificadas, sem preparação disponível. Formatos antigos são
 separados de arquivos corrompidos. Nenhum desses estados significa compatibilidade.
 
+Na importação da 17559, `xenonjklatin.xtt` e `xenonclatin.xtt` em minúsculas
+são aceitos; os nomes internos `XenonJKLatin.xtt` e `XenonCLatin.xtt` não
+exigem renomear os originais. A identidade é verificada por SHA-256. Se o nome
+for encontrado com bytes diferentes, o Diagnóstico informa os hashes esperado
+e encontrado e a importação permanece parcial, sem liberar a preparação.
+O System Update pode conter patches `.xttp` de 28.672 e 98.304 bytes para essas
+fontes; renomeá-los para `.xtt` não fornece as fontes completas validadas pelo
+perfil (1.736.704 e 1.159.168 bytes). Não misture recursos de outras revisões.
+
 17559 não depende de instalar um jogo. Os jogos opcionais são registrados na
 biblioteca original somente com conteúdo completo verificado e execução preparada.
 O supervisor lê o catálogo sem exigir todos os jogos instalados e mantém a
