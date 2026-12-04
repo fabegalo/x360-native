@@ -30,6 +30,7 @@
 #include <rex/kernel/object/module_object.h>
 #include <rex/kernel/object/object_table.h>
 #include <rex/kernel/title_runtime.h>
+#include <rex/kernel/types/xex.h>
 
 #include "synthetic_xex.h"
 
@@ -276,7 +277,9 @@ TEST_CASE("Resource-only XEX modules load bounded data without pretending to be 
   std::fill(bytes.begin()+0x1000, bytes.end(), 0);
   std::memcpy(bytes.data()+0x1000,"TEST_RESOURCE",13);
   bool valid = true;
+  bool reload_alias = false;
   SECTION("data resource preserves bytes and exposes no entry point") {}
+  SECTION("repeated guest alias load reuses the original image") { reload_alias = true; }
   SECTION("out of image resource is rejected") { be32(0x10C,kXexBase+kXexImageSize-4); valid=false; }
   SECTION("executable pages still require a PE") { be32(0x800+0x184+0x18,(1u<<4)|1); valid=false; }
   SECTION("title with missing PE is rejected") { be32(4,1); valid=false; }
@@ -297,7 +300,24 @@ TEST_CASE("Resource-only XEX modules load bounded data without pretending to be 
   REQUIRE(module->GetSection("skin",&ptr,&size)==X_STATUS_SUCCESS);
   CHECK(ptr==kXexBase);CHECK(size==16);
   CHECK(std::memcmp(rt.GetMembase().TranslateVirtual(ptr),"TEST_RESOURCE",13)==0);
+  if (reload_alias) {
+    auto& modules = rt.GetModuleRegistry();
+    const auto count = modules.GetUserModules().size();
+    auto* ldr = rt.GetMembase().TranslateVirtual<rex::kernel::X_LDR_DATA_TABLE_ENTRY*>(module->hmodule_ptr);
+    const uint32_t references = ldr->load_count;
+    REQUIRE(modules.GetModule("game:\\resource.xex", true) == *handle);
+    auto again = modules.LoadUserModule("game:\\resource.xex", false);
+    REQUIRE(again);
+    CHECK(*again == *handle);
+    CHECK(modules.GetUserModules().size() == count);
+    CHECK(ldr->load_count == references + 1);
+    w.write("different.xex", bytes);
+    CHECK_FALSE(modules.LoadUserModule("game:\\different.xex", false));
+    CHECK(modules.GetModule("game:\\resource.xex", true) == *handle);
+    CHECK(std::memcmp(rt.GetMembase().TranslateVirtual(ptr),"TEST_RESOURCE",13)==0);
+  }
   rt.GetModuleRegistry().UnloadUserModule(*handle,false);
+  CHECK_FALSE(rt.GetModuleRegistry().GetModule("game:\\resource.xex", true));
 }
 
 TEST_CASE("Retail legacy flag import resolves to a shared XAM function", "[sdk][legacy-xam-flags]") {

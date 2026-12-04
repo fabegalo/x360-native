@@ -1,0 +1,44 @@
+--- a/src/kernel/module_registry.cpp
++++ b/src/kernel/module_registry.cpp
+@@ -394,11 +394,17 @@
+         rex::string::utf8_find_base_guest_path(executable_module->path), name);
+   }
+ 
+-  if (auto existing = FindUserModule(path)) {
++  // LoadFromFile stores the resolved VFS path; aliases must use that same identity.
++  std::string identity_path(path);
++  if (auto entry = StateOf(runtime_).GetFileSystem()->Stat(path)) {
++    identity_path = entry->absolute_path;
++  }
++
++  if (auto existing = FindUserModule(identity_path)) {
+     AcquireReference(*table_.Get<ModuleObject>(*existing));
+     return *existing;
+   }
+-  if (!BeginLoad(path)) {
++  if (!BeginLoad(identity_path)) {
+     REXSYS_WARN("LoadUserModule: '{}' already being loaded by another thread", path);
+     return Err<X_HANDLE>(StatusError(X_STATUS_UNSUCCESSFUL));
+   }
+@@ -407,9 +413,9 @@
+     ModuleRegistry* registry;
+     const std::string& key;
+     ~LoadingMarkerGuard() { registry->EndLoad(key); }
+-  } loading_guard{this, path};
+-
+-  if (auto existing = FindUserModule(path)) {
++  } loading_guard{this, identity_path};
++
++  if (auto existing = FindUserModule(identity_path)) {
+     AcquireReference(*table_.Get<ModuleObject>(*existing));
+     return *existing;
+   }
+@@ -516,7 +522,7 @@
+   if (!AddUser(created)) {
+     ReleaseDependencies(*module, call_entry);
+     CloseOwned(table_, created);
+-    if (auto existing = FindUserModule(path)) {
++    if (auto existing = FindUserModule(identity_path)) {
+       AcquireReference(*table_.Get<ModuleObject>(*existing));
+       return *existing;
+     }

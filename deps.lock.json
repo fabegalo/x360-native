@@ -279,7 +279,7 @@
           "resources/templates/codegen/_indirect_call.inja": "aa38f0f9ff4274e508b64042c5c00c3aea7f598b1de4ad15b9f56aae16e0cf89",
           "resources/templates/codegen/register_cpp.inja": "54ecd27f20dc3eb0f9234446e38ff7a1a7f646babe5bd1cfe30cfde07b3a1c17",
           "src/kernel/function_dispatcher.cpp": "ba1692bd690cc015efe0bae2a98c60fdbd3a6bbfdba95f20bfeed9158f82ab62",
-          "src/kernel/module_registry.cpp": "1a3a77f0aa299c18051571873c845c735478b9af7e8a9d6ddfa8a6f997b67494"
+          "src/kernel/module_registry.cpp": "1359b1985f5abd4680a0d1a049f33106df882551d0edb68d709d0b4f6ba0e026"
         },
         "test": "tests/sdkcheck/function_table_test.cpp",
         "original_patches": {
@@ -7926,6 +7926,18 @@
         },
         "test": "tests/sdkcheck/dashboard_6717_curl_bind_test.cpp [legacy-xam-flags] and tests/sdkcheck/import_records_test.cpp [legacy-xam-flags]",
         "note": "Maintainer-approved shared XAM HLE for verified Retail 9199 ordinal 0x2AC: atomic OR/AND-NOT on per-title zero-initialized state, void ABI. Neutral name; other original consumers remain unverified."
+      },
+      {
+        "file": "patches/rexglue-sdk/0344-resolve-module-alias-before-reload.patch",
+        "sha256": "d486e7e690220155e0d3ff30a24c38d2f03e36f0f77adb1711937dd3f289b2c2",
+        "base_files": {
+          "src/kernel/module_registry.cpp": "1a3a77f0aa299c18051571873c845c735478b9af7e8a9d6ddfa8a6f997b67494"
+        },
+        "files": {
+          "src/kernel/module_registry.cpp": "1359b1985f5abd4680a0d1a049f33106df882551d0edb68d709d0b4f6ba0e026"
+        },
+        "test": "tests/sdkcheck/import_records_test.cpp [xex-resources], repeated guest alias load reuses the original image; negative control reproduces occupied image range before the fix",
+        "note": "Use the resolved VFS identity for loaded-module lookup and the in-flight load marker while preserving the original path for AOT registration/import resolution. Repeated alias loads retain one module and reference counting instead of allocating its image twice."
       }
     ],
     "upstream_equivalents": [

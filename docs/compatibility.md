@@ -7,7 +7,7 @@ jogabilidade. Os links preservam hashes completos, runs, testes e falhas anterio
 | Alvo / versão | Estado demonstrado em Windows x64 | Limites / evidência |
 |---|---|---|
 | Dashboard Retail 1888 / Xenos D3D12 | 04/12/2026, ReXGlue v0.12.0 Release: intro original → Blades com perfil local salvo → três ciclos de Guide → Blades, com capturas reais na RTX 4070 e sem crash nas sessões limitadas a 40/50 s | Guide acionado por sonda de serviço; aceite físico restrito à troca de foto. Fotos corrigidas: 13 miniaturas originais, troca pelo menu confirmada pelo mantenedor e persistência após reiniciar, na RTX 4070/Xenos D3D12. pt-BR ausente; jogos e nova criação manual de perfil após a correção não certificados. Áudio/controle/navegação têm evidências históricas, não novo aceite. [1888](reports/dashboard-1888-2026-10-18.md), [intro](reports/dashboard-1888-intro-2026-10-18.md) |
-| Dashboard Retail 17559 / Xenos | Intro com áudio, Home/textos, navegação, My Games, perfis locais e retorno original de Castle/Forza | Serviços de sistema ainda parciais; um usuário ativo no slot 0. [Dashboard](dashboard.md), [Forza](reports/titles/validation-forza-horizon.md) |
+| Dashboard Retail 17559 / Xenos D3D12 | 04/12/2026, ReXGlue v0.12.0 Release na RTX 4070: intro visual com áudio confirmado pelo mantenedor, Home e perfil existente; dashboard → editor original com avatar → salvamento → dashboard. Mantenedor confirmou miniaturas das roupas e saída sem aviso | Correção compartilhada de identidade VFS (0344) elimina a recarga do XAM que bloqueava a inicialização do editor. Guide e ciclo com jogos têm evidência histórica, sem novo aceite nesta rodada. Serviços de sistema ainda parciais; um usuário ativo no slot 0. [Dashboard](dashboard.md), [Forza](reports/titles/validation-forza-horizon.md) |
 | Dashboard Retail 6770 / Xenos D3D12 | 04/12/2026, ReXGlue v0.12.0 Release: Blades originais e textos renderizados na RTX 4070, por 45 s sem crash; encerramento pelo prazo do supervisor | Painel central de Games permaneceu vazio. Apenas dash/shrdres da 6770 e fontes base Convection fornecidas separadamente; pacote integral, perfis, Guide, jogos e navegação ainda não certificados. Import legado `0xAE6` corrigido no SDK compartilhado; os demais serviços Curl continuam incompletos. |
 | Dashboard Retail 7357 / Xenos D3D12 | 04/12/2026, ReXGlue v0.12.0 Release: experimento aprovado ultrapassa a queda inicial; 45 s sem crash na RTX 4070, encerrados pelo supervisor. A captura mostra apenas Back sobre fundo preto | Mecanismo da 17559 compartilhado: página zerada de 64 KiB em `0x8E030000`, aviso explícito e opção `--dash7357_experimental_region=false` (controle negativo reproduz a leitura inválida `0x8E038630`). Conteúdo original da página não comprovado. O player original recebe caminho vazio e pede Unplayable Content; o diálogo retorna `80070490` sem HUD correspondente. A origem do caminho vazio ainda não foi determinada; serviços de primeira inicialização continuam em stub e XAM/flash da mesma revisão não estão disponíveis localmente. Pacote parcial com fontes Convection separadas; Home, perfis, Guide, áudio, navegação e jogos não certificados. |
 | Dashboard Retail 9199 / Xenos D3D12 | 04/12/2026, ReXGlue v0.12.0 Release: preparação Release validada e 45 s na RTX 4070 sem crash com o experimento aprovado; supervisor encerrou no prazo. As nove capturas entre 14 e 30 s são pretas, sem Home | XAM `0x2AC` implementado conforme o original e coberto por regressões de flags/ABI/reset. Controle negativo no mesmo binário, `--dash9199_experimental_region=false`, reproduz a leitura inválida `0x8E038630`; ligada, a página zerada permite avançar, mas seu conteúdo original continua desconhecido. O fluxo tenta abrir mídia com caminho vazio; primeira inicialização/contexto permanecem em stub e o diálogo falha `80070490` sem HUD correspondente. A origem da seleção desse fluxo não foi comprovada. Dash e recursos compartilhados verificados contra o pacote/XAM 9199; fontes base Convection separadas, sem deltas 9199. Menu, perfis, Guide, áudio, navegação, jogos e demais backends não certificados. |
@@ -109,6 +109,20 @@ não foram reavaliadas por esses probes.
 sintéticos, sem certificar FPS ou gameplay. Compatibilidade Xenos não é herdada.
 
 ## HUD original 17559
+
+Revalidação de 04/12: o carregador tentava realocar o XAM já carregado quando
+recebia um alias VFS, colidindo com a imagem existente e retornando `80004005`
+ao editor de avatar. O patch 0344 resolve a identidade antes da busca e do
+marcador de carregamento, preservando as chaves AOT e a contagem de referências.
+O controle negativo reproduziu a falha; passaram 1.111 asserções em 97 casos de
+recursos/imports, módulos e chamadas entre módulos. Dashboard, editor e Castle
+foram recompilados em Release com o mesmo runtime. Na sessão real, o editor
+inicializou e salvou com retorno zero e voltou à Home; o mantenedor confirmou as
+miniaturas e a saída sem aviso. A dashboard retornada foi encerrada pelo prazo
+de 300 s do supervisor, sem crash capturado. Permanecem mensagens XLIVEBASE não
+implementadas e avisos de handles/heap e de pacote GPU no encerramento, cuja
+origem não foi isolada; fidelidade das roupas, Guide e jogos não foram
+recertificados nesta rodada.
 
 `XamShowMessageBoxUI` usa o HUD/XUI original da versão selecionada (0213/0214),
 com conclusão assíncrona no contexto do solicitante. A confirmou o índice 1,
