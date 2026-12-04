@@ -1,10 +1,10 @@
 #include <catch2/catch_test_macros.hpp>
 #include <algorithm>
-#include "../../titles/dash_17559/src/experimental_region.h"
+#include "../../titles/common/experimental_region.h"
 
 TEST_CASE("dashboard experimental region is opt-out zeroed once and rejects overlaps", "[sdk][memory][dashboard-region]") {
   using namespace rex::kernel;
-  using Region = dash17559::ExperimentalRegion;
+  using Region = x360n::ExperimentalRegion;
   GuestAddressSpace memory;
   REQUIRE(memory.Initialize());
   auto* heap = memory.LookupHeap(Region::kBase);

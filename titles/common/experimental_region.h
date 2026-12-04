@@ -3,7 +3,7 @@
 #include <cstring>
 #include <rex/kernel/heap.h>
 
-namespace dash17559 {
+namespace x360n {
 
 // Compatibility hypothesis only. Xenia Canary 2372a54105d9d598ab5bc7ba94a72ef1bea4b271,
 // kernel_state.cc / kernel_state.h: fixed dashboard page, actual data unknown.
@@ -39,4 +39,4 @@ class ExperimentalRegion {
  private:
   bool mapped_ = false;
 };
-}  // namespace dash17559
+}  // namespace x360n

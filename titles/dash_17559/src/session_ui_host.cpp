@@ -1,6 +1,6 @@
 #include "system_ui.h"
 #include "original_assets.h"
-#include "experimental_region.h"
+#include "../../common/experimental_region.h"
 #include "system_ext_partition.h"
 #include <rex/kernel/title_runtime.h>
 #include <rex/kernel/object/module_object.h>
@@ -45,8 +45,8 @@ SESSION_UI_EXPORT bool X360nSystemUiInstall(rex::kernel::TitleRuntime* runtime, 
   if (!executable) return false;
   auto module = runtime->GetObjectTable().Get<rex::kernel::ModuleObject>(*executable);
   if (!module || !module->processor_module) return false;
-  dash17559::ExperimentalRegion region;
-  if (region.Map(*module->processor_module->GetAddressSpace(), true) != dash17559::ExperimentalRegion::Result::Mapped) {
+  x360n::ExperimentalRegion region;
+  if (region.Map(*module->processor_module->GetAddressSpace(), true) != x360n::ExperimentalRegion::Result::Mapped) {
     REXLOG_ERROR("17559 system UI: experimental system region unavailable");
     return false;
   }

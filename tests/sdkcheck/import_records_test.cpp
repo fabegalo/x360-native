@@ -299,3 +299,8 @@ TEST_CASE("Resource-only XEX modules load bounded data without pretending to be 
   CHECK(std::memcmp(rt.GetMembase().TranslateVirtual(ptr),"TEST_RESOURCE",13)==0);
   rt.GetModuleRegistry().UnloadUserModule(*handle,false);
 }
+
+TEST_CASE("Retail legacy flag import resolves to a shared XAM function", "[sdk][legacy-xam-flags]") {
+  const auto* entry = RequireExport(0x2AC);
+  CHECK(std::string(entry->name) == "XamLegacyModifyFlags");
+}

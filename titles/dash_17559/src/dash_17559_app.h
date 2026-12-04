@@ -8,7 +8,7 @@
 #include <utility>
 #include "../../common/session_title_app.h"
 #include "../../common/dashboard_paths.h"
-#include "experimental_region.h"
+#include "../../common/experimental_region.h"
 #include "boot_intro.h"
 #include "launch_context.h"
 #include "display_transition.h"
@@ -45,7 +45,7 @@ class Dash17559App : public x360n::SessionTitleApp {
       return rex::Err(rex::ErrorCategory::kModule, "17559: executable image is unavailable");
     const auto mapped = experimental_region_.Map(*module->processor_module->GetAddressSpace(),
         dash17559::GetSystemUiSettings().experimental_region.Get());
-    using Region = dash17559::ExperimentalRegion;
+    using Region = x360n::ExperimentalRegion;
     if (mapped == Region::Result::Overlap || mapped == Region::Result::AllocationFailed)
       return rex::Err(rex::ErrorCategory::kMemory, "17559: experimental region setup failed");
     module = {};
@@ -85,6 +85,6 @@ class Dash17559App : public x360n::SessionTitleApp {
 
  private:
   rex::ScopeGuard settings_;
-  dash17559::ExperimentalRegion experimental_region_;
+  x360n::ExperimentalRegion experimental_region_;
   bool ui_installed_ = false;
 };

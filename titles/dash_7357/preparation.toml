@@ -4,8 +4,8 @@ kind = "dashboard"
 dashboard_version = "2.0.7357.0"
 session = false
 importable = false
-limitations = "Conjunto local com dash/shrdres da 7357 e fontes base Convection originais fornecidas separadamente. Boot bloqueado: leitura de estado de sistema não mapeado em 0x8E038630. Módulos de sistema e ciclo com jogos ainda não certificados."
-limitations_en = "Local 7357 dash/shrdres with separately supplied original Convection base fonts. Boot blocked: unmapped system-state read at 0x8E038630. System modules and game lifecycle are not certified."
+limitations = "Conjunto parcial da 7357 com fontes base Convection fornecidas separadamente. Região de sistema experimental zerada, aprovada pelo mantenedor e desligável; conteúdo original desconhecido. Execução ainda fica no player com caminho vazio; sistema completo, perfis, Guide e ciclo com jogos não certificados."
+limitations_en = "Partial 7357 inputs with separately supplied Convection base fonts. Maintainer-approved optional zero-filled experimental system region; original contents unknown. Execution still remains in the player with an empty path; complete system, profiles, Guide and game lifecycle are not certified."
 
 [[files]]
 path = "dash.xex"

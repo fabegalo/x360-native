@@ -53,7 +53,7 @@
 #include "../../common/avatar/avatar_aot_assets.h"
 #include "../../common/avatar/avatar_metadata.h"
 #include "../../common/avatar/avatar_toc.h"
-#include "../../dash_17559/src/experimental_region.h"
+#include "../../common/experimental_region.h"
 
 namespace {
 class ProbeSettings final : public rex::SettingOwner {
@@ -1470,12 +1470,12 @@ void RunOriginalInitialize(const PPCRegister& version, const PPCRegister& flags,
   // XAM 17559 reads a flag at the fixed system page 0x8E03860A while creating them
   // (0x8168AF28: lhz, bit 2). Nothing in the SDK maps that page; the dashboard 17559
   // profile maps it zeroed as an explicit hypothesis, reused here unchanged.
-  static dash17559::ExperimentalRegion region;
+  static x360n::ExperimentalRegion region;
   const auto mapped = region.Map(*memory, true);
   REXLOG_WARN("xam-aot-probe: [compatibility-experiment] 0x8E030000 size=65536 RW zeroed ({}); "
               "região de compatibilidade experimental; conteúdo real desconhecido",
-              mapped == dash17559::ExperimentalRegion::Result::Mapped ? "mapped" : "not mapped");
-  if (mapped != dash17559::ExperimentalRegion::Result::Mapped) {
+              mapped == x360n::ExperimentalRegion::Result::Mapped ? "mapped" : "not mapped");
+  if (mapped != x360n::ExperimentalRegion::Result::Mapped) {
     Check(false, "initialize: map the experimental system page");
     return;
   }

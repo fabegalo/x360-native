@@ -37,3 +37,35 @@ TEST_CASE("Legacy Curl callback binding belongs to one title and preserves guest
     CHECK(std::vector<uint8_t>(base + table, base + table + 64) == before);
   });
 }
+extern "C" void __imp__XamLegacyModifyFlags(PPCContext&, uint8_t*);
+
+TEST_CASE("Legacy XAM flags use original atomic set and clear with a void ABI",
+          "[sdk][legacy-xam-flags]") {
+  rex::test::KernelFixture fixture;
+  auto& state = rex::xam::CurrentXAM();
+  CHECK(state.GetLegacyFlags() == 0);
+  fixture.RunOnGuestThread([&](rex::test::Caller& caller) {
+    const auto call = [&](uint64_t enable, uint64_t mask, uint32_t expected) {
+      PPCContext ctx{};
+      ctx.r3.u64 = enable; ctx.r4.u64 = mask; ctx.r5.u64 = 0xFEDCBA9876543210;
+      ctx.lr = 0x9214088C;
+      __imp__XamLegacyModifyFlags(ctx, caller.GetBase());
+      CHECK(state.GetLegacyFlags() == expected);
+      CHECK(ctx.r3.u64 == enable); CHECK(ctx.r4.u64 == mask);
+      CHECK(ctx.r5.u64 == 0xFEDCBA9876543210); CHECK(ctx.lr == 0x9214088C);
+    };
+    call(1, 1, 1); call(2, 6, 7); call(0, 2, 5);
+    call(0x100000000ull, 1, 4); // Original compares only the low 32 bits.
+    call(1, 0xFFFFFFFFFFFFFFFFull, 0xFFFFFFFF);
+    call(0, 0xFFFFFFFFFFFFFFFFull, 0);
+    call(1, 0x80000000, 0x80000000);
+  });
+}
+
+TEST_CASE("Legacy XAM flags are reset with title ownership", "[sdk][legacy-xam-flags]") {
+  { rex::test::KernelFixture fixture;
+    rex::xam::CurrentXAM().ModifyLegacyFlags(1, 0xFFFFFFFF);
+    CHECK(rex::xam::CurrentXAM().GetLegacyFlags() == 0xFFFFFFFF); }
+  rex::test::KernelFixture fixture;
+  CHECK(rex::xam::CurrentXAM().GetLegacyFlags() == 0);
+}
