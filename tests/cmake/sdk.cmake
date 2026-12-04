@@ -389,8 +389,7 @@ target_sources(x360n_sdk_runtime_checks PRIVATE
     sdkcheck/dashboard_camera_test.cpp
     ${PROJECT_SOURCE_DIR}/titles/common/camera_state.cpp
     ${PROJECT_SOURCE_DIR}/titles/dash_17559/src/unresolved_imports.cpp)
-target_sources(x360n_sdk_runtime_checks PRIVATE sdkcheck/dashboard_6717_curl_bind_test.cpp
-    ${PROJECT_SOURCE_DIR}/titles/dash_6717/src/curl_bind.cpp)
+target_sources(x360n_sdk_runtime_checks PRIVATE sdkcheck/dashboard_6717_curl_bind_test.cpp)
 add_executable(x360n_1888_bridge_checks
     sdkcheck/dashboard_1888_bridge_test.cpp
     ../titles/dash_1888/src/system_ui_app_load.cpp
