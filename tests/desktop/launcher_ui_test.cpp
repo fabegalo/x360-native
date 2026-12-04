@@ -973,6 +973,9 @@ TEST_CASE("backup import asks before replacing current user data", "[launcher-ui
   CHECK(f.app.activity_text.find("before-restore") != std::string::npos);
 }
 TEST_CASE("launcher labels partial imports and exposes source hash mismatches", "[launcher-ui][launcher-import-fonts]") {
+  const bool en = GENERATE(false, true);
+  struct LanguageReset { bool value = english; ~LanguageReset() { english = value; } } language_reset;
+  english = en;
   Frontend f; auto target = f.TargetFixture();
   const auto setup = f.root / "titles/dashboard/preparation.toml";
   const auto expected = Sha256Hex(std::span{reinterpret_cast<const uint8_t*>("complete font"), size_t(13)});
@@ -983,17 +986,41 @@ TEST_CASE("launcher labels partial imports and exposes source hash mismatches", 
   { io::ofstream out(source / "xenonjklatin.xtt"); out << "renamed patch"; }
   Start(f.app, kImport, source); REQUIRE(f.Until([&] { return !f.app.busy; }));
   CHECK_FALSE(f.app.failed.load()); CHECK(f.app.import_incomplete); CHECK(f.app.result == 2);
-  CHECK(f.app.operation_details.find("SHA-256 esperado: " + expected) != std::string::npos);
+  CHECK(f.app.operation_details.find((en ? "Expected SHA-256: " : "SHA-256 esperado: ") + expected) != std::string::npos);
+  CHECK(f.app.operation_details.find(en ? "Size found: 13 bytes" : "Tamanho encontrado: 13 bytes") != std::string::npos);
+  if (en) CHECK(f.app.operation_details.find("Próxima ação") == std::string::npos);
   CHECK_FALSE(io::exists(target.game_root / "XenonJKLatin.xtt"));
   Headless headless; ui::Ui view(f.app); view.record = true; ui::ApplyStyle(1);
   headless.Frame(view, 1000, 700);
   CHECK(std::any_of(view.placed.begin(), view.placed.end(), [](const auto& item) { return item.id == kBannerDetails; }));
   Command(f.app, kBannerDetails); CHECK(PageOf(f.app) == Page::Diagnostics);
   CHECK(DiagnosticReport(f.app, DiagnosticSection::Operation).find(expected) != std::string::npos);
+  Command(f.app, en ? kLangPt : kLangEn);
+  CHECK(DiagnosticReport(f.app, DiagnosticSection::Operation).find(en ? "SHA-256 esperado: " : "Expected SHA-256: ") != std::string::npos);
+  CHECK(f.app.activity_text.find(en ? "Tamanho encontrado: 13 bytes" : "Size found: 13 bytes") != std::string::npos);
+  f.app.targets[0].preparation_source = source;
+  Start(f.app, kPrepare); REQUIRE(f.Until([&] { return !f.app.busy; }));
+  CHECK(f.app.failed.load());
+  CHECK(f.app.operation_details.find(en ? "SHA-256 esperado: " : "Expected SHA-256: ") != std::string::npos);
+  f.app.targets[0].preparation_source.clear();
   { io::ofstream out(source / "xenonjklatin.xtt"); out << "complete font"; }
   Start(f.app, kImport, source); REQUIRE(f.Until([&] { return !f.app.busy; }));
   CHECK_FALSE(f.app.failed.load()); CHECK_FALSE(f.app.import_incomplete); CHECK(f.app.result == 1);
   CHECK(Inspect(f.paths, target).inputs_ok);
+}
+TEST_CASE("System Update diagnostics explain font supplements in the selected launcher language", "[launcher-ui][launcher-import-fonts]") {
+  const bool en = GENERATE(false, true);
+  struct LanguageReset { bool value = english; ~LanguageReset() { english = value; } } language_reset;
+  english = en;
+  Target target; target.label = "Dashboard"; target.label_en = "Dashboard";
+  target.inputs = {{fs::path("XenonJKLatin.xtt"), "xenonjklatin.xtt", std::string(64, 'a')}};
+  const std::vector<ImportIssue> issues{{fs::path("XenonJKLatin.xtt"), {}, "xenonjklatin.xtt", std::string(64, 'a'), {}, 0}};
+  const auto text = ImportReport(target, issues, "missing\tXenonJKLatin.xtt\thash\tbase original correta necessária\npatch\t$flash_xenonjklatin.xttp\tbase necessária\n");
+  CHECK(text.find(en ? "Required components verified: 0 / 1" : "Componentes obrigatórios verificados: 0 / 1") != std::string::npos);
+  CHECK(text.find(en ? "Available in the package: font update xenonjklatin.xttp" : "Disponível no pacote: atualização de fonte xenonjklatin.xttp") != std::string::npos);
+  CHECK(text.find(en ? "Fonts draw characters; they are not translations" : "Fontes desenham os caracteres; elas não são as traduções") != std::string::npos);
+  CHECK(text.find(en ? "does not mean the ZIP is corrupt" : "ZIP não é declarado corrompido") != std::string::npos);
+  CHECK(text.find("base original correta necessária") == std::string::npos);
 }
 TEST_CASE("launcher imports local lowercase retail fonts and diagnoses renamed official patches", "[.local-launcher-import-fonts]") {
   const auto* source_value = std::getenv("X360N_TEST_FONT_SOURCE");

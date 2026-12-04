@@ -2,6 +2,7 @@
 #include "paths.h"
 #include <cstdint>
 #include <functional>
+#include <stdexcept>
 #include <vector>
 
 namespace x360n { class ReceiptHints; enum class ReceiptHint; }
@@ -129,9 +130,20 @@ std::filesystem::path PreparationMarker(const ProjectPaths& paths, const Target&
 // where the volume allows, never by a second copy. Never for user originals.
 // `source_issues` receives required components not supplied by a partial import,
 // distinguishing absent sources from matching names with incompatible bytes.
+struct ImportIssue {
+  std::filesystem::path destination, source;
+  std::string source_name, expected_sha256, actual_sha256;
+  uintmax_t actual_size = 0;
+  std::string Describe(bool english = false) const;
+};
+class ImportError : public std::runtime_error {
+ public:
+  explicit ImportError(ImportIssue issue);
+  ImportIssue issue;
+};
 size_t Import(const ProjectPaths& paths, const Target& target,
               const std::filesystem::path& source,
               const std::function<bool()>& cancelled = {}, bool allow_partial = false,
-              bool consume_source = false, std::vector<std::string>* source_issues = nullptr);
+              bool consume_source = false, std::vector<ImportIssue>* source_issues = nullptr);
 
 }

@@ -545,11 +545,14 @@ TEST_CASE("partial imports report incompatible sources and ignore them when a ve
   const auto font = f.target.game_root / "XenonJKLatin.xtt";
   f.target.inputs.push_back({font, "xenonjklatin.xtt", Hash("complete font")});
   Write(f.source / "xenonjklatin.xtt", "renamed patch");
-  std::vector<std::string> issues;
+  std::vector<ImportIssue> issues;
   CHECK(Import(f.paths, f.target, f.source, {}, true, false, &issues) == 2);
   REQUIRE(issues.size() == 1);
-  CHECK(issues[0].find(Hash("renamed patch")) != std::string::npos);
-  CHECK(issues[0].find(Hash("complete font")) != std::string::npos);
+  CHECK(issues[0].actual_sha256 == Hash("renamed patch"));
+  CHECK(issues[0].expected_sha256 == Hash("complete font"));
+  CHECK(issues[0].actual_size == 13);
+  CHECK(issues[0].Describe(true).find("Actual SHA-256: ") != std::string::npos);
+  CHECK(issues[0].Describe(true).find("Próxima ação") == std::string::npos);
   CHECK_FALSE(fs::exists(font));
   Write(f.source / "complete/XenonJKLatin.xtt", "complete font");
   CHECK(Import(f.paths, f.target, f.source, {}, true, false, &issues) == 1);
@@ -559,6 +562,13 @@ TEST_CASE("partial imports report incompatible sources and ignore them when a ve
   CHECK(Import(f.paths, f.target, f.source, {}, true, false, &issues) == 0);
   CHECK(issues.empty());
   CHECK(DigestFile(font)->sha256 == Hash("complete font"));
+  Write(font, "installed patch");
+  try { Import(f.paths, f.target, f.source); FAIL("Different installed bytes must be preserved."); }
+  catch (const ImportError& error) {
+    CHECK(error.issue.source == font);
+    CHECK(error.issue.Describe(true).find("existing file was preserved") != std::string::npos);
+  }
+  CHECK(DigestFile(font)->sha256 == Hash("installed patch"));
 }
 TEST_CASE("local original font import distinguishes full fonts from renamed update patches", "[.local-import-fonts]") {
   const auto* source_value = std::getenv("X360N_TEST_FONT_SOURCE");
@@ -586,10 +596,10 @@ TEST_CASE("local original font import distinguishes full fonts from renamed upda
       std::cout << input.source_name << " patch bytes=" << digest->size << " SHA-256=" << digest->sha256 << '\n';
     }
     CHECK_THROWS_WITH(Import(f.paths, f.target, f.source), Catch::Matchers::ContainsSubstring("SHA-256 esperado"));
-    std::vector<std::string> issues;
+    std::vector<ImportIssue> issues;
     CHECK(Import(f.paths, f.target, f.source, {}, true, false, &issues) == 0);
     REQUIRE(issues.size() == 2);
-    CHECK(issues[0].find("7e9c994d3535af394d5338264690ed0df38ff0b4b7bdaa1dbce86e17e491fd6b") != std::string::npos);
+    CHECK(issues[0].actual_sha256 == "7e9c994d3535af394d5338264690ed0df38ff0b4b7bdaa1dbce86e17e491fd6b");
     CHECK_FALSE(fs::exists(f.target.inputs.front().destination));
     CHECK(Import(f.paths, f.target, source) == 2);
     CHECK(Inspect(f.paths, f.target).inputs_ok);

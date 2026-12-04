@@ -10,6 +10,37 @@
 
 namespace fs = std::filesystem;
 namespace x360n::desktop {
+static std::string ImportResultTitle(const App& a) {
+  if (a.failed) return a.cancel ? Tr("Operação cancelada", "Operation cancelled") : Tr("Não foi possível concluir", "Could not finish");
+  return a.import_incomplete ? Tr("Importação parcial", "Partial import") : Tr("Importação concluída", "Import finished");
+}
+std::string ImportReport(const Target& target, const std::vector<ImportIssue>& issues, const std::string& system_update_report) {
+  const auto required = size_t(std::count_if(target.inputs.begin(), target.inputs.end(), [](const auto& input) { return !input.optional; }));
+  const auto pending = issues.size();
+  std::string text = (english ? target.label_en : target.label) + "\n";
+  text += Tr("Componentes obrigatórios verificados: ", "Required components verified: ") + std::to_string(required - std::min(required, pending)) + " / " + std::to_string(required);
+  if (issues.empty()) return text + "\n" + Tr("Conteúdo adicionado. Selecione Preparar para continuar. Seus originais foram preservados.", "Content added. Select Prepare to continue. Your originals are preserved.");
+  text += "\n" + Tr("Pendentes: ", "Pending: ") + std::to_string(pending) + "\n" +
+      Tr("Importação parcial. Abra o Diagnóstico para resolver os componentes abaixo. Seus originais foram preservados.\n", "Partial import. Open Diagnostics to resolve the components below. Your originals are preserved.\n");
+  const auto report = Lower(system_update_report);
+  bool font = false, font_update = false;
+  for (size_t i = 0; i < issues.size(); ++i) {
+    const auto& issue = issues[i];
+    text += "\n" + std::to_string(i + 1) + ". " + issue.Describe(english) + "\n";
+    if (Lower(Utf8(issue.destination.extension())) == ".xtt") {
+      font = true;
+      if (report.find(Lower(issue.source_name) + "p") != std::string::npos) {
+        font_update = true;
+        text += Tr("Disponível no pacote: atualização de fonte ", "Available in the package: font update ") + issue.source_name + "p\n";
+      }
+    }
+  }
+  if (font_update) text += "\n" + Tr("Limitação atual do x360-native: o uso dos complementos .xttp com as fontes base ainda não está completo. O ZIP não é declarado corrompido por esse motivo. Não basta renomear o complemento como .xtt.",
+      "Current x360-native limitation: support for .xttp supplements with base fonts is not complete yet. This does not mean the ZIP is corrupt. Renaming the supplement to .xtt is not sufficient.");
+  if (font) text += "\n" + Tr("Fontes desenham os caracteres; elas não são as traduções. Os textos da dashboard vêm dos recursos originais. A língua do launcher é independente do idioma do console.",
+      "Fonts draw characters; they are not translations. Dashboard text comes from the original resources. Launcher language is independent of console language.");
+  return text;
+}
 fs::path Payload(const App& a) { return a.self.parent_path() / "app/workspace"; }
 fs::path Supervisor(const App& a) {
   const auto name = PathFromUtf8("x360n" + ExecutableSuffix());
@@ -154,14 +185,15 @@ std::string DiagnosticReport(const App& a, DiagnosticSection section) {
     if (!a.last_action && !a.result && a.logs.empty() && !a.busy)
       out += Tr("Nenhuma operação nesta sessão. Use Abrir registros para consultar sessões anteriores.\n", "No operation in this session. Use Open logs to inspect previous sessions.\n");
     else {
-      value(Tr("Operação", "Operation"), a.busy || a.result_title.empty() ? a.activity_title : a.result_title);
+      value(Tr("Operação", "Operation"), a.import_diagnostic ? ImportResultTitle(a) : a.busy || a.result_title.empty() ? a.activity_title : a.result_title);
       if (!a.operation_target.empty()) value(Tr("Alvo da operação", "Operation target"), a.operation_target);
       if (a.busy && a.started != App::Clock::time_point{}) value(Tr("Tempo decorrido", "Elapsed time"), Elapsed(a));
       const int stage = a.stage.load();
       if (a.busy && stage >= 0 && stage < int(a.stage_names.size())) value(Tr("Etapa", "Stage"), a.stage_names[size_t(stage)]);
-      if (!a.activity_text.empty()) out += "\n" + a.activity_text + "\n";
+      if (a.import_diagnostic) out += "\n" + a.import_diagnostic() + "\n";
+      else if (!a.activity_text.empty()) out += "\n" + a.activity_text + "\n";
       if (!a.logs.empty()) value("Logs", Utf8(a.logs));
-      if (!a.operation_details.empty() && a.operation_details != a.activity_text)
+      if (!a.import_diagnostic && !a.operation_details.empty() && a.operation_details != a.activity_text)
         out += Tr("\nDETALHES\n", "\nDETAILS\n") + a.operation_details + "\n";
     }
   }
@@ -169,6 +201,7 @@ std::string DiagnosticReport(const App& a, DiagnosticSection section) {
   return out;
 }
 void SetActivity(App& a, Activity kind, const std::string& title, const std::string& text, std::vector<std::string> stages) {
+  a.import_diagnostic = {};
   a.activity_kind = kind; a.activity_title = title; a.stage_names = std::move(stages);
   a.operation_target.clear(); a.operation_details = text;
   a.started = App::Clock::now(); a.extracted_bytes = 0;
@@ -992,7 +1025,11 @@ void Command(App& a, int id) {
     }
     if (id == kLanguage || id == kLangPt || id == kLangEn) {
       english = id == kLanguage ? !english : id == kLangEn;
-      auto selected = a.selected; Load(a, a.root); a.selected = selected; InspectSelected(a); SavePreferences(a); return;
+      auto selected = a.selected; Load(a, a.root); a.selected = selected; InspectSelected(a);
+      if (!a.busy && a.import_diagnostic) {
+        a.activity_text = a.operation_details = a.import_diagnostic(); a.result_title = ImportResultTitle(a);
+      }
+      SavePreferences(a); return;
     }
     if (id == kUpdate && a.update) {
       const auto question = Tr("Instalar a versão ", "Install version ") + a.update->version + Tr(" (atual: ", " (current: ") + X360N_VERSION + ")?\n\n" +

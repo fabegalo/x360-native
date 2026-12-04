@@ -354,7 +354,7 @@ void Start(App& a, int action, fs::path source) {
       a.pending_snapshot = true;
       return state;
     };
-    auto finish = [&](const std::string& message) {
+    auto finish = [&](const std::string& message, std::function<std::string()> describe_import = {}) {
       ActionTrace trace("operation.finish");
       // Session completion must never wait for an unrelated catalog/hash scan.
       try { if (action != kLaunch && action != kVerifyTarget && !a.cancel.load()) {
@@ -366,7 +366,7 @@ void Start(App& a, int action, fs::path source) {
       } }
       catch (const std::exception& error) { a.failed = true; Post(a, [text = std::string(error.what())](App& app) { OnFinished(app, text); }); return; }
       io::ofstream(a.logs / "result.txt", std::ios::binary) << message << '\n';
-      Post(a, [message](App& app) { OnFinished(app, message); });
+      Post(a, [message, describe_import = std::move(describe_import)](App& app) { app.import_diagnostic = describe_import; OnFinished(app, message); });
     };
     try {
       io::create_directories(a.logs);
@@ -419,21 +419,14 @@ void Start(App& a, int action, fs::path source) {
           if (it == a.targets.end()) throw std::runtime_error("Falta o perfil de preparação Retail 17559 nesta instalação.");
           a.stage = 2; a.imported_id = it->id;
           progress(Tr("Dashboard Xbox 360 — Retail 17559: adicionando componentes verificados...", "Xbox 360 Dashboard — Retail 17559: adding verified components..."));
-          Import(ProjectPaths{a.root}, *it, content.path(), [&] { return a.cancel.load(); }, true, content.extracted());
+          std::vector<ImportIssue> source_issues;
+          Import(ProjectPaths{a.root}, *it, content.path(), [&] { return a.cancel.load(); }, true, content.extracted(), &source_issues);
           a.import_recognized = true;
           const auto state = Inspect(ProjectPaths{a.root}, *it);
           a.import_incomplete = !state.inputs_ok;
-          std::string message = Tr("Dashboard Xbox 360 — Retail 17559\n", "Xbox 360 Dashboard — Retail 17559\n");
-          if (state.inputs_ok) message += Tr("Conteúdo adicionado. Selecione Preparar para continuar.", "Content added. Select Prepare to continue.");
-          else {
-            message += Tr("Importação parcial. Complete os arquivos abaixo usando Importar arquivo ou pasta; a dashboard ainda não está pronta.\n", "Partial import. Supply the files below using Import file or folder; the dashboard is not ready yet.\n");
-            for (const auto& issue : state.issues) message += issue + "\n";
-            for (std::istringstream report(content.report()); report;) {
-              std::string line; std::getline(report, line);
-              if (line.starts_with("missing\t")) message += line.substr(8) + "\n";
-            }
-          }
-          finish(message); return;
+          if (!state.inputs_ok && source_issues.empty()) throw std::runtime_error(Tr("Os arquivos mudaram durante a importação. Confira os originais e importe novamente.", "Files changed during import. Check your originals and import again."));
+          auto describe = [target = *it, source_issues, report = content.report()] { return ImportReport(target, source_issues, report); };
+          finish(describe(), describe); return;
         }
         a.stage = 1;
         progress(Tr("Identificando o conteúdo...\nConferindo os arquivos antes de adicionar.", "Identifying the content...\nChecking the files before adding."));
@@ -462,16 +455,12 @@ void Start(App& a, int action, fs::path source) {
         if (!selected.importable) { finish((english ? selected.label_en : selected.label) + "\n" + Tr("Esta versão foi reconhecida. Preparação ainda indisponível; consulte o Diagnóstico.", "This version was recognized. Preparation is not yet available; see Diagnostics.")); return; }
         a.stage = 2;
         progress(Tr("Conferindo e adicionando o conteúdo extraído...", "Checking and adding the extracted content..."));
-        std::vector<std::string> source_issues;
+        std::vector<ImportIssue> source_issues;
         Import(ProjectPaths{a.root}, selected, content.path(), [&] { return a.cancel.load(); }, !content.extracted(), content.extracted(), &source_issues);
         a.import_recognized = true;
         a.import_incomplete = !source_issues.empty();
-        std::string message = (english ? selected.label_en : selected.label) + "\n";
-        if (a.import_incomplete) {
-          message += Tr("Importação parcial. A dashboard ainda não está pronta. Complete os componentes indicados no Diagnóstico. Seus originais foram preservados.\n", "Partial import. The dashboard is not ready yet. Supply the components listed in Diagnostics. Your originals are preserved.\n");
-          for (const auto& issue : source_issues) message += issue + "\n";
-        } else message += Tr("Conteúdo verificado e adicionado. Seus originais foram preservados.", "Content verified and added. Your originals are preserved.");
-        finish(message); return;
+        auto describe = [selected, source_issues] { return ImportReport(selected, source_issues); };
+        finish(describe(), describe); return;
       }
       auto run = [&](fs::path exe, std::vector<std::string> args, const std::string& label, uintptr_t closed_event = 0) {
         ProcessSpec spec;
@@ -598,6 +587,10 @@ void Start(App& a, int action, fs::path source) {
       io::remove(PreparationMarker(ProjectPaths{a.root}, target));
       a.stage = 7;
       finish(Tr("Preparação concluída. Os componentes serão conferidos antes de habilitar a sessão.", "Preparation finished. Components will be checked before enabling the session."));
+    } catch (const ImportError& error) {
+      a.failed = true;
+      auto describe = [issue = error.issue] { return issue.Describe(english); };
+      finish(describe(), describe);
     } catch (const std::exception& error) {
       // The driver records failures of builds it actually owns. Tools/import/
       // registration errors stay in this operation's logs and library inspection.

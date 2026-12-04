@@ -12,6 +12,7 @@
 #include <fstream>
 #include <map>
 #include <stdexcept>
+#include <utility>
 #include <sstream>
 #include <toml++/toml.hpp>
 #ifdef _WIN32
@@ -301,15 +302,34 @@ Target VerifyCatalogLaunch(const ProjectPaths& paths, const std::vector<Target>&
   for (const auto& dep : selected.dependencies) check(find(dep));
   return selected;
 }
+std::string ImportIssue::Describe(bool english) const {
+  const bool installed = !source.empty() && source == destination;
+  std::string text = source.empty() ? (english ? "Component not found: " : "Componente não encontrado: ") :
+      actual_sha256.empty() ? (english ? "Component could not be verified: " : "Não foi possível verificar o componente: ") :
+      (english ? "Component differs from the verified set: " : "Componente diferente do conjunto verificado: ");
+  text += source_name;
+  if (!source.empty()) text += (english ? "\nFile examined: " : "\nArquivo analisado: ") + Utf8(source);
+  if (!actual_sha256.empty()) text += (english ? "\nSize found: " : "\nTamanho encontrado: ") + std::to_string(actual_size) + " bytes";
+  text += (english ? "\nInstallation path: " : "\nLocal de instalação: ") + Utf8(destination);
+  text += (english ? "\nExpected SHA-256: " : "\nSHA-256 esperado: ") + expected_sha256;
+  if (!source.empty()) text += (english ? "\nActual SHA-256: " : "\nSHA-256 encontrado: ") +
+      (actual_sha256.empty() ? (english ? "unavailable (read failed)" : "indisponível (falha de leitura)") : actual_sha256);
+  if (installed) return text + (english ? "\nNext step: the existing file was preserved. Review its origin and revision before replacing it. Import never overwrites different existing bytes." :
+      "\nPróxima ação: o arquivo existente foi preservado. Confira sua origem e revisão antes de substituí-lo. A importação não sobrescreve arquivos existentes com bytes diferentes.");
+  text += english ? "\nNext step: import the complete, verified component for this set. Filename case is accepted; changing a name does not change its content." :
+      "\nPróxima ação: importe o componente completo e verificado deste conjunto. Maiúsculas/minúsculas são aceitas; alterar o nome não altera o conteúdo.";
+  return text;
+}
+ImportError::ImportError(ImportIssue value) : std::runtime_error(value.Describe()), issue(std::move(value)) {}
 size_t Import(const ProjectPaths& paths, const Target& t, const fs::path& source,
-              const std::function<bool()>& cancelled, bool allow_partial, bool consume_source, std::vector<std::string>* source_issues) {
+              const std::function<bool()>& cancelled, bool allow_partial, bool consume_source, std::vector<ImportIssue>* source_issues) {
   Inside(t.game_root, paths.inputs());
   if (!t.importable) throw std::runtime_error("Importação guiada ainda não disponível para este alvo.");
   auto stop = [&] { if (cancelled && cancelled()) throw std::runtime_error("Importação cancelada; arquivos já verificados foram preservados."); };
   const bool single = io::is_regular_file(source);
   if (!single && !io::is_directory(source)) throw std::runtime_error("Selecione um arquivo ou uma pasta de conteúdo extraído.");
   std::map<fs::path, fs::path> copies;
-  std::map<fs::path, std::string> incompatible;
+  std::map<fs::path, ImportIssue> incompatible;
   if (source_issues) source_issues->clear();
   // A renamed standalone file is compared against the whole inventory. Hash it
   // once, not once per asset; the staged copy is independently verified below.
@@ -327,9 +347,7 @@ size_t Import(const ProjectPaths& paths, const Target& t, const fs::path& source
       if (!single && !i.source_relative.empty() && FileKey(file.lexically_relative(source)) != FileKey(i.source_relative)) return;
       if (digest->sha256 == i.sha256) copies[i.destination] = file;
       else if (FileKey(file.filename()) == FileKey(PathFromUtf8(i.source_name)) || FileKey(file.filename()) == FileKey(i.destination.filename()))
-        incompatible.try_emplace(i.destination, "Arquivo encontrado com conteúdo diferente do conjunto verificado: " + Utf8(file) +
-          "\nSHA-256 esperado: " + i.sha256 + "\nSHA-256 encontrado: " + digest->sha256 +
-          "\nMaiúsculas/minúsculas no nome são aceitas. Forneça o arquivo completo do conjunto correto; renomear um patch não o transforma no arquivo completo.");
+        incompatible.try_emplace(i.destination, ImportIssue{i.destination, file, i.source_name, i.sha256, digest->sha256, digest->size});
     };
     if (single) for (const auto& i : t.inputs) check(i);
     else if (auto it = by_name.find(FileKey(file.filename())); it != by_name.end()) for (const auto* i : it->second) check(*i);
@@ -347,15 +365,16 @@ size_t Import(const ProjectPaths& paths, const Target& t, const fs::path& source
   for (const auto& i : t.inputs) {
     Inside(i.destination, t.game_root);
     if (io::exists(i.destination)) {
-      if (!Matches(i.destination, i.sha256))
-        throw std::runtime_error("Destino já contém outro arquivo; nada será sobrescrito: " + Utf8(i.destination));
+      const auto existing = DigestFile(i.destination);
+      if (!existing || existing->sha256 != i.sha256)
+        throw ImportError({i.destination, i.destination, i.source_name, i.sha256, existing ? existing->sha256 : std::string{}, existing ? existing->size : 0});
       copies.erase(i.destination);
     } else if (!copies.contains(i.destination)) {
       if (i.optional) continue;
       const auto rejected = incompatible.find(i.destination);
-      const auto message = rejected == incompatible.end() ? "Conjunto incompleto. Falta o arquivo verificado: " + i.source_name : rejected->second;
-      if (!allow_partial) throw std::runtime_error(message);
-      if (source_issues) source_issues->push_back(message);
+      const auto issue = rejected == incompatible.end() ? ImportIssue{i.destination, {}, i.source_name, i.sha256, {}, 0} : rejected->second;
+      if (!allow_partial) throw ImportError(issue);
+      if (source_issues) source_issues->push_back(issue);
     } else needed += io::file_size(copies.at(i.destination));
   }
   WorkspaceLease lease(paths);
