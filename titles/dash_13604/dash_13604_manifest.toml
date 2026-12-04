@@ -1,0 +1,11 @@
+[project]
+name = "dash_13604"
+sdk_version = "0.12.0"
+game_root = "../../.local/inputs/dashboards/13604/runtime"
+
+[entrypoint]
+file_path = "../../.local/inputs/dashboards/13604/runtime/dash.xex"
+out_directory_path = "generated/dash"
+
+[x360n]
+args = ["--hid.mnk_mode=true"]

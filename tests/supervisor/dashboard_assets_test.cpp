@@ -7,6 +7,7 @@
 #include "../../titles/dash_6770/src/original_assets.h"
 #include "../../titles/dash_7357/src/original_assets.h"
 #include "../../titles/dash_9199/src/original_assets.h"
+#include "../../titles/dash_13604/src/original_assets.h"
 #include "../../titles/dash_1888/src/original_assets.h"
 #include <toml++/toml.hpp>
 #include <fstream>
@@ -53,7 +54,7 @@ TEST_CASE("Dashboard assets reject mixed versions missing modules and stale hash
 
 TEST_CASE("Dashboard assets match preparation and every AOT module stays inside its version", "[dashboard-assets]") {
   const auto root = fs::path(X360N_SOURCE_ROOT);
-  for (const std::string version : {"17559", "6717", "6770", "7357", "9199", "1888"}) {
+  for (const std::string version : {"17559", "6717", "6770", "7357", "9199", "13604", "1888"}) {
     const auto folder = root / "titles" / ("dash_" + version);
     auto info = toml::parse_file((folder / "preparation.toml").string());
     REQUIRE(info["dashboard_version"].value_or("") == "2.0." + version + ".0");
@@ -63,6 +64,7 @@ TEST_CASE("Dashboard assets match preparation and every AOT module stays inside 
         : version == "6770" ? std::span<const DashboardAsset>(dash6770::kOriginalAssets)
         : version == "7357" ? std::span<const DashboardAsset>(dash7357::kOriginalAssets)
         : version == "9199" ? std::span<const DashboardAsset>(dash9199::kOriginalAssets)
+        : version == "13604" ? std::span<const DashboardAsset>(dash13604::kOriginalAssets)
         : std::span<const DashboardAsset>(dash1888::kOriginalAssets);
     std::map<std::string, std::string> expected;
     std::map<std::string, std::string> optional;
