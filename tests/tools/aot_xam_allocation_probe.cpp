@@ -93,6 +93,7 @@ class AllocationProbeApp final : public x360n::DiagnosticToolApp {
 int main(int argc, char** argv) {
   SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
   const bool device_bootstrap = argc == 4 && std::string(argv[3]) == "device-bootstrap";
+  const bool crt_heap = argc == 4 && std::string(argv[3]) == "crt-heap";
   const bool service_signin = argc == 4 && std::string(argv[3]) == "service-signin";
   const bool service_guide = argc == 4 && std::string(argv[3]) == "service-guide";
   const bool service_cycle = argc == 4 && std::string(argv[3]) == "service-cycle";
@@ -102,7 +103,7 @@ int main(int argc, char** argv) {
   const bool opening_chord_raw = opening_chord_delayed || opening_chord_reversed || (argc == 4 && std::string(argv[3]) == "service-guide-chord-raw");
   const bool guide_animation = opening_chord_raw ||
       (argc == 4 && std::string(argv[3]) == "service-guide-animation");
-  const bool service = service_signin || service_guide || service_cycle || draw_cycle || guide_animation;
+  const bool service = crt_heap || service_signin || service_guide || service_cycle || draw_cycle || guide_animation;
   AddVectoredExceptionHandler(0, [](EXCEPTION_POINTERS* exception) -> LONG {
     if (exception->ExceptionRecord->ExceptionCode == EXCEPTION_ACCESS_VIOLATION &&
         (rex::kernel::KernelThread::GetCallingThread()!=nullptr)) {
@@ -114,7 +115,7 @@ int main(int argc, char** argv) {
     return EXCEPTION_CONTINUE_SEARCH;
   });
   if (argc < 2 || argc > 4 || (argc == 4 && !device_bootstrap && !service && std::string(argv[3]) != "omit-statics")) {
-    std::cerr << "usage: xam_allocation_probe dash_1888_xam.dll [memory-image.bin [omit-statics] | original-xam.xex device-bootstrap|service-signin|service-guide|service-cycle|service-draw-cycle|service-guide-animation|service-guide-chord-raw|service-guide-chord-reversed|service-guide-chord-delayed]\n";
+    std::cerr << "usage: xam_allocation_probe dash_1888_xam.dll [memory-image.bin [omit-statics] | original-xam.xex crt-heap|device-bootstrap|service-signin|service-guide|service-cycle|service-draw-cycle|service-guide-animation|service-guide-chord-raw|service-guide-chord-reversed|service-guide-chord-delayed]\n";
     return 2;
   }
   const auto dll = std::filesystem::absolute(x360n::PathFromUtf8(argv[1]));
@@ -161,6 +162,43 @@ int main(int argc, char** argv) {
   if (service) {
     if(!rt.GetFileSystem().Mount({.path="\\SystemRoot",.source=originals}) ||
        !rt.GetFileSystem().Link("media:","game:"))return 9;
+    if (crt_heap) {
+      bool passed = false;
+      auto caller = rt.GetThreadRegistry().LaunchHostThread("1888 CRT heap regression", 512*1024, [&] {
+        if (!dash1888::EnsureSystemXam(rt)) return uint32_t{1};
+        bool calls_ok = true;
+        auto invoke = [&](uint32_t address, std::initializer_list<uint64_t> arguments) {
+          std::vector<uint64_t> values(arguments); uint64_t result = ~uint64_t{0};
+          if (!rex::kernel::KernelThread::GetCallingThread()->CallGuestFunction(address, values, &result)) {
+            calls_ok = false;
+            return uint32_t{0};
+          }
+          return uint32_t(result);
+        };
+        invoke(0x818E89E0, {});
+        const auto heap = rex::memory::load_and_swap<uint32_t>(base + 0x81B190AC);
+        std::cout << "original CRT heap=" << std::hex << heap << std::dec << '\n';
+        if (!calls_ok || !heap)
+          return uint32_t{1};
+        const auto allocation = invoke(0x819645F8, {32});
+        if (!allocation) return uint32_t{1};
+        std::memset(base + allocation, 0x5A, 32);
+        const auto grown = invoke(0x81964538, {allocation, 128});
+        if (!grown) { invoke(0x819646D8, {allocation}); return uint32_t{1}; }
+        passed = std::all_of(base + grown, base + grown + 32, [](uint8_t b) { return b == 0x5A; });
+        passed = invoke(0x81964538, {grown, 0}) == 0 && passed;
+        invoke(0x819646D8, {0});
+        passed = passed && calls_ok;
+        return uint32_t{0};
+      });
+      if (!caller) return 12;
+      uint64_t timeout = uint64_t(-100'000'000ll);
+      if (rt.GetThreadRegistry().GetObjectWaiter().WaitGuestObject(*caller,0,0,0,&timeout) != X_STATUS_SUCCESS)
+        ExitProcess(12);
+      rt.GetTitleExit().TerminateTitle();
+      std::cout << (passed ? "PASS" : "FAIL") << " original CRT heap initialization/malloc/realloc/free and data preservation; no presentation\n";
+      return passed ? 0 : 13;
+    }
     dash1888::InstallSystemUi(rt);
     uint32_t result = ~0u, scene = 0;
     std::cout << "diagnostic_only=true gui=false dashboard_entry_execution=false isolated_user_data=true\n"

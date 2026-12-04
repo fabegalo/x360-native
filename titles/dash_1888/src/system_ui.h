@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <optional>
 #include <rex/setting.h>
 namespace rex::kernel { class TitleRuntime; }
 namespace dash1888 {
@@ -15,6 +16,7 @@ class SystemUiSettings final : public rex::SettingOwner {
 };
 inline SystemUiSettings& GetSystemUiSettings() { static SystemUiSettings settings; return settings; }
 
+std::optional<uint32_t> EnsureSystemXam(rex::kernel::TitleRuntime& runtime);
 void InstallSystemUi(rex::kernel::TitleRuntime& runtime);
 void ReleaseSystemUi(rex::kernel::TitleRuntime& runtime);
 #ifdef X360N_1888_UI_DIAGNOSTIC

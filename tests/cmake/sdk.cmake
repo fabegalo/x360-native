@@ -396,6 +396,9 @@ add_executable(x360n_1888_bridge_checks
     ../titles/dash_1888/src/system_ui_app_load.cpp
     ../titles/dash_1888/src/legacy_ui_requests.cpp)
 target_link_libraries(x360n_1888_bridge_checks PRIVATE ${X360N_SDK_LIBRARIES} Catch2::Catch2WithMain)
+target_compile_definitions(x360n_1888_bridge_checks PRIVATE
+    X360N_SOURCE_ROOT="${PROJECT_SOURCE_DIR}"
+    __imp__XamBuildGamercardResourceLocator=x360n_test_XamBuildGamercardResourceLocator)
 x360n_stage_runtime_dlls(x360n_1888_bridge_checks)
 add_test(NAME sdkcheck.1888-native-bridges COMMAND x360n_1888_bridge_checks)
 set_tests_properties(sdkcheck.1888-native-bridges PROPERTIES LABELS project TIMEOUT 30)
@@ -515,7 +518,8 @@ x360n_stage_runtime_dlls(x360n_sdk_runtime_checks)
 if(WIN32)
   add_executable(x360n_1888_allocation_probe EXCLUDE_FROM_ALL tools/aot_xam_allocation_probe.cpp)
   target_sources(x360n_1888_allocation_probe PRIVATE
-      ../titles/dash_1888/src/system_ui.cpp ../titles/common/dashboard_assets.cpp)
+      ../titles/dash_1888/src/system_ui.cpp ../titles/dash_1888/src/legacy_ui_requests.cpp
+      ../titles/common/dashboard_assets.cpp)
   target_compile_definitions(x360n_1888_allocation_probe PRIVATE X360N_1888_UI_DIAGNOSTIC=1)
   target_link_libraries(x360n_1888_allocation_probe PRIVATE rexcodegen)
   target_include_directories(x360n_1888_allocation_probe PRIVATE ${X360_REXGLUE_DIR}/src)

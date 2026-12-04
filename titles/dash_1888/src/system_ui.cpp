@@ -133,11 +133,22 @@ bool Initialize(rex::kernel::TitleRuntime& rt) {
   if (initialized) return true;
   if (attempted) return false;
   attempted = true;
-  const auto xam = LoadUiModule(rt, "game:\\xam.xex");
+  const auto loaded = EnsureSystemXam(rt);
+  auto xam = rt.GetObjectTable().Get<rex::kernel::ModuleObject>(loaded.value_or(0));
   if (!xam) return false;
   // 818E7EA0 stores this identity before any section:// resource resolution.
   // Its network/title scheduler entry point is deliberately not executed.
-  Put(rt, 0x81AAF6B8, xam->hmodule);
+  Put(rt, 0x81AAF6B8, xam->hmodule_ptr);
+  xam = {}; // The session XAM stays loaded; app modules keep their own load/unload ownership.
+  // 818E89E0 creates the original private heaps and publishes the CRT heap
+  // consumed by 81961E40/malloc/realloc/free. The Guide uses it for its lists.
+  if (!Read(rt, 0x81B190AC)) {
+    Call(rt, 0x818E89E0);
+    if (!Read(rt, 0x81B190AC)) {
+      REXLOG_ERROR("1888 system UI: original CRT heap initialization failed");
+      return false;
+    }
+  }
   for (const auto& initializer : kUiStaticInitializers)
     Call(rt, initializer.function, {initializer.object});
   if (!Read(rt, 0x81AB1208) || !Read(rt, 0x81AB1228)) {

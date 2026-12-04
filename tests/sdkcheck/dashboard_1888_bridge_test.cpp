@@ -3,13 +3,18 @@
 #include "kernel/test_access.h"
 #include <rex/kernel/title_runtime.h>
 #include <rex/kernel/heap.h>
+#include <rex/kernel/module.h>
+#include <rex/kernel/object/module_object.h>
+#include <rex/kernel/object/object_table.h>
 #include <rex/xam/title_lifecycle.h>
 #include <rex/xam/system_ui.h>
 #include <rex/ppc/recompiled_code.h>
 #include <cstring>
+#include <format>
 #include <vector>
 #include "../supervisor/scratch.h"
 #include "../../titles/dash_1888/src/system_ui_request.h"
+#include "../../titles/dash_1888/src/system_ui.h"
 
 extern "C" REX_FUNC(__imp__XamAppRequestLoad);
 extern "C" REX_FUNC(__imp__XamAppUnrequestLoad);
@@ -17,6 +22,7 @@ extern "C" REX_FUNC(__imp__XamAppLoad);
 extern "C" REX_FUNC(__imp__XamShowCreateProfileUI);
 extern "C" REX_FUNC(__imp__XamShowGamerCardUI);
 extern "C" REX_FUNC(__imp__XamProfileOpen);
+extern "C" REX_FUNC(__imp__XamBuildGamercardResourceLocator);
 namespace {
 void Call(rex::test::KernelFixture& fixture,PPCContext& args,uint8_t* base,
           void (*function)(PPCContext&,uint8_t*)) {
@@ -25,6 +31,74 @@ void Call(rex::test::KernelFixture& fixture,PPCContext& args,uint8_t* base,
     context.r3=args.r3;context.r4=args.r4;context.r5=args.r5;context.r6=args.r6;
     context.r7=args.r7;context.r8=args.r8;context.r9=args.r9;context.r10=args.r10;
     function(context,base);args=context;
+  });
+}
+
+TEST_CASE("1888 gamercard locators resolve the original embedded XAM resource",
+          "[dashboard1888-resource][local]") {
+  const auto root = std::filesystem::path(X360N_SOURCE_ROOT);
+  const auto originals = root / ".local/inputs/dashboards/1888/runtime";
+  const auto library = root / ".local/build/titles/dash_1888/dash_1888_xam.dll";
+  if (!std::filesystem::exists(originals / "xam.xex") || !std::filesystem::exists(library))
+    SKIP("Needs the local original 1888 XAM and matching AOT module");
+  rex::test::KernelFixture fixture({}, {}, {}, {}, {}, originals);
+  auto& rt = fixture.GetRuntime();
+  const auto native = (library.parent_path() / library.stem()).string();
+  rt.GetModuleRegistry().RegisterRecompiledModule("xam.xex", "xam.xex", native.c_str());
+  fixture.RunOnGuestThread([&](rex::test::Caller& caller) {
+    auto* base = caller.GetBase();
+    const auto block = caller.Alloc(2048); REQUIRE(block);
+    const std::u16string name = u"gamercard.xur";
+    for (size_t i = 0; i <= name.size(); ++i)
+      rex::memory::store_and_swap<uint16_t>(base + block + 2 * i, i < name.size() ? name[i] : 0);
+    // The adapter must also work on first sign-in, before opening the Guide.
+    CHECK_FALSE(rt.GetModuleRegistry().GetModule("game:\\xam.xex", true));
+    auto& ctx = caller.GetContext(); ctx.r3.u64 = block; ctx.r4.u64 = block + 512; ctx.r5.u64 = 260;
+    __imp__XamBuildGamercardResourceLocator(ctx, base);
+    CHECK(ctx.r3.u32 == 0);
+    if (ctx.r3.u32 != 0) return;
+    const auto loaded = rt.GetModuleRegistry().GetModule("game:\\xam.xex", true);
+    CHECK(loaded);
+    if (!loaded) return;
+    auto module = rt.GetObjectTable().Get<rex::kernel::ModuleObject>(*loaded); CHECK(module);
+    if (!module) return;
+    uint32_t address = 0, size = 0;
+    CHECK(module->GetSection("gamercrd", &address, &size) == 0);
+    CHECK(address == 0x81B20B80); CHECK(size == 0xA5F9);
+    const auto hmodule = module->hmodule_ptr; module = {};
+    std::u16string locator;
+    for (uint32_t i = 0; i < 260; ++i) {
+      const auto c = rex::memory::load_and_swap<uint16_t>(base + block + 512 + 2 * i);
+      if (!c) break;
+      locator.push_back(c);
+    }
+    const auto prefix = std::format("section://{:X},gamercrd#", hmodule);
+    CHECK(locator == std::u16string(prefix.begin(), prefix.end()) + name);
+    CHECK_FALSE(std::filesystem::exists(originals / "gamercrd.xzp"));
+    ctx.r3.u64 = block; ctx.r4.u64 = block + 512; ctx.r5.u64 = 260;
+    __imp__XamBuildGamercardResourceLocator(ctx, base);
+    CHECK(ctx.r3.u32 == 0);
+    CHECK(rt.GetModuleRegistry().GetModule("game:\\xam.xex", true) == loaded);
+    // Guide initialization follows gamercard loading and must reuse that XAM.
+    CHECK(dash1888::EnsureSystemXam(rt) == loaded);
+    CHECK(rt.GetModuleRegistry().GetUserModules().size() == 1);
+  });
+}
+
+TEST_CASE("1888 gamercard locator fails explicitly when the original XAM is absent",
+          "[dashboard1888-resource]") {
+  rex::test::KernelFixture fixture;
+  fixture.RunOnGuestThread([&](rex::test::Caller& caller) {
+    const auto block = caller.Alloc(512); REQUIRE(block);
+    auto* base = caller.GetBase();
+    std::memset(base + block, 0xAB, 512);
+    auto& ctx = caller.GetContext();
+    ctx.r3.u64 = 0; ctx.r4.u64 = block; ctx.r5.u64 = 256;
+    __imp__XamBuildGamercardResourceLocator(ctx, base);
+    CHECK(ctx.r3.u32 == 0x80004001u);
+    CHECK(ctx.r4.u32 == block); CHECK(ctx.r5.u32 == 256);
+    CHECK(base[block] == 0xAB);
+    CHECK_FALSE(caller.GetRuntime().GetModuleRegistry().GetModule("game:\\xam.xex", true));
   });
 }
 }

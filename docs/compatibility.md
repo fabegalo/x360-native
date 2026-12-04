@@ -1,12 +1,12 @@
 # Matriz de resultados
 
-Consolidada em **2026-10-27**. Resultados por conteúdo e backend; não há título
+Base consolidada em **2026-10-27**, com revalidações pontuais datadas abaixo. Resultados por conteúdo e backend; não há título
 certificado como plenamente funcional. Importar, gerar e compilar não comprovam
 jogabilidade. Os links preservam hashes completos, runs, testes e falhas anteriores.
 
 | Alvo / versão | Estado demonstrado em Windows x64 | Limites / evidência |
 |---|---|---|
-| Dashboard Retail 1888 / Xenos | Intro original com animação/som e transição à Blades; textos, Games → Media → System e Console Settings com teclado; controle físico confirmado pelo mantenedor | Release próprio, launcher e snapshot isolado. Guide/perfis/serviços/jogos sem aceite; recurso pt-BR ausente. [1888](reports/dashboard-1888-2026-10-18.md), [intro](reports/dashboard-1888-intro-2026-10-18.md) |
+| Dashboard Retail 1888 / Xenos D3D12 | 04/12/2026, ReXGlue v0.12.0 Release: intro original → Blades com perfil local salvo → três ciclos de Guide → Blades, com capturas reais na RTX 4070 e sem crash nas sessões limitadas a 40/50 s | Guide acionado por sonda de serviço, sem aceite físico nesta rodada. Foto do perfil vazia; pt-BR ausente; jogos e nova criação manual de perfil após a correção não certificados. Áudio/controle/navegação têm evidências históricas, não novo aceite. [1888](reports/dashboard-1888-2026-10-18.md), [intro](reports/dashboard-1888-intro-2026-10-18.md) |
 | Dashboard Retail 17559 / Xenos | Intro com áudio, Home/textos, navegação, My Games, perfis locais e retorno original de Castle/Forza | Serviços de sistema ainda parciais; um usuário ativo no slot 0. [Dashboard](dashboard.md), [Forza](reports/titles/validation-forza-horizon.md) |
 | Dashboard Retail 6717 | Compilada; blades/navegação observadas historicamente | Fonte `XenonJKLatin.xtt` correspondente ausente; smoke posterior com acesso nulo. Somente diagnóstico, sem sessão guiada. [Auditoria](reports/maintenance/PROJECT_AUDIT.md) |
 | Iruka / Dolphin, XEX `66ec34f2…cb61e31` (histórico) | Renderização/animação; regressão L1–L5 | Removido dos inputs pelo mantenedor em 18/10, sem restauração. Entrada, áudio, execução longa e encerramento normal não validados. [Iruka](reports/titles/validation-iruka.md) |
@@ -16,6 +16,15 @@ jogabilidade. Os links preservam hashes completos, runs, testes e falhas anterio
 | Charlie Murder 58410B83 / 0.0.0.2 | Em 18/10, recibos e 31 DLLs verificados; pedido My Games executou HostLoader/RuntimeHost/NetCF e retornou sozinho. Registro duplicado por tipo divergente corrigido genericamente | Bootstrap XNA incompleto; renderização, entrada, Guide/Xbox Home, gameplay e saves não aprovados. Recibo antigo exige novo preparo no SDK atual. [Teste manual e limites](reports/charlie-functional-2026-10-18.md) |
 | Minecraft 584111F7 / 0.0.0.1 / genérico / Xenos D3D12 | 27/10, build com 0212: tutorial 3D, deslocamento e extração de madeira na hotbar; 120 s sem crash usando configuração global. Build 0210 também mostrou pesca | Cópia completa isolada do console, encerramento no limite. Versão de avaliação explícita; save/reload e versão integral sem aceite. [Evidência](reports/titles/generic-forza-horizon-2-minecraft-2026-10-26.md) |
 | Forza Horizon 2 4D530AA4 / 0.0.0.12 / genérico / Xenos D3D12 | 27/10, build com 0212: introdução e condução “Dirija até o Festival”, HUD/minimapa, 138–206 km/h e distância 9,3 → 6,9 km; 180 s sem crash | Console completo isolado, encerramento no limite. Campanha, save/reload e Native sem aceite; a lista nula anterior não reapareceu nesta tentativa, sem causa demonstrada. [Evidência](reports/titles/generic-forza-horizon-2-minecraft-2026-10-26.md) |
+
+1888, 04/12: corrigida a queda após logon usando o localizador original do
+recurso `gamercrd` embutido no XAM, reutilizando a mesma imagem no Guide e
+inicializando seus heaps CRT originais. Os 22 originais conservaram seus hashes.
+Passaram 105 asserções de adaptadores/recursos e a sonda dinâmica de
+inicialização/malloc/realloc/free com preservação dos dados. A sonda isolada do
+Guide sem janela retornou `C0000001` na inicialização XUI: sem aceite headless.
+As sessões GPU foram encerradas pelo prazo do supervisor; não são teste de
+jogabilidade, desempenho comparativo ou encerramento normal pelo usuário.
 
 ## Linux x64 / WSLg
 
