@@ -1,0 +1,8 @@
+[project]
+name = "dash_6770"
+sdk_version = "0.12.0"
+game_root = "../../.local/inputs/dashboards/6770/runtime"
+
+[entrypoint]
+file_path = "../../.local/inputs/dashboards/6770/runtime/dash.xex"
+out_directory_path = "generated/dash"
