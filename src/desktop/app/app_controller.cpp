@@ -14,12 +14,18 @@ static std::string ImportResultTitle(const App& a) {
   if (a.failed) return a.cancel ? Tr("Operação cancelada", "Operation cancelled") : Tr("Não foi possível concluir", "Could not finish");
   return a.import_incomplete ? Tr("Importação parcial", "Partial import") : Tr("Importação concluída", "Import finished");
 }
-std::string ImportReport(const Target& target, const std::vector<ImportIssue>& issues, const std::string& system_update_report) {
+std::string ImportReport(const Target& target, const std::vector<ImportIssue>& issues, const std::string& system_update_report, bool technical) {
   const auto required = size_t(std::count_if(target.inputs.begin(), target.inputs.end(), [](const auto& input) { return !input.optional; }));
   const auto pending = issues.size();
   std::string text = (english ? target.label_en : target.label) + "\n";
   text += Tr("Componentes obrigatórios verificados: ", "Required components verified: ") + std::to_string(required - std::min(required, pending)) + " / " + std::to_string(required);
   if (issues.empty()) return text + "\n" + Tr("Conteúdo adicionado. Selecione Preparar para continuar. Seus originais foram preservados.", "Content added. Select Prepare to continue. Your originals are preserved.");
+  if (!technical) {
+    text += "\n" + Tr("Importe os componentes originais abaixo para continuar:\n", "Import the original components below to continue:\n");
+    for (size_t i = 0; i < std::min(issues.size(), size_t(5)); ++i) text += "\n" + issues[i].Describe(english, false);
+    if (issues.size() > 5) text += "\n" + Tr("Outros componentes pendentes: ", "Additional pending components: ") + std::to_string(issues.size() - 5);
+    return text;
+  }
   text += "\n" + Tr("Pendentes: ", "Pending: ") + std::to_string(pending) + "\n" +
       Tr("Importação parcial. Abra o Diagnóstico para resolver os componentes abaixo. Seus originais foram preservados.\n", "Partial import. Open Diagnostics to resolve the components below. Your originals are preserved.\n");
   const auto report = Lower(system_update_report);
@@ -125,7 +131,44 @@ std::string DisplayName(const Target& target) {
     if (name.ends_with(suffix)) { name.resize(name.size() - suffix.size()); break; }
   return name;
 }
-std::string DiagnosticReport(const App& a, DiagnosticSection section) {
+std::string DiagnosticReport(const App& a, DiagnosticSection section, bool technical) {
+  if (!technical) {
+    std::string text;
+    if (section == DiagnosticSection::Environment || section == DiagnosticSection::All) {
+      if (a.environment.description.empty()) text += Tr("Selecione Verificar para conferir este computador.\n", "Select Check to inspect this computer.\n");
+      else if (a.environment.architecture && a.environment.graphics && a.environment.toolchain && a.environment.writable)
+        text += Tr("Ambiente pronto para preparar conteúdo.\n", "Environment ready to prepare content.\n");
+      else {
+        if (!a.environment.architecture) text += Tr("Confira se esta versão é compatível com a CPU do computador.\n", "Check that this build supports the computer's CPU.\n");
+        if (!a.environment.graphics) text += Tr("Confira o suporte gráfico e o driver da GPU.\n", "Check graphics support and the GPU driver.\n");
+        if (!a.environment.toolchain) text += Tr("As ferramentas serão conferidas ao selecionar Preparar.\n", "Preparation tools will be checked when you select Prepare.\n");
+        if (!a.environment.writable) text += Tr("Escolha uma pasta com permissão de gravação em Configurações.\n", "Choose a writable folder in Settings.\n");
+      }
+    }
+    if (section == DiagnosticSection::Content || section == DiagnosticSection::All) {
+      if (a.selected >= a.targets.size()) text += Tr("Selecione ou importe um conteúdo para conferir seu estado.\n", "Select or import content to check its status.\n");
+      else {
+        const auto row = a.selected < a.checked.size() ? StatusOf(a, a.selected) : Row::Unchecked;
+        text += DisplayName(a.targets[a.selected]) + "\n" + RowLabel(row, a.targets[a.selected].kind == "dashboard") + "\n";
+        if (row == Row::Pending || (row == Row::Error && !a.current.inputs_ok)) text += Tr("Importe os componentes originais indicados abaixo.\n", "Import the original components listed below.\n");
+        else if (row == Row::Imported || row == Row::Unchecked) text += Tr("Selecione Preparar para conferir e preparar este conteúdo.\n", "Select Prepare to check and prepare this content.\n");
+        size_t pending = 0;
+        for (const auto& issue : a.current.issues) {
+          if (issue.kind != InspectionIssue::MissingComponent && issue.kind != InspectionIssue::ChangedComponent) continue;
+          if (pending++ < 5) text += "\n" + Tr(issue.kind == InspectionIssue::MissingComponent ? "Falta componente: " : "Confira o componente: ", issue.kind == InspectionIssue::MissingComponent ? "Missing component: " : "Check component: ") + Utf8(PathFromUtf8(issue.detail).filename());
+        }
+        if (pending > 5) text += "\n" + Tr("Outros componentes pendentes: ", "Additional pending components: ") + std::to_string(pending - 5);
+      }
+    }
+    if (section == DiagnosticSection::Operation || section == DiagnosticSection::All) {
+      if (a.import_diagnostic) text += a.import_diagnostic(false);
+      else if (a.busy) text += Tr("Operação em andamento. Acompanhe o progresso na barra superior.\n", "Operation in progress. Follow the progress bar above.\n");
+      else if (a.cancel && a.result) text += Tr("Operação cancelada. Você pode tentar novamente.\n", "Operation cancelled. You can try again.\n");
+      else if (a.failed || a.result == 3) text += Tr("A operação não foi concluída. Abra os detalhes técnicos ou os registros para consultar o motivo.\n", "The operation could not finish. Open technical details or logs for the cause.\n");
+      else text += a.result ? Tr("Operação encerrada. Consulte o conteúdo para continuar.\n", "Operation ended. Check the content to continue.\n") : Tr("Nenhuma operação nesta sessão.\n", "No operation in this session.\n");
+    }
+    return text;
+  }
   std::string out = "x360-native " + VersionLabel(X360N_VERSION) + " · " + kPlatform + "\n";
   auto value = [&](const std::string& label, const std::string& text) {
     out += label + ": " + (text.empty() ? Tr("Não informado", "Not reported") : text) + "\n";
@@ -161,9 +204,9 @@ std::string DiagnosticReport(const App& a, DiagnosticSection section) {
       value(Tr("Origem", "Source"), Utf8(t.game_root));
       value(Tr("Executável preparado", "Prepared executable"), Utf8(t.exe));
       value(Tr("Dados do usuário", "User data"), Utf8(t.user_root));
-      value(Tr("Estado", "Status"), a.chip_text);
+      value(Tr("Estado", "Status"), a.selected < a.checked.size() ? RowLabel(StatusOf(a, a.selected), t.kind == "dashboard") : Tr("Não verificado", "Not checked"));
       if (a.current.verification_pending) out += Tr("Verificação completa pendente.\n", "Full verification pending.\n");
-      for (const auto& issue : a.current.issues) out += "\n" + issue + "\n";
+      for (const auto& issue : a.current.issues) out += "\n" + issue.Describe(english) + "\n";
       if (a.selected < a.checked.size()) for (const auto& issue : a.checked[a.selected].library) out += "\n" + issue + "\n";
       for (const auto& dependency : t.dependencies) {
         value(Tr("Dependência", "Dependency"), dependency);
@@ -175,7 +218,7 @@ std::string DiagnosticReport(const App& a, DiagnosticSection section) {
         const auto& checked = a.checked[index];
         value(Tr("Arquivos", "Files"), checked.state.inputs_ok ? yes : no);
         value(Tr("Preparação", "Preparation"), checked.state.prepared ? yes : no);
-        for (const auto& issue : checked.state.issues) out += issue + "\n";
+        for (const auto& issue : checked.state.issues) out += issue.Describe(english) + "\n";
         for (const auto& issue : checked.library) out += issue + "\n";
       }
     }
@@ -190,7 +233,7 @@ std::string DiagnosticReport(const App& a, DiagnosticSection section) {
       if (a.busy && a.started != App::Clock::time_point{}) value(Tr("Tempo decorrido", "Elapsed time"), Elapsed(a));
       const int stage = a.stage.load();
       if (a.busy && stage >= 0 && stage < int(a.stage_names.size())) value(Tr("Etapa", "Stage"), a.stage_names[size_t(stage)]);
-      if (a.import_diagnostic) out += "\n" + a.import_diagnostic() + "\n";
+      if (a.import_diagnostic) out += "\n" + a.import_diagnostic(true) + "\n";
       else if (!a.activity_text.empty()) out += "\n" + a.activity_text + "\n";
       if (!a.logs.empty()) value("Logs", Utf8(a.logs));
       if (!a.import_diagnostic && !a.operation_details.empty() && a.operation_details != a.activity_text)
@@ -347,7 +390,7 @@ void InspectSelected(App& a) {
     std::string details;
     details += "\nTitle ID: " + (t.title_id.empty() ? "—" : t.title_id) + "\nVersion: " + (t.version.empty() ? "—" : t.version);
     details += "\nMedia ID: " + t.media_id + "\nOriginal PE: " + t.original_name + "\n" + Utf8(t.game_root);
-    for (const auto& issue : a.current.issues) details += "\n" + issue;
+    for (const auto& issue : a.current.issues) details += "\n" + issue.Describe(english);
     a.details = details; return;
   }
   if (a.current.verification_pending) {
@@ -355,7 +398,7 @@ void InspectSelected(App& a) {
     a.current.launch_candidate &= a.supervisor_available;
     for (const auto& dep : t.dependencies) {
       const auto found = std::find_if(a.targets.begin(), a.targets.end(), [&](const auto& candidate) { return candidate.id == dep; });
-      if (found == a.targets.end()) { a.current.launch_candidate = false; detail += "\nPerfil necessário ausente: " + dep; }
+      if (found == a.targets.end()) { a.current.launch_candidate = false; detail += "\n" + Tr("Perfil necessário ausente: ", "Required profile missing: ") + dep; }
       else {
         const auto& state = a.checked.at(size_t(found - a.targets.begin())).state;
         a.current.launch_candidate &= state.prepared || state.launch_candidate;
@@ -385,7 +428,7 @@ void InspectSelected(App& a) {
       a.status = Tr("Selecione Preparar para verificar os arquivos e deixar o conteúdo pronto.",
                     "Select Prepare to check the files and get the content ready.");
     }
-    for (const auto& issue : a.current.issues) detail += "\n" + issue;
+    for (const auto& issue : a.current.issues) detail += "\n" + issue.Describe(english);
     if (page == Page::Home && !a.current.launch_candidate) { a.next_action = kDashboards; primary(Tr("Escolher dashboard", "Choose dashboard")); }
     if (page == Page::Import) { a.next_action = kImport; primary(Tr("Escolher arquivo", "Choose file")); }
     if (!t.importable && !t.generic_aot && !a.current.launch_candidate) { a.next_action = kDashboards; primary(Tr("Escolher dashboard", "Choose dashboard")); }
@@ -394,7 +437,7 @@ void InspectSelected(App& a) {
   std::string missing = a.current.inputs_ok ? "" : (english ? t.label_en : t.label);
   std::string detail;
   detail += a.environment.description + "\n";
-  for (const auto& issue : a.current.issues) detail += issue + "\n";
+  for (const auto& issue : a.current.issues) detail += issue.Describe(english) + "\n";
   for (const auto& dep : t.dependencies) {
     auto it = std::find_if(a.targets.begin(), a.targets.end(), [&](const auto& candidate) { return candidate.id == dep; });
     if (it == a.targets.end()) {
@@ -406,14 +449,14 @@ void InspectSelected(App& a) {
     if (missing.empty() && !r.inputs_ok) missing = english ? it->label_en : it->label;
     a.current.inputs_ok = a.current.inputs_ok && r.inputs_ok;
     a.current.prepared = a.current.prepared && r.prepared;
-    for (const auto& issue : r.issues) detail += dep + ": " + issue + "\n";
+    for (const auto& issue : r.issues) detail += dep + ": " + issue.Describe(english) + "\n";
   }
   if (a.current.inputs_ok) {
     for (const auto& issue : a.checked.at(a.selected).library) { a.current.prepared = false; detail += issue + "\n"; }
   }
   if (!a.supervisor_available) {
     a.current.prepared = false;
-    detail += "Falta o supervisor ao lado do aplicativo.\n";
+    detail += Tr("Falta o supervisor ao lado do aplicativo.\n", "The supervisor is missing next to the application.\n");
   }
   a.next_action = !a.current.inputs_ok ? kImport : !a.current.prepared ? kPrepare : t.session ? kLaunch : kPrepare;
   primary(a.next_action == kImport ? Tr("Selecionar arquivos", "Choose files") :
@@ -1027,7 +1070,7 @@ void Command(App& a, int id) {
       english = id == kLanguage ? !english : id == kLangEn;
       auto selected = a.selected; Load(a, a.root); a.selected = selected; InspectSelected(a);
       if (!a.busy && a.import_diagnostic) {
-        a.activity_text = a.operation_details = a.import_diagnostic(); a.result_title = ImportResultTitle(a);
+        a.activity_text = a.import_diagnostic(false); a.operation_details = a.import_diagnostic(true); a.result_title = ImportResultTitle(a);
       }
       SavePreferences(a); return;
     }

@@ -28,13 +28,14 @@ struct Ui {
   bool focus_search = false;
   bool popup_was_open = false, native_expanded = false;
   int diagnostic_tab = 0;
-  bool diagnostic_copied = false;
+  bool diagnostic_copied = false, diagnostic_technical = false;
   float settings_scroll = -1, settings_scroll_max = 0;  // review aid: force the Settings scroll position
   int last_page = -1;
   explicit Ui(App& app) : a(app) {}
   void Run(int id) { deferred.push_back([this, id] {
     if (id == desktop::kViewIssue) diagnostic_tab = 1;
     if (id == desktop::kBannerDetails) diagnostic_tab = 2;
+    if (id == desktop::kDetails || id == desktop::kViewIssue || id == desktop::kBannerDetails) diagnostic_technical = false;
     diagnostic_copied = false;
     desktop::Command(a, id);
   }); }

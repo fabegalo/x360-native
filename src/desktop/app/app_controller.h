@@ -25,8 +25,8 @@ std::string DropText();
 std::string DisplayName(const Target& target);
 // Snapshot only: no probes, file reads or worker launches while drawing/copying.
 enum class DiagnosticSection { Environment, Content, Operation, All };
-std::string DiagnosticReport(const App& a, DiagnosticSection section = DiagnosticSection::All);
-std::string ImportReport(const Target&, const std::vector<ImportIssue>&, const std::string& system_update_report = {});
+std::string DiagnosticReport(const App& a, DiagnosticSection section = DiagnosticSection::All, bool technical = true);
+std::string ImportReport(const Target&, const std::vector<ImportIssue>&, const std::string& system_update_report = {}, bool technical = true);
 Row StatusOf(const App& a, size_t i);
 std::string RowLabel(Row row, bool dashboard);
 Tone RowTone(Row row);

@@ -316,7 +316,7 @@ TEST_CASE("preview launch must reject changed content with preserved timestamps"
   CHECK_FALSE(f.app.checked[0].state.inputs_ok);
   CHECK_FALSE(f.app.checked[0].state.prepared);
   REQUIRE_FALSE(f.app.checked[0].state.issues.empty());
-  CHECK(f.app.checked[0].state.issues.back().find("dash.xex") != std::string::npos);
+  CHECK(f.app.checked[0].state.issues.back().Describe().find("dash.xex") != std::string::npos);
   CHECK_FALSE(fs::exists(f.root / "child-started.txt"));
 }
 TEST_CASE("a launch refused for a changed preparation offers to prepare again", "[launcher-ui]") {
@@ -541,7 +541,7 @@ TEST_CASE("failed items expose the recorded cause without preparing again", "[la
   inspection.prepared = inspection.launch_candidate = false;
   inspection.issues = {"compile step failed: fixture-specific diagnostic", "logs/fixture.log"};
   InspectSelected(f.app);
-  CHECK(f.app.status.find(inspection.issues.front()) == std::string::npos);
+  CHECK(f.app.status.find(inspection.issues.front().Describe()) == std::string::npos);
   CHECK(f.app.primary_label == "Preparar");
   CHECK(Label(f.app, kViewIssue) == "Ver erro");
   const auto details = f.app.details;
@@ -549,7 +549,7 @@ TEST_CASE("failed items expose the recorded cause without preparing again", "[la
   CHECK(PageOf(f.app) == Page::Diagnostics);
   CHECK(f.app.details == details);
   CHECK(f.app.details.find("logs/fixture.log") != std::string::npos);
-  CHECK(DiagnosticReport(f.app, DiagnosticSection::Content).find(inspection.issues.front()) != std::string::npos);
+  CHECK(DiagnosticReport(f.app, DiagnosticSection::Content).find(inspection.issues.front().Describe()) != std::string::npos);
   CHECK_FALSE(f.app.busy);
   CHECK_FALSE(fs::exists(f.root / "child-started.txt"));
 }
@@ -794,6 +794,7 @@ TEST_CASE("launcher layout keeps controls inside the window, their cards and the
   Headless headless;
   ui::Ui view(f.app);
   view.native_expanded = expanded;
+  view.diagnostic_technical = expanded;
   view.upload = ui::UpdateSoftTexture;
   view.record = true;
   struct PageCase { const char* name; int command; int preview; int diagnostic_tab = 0; };  // preview 6: game list, 7: empty library
@@ -997,7 +998,8 @@ TEST_CASE("launcher labels partial imports and exposes source hash mismatches", 
   CHECK(DiagnosticReport(f.app, DiagnosticSection::Operation).find(expected) != std::string::npos);
   Command(f.app, en ? kLangPt : kLangEn);
   CHECK(DiagnosticReport(f.app, DiagnosticSection::Operation).find(en ? "SHA-256 esperado: " : "Expected SHA-256: ") != std::string::npos);
-  CHECK(f.app.activity_text.find(en ? "Tamanho encontrado: 13 bytes" : "Size found: 13 bytes") != std::string::npos);
+  CHECK(f.app.activity_text.find(en ? "Componente diferente" : "Component differs") != std::string::npos);
+  CHECK(f.app.activity_text.find("13 bytes") == std::string::npos);
   f.app.targets[0].preparation_source = source;
   Start(f.app, kPrepare); REQUIRE(f.Until([&] { return !f.app.busy; }));
   CHECK(f.app.failed.load());
@@ -1007,6 +1009,42 @@ TEST_CASE("launcher labels partial imports and exposes source hash mismatches", 
   Start(f.app, kImport, source); REQUIRE(f.Until([&] { return !f.app.busy; }));
   CHECK_FALSE(f.app.failed.load()); CHECK_FALSE(f.app.import_incomplete); CHECK(f.app.result == 1);
   CHECK(Inspect(f.paths, target).inputs_ok);
+}
+TEST_CASE("diagnostics localize content issues and keep technical detail optional", "[launcher-ui][launcher-diagnostics]") {
+  struct LanguageReset { bool value = english; ~LanguageReset() { english = value; } } reset;
+  Frontend f; auto target = f.TargetFixture();
+  for (int i = 0; i < 20; ++i) {
+    const auto name = "font-" + std::to_string(i) + ".xtt";
+    target.inputs.push_back({target.game_root / fs::path(u8"componentes-á") / name, name, std::string(64, 'a')});
+  }
+  f.Seed(target);
+  Headless headless; ui::Ui view(f.app); view.record = true; view.upload = ui::UpdateSoftTexture;
+  ui::ApplyStyle(1);
+  for (bool en : {false, true}) {
+    english = en; InspectSelected(f.app); Command(f.app, kHome); Command(f.app, kDetails); view.diagnostic_tab = 1;
+    const auto full = DiagnosticReport(f.app, DiagnosticSection::Content);
+    CHECK(full.find(en ? "Missing component: " : "Falta componente: ") != std::string::npos);
+    CHECK(full.find(Utf8(target.inputs.back().destination)) != std::string::npos);
+    if (en) CHECK(full.find("Falta componente:") == std::string::npos);
+    const auto summary = DiagnosticReport(f.app, DiagnosticSection::Content, false);
+    CHECK(summary.size() < 1200);
+    CHECK(summary.find(Utf8(target.game_root)) == std::string::npos);
+    CHECK(summary.find("font-0.xtt") != std::string::npos);
+    CHECK(summary.find("font-19.xtt") == std::string::npos);
+    CHECK(summary.find(en ? "Additional pending components: 15" : "Outros componentes pendentes: 15") != std::string::npos);
+    CHECK_FALSE(view.diagnostic_technical);
+    for (bool technical : {false, true}) {
+      view.diagnostic_technical = technical;
+      headless.Frame(view, 1220, 800);
+      CHECK(std::any_of(view.placed.begin(), view.placed.end(), [&](const auto& item) { return item.kind == "edit" && item.text == (technical ? full : summary); }));
+      CHECK(std::any_of(view.placed.begin(), view.placed.end(), [](const auto& item) { return item.id == kCaptureCrash; }) == technical);
+      if (const auto* folder = std::getenv("X360N_LAYOUT_CAPTURE")) {
+        const auto path = PathFromUtf8(folder); io::create_directories(path);
+        headless.Capture(path / (std::string(en ? "en" : "pt") + (technical ? "-technical.png" : "-summary.png")));
+      }
+    }
+    view.diagnostic_technical = false;
+  }
 }
 TEST_CASE("System Update diagnostics explain font supplements in the selected launcher language", "[launcher-ui][launcher-import-fonts]") {
   const bool en = GENERATE(false, true);

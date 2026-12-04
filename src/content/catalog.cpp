@@ -198,7 +198,18 @@ void ApplyReceiptHint(Inspection& state, ReceiptHint hint) {
   state.receipt_stale = hint == ReceiptHint::Stale;
   if (!state.receipt_stale) return;
   state.launch_candidate = false;
-  state.issues.push_back("Arquivos mudaram desde a última preparação (por exemplo, uma atualização do aplicativo); prepare novamente.");
+  state.issues.emplace_back(InspectionIssue::StalePreparation);
+}
+std::string InspectionIssue::Describe(bool english) const {
+  switch (kind) {
+    case MissingComponent: return (english ? "Missing component: " : "Falta componente: ") + detail;
+    case ChangedComponent: return (english ? "Component differs from the verified set; preserve it and select the correct version: " : "Arquivo diferente do conjunto verificado; preserve-o e selecione a versão correta: ") + detail;
+    case PrepareRequired: return (english ? "Preparation required: " : "Precisa preparar: ") + detail;
+    case MissingRuntime: return (english ? "Missing preparation dependency; prepare again: " : "Falta dependência da preparação; prepare novamente: ") + detail;
+    case Interrupted: return english ? "Previous preparation is incomplete. Select Prepare to resume; the old executable does not validate this attempt." : "Preparação anterior incompleta. Clique em Preparar para retomar; o executável antigo não valida essa tentativa.";
+    case StalePreparation: return english ? "Files changed since the last preparation (for example, an application update); prepare again." : "Arquivos mudaram desde a última preparação (por exemplo, uma atualização do aplicativo); prepare novamente.";
+    default: return detail;  // Original tool output retains its original language.
+  }
 }
 Inspection Inspect(const ProjectPaths& paths, const Target& t, InspectionMode mode, ReceiptHints* hints) {
   ActionTrace trace("content.inspect." + t.id);
@@ -225,7 +236,7 @@ Inspection Inspect(const ProjectPaths& paths, const Target& t, InspectionMode mo
         io::is_regular_file(t.exe) && io::is_regular_file(PreparationReceipt(t.exe));
     for (const auto& runtime : t.runtime_files) r.launch_candidate &= io::is_regular_file(runtime);
     if (r.launch_candidate && hints) ApplyReceiptHint(r, hints->Check(t.id, t.manifest, t.exe));
-    if (!r.verification_pending) r.issues.push_back("Falta componente: " + Utf8(anchor.destination));
+    if (!r.verification_pending) r.issues.emplace_back(InspectionIssue::MissingComponent, Utf8(anchor.destination));
     return r;
   }
   for (const auto& i : t.inputs) {
@@ -235,15 +246,15 @@ Inspection Inspect(const ProjectPaths& paths, const Target& t, InspectionMode mo
       // Absent optional components are checked by whoever needs them.
       if (i.optional) continue;
       r.inputs_ok = false;
-      r.issues.push_back("Falta componente: " + Utf8(i.destination));
+      r.issues.emplace_back(InspectionIssue::MissingComponent, Utf8(i.destination));
     } else if (!Matches(file, i.sha256)) {
       r.inputs_ok = false;
-      r.issues.push_back("Arquivo diferente do conjunto verificado; preserve-o e selecione a versão correta: " + Utf8(i.destination));
+      r.issues.emplace_back(InspectionIssue::ChangedComponent, Utf8(i.destination));
     }
   }
   if (!t.aot) return r;
   if (auto error = CheckLaunchable(paths, t.exe)) {
-    r.issues.push_back("Precisa preparar: " + Utf8(t.exe));
+    r.issues.emplace_back(InspectionIssue::PrepareRequired, Utf8(t.exe));
   } else {
     r.prepared = r.inputs_ok;
     if (auto error = CheckPreparation(paths, t.id, t.manifest, t.exe)) {
@@ -254,13 +265,13 @@ Inspection Inspect(const ProjectPaths& paths, const Target& t, InspectionMode mo
   for (const auto& file : t.runtime_files) {
     if (!io::is_regular_file(file)) {
       r.prepared = false;
-      r.issues.push_back("Falta dependência da preparação; prepare novamente: " + Utf8(file));
+      r.issues.emplace_back(InspectionIssue::MissingRuntime, Utf8(file));
     }
   }
   if (io::exists(PreparationMarker(paths, t))) {
     r.prepared = false;
     r.interrupted = true;
-    r.issues.push_back("Preparação anterior incompleta. Clique em Preparar para retomar; o executável antigo não valida essa tentativa.");
+    r.issues.emplace_back(InspectionIssue::Interrupted);
     io::ifstream log(PreparationMarker(paths, t));
     std::string line;
     for (unsigned n = 0; n < 30 && std::getline(log, line); ++n) r.issues.push_back(line);
@@ -292,7 +303,7 @@ Target VerifyCatalogLaunch(const ProjectPaths& paths, const std::vector<Target>&
     const auto state = Inspect(paths, t);
     if (!state.inputs_ok || !state.prepared) {
       std::string reason = "Conteúdo ou preparação inválida: " + t.id;
-      for (const auto& issue : state.issues) reason += "\n" + issue;
+      for (const auto& issue : state.issues) reason += "\n" + issue.Describe();
       throw std::runtime_error(reason);
     }
     const auto issues = InspectLibrary(paths, t, catalog);
@@ -302,12 +313,13 @@ Target VerifyCatalogLaunch(const ProjectPaths& paths, const std::vector<Target>&
   for (const auto& dep : selected.dependencies) check(find(dep));
   return selected;
 }
-std::string ImportIssue::Describe(bool english) const {
+std::string ImportIssue::Describe(bool english, bool technical) const {
   const bool installed = !source.empty() && source == destination;
   std::string text = source.empty() ? (english ? "Component not found: " : "Componente não encontrado: ") :
       actual_sha256.empty() ? (english ? "Component could not be verified: " : "Não foi possível verificar o componente: ") :
       (english ? "Component differs from the verified set: " : "Componente diferente do conjunto verificado: ");
   text += source_name;
+  if (!technical) return text;
   if (!source.empty()) text += (english ? "\nFile examined: " : "\nArquivo analisado: ") + Utf8(source);
   if (!actual_sha256.empty()) text += (english ? "\nSize found: " : "\nTamanho encontrado: ") + std::to_string(actual_size) + " bytes";
   text += (english ? "\nInstallation path: " : "\nLocal de instalação: ") + Utf8(destination);

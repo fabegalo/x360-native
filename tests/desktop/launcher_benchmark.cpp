@@ -72,7 +72,7 @@ int main(int argc, char** argv) {
     for (const auto& target : catalog) {
       const auto state = Inspect(paths, target, mode, hinted ? &hints : nullptr);
       current += state.receipt_current; stale += state.receipt_stale;
-      for (const auto& issue : state.issues) std::cerr << target.id << ": " << issue << std::endl;
+      for (const auto& issue : state.issues) std::cerr << target.id << ": " << issue.Describe() << std::endl;
       if (mode == InspectionMode::Full && state.inputs_ok) InspectLibrary(paths, target, catalog);
       if (mode == InspectionMode::Full && !target.catalogued && !target.inputs.empty()) DigestFile(target.inputs.front().destination);
       ready += state.prepared; pending += state.verification_pending; inputs += target.inputs.size();

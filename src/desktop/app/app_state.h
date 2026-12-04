@@ -109,7 +109,7 @@ struct App {
   int last_action = 0; std::filesystem::path last_source;
   std::string preparing_id, operation_target;
   std::string operation_details;  // last operation snapshot; selection changes do not overwrite it
-  std::function<std::string()> import_diagnostic;  // render the import snapshot in the current UI language
+  std::function<std::string(bool)> import_diagnostic;  // localized summary or technical import snapshot
   // Native Enhanced custom limits as typed; applied by kTimingApply.
   std::string fps_text, present_text, sharpness_text;
   std::optional<Prompt> prompt;

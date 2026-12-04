@@ -354,7 +354,7 @@ void Start(App& a, int action, fs::path source) {
       a.pending_snapshot = true;
       return state;
     };
-    auto finish = [&](const std::string& message, std::function<std::string()> describe_import = {}) {
+    auto finish = [&](const std::string& message, std::function<std::string(bool)> describe_import = {}) {
       ActionTrace trace("operation.finish");
       // Session completion must never wait for an unrelated catalog/hash scan.
       try { if (action != kLaunch && action != kVerifyTarget && !a.cancel.load()) {
@@ -366,7 +366,12 @@ void Start(App& a, int action, fs::path source) {
       } }
       catch (const std::exception& error) { a.failed = true; Post(a, [text = std::string(error.what())](App& app) { OnFinished(app, text); }); return; }
       io::ofstream(a.logs / "result.txt", std::ios::binary) << message << '\n';
-      Post(a, [message, describe_import = std::move(describe_import)](App& app) { app.import_diagnostic = describe_import; OnFinished(app, message); });
+      Post(a, [message, describe_import = std::move(describe_import)](App& app) mutable {
+        if (app.cancel.load()) describe_import = {};
+        app.import_diagnostic = std::move(describe_import);
+        OnFinished(app, message);
+        if (app.import_diagnostic) app.activity_text = app.import_diagnostic(false);
+      });
     };
     try {
       io::create_directories(a.logs);
@@ -395,7 +400,7 @@ void Start(App& a, int action, fs::path source) {
           } else if (action == kLaunch) {
             const auto state = verify_target();
             std::string reason = Tr("A preparação mudou. Selecione Preparar para atualizar os componentes antes de iniciar.", "Preparation changed. Select Prepare to update components before starting.");
-            for (const auto& issue : state.issues) reason += "\n" + issue;
+            for (const auto& issue : state.issues) reason += "\n" + issue.Describe(english);
             throw std::runtime_error(reason);
           }
         }
@@ -425,8 +430,8 @@ void Start(App& a, int action, fs::path source) {
           const auto state = Inspect(ProjectPaths{a.root}, *it);
           a.import_incomplete = !state.inputs_ok;
           if (!state.inputs_ok && source_issues.empty()) throw std::runtime_error(Tr("Os arquivos mudaram durante a importação. Confira os originais e importe novamente.", "Files changed during import. Check your originals and import again."));
-          auto describe = [target = *it, source_issues, report = content.report()] { return ImportReport(target, source_issues, report); };
-          finish(describe(), describe); return;
+          auto describe = [target = *it, source_issues, report = content.report()](bool technical) { return ImportReport(target, source_issues, report, technical); };
+          finish(describe(true), describe); return;
         }
         a.stage = 1;
         progress(Tr("Identificando o conteúdo...\nConferindo os arquivos antes de adicionar.", "Identifying the content...\nChecking the files before adding."));
@@ -459,8 +464,8 @@ void Start(App& a, int action, fs::path source) {
         Import(ProjectPaths{a.root}, selected, content.path(), [&] { return a.cancel.load(); }, !content.extracted(), content.extracted(), &source_issues);
         a.import_recognized = true;
         a.import_incomplete = !source_issues.empty();
-        auto describe = [selected, source_issues] { return ImportReport(selected, source_issues); };
-        finish(describe(), describe); return;
+        auto describe = [selected, source_issues](bool technical) { return ImportReport(selected, source_issues, {}, technical); };
+        finish(describe(true), describe); return;
       }
       auto run = [&](fs::path exe, std::vector<std::string> args, const std::string& label, uintptr_t closed_event = 0) {
         ProcessSpec spec;
@@ -589,8 +594,8 @@ void Start(App& a, int action, fs::path source) {
       finish(Tr("Preparação concluída. Os componentes serão conferidos antes de habilitar a sessão.", "Preparation finished. Components will be checked before enabling the session."));
     } catch (const ImportError& error) {
       a.failed = true;
-      auto describe = [issue = error.issue] { return issue.Describe(english); };
-      finish(describe(), describe);
+      auto describe = [issue = error.issue](bool technical) { return issue.Describe(english, technical); };
+      finish(describe(true), describe);
     } catch (const std::exception& error) {
       // The driver records failures of builds it actually owns. Tools/import/
       // registration errors stay in this operation's logs and library inspection.

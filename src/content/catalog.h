@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <functional>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 namespace x360n { class ReceiptHints; enum class ReceiptHint; }
@@ -35,13 +36,22 @@ struct Target {
   std::filesystem::path thumbnail;
   std::string thumbnail_sha256;
 };
+struct InspectionIssue {
+  enum Kind { Detail, MissingComponent, ChangedComponent, PrepareRequired, MissingRuntime, Interrupted, StalePreparation };
+  Kind kind = Detail;
+  std::string detail;
+  InspectionIssue(const char* text) : detail(text) {}
+  InspectionIssue(std::string text) : detail(std::move(text)) {}
+  InspectionIssue(Kind code, std::string value = {}) : kind(code), detail(std::move(value)) {}
+  std::string Describe(bool english = false) const;
+};
 struct Inspection {
   bool inputs_ok = true, prepared = false, interrupted = false;
   // Presentation metadata never authenticates content or grants launchability.
   bool verification_pending = false, launch_candidate = false;
   // Preview hint from file times; never a substitute for the full check.
   bool receipt_current = false, receipt_stale = false;
-  std::vector<std::string> issues;
+  std::vector<InspectionIssue> issues;
 };
 // The persistent import record is the only game-library membership authority.
 // Compatibility recipes and leftover build outputs never add a game.
@@ -134,7 +144,7 @@ struct ImportIssue {
   std::filesystem::path destination, source;
   std::string source_name, expected_sha256, actual_sha256;
   uintmax_t actual_size = 0;
-  std::string Describe(bool english = false) const;
+  std::string Describe(bool english = false, bool technical = true) const;
 };
 class ImportError : public std::runtime_error {
  public:

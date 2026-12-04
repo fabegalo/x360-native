@@ -540,6 +540,17 @@ TEST_CASE("wrong bytes under an accepted name report hash mismatch instead of mi
   REQUIRE_THROWS_WITH(Import(f.paths, f.target, f.source), Catch::Matchers::ContainsSubstring("SHA-256 esperado"));
   CHECK_FALSE(fs::exists(f.target.inputs.front().destination));
 }
+TEST_CASE("inspection issues describe the same component in either language", "[catalog-diagnostics]") {
+  Fixture f;
+  const auto state = Inspect(f.paths, f.target);
+  REQUIRE_FALSE(state.issues.empty());
+  const auto& issue = state.issues.front();
+  CHECK(issue.kind == InspectionIssue::MissingComponent);
+  CHECK(issue.Describe().starts_with("Falta componente: "));
+  CHECK(issue.Describe(true).starts_with("Missing component: "));
+  CHECK(issue.Describe(true).find(Utf8(f.target.inputs.front().destination)) != std::string::npos);
+  CHECK(InspectionIssue(InspectionIssue::StalePreparation).Describe(true).find("prepare again") != std::string::npos);
+}
 TEST_CASE("partial imports report incompatible sources and ignore them when a verified candidate exists", "[catalog-import-fonts]") {
   Fixture f;
   const auto font = f.target.game_root / "XenonJKLatin.xtt";
@@ -687,11 +698,11 @@ TEST_CASE("catalog requires the receipt and rejects replaced native artifacts") 
   Fixture f; Import(f.paths, f.target, f.source); Write(f.target.exe, "build fixture");
   CHECK_FALSE(Inspect(f.paths, f.target).prepared);
   f.Receipt();
-  { const auto prepared = Inspect(f.paths, f.target); for (const auto& issue : prepared.issues) UNSCOPED_INFO(issue); REQUIRE(prepared.prepared); }
+  { const auto prepared = Inspect(f.paths, f.target); for (const auto& issue : prepared.issues) UNSCOPED_INFO(issue.Describe()); REQUIRE(prepared.prepared); }
   Write(f.target.exe, "other version");
   auto state = Inspect(f.paths, f.target);
   CHECK(state.inputs_ok); CHECK_FALSE(state.prepared);
-  REQUIRE_FALSE(state.issues.empty()); CHECK(state.issues.front().find("prepare novamente") != std::string::npos);
+  REQUIRE_FALSE(state.issues.empty()); CHECK(state.issues.front().Describe().find("prepare novamente") != std::string::npos);
 }
 TEST_CASE("local receipts keep Castle Crashers dashboard and Iruka ready", "[.preparation-local]") {
   const char* root = std::getenv("X360N_TEST_PREPARED_ROOT"); REQUIRE(root);
@@ -707,7 +718,7 @@ TEST_CASE("local receipts keep Castle Crashers dashboard and Iruka ready", "[.pr
     selected.exe = builds / id / (std::string(id) + ".exe");
     for (auto& file : selected.runtime_files) file = selected.exe.parent_path() / file.filename();
     auto state = Inspect(paths, selected);
-    for (const auto& issue : state.issues) INFO(issue);
+    for (const auto& issue : state.issues) INFO(issue.Describe());
     CHECK(state.inputs_ok); CHECK(state.prepared);
   }
   CHECK_FALSE(CheckPreparation(paths, "iruka", paths.root / "titles/iruka/iruka_manifest.toml",
@@ -761,7 +772,7 @@ TEST_CASE("runtime failure remains visible without discarding a verified build",
   Write(error, "Runtime failed\nReport: run/report.json\n");
   const auto state=Inspect(f.paths,f.target);
   CHECK_FALSE(state.prepared); CHECK(state.inputs_ok); CHECK(state.interrupted);
-  CHECK(std::find(state.issues.begin(),state.issues.end(),"Report: run/report.json")!=state.issues.end());
+  CHECK(std::any_of(state.issues.begin(),state.issues.end(),[](const auto& issue){return issue.Describe()=="Report: run/report.json";}));
   CHECK(fs::exists(f.target.exe));
   fs::remove(error); CHECK(Inspect(f.paths,f.target).prepared);
 }

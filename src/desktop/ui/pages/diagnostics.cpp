@@ -35,7 +35,13 @@ void DiagnosticsPage(Ui& ui, const Frame& f) {
     ui.diagnostic_copied = true;
   }
   Pop(); ui.Place(0, copy_rect, "button", copy, TextWidth(Font::Body, copy) + s(16));
-  Button(ui, kCaptureCrash, Kind::Toggle, Rect(x, y + s(52), width, s(36)), nullptr, 2);
+  const auto advanced = Tr("Detalhes técnicos", "Technical details");
+  const float advanced_width = TextWidth(Font::Body, advanced) + s(30);
+  const auto advanced_rect = Rect(x, y + s(52), advanced_width, s(36));
+  ImGui::SetCursorScreenPos(advanced_rect.Min); Push(Font::Body);
+  ImGui::Checkbox(advanced.c_str(), &ui.diagnostic_technical);
+  Pop(); ui.Place(0, advanced_rect, "toggle", advanced, TextWidth(Font::Body, advanced) + s(30));
+  if (ui.diagnostic_technical) Button(ui, kCaptureCrash, Kind::Toggle, Rect(x + advanced_width + s(16), y + s(52), width - advanced_width - s(16), s(36)), nullptr, 2);
   const char* tabs_pt[] = {"Ambiente", "Conteúdo", "Última operação"};
   const char* tabs_en[] = {"Environment", "Content", "Latest operation"};
   const float tab_w = (width - 2 * s(8)) / 3, tab_y = y + s(104);
@@ -50,7 +56,7 @@ void DiagnosticsPage(Ui& ui, const Frame& f) {
     if (ImGui::Button(label, r.GetSize())) { ui.diagnostic_tab = i; ui.diagnostic_copied = false; }
     ImGui::PopStyleColor(3); Pop(); ui.Place(0, r, "button", label, TextWidth(Font::Bold, label) + s(16));
   }
-  const auto text = DiagnosticReport(a, DiagnosticSection(ui.diagnostic_tab));
+  const auto text = DiagnosticReport(a, DiagnosticSection(ui.diagnostic_tab), ui.diagnostic_technical);
   const auto content = Rect(x, tab_y + s(52), width, card.Max.y - (tab_y + s(52)) - s(20));
   ReadOnlyText(ui, "##diagnostic-report", text, content, Font::Body, P.surface);
   ui.card = {};

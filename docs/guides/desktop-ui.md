@@ -67,7 +67,7 @@ válidos. Builds sem D3D12 e outras plataformas não ativam Native por padrão.
 | Importar | Área de soltar arquivo/pasta, ISO/GDFX, XBLA/STFS e pasta extraída; progresso por etapas (Extração → Verificação → Importação) |
 | Dashboard | Versões da dashboard original, estado de cada preparação e requisitos (arquivos originais, preparação AOT, ambiente do PC) |
 | Configurações | Colunas estáveis: console, aplicativo e armazenamento à esquerda; gráficos e ajustes de imagem à direita. Em janelas estreitas, uma coluna na mesma ordem. Ajustes de imagem recolhidos por padrão. Países traduzidos e ordenados em PT/EN; seletores de país e idioma sem busca, com nomes nativos preservados ([contratos e validação](console-language-locale.md)) |
-| Diagnóstico | Indicadores de gráficos/toolchain/armazenamento, abas Ambiente/Conteúdo/Última operação, identificação exata do build, captura de falhas, verificar computador, abrir logs e copiar relatório completo. O alvo da última operação é preservado ao mudar a seleção |
+| Diagnóstico | Resumo do problema e próxima ação, com até cinco componentes pendentes. **Detalhes técnicos** mostra caminhos, hashes, identificação do build e captura de falhas. **Copiar relatório** preserva o relatório completo. As mensagens do launcher acompanham o idioma selecionado; a saída original das ferramentas é preservada |
 
 O banner no topo mostra a operação em andamento (título, mensagem, tempo,
 etapas, Cancelar) ou o resultado (sucesso/aviso/erro) com **Tentar novamente**,

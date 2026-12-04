@@ -725,12 +725,14 @@ TEST_CASE("local catalog snapshot records actual preparation state", "[.local-ca
   nlohmann::json snapshot = nlohmann::json::array();
   for (const auto& target : ReadCatalog(paths)) {
     const auto state = Inspect(paths, target);
+    std::vector<std::string> issues;
+    for (const auto& issue : state.issues) issues.push_back(issue.Describe());
     snapshot.push_back({{"id", target.id}, {"label", target.label}, {"kind", target.kind},
         {"root", Utf8(target.game_root)}, {"manifest", Utf8(target.manifest)},
         {"exe", Utf8(target.exe)}, {"catalogued", target.catalogued},
         {"generic_aot", target.generic_aot}, {"title_id", target.title_id},
         {"inputs_ok", state.inputs_ok}, {"prepared", state.prepared},
-        {"interrupted", state.interrupted}, {"issues", state.issues}});
+        {"interrupted", state.interrupted}, {"issues", issues}});
   }
   Write(PathFromUtf8(output), snapshot.dump(2) + "\n");
   CHECK(fs::is_regular_file(PathFromUtf8(output)));
