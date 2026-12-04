@@ -1,0 +1,38 @@
+label = "Dashboard Retail 15574 (diagnóstico)"
+label_en = "Retail dashboard 15574 (diagnostics)"
+kind = "dashboard"
+dashboard_version = "2.0.15574.0"
+session = false
+importable = false
+limitations = "Dash, shrdres e SegoeXbox-Light verificados contra o pacote/XAM original 15574. Fontes base fornecidas separadamente, sem aplicar os deltas de fontes 15574. Região de sistema experimental aprovada, zerada e desligável; conteúdo original desconhecido. Execução, sistema completo e ciclo com jogos ainda não certificados."
+limitations_en = "Dash, shrdres and SegoeXbox-Light verified against the original 15574 update/XAM. Separately supplied base fonts, without applying the 15574 font deltas. Approved optional zero-filled experimental system region; original contents unknown. Execution, complete system and game lifecycle are not certified."
+
+[[files]]
+path = "dash.xex"
+source_name = "dash.xex"
+sha256 = "4a4a66baf685837255756c68beee9a6bfd7e9d09d146def2814e2e63b7f0753b"
+
+[[files]]
+path = "shrdres.xzp"
+source_name = "shrdres.xzp"
+sha256 = "c2d6dd3258955f38c652d6221273cca2d9467db0f05de58b3e12fde9444e83c0"
+
+[[files]]
+path = "SegoeXbox-Light.xtt"
+source_name = "SegoeXbox-Light.xtt"
+sha256 = "f56e1bda9fe9010ccd41d1702af5739d98aca559948a45c46a8e375e95a5afb0"
+
+[[files]]
+path = "XenonJKLatin.xtt"
+source_name = "XenonJKLatin.xtt"
+sha256 = "9f20409bbe22ca92d483c24aa0930ac8ec761712c16d00c477f145071e707425"
+
+[[files]]
+path = "XenonCLatin.xtt"
+source_name = "XenonCLatin.xtt"
+sha256 = "977bbe13d5545d300e57dacf9dff492476452f50880ef3868d3aa308d041187d"
+
+[[files]]
+path = "XenonSCLatin.xtt"
+source_name = "XenonSCLatin.xtt"
+sha256 = "6d44d6b65605bee7acfc96bb1d11bafdc3cc3abd57544eca560cd02c84abc590"
