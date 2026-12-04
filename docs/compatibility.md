@@ -6,7 +6,7 @@ jogabilidade. Os links preservam hashes completos, runs, testes e falhas anterio
 
 | Alvo / versão | Estado demonstrado em Windows x64 | Limites / evidência |
 |---|---|---|
-| Dashboard Retail 1888 / Xenos D3D12 | 04/12/2026, ReXGlue v0.12.0 Release: intro original → Blades com perfil local salvo → três ciclos de Guide → Blades, com capturas reais na RTX 4070 e sem crash nas sessões limitadas a 40/50 s | Guide acionado por sonda de serviço, sem aceite físico nesta rodada. Foto do perfil vazia; pt-BR ausente; jogos e nova criação manual de perfil após a correção não certificados. Áudio/controle/navegação têm evidências históricas, não novo aceite. [1888](reports/dashboard-1888-2026-10-18.md), [intro](reports/dashboard-1888-intro-2026-10-18.md) |
+| Dashboard Retail 1888 / Xenos D3D12 | 04/12/2026, ReXGlue v0.12.0 Release: intro original → Blades com perfil local salvo → três ciclos de Guide → Blades, com capturas reais na RTX 4070 e sem crash nas sessões limitadas a 40/50 s | Guide acionado por sonda de serviço; aceite físico restrito à troca de foto. Fotos corrigidas: 13 miniaturas originais, troca pelo menu confirmada pelo mantenedor e persistência após reiniciar, na RTX 4070/Xenos D3D12. pt-BR ausente; jogos e nova criação manual de perfil após a correção não certificados. Áudio/controle/navegação têm evidências históricas, não novo aceite. [1888](reports/dashboard-1888-2026-10-18.md), [intro](reports/dashboard-1888-intro-2026-10-18.md) |
 | Dashboard Retail 17559 / Xenos | Intro com áudio, Home/textos, navegação, My Games, perfis locais e retorno original de Castle/Forza | Serviços de sistema ainda parciais; um usuário ativo no slot 0. [Dashboard](dashboard.md), [Forza](reports/titles/validation-forza-horizon.md) |
 | Dashboard Retail 6717 | Compilada; blades/navegação observadas historicamente | Fonte `XenonJKLatin.xtt` correspondente ausente; smoke posterior com acesso nulo. Somente diagnóstico, sem sessão guiada. [Auditoria](reports/maintenance/PROJECT_AUDIT.md) |
 | Iruka / Dolphin, XEX `66ec34f2…cb61e31` (histórico) | Renderização/animação; regressão L1–L5 | Removido dos inputs pelo mantenedor em 18/10, sem restauração. Entrada, áudio, execução longa e encerramento normal não validados. [Iruka](reports/titles/validation-iruka.md) |
@@ -25,6 +25,15 @@ inicialização/malloc/realloc/free com preservação dos dados. A sonda isolada
 Guide sem janela retornou `C0000001` na inicialização XUI: sem aceite headless.
 As sessões GPU foram encerradas pelo prazo do supervisor; não são teste de
 jogabilidade, desempenho comparativo ou encerramento normal pelo usuário.
+
+Fotos 1888, 04/12: o patch `0341` lê XUIZ v1/v3, entrega a PNG padrão original
+e atende o registro de imagem `8001` do GPD da dashboard (tipos 4/5), usando
+o mesmo armazenamento de perfil. Passaram 500 asserções de imagens/perfis,
+105 de adaptadores/recursos e as 13 imagens originais em sonda dinâmica isolada.
+A sessão real de 38 s mostrou seleção, troca e retorno à dashboard; outra de
+18 s confirmou a foto após reiniciar. Ambas terminaram no prazo do supervisor.
+Permanece sem correção a queda anterior após 407 s numa chamada AOT não resolvida
+(`92164098` → `92164008`); esta rodada não certifica execução longa nem jogos.
 
 ## Linux x64 / WSLg
 

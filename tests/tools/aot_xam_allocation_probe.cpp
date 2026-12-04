@@ -15,6 +15,8 @@
 #include <rex/apu/audio_system.h>
 #include <rex/kernel/title_exit.h>
 #include <rex/kernel/kernel_settings.h>
+#include <rex/xam/title_lifecycle.h>
+#include <rex/xam/user_profile.h>
 #include <windows.h>
 #include <algorithm>
 #include <iostream>
@@ -23,6 +25,10 @@
 #include <vector>
 #include <cstring>
 #include <atomic>
+
+extern "C" void __imp__XamGetDefaultSystemImage(PPCContext&, uint8_t*);
+extern "C" void __imp__XamWriteGamerTile(PPCContext&, uint8_t*);
+extern "C" void __imp__XamReadTile(PPCContext&, uint8_t*);
 
 using rex::kernel::X_STATUS;
 using namespace rex::kernel;
@@ -94,6 +100,8 @@ int main(int argc, char** argv) {
   SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
   const bool device_bootstrap = argc == 4 && std::string(argv[3]) == "device-bootstrap";
   const bool crt_heap = argc == 4 && std::string(argv[3]) == "crt-heap";
+  const bool default_picture = argc == 4 && std::string(argv[3]) == "default-picture";
+  const bool profile_pictures = (argc == 4 || argc == 5) && std::string(argv[3]) == "profile-pictures";
   const bool service_signin = argc == 4 && std::string(argv[3]) == "service-signin";
   const bool service_guide = argc == 4 && std::string(argv[3]) == "service-guide";
   const bool service_cycle = argc == 4 && std::string(argv[3]) == "service-cycle";
@@ -103,7 +111,7 @@ int main(int argc, char** argv) {
   const bool opening_chord_raw = opening_chord_delayed || opening_chord_reversed || (argc == 4 && std::string(argv[3]) == "service-guide-chord-raw");
   const bool guide_animation = opening_chord_raw ||
       (argc == 4 && std::string(argv[3]) == "service-guide-animation");
-  const bool service = crt_heap || service_signin || service_guide || service_cycle || draw_cycle || guide_animation;
+  const bool service = profile_pictures || default_picture || crt_heap || service_signin || service_guide || service_cycle || draw_cycle || guide_animation;
   AddVectoredExceptionHandler(0, [](EXCEPTION_POINTERS* exception) -> LONG {
     if (exception->ExceptionRecord->ExceptionCode == EXCEPTION_ACCESS_VIOLATION &&
         (rex::kernel::KernelThread::GetCallingThread()!=nullptr)) {
@@ -114,10 +122,12 @@ int main(int argc, char** argv) {
     }
     return EXCEPTION_CONTINUE_SEARCH;
   });
-  if (argc < 2 || argc > 4 || (argc == 4 && !device_bootstrap && !service && std::string(argv[3]) != "omit-statics")) {
-    std::cerr << "usage: xam_allocation_probe dash_1888_xam.dll [memory-image.bin [omit-statics] | original-xam.xex crt-heap|device-bootstrap|service-signin|service-guide|service-cycle|service-draw-cycle|service-guide-animation|service-guide-chord-raw|service-guide-chord-reversed|service-guide-chord-delayed]\n";
+  if (argc < 2 || argc > 5 || (argc == 5 && !profile_pictures) ||
+      (argc == 4 && !device_bootstrap && !service && std::string(argv[3]) != "omit-statics")) {
+    std::cerr << "usage: xam_allocation_probe dash_1888_xam.dll [memory-image.bin [omit-statics] | original-xam.xex crt-heap|default-picture|profile-pictures|device-bootstrap|service-signin|service-guide|service-cycle|service-draw-cycle|service-guide-animation|service-guide-chord-raw|service-guide-chord-reversed|service-guide-chord-delayed]\n";
     return 2;
   }
+  if (profile_pictures) std::cout << "profile-pictures accepts an optional new isolated user directory; existing directories are refused\n";
   const auto dll = std::filesystem::absolute(x360n::PathFromUtf8(argv[1]));
   const auto library = LoadLibraryExW(dll.c_str(), nullptr,
       LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
@@ -135,9 +145,10 @@ int main(int argc, char** argv) {
   HMODULE owner = nullptr;
   if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                          reinterpret_cast<LPCWSTR>(found->second), &owner) || owner != library) return 5;
-  const auto work = UniqueTempPath("1888_allocator");
-  std::filesystem::create_directories(work);
-  struct Cleanup { std::filesystem::path p; ~Cleanup() { std::error_code ec; std::filesystem::remove_all(p, ec); } } cleanup{work};
+  const bool retain_profile = profile_pictures && argc == 5;
+  const auto work = retain_profile ? std::filesystem::absolute(x360n::PathFromUtf8(argv[4])) : UniqueTempPath("1888_allocator");
+  if (!std::filesystem::create_directory(work)) return 9;
+  struct Cleanup { std::filesystem::path p; bool retain; ~Cleanup() { if (!retain) { std::error_code ec; std::filesystem::remove_all(p, ec); } } } cleanup{work, false};
   const auto originals = service ? std::filesystem::absolute(x360n::PathFromUtf8(argv[2])).parent_path() : work;
   if (service) {
     const auto error = x360n::VerifyDashboardAssets(originals, "2.0.1888.0", dash1888::kOriginalAssets);
@@ -162,7 +173,7 @@ int main(int argc, char** argv) {
   if (service) {
     if(!rt.GetFileSystem().Mount({.path="\\SystemRoot",.source=originals}) ||
        !rt.GetFileSystem().Link("media:","game:"))return 9;
-    if (crt_heap) {
+    if (crt_heap || default_picture || profile_pictures) {
       bool passed = false;
       auto caller = rt.GetThreadRegistry().LaunchHostThread("1888 CRT heap regression", 512*1024, [&] {
         if (!dash1888::EnsureSystemXam(rt)) return uint32_t{1};
@@ -175,6 +186,66 @@ int main(int argc, char** argv) {
           }
           return uint32_t(result);
         };
+        if (profile_pictures) {
+          auto* services = REX_INTERFACE(rex::xam::IXAMTitleServices);
+          if (!services) return uint32_t{1};
+          auto& profiles = services->GetUserProfile();
+          uint64_t xuid = 0;
+          if (profiles.CreateLocal("Pic1888", &xuid) || profiles.SetLocalSession(xuid)) return uint32_t{1};
+          const auto output = memory->SystemHeapAlloc(16388);
+          if (!output) return uint32_t{1};
+          passed = true;
+          for (uint32_t index = 0; passed && index < 13; ++index) {
+            PPCContext write{}; write.r4.u64 = 0xFFFE07D1;
+            write.r5.u64 = 0x20000 | index; write.r6.u64 = 0x10000 | index;
+            __imp__XamWriteGamerTile(write, base);
+            passed = write.r3.u32 == 0;
+            for (const auto type : {2u, 3u, 4u, 5u}) {
+              rex::memory::store_and_swap<uint32_t>(base + output, 16384);
+              PPCContext read{}; read.r3.u64 = type; read.r4.u64 = 0xFFFE07D1;
+              const bool small = type == 3 || type == 5;
+              read.r5.u64 = type >= 4 ? 0x8001 : (small ? 0x10000 : 0x20000) | index;
+              read.r7.u64 = output + 4; read.r8.u64 = output;
+              __imp__XamReadTile(read, base);
+              std::vector<uint8_t> persisted;
+              const auto side = small ? 32u : 64u;
+              passed = read.r3.u32 == 0 &&
+                  profiles.ReadPicture(xuid, false, small, persisted) == 0 &&
+                  persisted.size() == rex::memory::load_and_swap<uint32_t>(base + output) &&
+                  persisted.size() >= 24 &&
+                  !std::memcmp(base + output + 4, persisted.data(), persisted.size()) &&
+                  !std::memcmp(persisted.data(), "\x89PNG\r\n\x1a\n", 8) &&
+                  rex::memory::load_and_swap<uint32_t>(persisted.data() + 16) == side &&
+                  rex::memory::load_and_swap<uint32_t>(persisted.data() + 20) == side && passed;
+            }
+            std::cout << "original catalog picture=" << index << " write/read/persist=" << passed << '\n';
+          }
+          memory->SystemHeapFree(output);
+          return uint32_t{0};
+        }
+        if (default_picture) {
+          const auto output = memory->SystemHeapAlloc(8);
+          if (!output) return uint32_t{1};
+          std::memset(base + output, 0, 8);
+          auto invoke_picture = [&] {
+            PPCContext ctx{}; ctx.r3.u64 = output; ctx.r4.u64 = output + 4;
+            __imp__XamGetDefaultSystemImage(ctx, base);
+            return ctx.r3.u32;
+          };
+          const auto result = invoke_picture();
+          const auto image = rex::memory::load_and_swap<uint32_t>(base + output);
+          const auto size = rex::memory::load_and_swap<uint32_t>(base + output + 4);
+          std::cout << "original resource through SDK result=" << std::hex << result
+                    << " address=" << image << std::dec << " bytes=" << size << '\n';
+          passed = calls_ok && result == 0 && image && size >= 24 && size < 1024*1024;
+          if (passed) passed = !std::memcmp(base + image, "\x89PNG\r\n\x1a\n", 8);
+          if (passed) {
+            const auto again = invoke_picture();
+            passed = calls_ok && again == 0 && rex::memory::load_and_swap<uint32_t>(base + output) == image;
+          }
+          memory->SystemHeapFree(output);
+          return uint32_t{0};
+        }
         invoke(0x818E89E0, {});
         const auto heap = rex::memory::load_and_swap<uint32_t>(base + 0x81B190AC);
         std::cout << "original CRT heap=" << std::hex << heap << std::dec << '\n';
@@ -196,7 +267,8 @@ int main(int argc, char** argv) {
       if (rt.GetThreadRegistry().GetObjectWaiter().WaitGuestObject(*caller,0,0,0,&timeout) != X_STATUS_SUCCESS)
         ExitProcess(12);
       rt.GetTitleExit().TerminateTitle();
-      std::cout << (passed ? "PASS" : "FAIL") << " original CRT heap initialization/malloc/realloc/free and data preservation; no presentation\n";
+      cleanup.retain = retain_profile && passed;
+      std::cout << (passed ? "PASS" : "FAIL") << (profile_pictures ? " 13 original catalog pictures, write/read/persist, isolated profile" : default_picture ? " original default picture and cached PNG" : " original CRT heap initialization/malloc/realloc/free and data preservation") << "; no presentation\n";
       return passed ? 0 : 13;
     }
     dash1888::InstallSystemUi(rt);

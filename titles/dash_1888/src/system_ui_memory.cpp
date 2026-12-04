@@ -70,6 +70,7 @@ SERVICE(818E4B60, XamUserGetName)
 SERVICE(818E2730, XamUserGetSigninState)
 SERVICE(818D6CB8, XamUserReadProfileSettings)
 SERVICE(818C0598, XamReadTile)
+SERVICE(818DB4D0, XamGetDefaultSystemImage)
 SERVICE(818ECFE8, XGetLanguage)
 SERVICE(818ECE68, XamInputGetKeystrokeHud)
 // Original 1888 task ABI: callback, context, two-word attributes, output handle

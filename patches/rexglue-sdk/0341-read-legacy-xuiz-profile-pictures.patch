@@ -1,0 +1,196 @@
+--- a/src/xam/xam_user.cpp
++++ b/src/xam/xam_user.cpp
+@@ -1176,6 +1176,11 @@
+ static uint32_t ReadOfflineAchievementImage(uint32_t tile_type, uint32_t title_id,
+                                            uint64_t tile_id, uint32_t user_index,
+                                            std::vector<uint8_t>& image) {
++  // Original 1888 dash 921A2D60 reads the dashboard GPD picture (8001)
++  // through image types 4/5; XamReadImage 818CF7C8 selects 64/32 for them.
++  if ((tile_type == 4 || tile_type == 5) && tile_id == 0x8001 &&
++      (title_id ? title_id : CurrentXAM().GetTitleID()) == 0xFFFE07D1)
++    return ReadOfflineProfileImage(tile_type == 4 ? 2 : 3, 0, user_index, image);
+   // Keep public/personal profile namespaces and full XUID separate from title resources.
+   if (tile_type == 2 || tile_type == 3 || tile_type == 10 || tile_type == 11)
+     return ReadOfflineProfileImage(tile_type, tile_id, user_index, image);
+@@ -1369,38 +1374,98 @@
+ // XAM 17559 XGI 8191BCB8 caches the 13 dashboard default pictures from its
+ // shrdres resource as 64_/32_fffe07d10002%04x0001%04x.png; ReadTile 8191C098
+ // serves them from that cache. The SDK locates XAM's shrdres at
+-// media:\shrdres.xzp (keXamBuildResourceLocator). XUIZ v3: entries
+-// {size, offset, name length, name} after a 22-byte header; data follows.
+-static bool ReadDefaultGamerPicture(const std::string& name, std::vector<uint8_t>& out) {
++// media:\shrdres.xzp (keXamBuildResourceLocator). XUIZ v1 uses big-endian
++// UTF-16 names, v3 uses byte names; both have a 22-byte header and data after
++// the directory of {size, offset, character count, name} entries.
++static bool FindSystemResource(std::span<const uint8_t> bytes, const std::string& name,
++                               std::vector<uint8_t>& out) {
++  if (bytes.size() < 22 || std::memcmp(bytes.data(), "XUIZ", 4)) return false;
++  const auto version = memory::load_and_swap<uint32_t>(bytes.data() + 4);
++  if (version != 1 && version != 3) return false;
++  const size_t directory = memory::load_and_swap<uint32_t>(bytes.data() + 16);
++  if (directory > bytes.size() - 22) return false;
++  const size_t data = 22 + directory;
++  size_t at = 22;
++  for (uint32_t i = memory::load_and_swap<uint16_t>(bytes.data() + 20); i; --i) {
++    if (data - at < 9) return false;
++    const size_t characters = bytes[at + 8];
++    const size_t name_bytes = characters * (version == 1 ? 2 : 1);
++    if (name_bytes > data - at - 9) return false;
++    const size_t size = memory::load_and_swap<uint32_t>(bytes.data() + at);
++    const size_t offset = memory::load_and_swap<uint32_t>(bytes.data() + at + 4);
++    bool matches = characters == name.size();
++    if (version == 1) {
++      for (size_t character = 0; matches && character < characters; ++character)
++        matches = memory::load_and_swap<uint16_t>(bytes.data() + at + 9 + 2 * character) ==
++                  static_cast<unsigned char>(name[character]);
++    } else {
++      matches = std::string_view(reinterpret_cast<const char*>(bytes.data() + at + 9), characters) == name;
++    }
++    at += 9 + name_bytes;
++    if (!matches) continue;
++    if (offset > bytes.size() - data || size > bytes.size() - data - offset) return false;
++    out.assign(bytes.begin() + data + offset, bytes.begin() + data + offset + size);
++    return true;
++  }
++  return false;
++}
++
++static bool ReadSystemResource(const std::string& container, const std::string& name,
++                               std::vector<uint8_t>& out) {
+   auto& fs = CurrentTitle().file_system;
+-  const auto info = fs.Stat("media:\\shrdres.xzp");
++  const auto path = "media:\\" + container + ".xzp";
++  const auto info = fs.Stat(path);
+   if (!info || rex::HasFlags(info->attributes, filesystem::FileAttributes::kDirectory) ||
+       info->size < 22 || info->size > 16 * 1024 * 1024) return false;
+-  auto opened = fs.Open("media:\\shrdres.xzp", {.disposition = filesystem::Disposition::kOpen,
++  auto opened = fs.Open(path, {.disposition = filesystem::Disposition::kOpen,
+       .access = filesystem::Access::kReadAccess});
+   if (!opened) return false;
+   std::vector<uint8_t> bytes(static_cast<size_t>(info->size));
+   const auto count = opened->file->Read(bytes, 0);
+   const bool read = count && *count == bytes.size();
+   opened->file.reset();
+-  if (!read || std::memcmp(bytes.data(), "XUIZ", 4) ||
+-      memory::load_and_swap<uint32_t>(bytes.data() + 4) != 3) return false;
+-  const size_t directory = memory::load_and_swap<uint32_t>(bytes.data() + 16);
+-  if (directory > bytes.size() - 22) return false;
+-  const size_t data = 22 + directory;
+-  size_t at = 22;
+-  for (uint32_t i = memory::load_and_swap<uint16_t>(bytes.data() + 20); i; --i) {
+-    if (data - at < 9 || data - at - 9 < bytes[at + 8]) return false;
+-    const size_t size = memory::load_and_swap<uint32_t>(bytes.data() + at);
+-    const size_t offset = memory::load_and_swap<uint32_t>(bytes.data() + at + 4);
+-    const std::string_view entry_name(reinterpret_cast<const char*>(bytes.data() + at + 9), bytes[at + 8]);
+-    at += 9 + bytes[at + 8];
+-    if (entry_name != name) continue;
+-    if (offset > bytes.size() - data || size > bytes.size() - data - offset) return false;
+-    out.assign(bytes.begin() + data + offset, bytes.begin() + data + offset + size);
+-    return true;
+-  }
+-  return false;
++  if (!read) return false;
++  return FindSystemResource(bytes, name, out);
++}
++
++// 1888 export 1C5 reads xam#defaultsystemimage.png and retains its encoded bytes.
++u32 XAMState::GetDefaultSystemImage(u32& address, u32& size) {
++  std::lock_guard lock(default_system_image_mutex_);
++  if (!default_system_image_) {
++    std::vector<uint8_t> png;
++    auto module = title_.objects.Get<kernel::ILoadedModule>(
++        title_.modules.GetModule("game:\\xam.xex", true).value_or(0));
++    if (module) {
++      u32 data = 0, length = 0;
++      if (module->GetSection("xam", &data, &length) != X_STATUS_SUCCESS ||
++          length > 16 * 1024 * 1024 ||
++          !AchievementGuestSpan(data, length, kernel::kMemoryProtectRead) ||
++          !FindSystemResource({title_.membase.TranslateVirtual<const uint8_t*>(data), length},
++                              "defaultsystemimage.png", png)) return 0x80070002;
++    } else if (!ReadSystemResource("xam", "defaultsystemimage.png", png)) {
++      return 0x80070002;
++    }
++    if (!ValidProfilePng(png, 64)) return 0x8007000D;
++    const u32 allocated = AllocHeap(static_cast<u32>(png.size()));
++    if (!allocated) return 0x8007000E;
++    std::memcpy(title_.membase.TranslateVirtual(allocated), png.data(), png.size());
++    default_system_image_ = allocated;
++    default_system_image_size_ = static_cast<u32>(png.size());
++  }
++  address = default_system_image_;
++  size = default_system_image_size_;
++  return 0;
++}
++
++u32 XamGetDefaultSystemImage_entry(MappedU32 image, MappedU32 size) {
++  if (!AchievementGuestSpan(image.GetGuestAddress(), 4, kernel::kMemoryProtectWrite) ||
++      (size && !AchievementGuestSpan(size.GetGuestAddress(), 4, kernel::kMemoryProtectWrite)))
++    return 0x80070057;
++  u32 address = 0, length = 0;
++  const auto result = CurrentXAM().GetDefaultSystemImage(address, length);
++  *image = address;
++  if (size) *size = length;
++  return result;
+ }
+ 
+ // Original 17559 export 2F0/81670E08 sends XGI B0033 (24 bytes): enumeration,
+@@ -1422,8 +1487,8 @@
+     return CompletePictureWrite(50, overlapped);
+   const auto suffix = std::format("_{:08x}{:08x}{:08x}.png", title, large, small_id);
+   rex::xam::UserProfile::PictureUpdate update;
+-  if (!ReadDefaultGamerPicture("64" + suffix, update.large_png) ||
+-      !ReadDefaultGamerPicture("32" + suffix, update.small_png))
++  if (!ReadSystemResource("shrdres", "64" + suffix, update.large_png) ||
++      !ReadSystemResource("shrdres", "32" + suffix, update.small_png))
+     return CompletePictureWrite(2, overlapped);  // 8191C098 returns 80070002
+   if (!ValidProfilePng(update.large_png, 64) || !ValidProfilePng(update.small_png, 32))
+     return CompletePictureWrite(13, overlapped);
+@@ -1501,6 +1566,7 @@
+ REX_XAM_BODY(__imp__XamParseGamerTileKey, rex::xam::XamParseGamerTileKey_entry)
+ REX_XAM_BODY(__imp__XamReadTileToTexture, rex::xam::XamReadTileToTexture_entry)
+ REX_XAM_BODY(__imp__XamWriteGamerTile, rex::xam::XamWriteGamerTile_entry)
++REX_XAM_BODY(__imp__XamGetDefaultSystemImage, rex::xam::XamGetDefaultSystemImage_entry)
+ 
+ namespace rex::xam {
+ void WriteGamerTileExBody(PPCContext& ctx, u8* base) {
+--- a/src/xam/xam_state.h
++++ b/src/xam/xam_state.h
+@@ -149,6 +149,8 @@
+   rex::kernel::XLanguage GetUserLanguage() const { return user_language_; }
+ 
+   u32 GetLanguageLocaleFallback(u32 language);
++
++  u32 GetDefaultSystemImage(u32& address, u32& size);
+ 
+   void SetMicArrayIdleUsers(u32 mask, bool request_update) {
+     std::lock_guard lock(mic_array_idle_mutex_);
+@@ -191,6 +193,9 @@
+   bool mic_array_idle_update_pending_ = false;
+   std::mutex language_fallback_mutex_;
+   u32 language_fallback_table_ = 0;
++  std::mutex default_system_image_mutex_;
++  u32 default_system_image_ = 0;
++  u32 default_system_image_size_ = 0;
+   std::mutex heap_mutex_;
+   std::unordered_map<u32, u32> heap_blocks_;
+   rex::hid::IInputSystem* input_ = nullptr;
+--- a/src/kernel/xam/xam_forwards.cpp
++++ b/src/kernel/xam/xam_forwards.cpp
+@@ -136,6 +136,7 @@
+ REX_XAM_FORWARD(__imp__XamGetCountryFromOnlineCountry)
+ REX_XAM_FORWARD(__imp__XamGetCountryString)
+ REX_XAM_FORWARD(__imp__XamGetCurrentTitleId)
++REX_XAM_FORWARD(__imp__XamGetDefaultSystemImage)
+ REX_XAM_FORWARD(__imp__XamGetExecutionId)
+ REX_XAM_FORWARD(__imp__XamGetLanguageFromOnlineLanguage)
+ REX_XAM_FORWARD(__imp__XamGetLanguageLocaleString)
+--- a/src/kernel/xam/xam_stub.cpp
++++ b/src/kernel/xam/xam_stub.cpp
+@@ -443,7 +443,6 @@
+ REX_EXPORT_STUB(__imp__XamGetDashContext);
+ REX_EXPORT_STUB(__imp__XamGetDashContextEx);
+ REX_EXPORT_STUB(__imp__XamGetDefaultImage);
+-REX_EXPORT_STUB(__imp__XamGetDefaultSystemImage);
+ REX_EXPORT_STUB(__imp__XamGetDvrStorage);
+ REX_EXPORT_STUB(__imp__XamGetErrorStringFromWebService);
+ REX_EXPORT_STUB(__imp__XamGetGameRatings);
