@@ -28,10 +28,11 @@ for encontrado com bytes diferentes, o Diagnóstico informa os hashes esperado
 e encontrado e a importação permanece parcial, sem liberar a preparação.
 O System Update pode conter patches `.xttp` de 28.672 e 98.304 bytes para essas
 fontes. São recursos de atualização/complemento de fonte, não traduções nem
-arquivos declarados corrompidos. O suporte do projeto à combinação desses
-complementos com as fontes base ainda não está completo. Renomeá-los para `.xtt`
-não fornece as fontes completas atualmente validadas pelo perfil (1.736.704 e
-1.159.168 bytes). Essa é uma limitação do fluxo atual, não prova de defeito no ZIP.
+arquivos declarados corrompidos. A importação os instala como `.xttp2`, com hash
+verificado; o XAM/XUI original seleciona e carrega esses complementos junto das
+fontes base. O ZIP de atualização não inclui as bases JKLatin/CLatin que já
+permanecem no console. Importe também essas bases originais verificadas
+(1.736.704 e 1.159.168 bytes); renomear o complemento para `.xtt` não as substitui.
 Os recursos originais de texto presentes no pacote são importados; a tradução
 dos avisos do launcher pertence ao próprio aplicativo e independe do idioma do
 console. Não misture recursos de outras revisões.

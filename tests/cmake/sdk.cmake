@@ -547,6 +547,7 @@ set_property(SOURCE sdkcheck/original_xam_service_test.cpp
     APPEND PROPERTY COMPILE_DEFINITIONS
     __imp__XamUniSortCmpString=x360n_test_XamUniSortCmpString
     __imp__XamContentGetLocalizedString=x360n_test_XamContentGetLocalizedString
+    __imp__XamGetLanguageTypefacePatch=x360n_test_XamGetLanguageTypefacePatch
     __imp__XMsgInProcessCall=x360n_test_XMsgInProcessCall
     __imp__XamLookupCommonStringByIndex=x360n_test_XamLookupCommonStringByIndex
     __imp__XMsgCancelIORequest=x360n_test_XMsgCancelIORequest

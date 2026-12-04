@@ -11,6 +11,8 @@ inline constexpr x360n::DashboardAsset kOriginalAssets[] = {
   {"XenonJKLatin.xtt", "9f20409bbe22ca92d483c24aa0930ac8ec761712c16d00c477f145071e707425"},
   {"XenonCLatin.xtt", "977bbe13d5545d300e57dacf9dff492476452f50880ef3868d3aa308d041187d"},
   {"XenonSCLatin.xtt", "6d44d6b65605bee7acfc96bb1d11bafdc3cc3abd57544eca560cd02c84abc590"},
+  {"XenonJKLatin.xttp2", "7e9c994d3535af394d5338264690ed0df38ff0b4b7bdaa1dbce86e17e491fd6b"},
+  {"XenonCLatin.xttp2", "1c9b7b77837838db37a5b07510ae247406738b4c16cb75e8729f6073449a28fa"},
   {"system/gamerprofile.xex", "a99fb2ae20c4b3ffab9fa5f6a73e5766b49fbed5716e8b4d3752d1b97b83aad4"},
   {"system/xam_ui.xex", "78b3dbd8ae866f4258f5444205486ea9f8451afaa30f469c875dcf345f828467"},
   {"system/huduiskin.xex", "fdbe68d20fa6b013282ce8f21cebddc34fe4e3a92a71c28983d63f288d2252cc"},

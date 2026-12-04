@@ -290,6 +290,12 @@ void ReleaseSystemUiHost(rex::kernel::TitleRuntime& runtime) {
 void InstallSystemUi(rex::kernel::TitleRuntime& runtime, std::string drive, std::string native_directory) {
   system_drive = std::move(drive);
   bound_xam_path = UiPath("game:\\system\\xam_ui.xex");
+  // Original 81699190 reads XboxHardwareInfo +14: 0x2000 selects .xttp2;
+  // 0x1000 selects .xttp1. The verified 17559 inventory installs slot 2.
+  if (const auto hardware = KernelVariable(runtime, 0x156); hardware) {
+    auto* slot = Memory(runtime)->TranslateVirtual<uint8_t*>(hardware + 14);
+    slot[0] = uint8_t((slot[0] & ~0x30u) | 0x20u);
+  }
   // The hosted system is 2.0.17559.0. XAM compares XboxKrnlVersion (816CECD8:
   // major, minor, build, byte 7) with system.manifest +332 (20449700); the
   // runtime default 2.65535.65535 made the original registry discard it.

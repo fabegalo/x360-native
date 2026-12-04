@@ -1019,7 +1019,8 @@ TEST_CASE("System Update diagnostics explain font supplements in the selected la
   CHECK(text.find(en ? "Required components verified: 0 / 1" : "Componentes obrigatórios verificados: 0 / 1") != std::string::npos);
   CHECK(text.find(en ? "Available in the package: font update xenonjklatin.xttp" : "Disponível no pacote: atualização de fonte xenonjklatin.xttp") != std::string::npos);
   CHECK(text.find(en ? "Fonts draw characters; they are not translations" : "Fontes desenham os caracteres; elas não são as traduções") != std::string::npos);
-  CHECK(text.find(en ? "does not mean the ZIP is corrupt" : "ZIP não é declarado corrompido") != std::string::npos);
+  CHECK(text.find(en ? "needs the .xtt base font" : "precisa da fonte base .xtt") != std::string::npos);
+  CHECK(text.find(en ? "not complete yet" : "ainda não está completo") == std::string::npos);
   CHECK(text.find("base original correta necessária") == std::string::npos);
 }
 TEST_CASE("launcher imports local lowercase retail fonts and diagnoses renamed official patches", "[.local-launcher-import-fonts]") {

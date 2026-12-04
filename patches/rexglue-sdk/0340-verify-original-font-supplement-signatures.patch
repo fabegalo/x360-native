@@ -1,0 +1,12 @@
+diff --git a/src/kernel/xboxkrnl/xboxkrnl_crypt.cpp b/src/kernel/xboxkrnl/xboxkrnl_crypt.cpp
+--- a/src/kernel/xboxkrnl/xboxkrnl_crypt.cpp
++++ b/src/kernel/xboxkrnl/xboxkrnl_crypt.cpp
+@@ -758,6 +758,8 @@
+     "e3d65944c825307a3254eefb33acf44855643d563aae444957c49aa5d33e9e7e",  // XenonCLatin.xtt
+     "4ad8564e1c1dc0db28833be7f550bf171d0714225e41ebe37d9cc450e5a18b48",  // XenonJKLatin.xtt
+     "374ac750b323f719a79d97ba7cc888218c863e3af87b0de2e4e5e5c3ddd55d68",  // SegoeXbox-Light.xtt
++    "20a4d7d382f78c61a432e55251f4eb3e7cbe52df712616da1d1c8ee8d60af2ff",  // XenonJKLatin.xttp2
++    "0ed9c2660d9abef49fd8307ce4779e79acb01db46f0b4b0a40c4088cc1eb6bd4",  // XenonCLatin.xttp2
+ };
+ 
+ bool IsOriginalSignature(std::initializer_list<std::pair<const void*, size_t>> parts) {

@@ -4,6 +4,11 @@
 #include <string_view>
 #include <rex/ppc/context.h>
 #include <rex/ppc/hook.h>
+#include <rex/kernel/title_runtime.h>
+#include <rex/kernel/module.h>
+#include <rex/logging/log_category.h>
+#include "../../common/launch_handoff.h"
+#include <mutex>
 
 REX_HOOK_RAW(__imp__XamGetLanguageTypeface) {
   const auto language = ctx.r3.u32;
@@ -29,7 +34,21 @@ REX_HOOK_RAW(__imp__XamGetLanguageTypeface) {
 }
 
 REX_HOOK_RAW(__imp__XamGetLanguageTypefacePatch) {
-  // No optional font patch is selected. This is a nullable locator pointer,
-  // never the incoming numeric language ID (the SDK stub's former result).
-  ctx.r3.u64 = 0;
+  // The dashboard and avatar editor use the session's single original XAM.
+  auto& runtime = *REX_RUNTIME();
+  auto& modules = runtime.GetModuleRegistry();
+  const auto& path = x360n::SystemXamModulePath();
+  static std::mutex mapping;
+  {
+    std::lock_guard lock(mapping);
+    if (path.empty() || (!modules.GetModule(path) && !modules.LoadUserModule(path, false))) {
+      REXLOG_ERROR("17559: original XAM image unavailable for XamGetLanguageTypefacePatch");
+      ctx.r3.u64 = 0;
+      return;
+    }
+  }
+  // Original export 058D returns a nullable UTF-16 locator for the CF slot.
+  auto function = runtime.FindFunction(0x81699190);
+  if (function) (*function)(ctx, base);
+  else { REXLOG_ERROR("17559: original font supplement selector unavailable"); ctx.r3.u64 = 0; }
 }

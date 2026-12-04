@@ -231,7 +231,8 @@ TEST_CASE("Pinned original signatures are exactly the ones the user's keys verif
   }
   const bool have_xtt_key = have_keys && rex::kernel::xboxkrnl::LoadLocalKey("xekey-0x39", key, true);
   const uint8_t salt[10] = {'X', 'B', 'O', 'X', '3', '6', '0', 'X', 'T', 'T'};
-  for (const char* name : {"XenonSCLatin.xtt", "xenonclatin.xtt", "xenonjklatin.xtt", "SegoeXbox-Light.xtt"}) {
+  for (const char* name : {"XenonSCLatin.xtt", "xenonclatin.xtt", "xenonjklatin.xtt", "SegoeXbox-Light.xtt",
+                           "XenonJKLatin.xttp2", "XenonCLatin.xttp2"}) {
     INFO(name);
     const auto font = read(runtime / name);
     REQUIRE(font.size() > 280);

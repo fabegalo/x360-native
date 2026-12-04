@@ -122,6 +122,8 @@ int ExtractSystemUpdate(const fs::path& source, const fs::path& destination) {
       if (asset.path == "avatar/AvatarAssetPack.toc") continue;
       auto name=Lower(Text(PathFromUtf8(std::string(asset.path)).filename()));
       if (name=="xam_ui.xex") name="xam.xex";
+      // The updater appends the active CF slot to font supplement filenames.
+      if (name.ends_with(".xttp2")) name.pop_back();
       const auto& from=asset.path.starts_with("systemext/") ? packages : inputs;
       if (const auto it=from.find(name);it!=from.end()) copy(it->second,asset.path,asset.sha256);
       else if (name=="shrdres.xzp") {
@@ -146,7 +148,7 @@ int ExtractSystemUpdate(const fs::path& source, const fs::path& destination) {
         const auto patch=inputs.find(name+"p");
         if (patch!=inputs.end()) {
           report << "\tpatch " << Text(patch->second.filename()) << ": base original correta e validada necessária; ";
-          report << (name.ends_with(".xtt") ? "patch de fonte XTTP não suportado; forneça a fonte completa com o SHA-256 indicado"
+          report << (name.ends_with(".xtt") ? "complemento de fonte importado separadamente; forneça a fonte base com o SHA-256 indicado"
                                               : "forneça o XEX completo com o SHA-256 indicado; patch não equivale ao arquivo completo");
         }
         else report << "\tausente no pacote selecionado";
@@ -167,7 +169,7 @@ int ExtractSystemUpdate(const fs::path& source, const fs::path& destination) {
     }
     // Report all patch-only content. ApplyXexPatch's outputs are decoded
     // header/image pairs, not the byte-exact XEX files required by this profile.
-    for (const auto& [name,path]:inputs) if (name.ends_with(".xexp") || name.ends_with(".xttp")) {
+    for (const auto& [name,path]:inputs) if (name.ends_with(".xexp")) {
       record(path,Text(path.filename()));
       report << "patch\t" << Text(path.filename()) << "\tbase original validada necessária; não publicado como arquivo completo\n";
     }

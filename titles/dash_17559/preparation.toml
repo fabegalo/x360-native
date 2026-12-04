@@ -41,6 +41,14 @@ path = "XenonSCLatin.xtt"
 source_name = "XenonSCLatin.xtt"
 sha256 = "6d44d6b65605bee7acfc96bb1d11bafdc3cc3abd57544eca560cd02c84abc590"
 [[files]]
+path = "XenonJKLatin.xttp2"
+source_name = "xenonjklatin.xttp"
+sha256 = "7e9c994d3535af394d5338264690ed0df38ff0b4b7bdaa1dbce86e17e491fd6b"
+[[files]]
+path = "XenonCLatin.xttp2"
+source_name = "xenonclatin.xttp"
+sha256 = "1c9b7b77837838db37a5b07510ae247406738b4c16cb75e8729f6073449a28fa"
+[[files]]
 path = "system/gamerprofile.xex"
 source_name = "gamerprofile.xex"
 sha256 = "a99fb2ae20c4b3ffab9fa5f6a73e5766b49fbed5716e8b4d3752d1b97b83aad4"

@@ -35,8 +35,8 @@ std::string ImportReport(const Target& target, const std::vector<ImportIssue>& i
       }
     }
   }
-  if (font_update) text += "\n" + Tr("Limitação atual do x360-native: o uso dos complementos .xttp com as fontes base ainda não está completo. O ZIP não é declarado corrompido por esse motivo. Não basta renomear o complemento como .xtt.",
-      "Current x360-native limitation: support for .xttp supplements with base fonts is not complete yet. This does not mean the ZIP is corrupt. Renaming the supplement to .xtt is not sufficient.");
+  if (font_update) text += "\n" + Tr("O complemento .xttp é importado no slot de atualização original. Ele precisa da fonte base .xtt indicada acima, que permanece no console entre atualizações. Importe essa base dos seus originais; renomear o complemento não a substitui.",
+      "The .xttp supplement is imported into the original update slot. It needs the .xtt base font listed above, which stays on the console between updates. Import that base from your originals; renaming the supplement does not replace it.");
   if (font) text += "\n" + Tr("Fontes desenham os caracteres; elas não são as traduções. Os textos da dashboard vêm dos recursos originais. A língua do launcher é independente do idioma do console.",
       "Fonts draw characters; they are not translations. Dashboard text comes from the original resources. Launcher language is independent of console language.");
   return text;

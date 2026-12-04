@@ -6596,7 +6596,7 @@
         },
         "files": {
           "include/rex/kernel/runtime_settings.h": "3068b74a489c19c28e01ab967ebc79936bc3ab27c8ceb3c38120b40be2d1cbc9",
-          "src/kernel/xboxkrnl/xboxkrnl_crypt.cpp": "3e6987f30cab4877297e82828c57be32a8666c6b9be0d931c1c7fd4f0dbb2fd7",
+          "src/kernel/xboxkrnl/xboxkrnl_crypt.cpp": "3fe908a3fc8bb77a15acfed142d5de5009c1c0811b388a568053fd656274835e",
           "src/kernel/xboxkrnl/xboxkrnl_xex.cpp": "2a8e48fb0e5749d14815ae59646193eb592a6d993b220acec038d90085745711"
         },
         "test": "tests/sdkcheck/xekeys_rsa_signature_test.cpp; official crypt_sig/crypt_rsa tests",
@@ -6616,7 +6616,7 @@
           "src/kernel/xboxkrnl/xboxkrnl_crypt.cpp": "1a32205e20c3bd82f1975ea2f8e553f40cca0f97845f0a0952be0080822bb642"
         },
         "files": {
-          "src/kernel/xboxkrnl/xboxkrnl_crypt.cpp": "3e6987f30cab4877297e82828c57be32a8666c6b9be0d931c1c7fd4f0dbb2fd7"
+          "src/kernel/xboxkrnl/xboxkrnl_crypt.cpp": "3fe908a3fc8bb77a15acfed142d5de5009c1c0811b388a568053fd656274835e"
         },
         "test": "tests/sdkcheck/xekeys_rsa_signature_test.cpp",
         "original_patches": {
@@ -7859,6 +7859,17 @@
           "src/kernel/xam/xam_stub.cpp": "861c0b6e0f6b837a3f37f4ffe29d2d0e5a2d7dc5448e4deaa0ed2870d3c05ac6"
         },
         "test": "Existing CMake configure, build and affected sdkcheck regressions"
+      },
+      {
+        "file": "patches/rexglue-sdk/0340-verify-original-font-supplement-signatures.patch",
+        "sha256": "8cef4c45ceedb1b3f3fe16a8b6e57c96c96578f5c04bc5013926c2b66a6a8c86",
+        "base_files": {
+          "src/kernel/xboxkrnl/xboxkrnl_crypt.cpp": "3e6987f30cab4877297e82828c57be32a8666c6b9be0d931c1c7fd4f0dbb2fd7"
+        },
+        "files": {
+          "src/kernel/xboxkrnl/xboxkrnl_crypt.cpp": "3fe908a3fc8bb77a15acfed142d5de5009c1c0811b388a568053fd656274835e"
+        },
+        "test": "tests/sdkcheck/xekeys_rsa_signature_test.cpp"
       }
     ],
     "upstream_equivalents": [

@@ -27,9 +27,6 @@ TEST_CASE("Dashboard font fallback provides bounded UTF16 locators", "[sdk][type
     CHECK(bytes[17 + path.size() * 2] == 0);
     CHECK(bytes[15] == 0xA5);
     CHECK(bytes[18 + path.size() * 2] == 0xA5);
-    ctx->r3.u64 = language;
-    __imp__XamGetLanguageTypefacePatch(*ctx, bytes.data());
-    CHECK(ctx->r3.u64 == 0);
   }
   for (auto capacity : {0u, 1u, 28u}) {
     bytes.fill(0xA5);
