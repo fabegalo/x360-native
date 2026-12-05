@@ -204,7 +204,7 @@ TEST_CASE("cleanup previews detect changes and limit deletion to the selected ca
   const auto log = paths.local() / "evidence/logs/session/log";
   const auto modified = io::last_write_time(log);
   io::last_write_time(log, modified + std::chrono::seconds(1));
-  REQUIRE(io::last_write_time(log) != modified);
+  REQUIRE((io::last_write_time(log) != modified));
   CHECK_THROWS(ApplyStorageCleanup(paths, {}, plan));
   CHECK(io::exists(log));
   plan = PlanStorageCleanup(paths, {}, StorageCleanup::Diagnostics);
