@@ -1,0 +1,14 @@
+diff --git a/src/xam/xam_state.h b/src/xam/xam_state.h
+--- a/src/xam/xam_state.h
++++ b/src/xam/xam_state.h
+@@ -152,7 +152,9 @@
+ 
+   void SetUserLanguage(rex::kernel::XLanguage language) {
+     user_language_ = language;
+-    offline_achievement_store_.Configure(title_.user_data_root, static_cast<u32>(language));
++    offline_achievement_store_.Configure(
++        title_.content_data_root.empty() ? title_.user_data_root : title_.content_data_root,
++        static_cast<u32>(language));
+   }
+ 
+   rex::kernel::XLanguage GetUserLanguage() const { return user_language_; }

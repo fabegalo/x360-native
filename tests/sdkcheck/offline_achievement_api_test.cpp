@@ -47,8 +47,10 @@ struct AchievementGuest {
   uint32_t block = 0;
   uint32_t last_error = 0;
   uint8_t* base = nullptr;
-  explicit AchievementGuest(const std::filesystem::path& path, uint32_t title = kTitleA)
+  explicit AchievementGuest(const std::filesystem::path& path, uint32_t title = kTitleA,
+                            const std::filesystem::path& content_root = {})
       : host((rex::test::ReleaseTestMemory(),path)), root(path) {
+    REQUIRE(runtime.GetTitlePaths().content_root.Set(content_root));
     SelectTitle(title);
     block = runtime.GetGuestHeap().SystemHeapAlloc(16384);
     REQUIRE(block);
@@ -57,7 +59,8 @@ struct AchievementGuest {
   }
   ~AchievementGuest() { runtime.GetGuestHeap().SystemHeapFree(block); runtime.Unload();
     CHECK(runtime.GetTitlePaths().entry.Reset()); CHECK(runtime.GetTitlePaths().imports.Reset());
-    CHECK(runtime.GetTitlePaths().game_root.Reset()); }
+    CHECK(runtime.GetTitlePaths().game_root.Reset());
+    CHECK(runtime.GetTitlePaths().content_root.Reset()); }
   void SelectTitle(uint32_t title) {
     auto image = x360n::test::BuildXex({}, nullptr, 0, x360n::test::Entry::kReturnZero);
     memory::store_and_swap<uint32_t>(image.data() + 0x14, 4);
@@ -145,6 +148,40 @@ struct AchievementGuest {
   }
 };
 }  // namespace
+
+TEST_CASE("Session achievement metadata follows console storage across title cache roots",
+          "[sdk][offline-achievement-api][session-achievement-storage]") {
+  TestDirectory directory;
+  const auto console = directory.path / "console";
+  const auto first = directory.path / "first", second = directory.path / "second";
+  std::filesystem::create_directories(console);
+  std::filesystem::create_directories(first);
+  std::filesystem::create_directories(second);
+  uint64_t xuid = 0;
+  {
+    AchievementGuest guest(first, kTitleA, console);
+    auto& state = rex::xam::CurrentXAM();
+    REQUIRE(state.GetUserProfile().InitializeLocal(console));
+    REQUIRE(state.GetUserProfile().CreateLocal("Session", &xuid) == 0);
+    REQUIRE(state.GetUserProfile().SetLocalSession(xuid) == 0);
+    REQUIRE(state.GetOfflineAchievements().ImportTitle(kTitleA,
+        offline_achievement_fixture::Metadata()) == LedgerResult::kSuccess);
+    REQUIRE(guest.Write({{0, 1}}) == X_E_SUCCESS);
+    CHECK(guest.ReadCounters(kTitleA) == std::array<uint32_t, 4>{10, 1, 10, 1});
+  }
+  {
+    AchievementGuest guest(second, kTitleB, console);
+    auto& state = rex::xam::CurrentXAM();
+    REQUIRE(state.GetUserProfile().InitializeLocal(console));
+    REQUIRE(state.GetUserProfile().SetLocalSession(xuid) == 0);
+    REQUIRE(state.GetOfflineAchievements().ImportTitle(kTitleB,
+        offline_achievement_fixture::Metadata(15)) == LedgerResult::kSuccess);
+    CHECK(guest.ReadCounters(kTitleB, 0, false, true) == std::array<uint32_t, 4>{10, 1, 0, 0});
+    CHECK(guest.Word(2048) == 4);
+    CHECK(guest.Word(2052) == guest.block + 2056);
+    CHECK(guest.ReadCounters(kTitleA, xuid, true) == std::array<uint32_t, 4>{10, 1, 10, 1});
+  }
+}
 
 TEST_CASE("Offline achievement XAM writes are durable atomic scoped and asynchronous", "[sdk][offline-achievement-api]") {
   TestDirectory directory;
