@@ -496,9 +496,12 @@ CleanupPlan PlanStorageCleanup(const ProjectPaths& paths, const std::vector<Targ
   const auto entries = Inventory(plan.directories, cancelled);
   Sha256 fingerprint;
   for (const auto& entry : entries) {
-    const auto text = std::to_string(entry.root) + ":" + Utf8(entry.relative) + ":" + std::to_string(entry.size) + ":" +
-        std::to_string(entry.modified.time_since_epoch().count()) + (entry.directory ? ":d\n" : ":f\n");
+    const auto text = std::to_string(entry.root) + ":" + Utf8(entry.relative) + ":" + std::to_string(entry.size) +
+        (entry.directory ? ":d\n" : ":f\n");
     fingerprint.Update(std::span{reinterpret_cast<const uint8_t*>(text.data()), text.size()});
+    // Plans are transient; preserve every timestamp bit, including libc++'s 128-bit clock.
+    const auto ticks = entry.modified.time_since_epoch().count();
+    fingerprint.Update(std::span{reinterpret_cast<const uint8_t*>(&ticks), sizeof(ticks)});
     if (!entry.directory) { plan.bytes += entry.size; ++plan.files; }
   }
   plan.signature = ToHex(fingerprint.Finish());

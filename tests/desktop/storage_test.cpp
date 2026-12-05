@@ -140,7 +140,7 @@ TEST_CASE("storage includes retired external builds only for the current install
   const auto owned = NativeBuildDirectory(paths, paths.build() / "retired-title");
   REQUIRE_FALSE(io::exists(owned));
   struct Cleanup { fs::path path; bool created = false; ~Cleanup() { if (created) { std::error_code ec; io::remove_all(path, ec); } } } cleanup{owned};
-  REQUIRE(io::create_directory(owned)); cleanup.created = true;
+  REQUIRE(io::create_directories(owned)); cleanup.created = true;
   const auto config = owned / "x360n-ninja.json";
   { io::ofstream out(config); out << nlohmann::json{{"root", Utf8(paths.root)}}; }
   const auto locations = StorageLocations(paths, {});
@@ -200,6 +200,14 @@ TEST_CASE("cleanup previews detect changes and limit deletion to the selected ca
   f.Write(paths.inputs() / "game", "original");
   auto plan = PlanStorageCleanup(paths, {}, StorageCleanup::Diagnostics);
   CHECK(plan.files == 1); CHECK(plan.bytes == 3);
+  CHECK(PlanStorageCleanup(paths, {}, StorageCleanup::Diagnostics).signature == plan.signature);
+  const auto log = paths.local() / "evidence/logs/session/log";
+  const auto modified = io::last_write_time(log);
+  io::last_write_time(log, modified + std::chrono::seconds(1));
+  REQUIRE(io::last_write_time(log) != modified);
+  CHECK_THROWS(ApplyStorageCleanup(paths, {}, plan));
+  CHECK(io::exists(log));
+  plan = PlanStorageCleanup(paths, {}, StorageCleanup::Diagnostics);
   f.Write(paths.local() / "evidence/logs/new", "new");
   CHECK_THROWS(ApplyStorageCleanup(paths, {}, plan));
   CHECK(io::exists(paths.local() / "evidence/logs/session/log"));
@@ -231,7 +239,7 @@ TEST_CASE("preparation cleanup invalidates only the owned title and preserves th
   const auto native = NativeBuildDirectory(paths, target.exe.parent_path());
   struct Cleanup { fs::path path; bool owned = false; ~Cleanup() { if (owned) { std::error_code ec; io::remove_all(path, ec); } } } cleanup{native};
   if (native != target.exe.parent_path()) {
-    REQUIRE_FALSE(io::exists(native)); REQUIRE(io::create_directory(native)); cleanup.owned = true;
+    REQUIRE_FALSE(io::exists(native)); REQUIRE(io::create_directories(native)); cleanup.owned = true;
     f.Write(native / "x360n-ninja.json", nlohmann::json{{"root", Utf8(paths.root)}, {"build", Utf8(native)}}.dump());
     f.Write(native / "object", "object");
   }
