@@ -119,6 +119,17 @@ TEST_CASE("System Update PIRS recognition uses metadata and rejects unverified d
   Write(s.root/"update/another.package",Package());
   CHECK_THROWS(FindSystemUpdatePackage(s.root/"update"));
 }
+TEST_CASE("Extracted game keeps its reserved System Update payload out of source routing", "[system-update][extraction]") {
+  Scratch s;
+  Write(s.root/"game/default.xex", "game executable");
+  Write(s.root/"game/$SystemUpdate/renamed.package", Package());
+  REQUIRE_FALSE(FindSystemUpdatePackage(s.root/"game").empty());
+  ImportSource source(s.root/"game", {}, s.root/"logs");
+  CHECK_FALSE(source.system_update()); CHECK_FALSE(source.extracted());
+  CHECK(source.path() == s.root/"game");
+  CHECK(Read(s.root/"game/default.xex") == "game executable");
+  CHECK_FALSE(fs::exists(s.root/"logs/extraction"));
+}
 TEST_CASE("System Update cancellation and failure allow a fresh isolated retry", "[system-update]") {
   Scratch s;Write(s.root/"update",Zip({{"$SystemUpdate/renamed",Package()}}));
   const auto before=DigestFile(s.root/"update")->sha256;

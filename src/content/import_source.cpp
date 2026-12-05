@@ -16,7 +16,7 @@ ImportSource::ImportSource(const fs::path& original, const fs::path& extractor,
   ActionTrace trace("import.source");
   if (cancelled && cancelled()) throw std::runtime_error("Importação cancelada. Seus originais foram preservados.");
   system_update_ = io::is_directory(original)
-      ? !content::FindSystemUpdatePackage(original).empty()
+      ? !io::is_regular_file(original / "default.xex") && !content::FindSystemUpdatePackage(original).empty()
       : content::HasZipSignature(original) || content::IsSystemUpdatePackage(original);
   if (!io::is_regular_file(original) && !system_update_) return;
   char header[4]{};
