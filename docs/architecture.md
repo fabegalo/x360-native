@@ -85,6 +85,14 @@ x360/
 descreve dashboards por versão, discos e DLCs. Esses agrupamentos físicos não
 alteram as fronteiras funcionais D1–D7.
 
+**Multidisco validado pelo mantenedor em 05/12/2026:** o catálogo fornece discos
+com identidades e inventários verificados; o supervisor os vincula à sessão.
+O runtime/HLE compartilhado troca a mídia somente leitura no filesystem,
+preservando o processo, o armazenamento do console e as interfaces originais.
+O evento de conclusão de `XamSwapDisc` só é sinalizado após a mídia solicitada
+estar disponível; discos ausentes, incompatíveis ou ambíguos exigem erro explícito.
+Não há runtime, fluxo de saves ou implementação de troca por título/renderizador.
+
 **Realinhamento validado pelo mantenedor em 07/11/2026:** o catálogo e a geração
 de projetos saem de `desktop/model` para `content` (`x360n_catalog`), sem ligar o
 runtime. O launcher conserva instalação/atualização; suas declarações ficam em

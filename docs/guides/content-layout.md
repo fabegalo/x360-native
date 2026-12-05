@@ -25,8 +25,7 @@ diagnósticos e caches pertencem a `.local/evidence/` ou a saídas de build.
 Não criar antecipadamente discos, DLCs ou níveis vazios. Os dois arquivos 7z de
 Forza Motorsport 4 foram agrupados em `games/forza_motorsport_4/`, sem extração
 nem criação de discos vazios. Os DLCs existentes de Motocross continuam separados.
-Essa organização não implementa troca de disco, instalação de DLC ou licenças:
-preserva os contratos existentes e prevê espaço para esses conteúdos.
+Essa organização, por si só, não instala conteúdo adicional nem concede licenças.
 
 Importações automáticas usam `games/<Title ID>/<fingerprint>` para pacotes e
 `games/<Title ID>/disc-<n>-<fingerprint>` para discos identificados. O fingerprint
@@ -34,6 +33,13 @@ completo identifica todos os arquivos e separa revisões/regiões/discos que nã
 podem compartilhar um diretório gravável. Não deriva compatibilidade do nome
 ou do Title ID. Um catálogo já existente continua sendo lido pelo `content_root`
 registrado; reimportação reutiliza o destino anterior, inclusive após interrupção.
+
+Na sessão, discos importados do mesmo título, versão, versão base e região são
+verificados e fornecidos ao runtime como mídia somente leitura. `XamSwapDisc`
+troca a montagem sem reiniciar o jogo e sinaliza o evento de conclusão somente
+após o sucesso. Disco ausente, conteúdo alterado ou revisões ambíguas produzem
+erro explícito; um disco de dados não precisa de um executável nativo preparado
+para ser montado. A troca de mídia não certifica a instalação nem o gameplay.
 
 ## Dashboard selecionada pelo perfil
 

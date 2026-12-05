@@ -1,0 +1,192 @@
+#include <catch2/catch_test_macros.hpp>
+#include "kernel/kernel_fixture.h"
+#include "kernel/title_fixture.h"
+#include "synthetic_xex.h"
+#include "sha256.h"
+#include <rex/kernel/title_runtime.h>
+#include <rex/kernel/title_paths.h>
+#include <rex/kernel/object/object_table.h>
+#include <rex/kernel/object/event_object.h>
+#include <rex/kernel/types/status.h>
+#include <rex/filesystem/file_system.h>
+#include <rex/filesystem/file.h>
+#include <rex/platform/file.h>
+#include <rex/string/text.h>
+#include "test_memory.h"
+#include <toml++/toml.hpp>
+#include <array>
+#include <cstdlib>
+#include <fstream>
+#include <sstream>
+
+namespace fs = std::filesystem;
+using namespace rex::filesystem;
+namespace {
+void WriteDisc(const fs::path& root, unsigned number, unsigned title = 0x12345678) {
+  fs::create_directories(root);
+  auto bytes = x360n::test::BuildXex({}, nullptr, 0, x360n::test::Entry::kReturnZero);
+  auto put = [&](size_t at, uint32_t value) { rex::memory::store_and_swap<uint32_t>(bytes.data() + at, value); };
+  put(0x14, 4); put(0x30, 0x40006); put(0x34, 0x700);
+  put(0x700, 0xABC00000 + number); put(0x704, 1); put(0x708, 1); put(0x70C, title);
+  bytes[0x710] = 2; bytes[0x712] = uint8_t(number); bytes[0x713] = 2;
+  std::ofstream(root / "default.xex", std::ios::binary).write(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+  std::ofstream(root / "disc.txt") << number;
+}
+std::vector<OpticalDisc> Discs(const fs::path& root) {
+  std::vector<OpticalDisc> discs;
+  for (unsigned number : {1, 2}) {
+    const auto path = root / ("disc-" + std::to_string(number));
+    const auto digest = x360n::DigestFile(rex::platform::ResolveEntryCase(path, "default.xex"));
+    REQUIRE(digest);
+    discs.push_back({number, path, digest->sha256});
+  }
+  return discs;
+}
+std::string Read(IFileSystem& file_system, const char* path) {
+  auto opened = file_system.Open(path, {}); REQUIRE(opened);
+  std::array<uint8_t, 32> bytes{};
+  const auto read = opened->file->Read(bytes, 0); REQUIRE(read);
+  return {reinterpret_cast<const char*>(bytes.data()), *read};
+}
+uint32_t EventState(rex::kernel::TitleRuntime& runtime, uint32_t address) {
+  const auto event = runtime.GetObjectTable().Resolve<rex::kernel::EventObject>(address);
+  REQUIRE(event);
+  uint32_t state = ~0u; event->Query(nullptr, &state); return state;
+}
+void ExerciseSwap(rex::test::KernelFixture& fixture, const std::vector<OpticalDisc>& discs) {
+  auto& runtime = fixture.GetRuntime();
+  auto& file_system = runtime.GetFileSystem();
+  REQUIRE(file_system.ConfigureStandardMounts(discs[0].source, {}, MountFlags::kNone));
+  REQUIRE(file_system.ConfigureOpticalDiscs(discs, discs[0].source));
+  fixture.RunOnGuestThread([&](rex::test::Caller& c) {
+    const auto event = c.Alloc(sizeof(rex::kernel::X_KEVENT)), message = c.Alloc(12);
+    c.Kernel("KeInitializeEvent", {event, 0, 0});
+    // A stale pointer-shaped r3 must not be written by this no-argument export.
+    c.Store32(message, 0xAABBCCDD);
+    CHECK(c.XAM("XamLoaderGetDvdTrayState", {message}) == 2);
+    CHECK(c.Load32(message) == 0xAABBCCDD);
+    // Also covers the request for the already inserted disc: this used to hang.
+    for (unsigned number : {1, 2, 1}) {
+      c.Kernel("KeResetEvent", {event});
+      CHECK(c.XAM("XamSwapDisc", {number, event, message}) == 0);
+      CHECK(EventState(runtime, event) == 1);
+      CHECK(file_system.GetOpticalDiscNumber() == number);
+      auto path = file_system.ResolveHostPath("game:\\default.xex"); REQUIRE(path);
+      CHECK(fs::equivalent(rex::platform::HostPath(*path), rex::platform::HostPath(
+          rex::platform::ResolveEntryCase(discs[number - 1].source, "default.xex"))));
+    }
+    c.Kernel("KeResetEvent", {event});
+    CHECK(c.XAM("XamSwapDisc", {3, event, message}) == rex::kernel::X_ERROR_FILE_NOT_FOUND);
+    CHECK(EventState(runtime, event) == 0);
+    CHECK(c.XAM("XamSwapDisc", {0, event, message}) == rex::kernel::X_ERROR_INVALID_PARAMETER);
+    CHECK(c.XAM("XamSwapDisc", {1, 0, message}) == rex::kernel::X_ERROR_INVALID_PARAMETER);
+    CHECK(c.XAM("XamSwapDisc", {1, event, 0}) == rex::kernel::X_ERROR_INVALID_PARAMETER);
+    CHECK(c.XAM("XamSwapDisc", {1, 0xDEADBEEF, message}) == rex::kernel::X_ERROR_INVALID_PARAMETER);
+    CHECK(file_system.GetOpticalDiscNumber() == 1);
+  });
+}
+}
+
+TEST_CASE("Optical swap completes the guest event and preserves console storage", "[sdk][optical-disc]") {
+  rex::test::KernelFixture fixture([](const auto& root) {
+    WriteDisc(root / "disc-1", 1); WriteDisc(root / "disc-2", 2);
+  });
+  const auto discs = Discs(fixture.GetRoot());
+  ExerciseSwap(fixture, discs);
+  auto& file_system = fixture.GetRuntime().GetFileSystem();
+  fs::create_directory(fixture.GetRoot() / "saves");
+  REQUIRE(file_system.Mount({"\\Device\\SavedData", ProviderType::kHostDirectory,
+      fixture.GetRoot() / "saves", MountFlags::kWritable, {}}));
+  REQUIRE(file_system.Link("save:", "\\Device\\SavedData"));
+  auto save = file_system.Open("save:\\progress", {.disposition = Disposition::kCreate,
+      .access = Access::kReadAccess | Access::kWriteAccess}); REQUIRE(save);
+  const std::array<uint8_t, 3> progress{1, 2, 3}; REQUIRE(save->file->Write(progress, 0));
+  auto old = file_system.Open("game:\\disc.txt", {}); REQUIRE(old);
+  auto old_directory = file_system.Open("game:\\", {}); REQUIRE(old_directory);
+  REQUIRE(file_system.SwapOpticalDisc(2));
+  CHECK(Read(file_system, "game:\\disc.txt") == "2");
+  CHECK(Read(file_system, "d:\\disc.txt") == "2");
+  CHECK(Read(file_system, "\\Device\\Cdrom0\\disc.txt") == "2");
+  std::array<uint8_t, 3> bytes{};
+  CHECK_FALSE(old->file->Read(bytes, 0));
+  CHECK_FALSE(file_system.OpenRelative(*old_directory->file, "default.xex", {}));
+  CHECK_FALSE(old->file->Write(progress, 0));
+  REQUIRE(save->file->Read(bytes, 0)); CHECK(bytes == progress);
+  auto current = file_system.Open("game:\\disc.txt", {.access = Access::kReadAccess | Access::kWriteAccess}); REQUIRE(current);
+  CHECK_FALSE(current->file->Write(progress, 0));
+  // A missing or changed candidate never revokes the mounted disc or its files.
+  fs::rename(discs[0].source / "default.xex", discs[0].source / "held.xex");
+  CHECK_FALSE(file_system.SwapOpticalDisc(1));
+  CHECK(Read(file_system, "game:\\disc.txt") == "2");
+  CHECK(current->file->Read(bytes, 0));
+  fs::rename(discs[0].source / "held.xex", discs[0].source / "default.xex");
+  std::ofstream(discs[0].source / "default.xex", std::ios::binary | std::ios::app) << 'x';
+  fixture.RunOnGuestThread([&](rex::test::Caller& c) {
+    const auto event = c.Alloc(16), message = c.Alloc(12);
+    c.Kernel("KeInitializeEvent", {event, 0, 0});
+    CHECK(c.XAM("XamSwapDisc", {1, event, message}) == 13);
+    CHECK(EventState(fixture.GetRuntime(), event) == 0);
+  });
+  CHECK(file_system.GetOpticalDiscNumber() == 2);
+  REQUIRE(file_system.Unmount("\\Device\\Cdrom0"));
+  CHECK(file_system.GetOpticalDiscNumber() == 0);
+  CHECK_FALSE(file_system.SwapOpticalDisc(2));
+}
+
+TEST_CASE("Optical configuration rejects ambiguous and incompatible media transactionally", "[sdk][optical-disc]") {
+  rex::test::KernelFixture fixture([](const auto& root) {
+    WriteDisc(root / "disc-1", 1); WriteDisc(root / "disc-2", 2);
+  });
+  auto discs = Discs(fixture.GetRoot());
+  auto& file_system = fixture.GetRuntime().GetFileSystem();
+  REQUIRE(file_system.ConfigureStandardMounts(discs[0].source, {}, MountFlags::kNone));
+  SECTION("duplicate number") { discs.push_back(discs[1]); }
+  SECTION("wrong title") { WriteDisc(discs[1].source, 2, 0x87654321); discs = Discs(fixture.GetRoot()); }
+  SECTION("wrong hash") { discs[1].xex_sha256.assign(64, 'a'); }
+  SECTION("wrong declared disc") { discs[1].number = 3; }
+  SECTION("absent active root") { discs.erase(discs.begin()); }
+  CHECK_FALSE(file_system.ConfigureOpticalDiscs(discs, fixture.GetRoot() / "disc-1"));
+  CHECK(file_system.GetOpticalDiscNumber() == 0);
+  CHECK(Read(file_system, "game:\\disc.txt") == "1");
+}
+
+TEST_CASE("Runtime parses the supervisor optical descriptor before loading the executable", "[sdk][optical-disc]") {
+  x360n::test::Workdir work("x360n_optical", "descriptor");
+  const auto media = work.dir / rex::string::to_path("mídia ' 漢字");
+  WriteDisc(media / "disc-1", 1); WriteDisc(media / "disc-2", 2);
+  fs::rename(media / "disc-2/default.xex", media / "disc-2/rename.xex");
+  fs::rename(media / "disc-2/rename.xex", media / "disc-2/DEFAULT.XEX");
+  rex::test::ReleaseTestMemory();
+  rex::test::KernelHostApp app("optical_descriptor", work.dir / "host");
+  REQUIRE(app.Init(rex::CLIArgList::Parse(std::vector<std::string>{"--app.config_file="})));
+  rex::kernel::TitleRuntime runtime(rex::ppc::PPCImage{});
+  auto& settings = runtime.GetTitlePaths();
+  rex::ScopeGuard cleanup([&] { runtime.Unload(); CHECK(settings.optical_discs.Reset()); CHECK(settings.game_root.Reset()); CHECK(settings.entry.Reset()); });
+  REQUIRE(settings.game_root.Set(media / "disc-1")); REQUIRE(settings.entry.Set("default.xex"));
+  toml::array array;
+  for (const auto& disc : Discs(media)) array.push_back(toml::table{{"number", disc.number},
+      {"root", rex::string::PathToUTF8(disc.source)}, {"sha256", disc.xex_sha256}});
+  std::ostringstream text; text << toml::toml_formatter(toml::table{{"discs", std::move(array)}});
+  REQUIRE(settings.optical_discs.Set(text.str()));
+  REQUIRE(runtime.Load()); CHECK(runtime.GetFileSystem().GetOpticalDiscNumber() == 1);
+  REQUIRE(runtime.GetTitleID() == 0x12345678);
+  const auto resident = runtime.GetGuestHeap().SystemHeapAlloc(4); REQUIRE(resident);
+  runtime.GetMembase().TranslateVirtual<uint8_t*>(resident)[0] = 0x5A;
+  REQUIRE(runtime.GetFileSystem().SwapOpticalDisc(2));
+  CHECK(runtime.GetTitleID() == 0x12345678);
+  CHECK(runtime.GetMembase().TranslateVirtual<uint8_t*>(resident)[0] == 0x5A);
+  runtime.Unload();
+  REQUIRE(settings.optical_discs.Set("discs = [invalid"));
+  CHECK_FALSE(runtime.Load());
+}
+
+// Opt-in, read-only integration with user-provided discs. No proprietary bytes
+// are generated or retained; it tests media/HLE, not execution of the game.
+TEST_CASE("Local original optical discs pass the shared swap contract", "[.][local][optical-disc]") {
+  const auto* value = std::getenv("X360N_OPTICAL_TEST_ROOT");
+  REQUIRE(value);
+  const std::string utf8(value);
+  const fs::path root = rex::string::to_path(utf8);
+  rex::test::KernelFixture fixture;
+  ExerciseSwap(fixture, Discs(root));
+}

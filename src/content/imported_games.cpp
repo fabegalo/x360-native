@@ -17,6 +17,7 @@
 #include <set>
 #include <unordered_set>
 #include <format>
+#include <sstream>
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -364,6 +365,8 @@ void ReadImportedGames(const ProjectPaths& paths, std::vector<Target>& targets) 
         t.inputs.push_back({t.game_root / rel, Utf8(rel.filename()), hash, rel});
       }
       t.title_id = r.at("title_id"); t.version = r.at("version"); t.media_id = r.at("media_id");
+      t.base_version = r.value("base_version", std::string{}); t.region = r.value("region", std::string{});
+      t.disc_number = r.value("disc_number", 0u); t.disc_count = r.value("disc_count", 0u);
       t.original_name = r.at("original_name");
       if (r.contains("thumbnail_sha256")) {
         t.thumbnail_sha256 = r.at("thumbnail_sha256").get<std::string>();
@@ -384,6 +387,8 @@ void ReadImportedGames(const ProjectPaths& paths, std::vector<Target>& targets) 
         if (recipe->game_root != t.game_root) existing.preparation_source = t.game_root;
         existing.catalogued = true; existing.title_id = t.title_id; existing.version = t.version;
         existing.media_id = t.media_id; existing.original_name = t.original_name; existing.import_error = t.import_error;
+        existing.base_version = t.base_version; existing.region = t.region;
+        existing.disc_number = t.disc_number; existing.disc_count = t.disc_count;
         existing.thumbnail = t.thumbnail; existing.thumbnail_sha256 = t.thumbnail_sha256;
         existing.catalog_id = t.catalog_id;
         existing.label = existing.label_en = t.label;
@@ -510,6 +515,45 @@ void RemoveGame(const ProjectPaths& paths, const std::vector<Target>& catalog, c
     if (const auto title = content->parent_path(); io::is_directory(title) && io::is_empty(title)) io::remove(title);
   }
   io::remove(record);
+}
+
+std::string OpticalDiscArgument(const std::vector<Target>& catalog,
+                                const fs::path& active_root) {
+  const auto active = std::find_if(catalog.begin(), catalog.end(), [&](const auto& target) {
+    return InGameLibrary(target) && target.disc_number && target.disc_count > 1 &&
+        io::weakly_canonical(target.game_root) == io::weakly_canonical(active_root);
+  });
+  if (active == catalog.end()) return {};
+  toml::array discs;
+  std::set<unsigned> numbers;
+  for (const auto& disc : catalog) {
+    if (!InGameLibrary(disc) || !disc.disc_number || disc.title_id != active->title_id ||
+        disc.version != active->version || disc.base_version != active->base_version ||
+        disc.region != active->region || disc.disc_count != active->disc_count) continue;
+    if (!numbers.insert(disc.disc_number).second)
+      throw std::runtime_error("Ambiguous optical disc " + std::to_string(disc.disc_number) + "; multiple imported revisions match this session.");
+    if (!disc.import_error.empty() || disc.inputs.empty())
+      throw std::runtime_error("Optical disc import is incomplete: " + disc.label);
+    // Verify bytes, not the existence of a native build: installation/data discs
+    // are media of this process and do not need a second executable prepared.
+    std::string executable_hash;
+    for (const auto& input : disc.inputs) {
+      CheckVerificationCancellation();
+      const auto relative = input.destination.lexically_relative(disc.game_root);
+      Safe(input.destination, disc.game_root);
+      const auto digest = DigestFile(input.destination);
+      if (!digest || digest->sha256 != input.sha256)
+        throw std::runtime_error("Optical disc content is missing or changed: " + Utf8(input.destination));
+      if (Key(Utf8(relative)) == "default.xex") executable_hash = input.sha256;
+    }
+    if (executable_hash.empty()) throw std::runtime_error("Optical disc has no verified default.xex");
+    discs.push_back(toml::table{{"number", disc.disc_number}, {"root", Utf8(disc.game_root)}, {"sha256", executable_hash}});
+  }
+  std::ostringstream encoded;
+  encoded << toml::toml_formatter(toml::table{{"discs", std::move(discs)}});
+  const auto argument = "--title.optical_discs=" + encoded.str();
+  if (argument.size() > 24000) throw std::runtime_error("Optical disc descriptor exceeds the session command-line budget");
+  return argument;
 }
 
 std::vector<uint8_t> ReadThumbnail(const Target& target) {

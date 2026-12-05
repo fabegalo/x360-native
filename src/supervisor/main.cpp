@@ -770,6 +770,8 @@ int Session(const ProjectPaths& paths, const fs::path& manifest, int timeout, bo
           renderer_settings), console_settings);
       args.push_back("--game_data_root=" + PathUtf8(active.game_root));
       args.push_back("--user_data_root=" + PathUtf8(active.user_root));
+      if (const auto discs = desktop::OpticalDiscArgument(catalog, active.game_root); !discs.empty())
+        args.push_back(discs);
       // Identity and the console hard drive (XContent: saves, DLC, installs)
       // follow the platform session; caches stay in each title's own root.
       // Every title presents through VdSwap, where the session dashboard's own

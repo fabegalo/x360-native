@@ -31,6 +31,8 @@ struct Target {
   bool importable = true;
   bool aot = true, catalogued = false, generic_aot = false;
   std::string title_id, version, media_id, original_name, import_error;
+  std::string base_version, region;
+  unsigned disc_number = 0, disc_count = 0;
   std::string catalog_id;  // full content identity of the imported record, if any
   // Package icon recorded at import (content-addressed in .local/catalog/thumbnails).
   std::filesystem::path thumbnail;
@@ -91,6 +93,10 @@ std::filesystem::path CatalogVerificationPath(const std::filesystem::path& path)
 std::vector<Target> ReadCatalog(const ProjectPaths& paths);
 // Durable local game inventory, independent of the AOT recipe catalog.
 void ReadImportedGames(const ProjectPaths& paths, std::vector<Target>& targets);
+// Read-only, verified media for a running catalog title; no executable preparation
+// is needed for a data/installation disc. Ambiguous revisions fail explicitly.
+std::string OpticalDiscArgument(const std::vector<Target>& catalog,
+                                const std::filesystem::path& active_root);
 // Generate a deterministic local project from verified content and the pinned SDK.
 void GenerateAotProject(const ProjectPaths& paths, const Target& target);
 std::string ImportGame(const ProjectPaths& paths, const std::vector<Target>& targets,

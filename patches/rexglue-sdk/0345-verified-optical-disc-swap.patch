@@ -1,0 +1,335 @@
+diff --git a/include/rex/filesystem/file_system.h b/include/rex/filesystem/file_system.h
+--- a/include/rex/filesystem/file_system.h
++++ b/include/rex/filesystem/file_system.h
+@@ -169,6 +169,16 @@
+ 
+   /** Returns the volume of the mount that owns a path, or kNoMount. */
+   [[nodiscard]] virtual Result<VolumeStat> GetVolume(std::string_view path) = 0;
++
++  /** Before guest execution, bind verified discs and mount active_root as Cdrom0/game:/d:.
++   * Failure preserves the existing mounts. Originals always remain read only.
++   */
++  [[nodiscard]] virtual Result<void> ConfigureOpticalDiscs(
++      std::span<const OpticalDisc> discs, const std::filesystem::path& active_root) = 0;
++  /** Atomically replace optical media, revoking its old open files only after success. */
++  [[nodiscard]] virtual Result<void> SwapOpticalDisc(u32 number) = 0;
++  /** The mounted optical disc number, or zero when none is configured. */
++  [[nodiscard]] virtual u32 GetOpticalDiscNumber() const = 0;
+ };
+ 
+ }  // namespace rex::filesystem
+diff --git a/include/rex/filesystem/file_system_factory.h b/include/rex/filesystem/file_system_factory.h
+--- a/include/rex/filesystem/file_system_factory.h
++++ b/include/rex/filesystem/file_system_factory.h
+@@ -28,7 +28,7 @@
+ struct XContentPackageHeader;
+ 
+ /** Creates file systems and parsers. Its objects must be destroyed before the module unloads. */
+-REX_DECLARE_INTERFACE(IFileSystemFactory, 9)
++REX_DECLARE_INTERFACE(IFileSystemFactory, 10)
+ /**
+  * Creates an empty mount table.
+  *
+diff --git a/include/rex/filesystem/mount.h b/include/rex/filesystem/mount.h
+--- a/include/rex/filesystem/mount.h
++++ b/include/rex/filesystem/mount.h
+@@ -59,6 +59,13 @@
+ 
+ };
+ 
++/** One verified extracted optical disc. The executable hash binds its identity. */
++struct OpticalDisc {
++  u32 number = 0;
++  std::filesystem::path source;
++  std::string xex_sha256;
++};
++
+ }  // namespace rex::filesystem
+ 
+ template <>
+diff --git a/include/rex/kernel/title_paths.h b/include/rex/kernel/title_paths.h
+--- a/include/rex/kernel/title_paths.h
++++ b/include/rex/kernel/title_paths.h
+@@ -24,6 +24,8 @@
+               "Game files, mounted as game:, read only unless game_writable is set", kLockedInGame);
+   REX_SETTING(bool, game_writable, false, "Mount game: read write instead of read only",
+               kLockedInGame);
++  REX_SETTING(std::string, optical_discs, "",
++              "Supervisor-verified optical disc set, encoded as a TOML discs array", kLockedInGame);
+   REX_SETTING(std::filesystem::path, content_root, "",
+               "Console XContent hard drive, empty uses app.user_root", kLockedInGame);
+   REX_SETTING(std::filesystem::path, update_root, "", "Title update files, empty for none",
+diff --git a/src/filesystem/file_system.cpp b/src/filesystem/file_system.cpp
+--- a/src/filesystem/file_system.cpp
++++ b/src/filesystem/file_system.cpp
+@@ -19,6 +19,10 @@
+ 
+ #include "filesystem/node_file.h"
+ #include "filesystem/host_provider.h"
++#include "filesystem/xex_image.h"
++#include <rex/memory/virtual_memory.h>
++#include <rex/platform/file.h>
++#include "excrypt.h"
+ 
+ namespace rex::filesystem {
+ 
+@@ -28,6 +32,42 @@
+ constexpr std::string_view kUpdatePartition = "\\Device\\Harddisk0\\PartitionUpdate";
+ constexpr std::string_view kHarddisk = "\\Device\\Harddisk0";
+ constexpr size_t kMaxLinkDepth = 64;
++constexpr std::string_view kOpticalDrive = "\\Device\\Cdrom0";
++
++Result<kernel::XEXOptExecutionInfo> OpticalIdentity(const OpticalDisc& disc) {
++  if (disc.number == 0 || disc.number > 255 || !disc.source.is_absolute() ||
++      disc.xex_sha256.size() != 64 ||
++      disc.xex_sha256.find_first_not_of("0123456789abcdef") != std::string::npos)
++    return Err<kernel::XEXOptExecutionInfo>(BuildError(FileSystemError::kInvalidPath, "invalid optical disc binding"));
++  const auto mapped = memory::MappedMemory::Open(
++      platform::HostPath(platform::ResolveEntryCase(disc.source, "default.xex")), memory::MappedMemory::Mode::kRead);
++  if (!mapped) return Err<kernel::XEXOptExecutionInfo>(BuildError(FileSystemError::kNotFound, "optical disc executable is unavailable"));
++  EXCRYPT_SHA256_STATE state{};
++  ExCryptSha256Init(&state);
++  for (size_t at = 0; at < mapped->GetSize();) {
++    const auto size = static_cast<u32>(std::min<size_t>(mapped->GetSize() - at, 1024 * 1024));
++    ExCryptSha256Update(&state, mapped->GetData() + at, size);
++    at += size;
++  }
++  std::array<u8, 32> digest{};
++  ExCryptSha256Final(&state, digest.data(), digest.size());
++  std::string hex;
++  for (const auto value : digest) hex += std::format("{:02x}", value);
++  if (hex != disc.xex_sha256)
++    return Err<kernel::XEXOptExecutionInfo>(BuildError(FileSystemError::kCorrupt, "optical disc executable hash mismatch"));
++  REX_TRY(auto image, XEXImage::Parse({mapped->GetData(), mapped->GetSize()}));
++  const auto* info = image.GetOptHeader<kernel::XEXOptExecutionInfo>(kernel::kXEXHeaderExecutionInfo);
++  if (!info || info->disc_number != disc.number || info->disc_count < disc.number)
++    return Err<kernel::XEXOptExecutionInfo>(BuildError(FileSystemError::kCorrupt, "optical disc number disagrees with its executable"));
++  return *info;
++}
++
++bool SameDiscSet(const kernel::XEXOptExecutionInfo& a, const kernel::XEXOptExecutionInfo& b) {
++  // Media IDs and executable types can differ between play and installation discs.
++  return a.title_id == b.title_id && a.version_value == b.version_value &&
++      a.base_version_value == b.base_version_value && a.platform == b.platform &&
++      a.disc_count == b.disc_count;
++}
+ 
+ Access ExpandAccess(Access access) {
+   if (HasFlags(access, Access::kReadAccess)) {
+@@ -295,6 +335,10 @@
+   const std::unique_lock provider_lock(provider->GetMutex());
+   if (HasFlags(provider->GetEntry().flags, MountFlags::kRevokeOnUnmount)) provider->Revoke();
+   providers_.erase(it);
++  if (string::utf8_equal_case(path, kOpticalDrive)) {
++    optical_discs_.clear();
++    optical_disc_number_ = 0;
++  }
+   return Ok();
+ }
+ 
+@@ -384,6 +428,81 @@
+   std::lock_guard lock(mutex_);
+   providers_.clear();
+   links_.clear();
++  optical_discs_.clear();
++  optical_disc_number_ = 0;
++}
++
++Result<void> FileSystem::ConfigureOpticalDiscs(
++    std::span<const OpticalDisc> discs, const std::filesystem::path& active_root) {
++  std::lock_guard lock(mutex_);
++  if (discs.empty() || discs.size() > 255 || optical_disc_number_)
++    return Err(BuildError(FileSystemError::kInvalidPath, "invalid or already configured optical disc set"));
++  std::vector<OpticalDisc> verified(discs.begin(), discs.end());
++  std::sort(verified.begin(), verified.end(), [](const auto& a, const auto& b) { return a.number < b.number; });
++  std::optional<kernel::XEXOptExecutionInfo> identity;
++  const OpticalDisc* active = nullptr;
++  u32 previous = 0;
++  for (const auto& disc : verified) {
++    if (disc.number == previous)
++      return Err(BuildError(FileSystemError::kExists, "ambiguous optical disc number"));
++    previous = disc.number;
++    REX_TRY(auto info, OpticalIdentity(disc));
++    if (identity && !SameDiscSet(*identity, info))
++      return Err(BuildError(FileSystemError::kCorrupt, "incompatible optical disc set"));
++    identity = info;
++    std::error_code ec;
++    if (std::filesystem::equivalent(platform::HostPath(disc.source), platform::HostPath(active_root), ec) && !ec)
++      active = &disc;
++  }
++  if (!active) return Err(BuildError(FileSystemError::kNotFound, "active game is absent from optical disc set"));
++  const auto game = std::ranges::find_if(providers_, [](const auto& provider) {
++    return string::utf8_equal_case(provider->GetMountPath(), kGamePartition);
++  });
++  std::error_code ec;
++  if (game == providers_.end() || !(*game)->IsReadOnly() ||
++      !std::filesystem::equivalent(platform::HostPath((*game)->GetEntry().source), platform::HostPath(active_root), ec) || ec)
++    return Err(BuildError(FileSystemError::kAccessDenied, "optical disc set must replace the read-only active game mount"));
++  if (std::ranges::any_of(providers_, [](const auto& provider) {
++        return string::utf8_equal_case(provider->GetMountPath(), kOpticalDrive);
++      })) return Err(BuildError(FileSystemError::kMountExists, "optical drive is already mounted"));
++  REX_TRY(auto provider, CreateProvider({std::string(kOpticalDrive), ProviderType::kHostDirectory,
++      active->source, MountFlags::kRevokeOnUnmount, {}}));
++  const u32 number = active->number;
++  // Construction and validation precede publication under the mount-table lock.
++  *game = std::move(provider);
++  for (auto& [name, target] : links_)
++    if (string::utf8_equal_case(name, "game:") || string::utf8_equal_case(name, "d:")) target = kOpticalDrive;
++  optical_discs_ = std::move(verified);
++  optical_disc_number_ = number;
++  return Ok();
++}
++
++Result<void> FileSystem::SwapOpticalDisc(u32 number) {
++  std::lock_guard lock(mutex_);
++  const auto disc = std::ranges::find_if(optical_discs_, [number](const auto& value) { return value.number == number; });
++  if (disc == optical_discs_.end())
++    return Err(BuildError(FileSystemError::kNotFound, "requested optical disc is not in the verified set"));
++  REX_TRY(auto identity, OpticalIdentity(*disc));
++  (void)identity; // The hash binds the identity checked when the set was configured.
++  const auto mounted = std::ranges::find_if(providers_, [](const auto& provider) {
++    return string::utf8_equal_case(provider->GetMountPath(), kOpticalDrive);
++  });
++  if (mounted == providers_.end()) return Err(BuildError(FileSystemError::kNoMount, "optical drive is not mounted"));
++  if (number == optical_disc_number_) return Ok();
++  REX_TRY(auto next, CreateProvider({std::string(kOpticalDrive), ProviderType::kHostDirectory,
++      disc->source, MountFlags::kRevokeOnUnmount, {}}));
++  const auto old = *mounted;
++  const std::unique_lock access(old->GetMutex());
++  old->Revoke();
++  *mounted = std::move(next);
++  optical_disc_number_ = number;
++  REXLOG_INFO("optical disc {} mounted", number);
++  return Ok();
++}
++
++u32 FileSystem::GetOpticalDiscNumber() const {
++  std::lock_guard lock(mutex_);
++  return optical_disc_number_;
+ }
+ 
+ Result<Opened> FileSystem::Open(std::string_view path, const OpenOptions& options) {
+diff --git a/src/filesystem/file_system.h b/src/filesystem/file_system.h
+--- a/src/filesystem/file_system.h
++++ b/src/filesystem/file_system.h
+@@ -57,6 +57,10 @@
+   [[nodiscard]] Result<VolumeStat> GetVolume(std::string_view path) override;
+ 
+   [[nodiscard]] Result<std::string> ResolveLinks(std::string_view path) const override;
++  [[nodiscard]] Result<void> ConfigureOpticalDiscs(
++      std::span<const OpticalDisc> discs, const std::filesystem::path& active_root) override;
++  [[nodiscard]] Result<void> SwapOpticalDisc(u32 number) override;
++  [[nodiscard]] u32 GetOpticalDiscNumber() const override;
+ 
+  private:
+   [[nodiscard]] Result<void> Move(Node& node, std::string_view to, bool replace_existing,
+@@ -77,6 +81,8 @@
+   mutable std::recursive_mutex mutex_;
+   std::vector<std::shared_ptr<Provider>> providers_;
+   std::vector<std::pair<std::string, std::string>> links_;
++  std::vector<OpticalDisc> optical_discs_;
++  u32 optical_disc_number_ = 0;
+ };
+ 
+ }  // namespace rex::filesystem
+diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
+--- a/src/kernel/title_state.cpp
++++ b/src/kernel/title_state.cpp
+@@ -1,6 +1,7 @@
+ #include <atomic>
+ #include <bit>
+ #include <format>
++#include <toml++/toml.hpp>
+ 
+ #include <rex/chrono.h>
+ #include <rex/platform/file.h>
+@@ -259,6 +260,31 @@
+     }
+   }
+ 
++  const auto optical = GetTitlePaths().optical_discs.Get();
++  if (!optical.empty()) {
++    try {
++      const auto table = toml::parse(optical);
++      const auto* entries = table["discs"].as_array();
++      if (!entries || entries->empty() || entries->size() > 255)
++        return fail(X_STATUS_INVALID_PARAMETER, "invalid optical disc descriptor");
++      std::vector<filesystem::OpticalDisc> discs;
++      for (const auto& entry : *entries) {
++        const auto* disc = entry.as_table();
++        if (!disc) return fail(X_STATUS_INVALID_PARAMETER, "invalid optical disc entry");
++        const auto number = (*disc)["number"].value<i64>().value_or(0);
++        if (number < 1 || number > 255) return fail(X_STATUS_INVALID_PARAMETER, "invalid optical disc number");
++        const auto root = (*disc)["root"].value<std::string>().value_or("");
++        discs.push_back({static_cast<u32>(number),
++            string::to_path(root),
++            (*disc)["sha256"].value<std::string>().value_or("")});
++      }
++      if (auto configured = file_system_->ConfigureOpticalDiscs(discs, game_data_root_); !configured)
++        return fail(X_STATUS_INVALID_PARAMETER, configured.error().message);
++    } catch (const toml::parse_error& error) {
++      return fail(X_STATUS_INVALID_PARAMETER, std::format("invalid optical disc descriptor: {}", error.description()));
++    }
++  }
++
+   // Tools read original inputs; only an executable gets a writable utility drive.
+   if (!tool_mode_) {
+     auto cache_root = REX_PATHS().cache_root.Get();
+diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
+--- a/src/xam/xam_info.cpp
++++ b/src/xam/xam_info.cpp
+@@ -45,6 +45,9 @@
+ #include <rex/kernel/types/xex.h>
+ #include <rex/kernel/object/object_table.h>
+ #include "xam/xam_bodies.h"
++#include <rex/filesystem/file_system.h>
++#include <rex/filesystem/file_system_error.h>
++#include <rex/kernel/object/event_object.h>
+ 
+ namespace rex {
+ namespace xam {
+@@ -474,16 +477,34 @@
+   return kernel::X_STATUS_INVALID_PARAMETER_1;
+ }
+ 
+-u32 XamLoaderGetDvdTrayState_entry(MappedU32 out_state) {
+-  // 0 is tray open, 1 is tray closed with disc.
+-  if (out_state)
+-    *out_state = 1;
+-  return kernel::X_STATUS_SUCCESS;
+-}
+-
+-u32 XamSwapDisc_entry(u32 disc_number) {
+-  REX_XAM_STUB("XamSwapDisc({})", static_cast<u32>(disc_number));
+-  return kernel::X_STATUS_SUCCESS;
++u32 XamLoaderGetDvdTrayState_entry() {
++  // Retail 17559 export 0x1AA (8169CEB0) returns the state in r3, with no output
++  // pointer. X_DVD_TRAY_STATE: UNKNOWN=1, CLOSED=2 (Canary kernel/smc.h).
++  return CurrentTitle().file_system.GetOpticalDiscNumber() ? 2u : 1u;
++}
++
++u32 XamSwapDisc_entry(u32 disc_number, GuestPtrT<X_KEVENT> completion_event,
++                     MappedVoid error_message) {
++  // Retail 17559 export 0xA28 (81778FE8) requires all three arguments.
++  const auto& title = CurrentTitle();
++  if (disc_number == 0 || disc_number > 255 || !completion_event || !error_message ||
++      !title.heap.IsGuestRangeAccessible(completion_event.GetGuestAddress(), sizeof(X_KEVENT), kMemoryProtectRead | kMemoryProtectWrite) ||
++      !title.heap.IsGuestRangeAccessible(error_message.GetGuestAddress(), 12, kMemoryProtectRead))
++    return X_ERROR_INVALID_PARAMETER;
++  auto event = title.objects.Resolve<EventObject>(completion_event.GetGuestAddress());
++  if (!event) return X_ERROR_INVALID_PARAMETER;
++  const auto swapped = title.file_system.SwapOpticalDisc(disc_number);
++  if (!swapped) {
++    REXLOG_WARN("XamSwapDisc({}) failed: {}", disc_number, swapped.error().message);
++    switch (filesystem::CodeOf(swapped.error())) {
++      case filesystem::FileSystemError::kNotFound:
++      case filesystem::FileSystemError::kNoMount: return X_ERROR_FILE_NOT_FOUND;
++      case filesystem::FileSystemError::kCorrupt: return XResultFromWin32(13); // ERROR_INVALID_DATA
++      default: return X_ERROR_FUNCTION_FAILED;
++    }
++  }
++  event->Set();
++  return X_ERROR_SUCCESS;
+ }
+ 
+ // Original retail console mode has no data-center flag.

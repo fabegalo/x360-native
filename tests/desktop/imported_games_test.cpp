@@ -309,6 +309,39 @@ TEST_CASE("universal library isolates discs and leaves sibling DLC intact", "[un
   CHECK(fs::file_size(first_root.parent_path()/"dlc/package") == 12);
   CHECK(Inspect(f.paths, *second).inputs_ok);
 }
+TEST_CASE("session optical media uses verified catalog discs without preparing data discs", "[universal][optical-disc]") {
+  Fixture f;
+  auto bytes = Xex(); bytes[50] = 1; bytes[51] = 2;
+  Write(f.source / "default.xex", bytes);
+  ImportGame(f.paths, {}, f.source, f.source);
+  auto games = ReadCatalog(f.paths);
+  bytes[50] = 2; Write(f.source / "default.xex", bytes);
+  ImportGame(f.paths, games, f.source, f.source);
+  games = ReadCatalog(f.paths); REQUIRE(games.size() == 2);
+  const auto first = std::find_if(games.begin(), games.end(), [](const auto& game) { return game.disc_number == 1; });
+  REQUIRE(first != games.end());
+  const auto root = first->game_root;
+  SECTION("two unprepared discs are media of one session") {
+    const auto arg = OpticalDiscArgument(games, root);
+    REQUIRE(arg.starts_with("--title.optical_discs="));
+    const auto table = toml::parse(arg.substr(std::string("--title.optical_discs=").size()));
+    const auto* discs = table["discs"].as_array(); REQUIRE(discs); CHECK(discs->size() == 2);
+    CHECK(OpticalDiscArgument(games, f.source).empty());
+    CHECK(fs::file_size(f.root / ".local/user/save") == 4);
+  }
+  SECTION("ambiguous imported revision requires a decision") {
+    games.push_back(games.back());
+    CHECK_THROWS_WITH(OpticalDiscArgument(games, root), Catch::Matchers::ContainsSubstring("Ambiguous"));
+  }
+  SECTION("changed data cannot be passed to the runtime") {
+    Write(games.back().game_root / "assets/data", "changed");
+    CHECK_THROWS_WITH(OpticalDiscArgument(games, root), Catch::Matchers::ContainsSubstring("changed"));
+  }
+  SECTION("unrelated revision is not silently paired") {
+    auto other = games.back(); other.version = "9.9.9.9"; games.push_back(other);
+    CHECK_NOTHROW(OpticalDiscArgument(games, root));
+  }
+}
 TEST_CASE("universal library resumes catalogs in arbitrary existing input locations", "[universal]") {
   Fixture f; const auto id = ImportGame(f.paths, {}, f.source, f.source);
   auto games = ReadCatalog(f.paths); REQUIRE(games.size() == 1);
