@@ -1,16 +1,19 @@
 # Local patches to ReXGlue SDK
 
-The active chain targets stable **v0.12.0**, commit
-`80d48f47ea2e68a5edcc8aec8ba758d8de07fefe`. All 279 original patches are
-accounted for: 270 are ported into 252 ordered rebased entries, and nine are
-superseded by verified upstream implementations (0002, 0004, 0007, 0029,
-0126, 0127, 0212, 0251, 0281). The lock contains 287 entries: those 252 ports,
-27 retained v0.11 migration entries and eight v0.12 integration entries.
-Official pinned VulkanMemoryAllocator replaces the former private-header
-patch 0307; its dependency and license evidence remain in the lock.
-Each rebased entry records its v0.11 predecessor and original patch hashes,
-its own hash, per-step input hashes and final source hashes. Upstream
-replacement proofs are recorded in `rexglue_sdk.upstream_equivalents`.
+The active chain targets stable **v0.13.1**, commit
+`0834472ee354e10b90555019c89a921dc14369f0`. The lock contains 297 entries:
+296 rebased from the v0.12.0 chain and the v0.13 integration patch 0348.
+Patch 0160 is now redundant with upstream `18e45819`; its equivalence proof
+is retained in `rexglue_sdk.upstream_equivalents`. All 279 original patches
+and later additions remain accounted for through the lock's original hashes,
+rebase history and verified upstream replacements.
+Official pinned VulkanMemoryAllocator still replaces private-header patch 0307;
+its dependency and license evidence remain in the lock.
+Each rebased entry records its predecessor, its own hash, per-step input hashes
+and final source hashes. Patch 0348 keeps the combined interface ABIs distinct,
+preserves long-path cache and storage error contracts, and reconciles overlapping
+official/local shader declarations and regression fixtures. Titles and modules
+must be regenerated and rebuilt; v0.12.0 artifacts cannot satisfy the new pin.
 The sections below retain historical rationale; active names and order
 come from `deps.lock.json`. This SDK rebase alone does not certify the
 project integrations, original dashboard, games or real GPU behavior.

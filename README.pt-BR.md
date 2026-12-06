@@ -31,7 +31,7 @@
 
 ## O que é o x360-native?
 
-O x360-native analisa o código PowerPC original **antes** da execução, gera C++ e compila esse código num executável nativo para PC. O caminho principal não usa JIT nem interpretador de instruções. Um runtime de compatibilidade, baseado no [ReXGlue v0.12.0](https://github.com/rexglue/rexglue-sdk/releases/tag/v0.12.0), ainda reproduz os serviços do console e traduz o trabalho gráfico do Xenos para a GPU do computador. Compilar um jogo não o torna jogável.
+O x360-native analisa o código PowerPC original **antes** da execução, gera C++ e compila esse código num executável nativo para PC. O caminho principal não usa JIT nem interpretador de instruções. Um runtime de compatibilidade, baseado no [ReXGlue v0.13.1](https://github.com/rexglue/rexglue-sdk/releases/tag/v0.13.1), ainda reproduz os serviços do console e traduz o trabalho gráfico do Xenos para a GPU do computador. Compilar um jogo não o torna jogável.
 
 A **dashboard original do Xbox 360** é um alvo próprio: inicialização, navegação, My Games, início de um jogo preparado e retorno à dashboard são acompanhados como fluxos de compatibilidade. O aplicativo desktop importa e prepara o seu conteúdo local; ele não substitui a dashboard.
 

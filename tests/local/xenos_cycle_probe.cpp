@@ -38,9 +38,9 @@ int wmain(int argc,wchar_t** argv) {
   auto handoff=run/"handoff.bin";
   auto game_root=root/(game?".local/inputs/games/forza_horizon/disc-1":".local/inputs/dashboards/17559/runtime");
   const auto parent=window.parent_argument();
-  std::wstring cmd=Quote(exe)+L" --gpu_plugin=xenos --hid.mnk_mode=true "+std::wstring(parent.begin(),parent.end())+
+  std::wstring cmd=Quote(exe)+L" --gpu.driver=d3d12 --hid.mnk_mode=true "+std::wstring(parent.begin(),parent.end())+
    L" --title.game_root="+Quote(game_root)+L" --app.user_root="+Quote(out/(game?"game-user":"dash-user"))+
-   L" --x360n_profile_root="+Quote(out/"dash-user")+L" --x360n_handoff_out="+Quote(handoff);
+   L" --x360n_profile_root="+Quote(out/"dash-user")+L" --title.content_root="+Quote(out/"dash-user")+L" --x360n_handoff_out="+Quote(handoff);
   if(game) cmd+=L" --x360n_system_ui_host="+Quote(out/"dash-bin/dash_17559_session_ui.dll")+
     L" --x360n_system_ui_root="+Quote(root/".local/inputs/dashboards/17559/runtime");
   else cmd+=L" --dash17559_boot_intro=false";
