@@ -1,0 +1,49 @@
+diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
+--- a/src/xam/xam_info.cpp
++++ b/src/xam/xam_info.cpp
+@@ -395,6 +395,17 @@
+ 
+ }  // namespace
+ 
++// Original 17559 816E5F10/816B8190 selects the system pool for a system caller.
++// Decode the borrowed guest context at the API boundary, including DPC context.
++static u32 DefaultAllocationFlags(const PPCContext& ctx, u8* base, u32 flags) {
++  if (flags) return flags;
++  const auto* pcr = rex::memory::GuestPtr<kernel::X_KPCR*>(base, ctx.r13.u32);
++  const auto* thread = rex::memory::GuestPtr<kernel::X_KTHREAD*>(base, pcr->prcb_data.current_thread);
++  const u32 process = pcr->prcb_data.dpc_active ? pcr->processtype_value_in_dpc
++                                               : thread->process_type;
++  return process == kernel::kXProcTypeSystem ? kXamAllocSystem : flags;
++}
++
+ u32 XamAlloc_entry(u32 flags, u32 size, MappedU32 out_ptr) {
+   return AllocHeapBlock(flags, size, out_ptr);
+ }
+@@ -430,6 +441,16 @@
+   }
+   *out_ptr = address;
+   return kernel::X_E_SUCCESS;
++}
++
++static void XamAllocRaw(PPCContext& ctx, u8* base) {
++  ctx.r3.u64 = DefaultAllocationFlags(ctx, base, ctx.r3.u32);
++  rex::ppc::GuestToHostThunk<XamAlloc_entry>(ctx, base);
++}
++
++static void XamAllocExRaw(PPCContext& ctx, u8* base) {
++  ctx.r4.u64 = DefaultAllocationFlags(ctx, base, ctx.r4.u32);
++  rex::ppc::GuestToHostThunk<XamAllocEx_entry>(ctx, base);
+ }
+ 
+ u32 XamAllocSize_entry(u32 address) {
+@@ -594,8 +615,8 @@
+ REX_XAM_BODY(__imp__XamLoaderGetLaunchData, rex::xam::XamLoaderGetLaunchData_entry)
+ REX_XAM_BODY(__imp__XamLoaderLaunchTitle, rex::xam::XamLoaderLaunchTitle_entry)
+ REX_XAM_BODY(__imp__XamLoaderTerminateTitle, rex::xam::XamLoaderTerminateTitle_entry)
+-REX_XAM_BODY(__imp__XamAlloc, rex::xam::XamAlloc_entry)
+-REX_XAM_BODY(__imp__XamAllocEx, rex::xam::XamAllocEx_entry)
++REX_XAM_BODY_RAW(__imp__XamAlloc, rex::xam::XamAllocRaw)
++REX_XAM_BODY_RAW(__imp__XamAllocEx, rex::xam::XamAllocExRaw)
+ REX_XAM_BODY(__imp__XamFree, rex::xam::XamFree_entry)
+ REX_XAM_BODY(__imp__XamQueryLiveHiveW, rex::xam::XamQueryLiveHiveW_entry)
+ REX_XAM_BODY(__imp__XamLoaderGetDvdTrayState, rex::xam::XamLoaderGetDvdTrayState_entry)

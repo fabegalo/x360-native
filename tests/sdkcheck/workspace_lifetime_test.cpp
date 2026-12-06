@@ -3,6 +3,9 @@
 #include <fstream>
 #include <rex/kernel/guest_allocator.h>
 #include <rex/kernel/thread_state.h>
+#include <rex/kernel/thread_registry.h>
+#include <rex/kernel/object/kernel_thread.h>
+#include <rex/kernel/object/object_table.h>
 #include "kernel/kernel_fixture.h"
 #include "kernel/title_fixture.h"
 #include "kernel/title_state.h"
@@ -38,22 +41,26 @@ TEST_CASE("XAM workspace binding follows the executable workspace size", "[sdk][
   auto* public_workspace = &runtime.GetGuestWorkspace();
   REQUIRE(xam_workspace == public_workspace);
 
-  rex::kernel::ThreadState thread(1, 0x8000, 0, state.GetAddressSpace(), &runtime);
-  auto* previous = rex::kernel::ThreadState::Get();
-  rex::kernel::ThreadState::Bind(&thread);
-  rex::ScopeGuard restore([previous] { rex::kernel::ThreadState::Bind(previous); });
-  rex::test::Caller caller(*thread.GetContext(), runtime.GetMembase().GetBase(), runtime);
-  const auto out = caller.Alloc(4);
-  REQUIRE(caller.XAM("XamAlloc", {0, 0x510, out}) == 0);
-  const auto address = caller.Load32(out);
-  REQUIRE(address != 0);
-  CHECK(public_workspace->QueryAllocationSize(address) == 0x510);
-  CHECK(caller.Load32(address) == 0);
-  CHECK(caller.XAM("XamFree", {address}) == 0);
-  CHECK(public_workspace->QueryAllocationSize(address) == 0);
-  const auto direct = public_workspace->Allocate(32, true);
-  REQUIRE(direct);
-  CHECK(xam_workspace->QueryAllocationSize(*direct) == 32);
-  xam_workspace->Free(*direct);
-  CHECK(public_workspace->QueryAllocationSize(*direct) == 0);
+  auto thread = runtime.GetThreadRegistry().LaunchHostThread("workspace contract", 128 * 1024, [&] {
+    auto* context = rex::kernel::KernelThread::GetCallingThread()->GetThreadState()->GetContext();
+    rex::test::Caller caller(*context, runtime.GetMembase().GetBase(), runtime);
+    const auto out = caller.Alloc(4);
+    REQUIRE(caller.XAM("XamAlloc", {0, 0x510, out}) == 0);
+    const auto address = caller.Load32(out);
+    REQUIRE(address != 0);
+    CHECK(public_workspace->QueryAllocationSize(address) == 0x510);
+    CHECK(caller.Load32(address) == 0);
+    CHECK(caller.XAM("XamFree", {address}) == 0);
+    CHECK(public_workspace->QueryAllocationSize(address) == 0);
+    const auto direct = public_workspace->Allocate(32, true);
+    REQUIRE(direct);
+    CHECK(xam_workspace->QueryAllocationSize(*direct) == 32);
+    xam_workspace->Free(*direct);
+    CHECK(public_workspace->QueryAllocationSize(*direct) == 0);
+    return 0u;
+  });
+  REQUIRE(thread);
+  uint64_t timeout = uint64_t(-50'000'000ll);
+  REQUIRE(runtime.GetThreadRegistry().GetObjectWaiter().WaitGuestObject(*thread, 0, 0, 0, &timeout) == 0);
+  CHECK(runtime.GetObjectTable().Close(*thread));
 }

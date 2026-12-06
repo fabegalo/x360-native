@@ -70,7 +70,7 @@ $metadata=[ordered]@{
 $si=[Diagnostics.ProcessStartInfo]::new()
 $si.FileName=$exe;$si.WorkingDirectory=$out;$si.UseShellExecute=$false;$si.CreateNoWindow=$true
 $si.RedirectStandardOutput=$true;$si.RedirectStandardError=$true
-$arguments=@('--gpu_plugin=xenos','--mnk_mode=true','--log_level=info',
+$arguments=@('--gpu.driver=d3d12','--mnk_mode=true','--log_level=info',
  '--keybind_guide=G','--keybind_dpad_up=U','--keybind_dpad_down=J','--keybind_dpad_left=N','--keybind_dpad_right=H',
  "--game_data_root=$game","--user_data_root=$out/user","--cache_root=$out/user/cache",
  "--log_file=$out/rex.log","--x360n_handoff_out=$out/handoff.bin",

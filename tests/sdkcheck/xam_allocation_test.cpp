@@ -3,6 +3,54 @@
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <rex/kernel/guest_allocator.h>
+#include "../../titles/common/system_ui_context.h"
+
+TEST_CASE("System UI default XAM allocations do not borrow the title workspace",
+          "[sdk][xam-allocation][system-ui-allocation]") {
+  rex::test::KernelFixture fixture;
+  fixture.RunOnGuestThread([&](rex::test::Caller& caller) {
+    auto& runtime = caller.GetRuntime();
+    auto* memory = rex::kernel::StateOf(runtime).GetAddressSpace();
+    const auto output = caller.Alloc(4);
+    auto& workspace_heap = rex::kernel::StateOf(runtime).GetWorkspace();
+    const auto before = workspace_heap.GetAllocated();
+    x360n::SystemUiContext system(*memory);
+    REQUIRE(caller.Kernel("KeGetCurrentProcessType") == 2);
+    for (const bool extended : {false, true}) {
+      // 17559 816E5F10 -> 816B8190 selects the system pool for this caller.
+      REQUIRE((extended ? caller.XAM("XamAllocEx", {0x20000000, 0, 48, output})
+                        : caller.XAM("XamAlloc", {0, 48, output})) == 0);
+      const auto address = caller.Load32(output);
+      REQUIRE(address);
+      CHECK(runtime.GetGuestWorkspace().QueryAllocationSize(address).value_or(0) == 0);
+      CHECK(workspace_heap.GetAllocated() == before);
+      CHECK(runtime.GetGuestHeap().IsGuestRangeAccessible(address, 48,
+          rex::kernel::kMemoryProtectRead | rex::kernel::kMemoryProtectWrite));
+      CHECK(caller.XAM("XamFree", {address}) == 0);
+    }
+    REQUIRE(caller.XAM("XamAlloc", {0x10000000, 48, output}) == 0);
+    const auto workspace = caller.Load32(output);
+    CHECK(runtime.GetGuestWorkspace().QueryAllocationSize(workspace).value_or(0) >= 48);
+    CHECK(caller.XAM("XamFree", {workspace}) == 0);
+    CHECK(workspace_heap.GetAllocated() == before);
+    auto* pcr = memory->TranslateVirtual<rex::kernel::X_KPCR*>(caller.GetContext().r13.u32);
+    const auto active = pcr->prcb_data.dpc_active;
+    const auto process = pcr->processtype_value_in_dpc;
+    rex::ScopeGuard restore([&] {
+      pcr->prcb_data.dpc_active = active;
+      pcr->processtype_value_in_dpc = process;
+    });
+    pcr->prcb_data.dpc_active = 1;
+    pcr->processtype_value_in_dpc = rex::kernel::kXProcTypeUser;
+    REQUIRE(caller.Kernel("KeGetCurrentProcessType") == rex::kernel::kXProcTypeUser);
+    REQUIRE(caller.XAM("XamAllocEx", {0x20000000, 0, 48, output}) == 0);
+    const auto title = caller.Load32(output);
+    CHECK(runtime.GetGuestWorkspace().QueryAllocationSize(title).value_or(0) >= 48);
+    CHECK(caller.XAM("XamFree", {title}) == 0);
+    CHECK(workspace_heap.GetAllocated() == before);
+  });
+}
+
 TEST_CASE("XAM allocation size reports usable storage instead of leaving the "
           "input pointer",
           "[sdk][xam-allocation]") {
