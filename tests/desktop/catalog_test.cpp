@@ -144,7 +144,6 @@ TEST_CASE("supervisor launch preflight binds the complete catalog validation to 
   SECTION("incomplete build") { Write(PreparationMarker(f.paths, f.target), "interrupted"); }
   SECTION("changed executable") { Write(f.target.exe, "corrupted"); }
   SECTION("unverified DLL") { Write(f.target.exe.parent_path() / ("extra" + ModuleSuffix()), "corrupted"); }
-  SECTION("runtime failure") { Write(f.paths.local() / "preparation" / (f.target.id + ".runtime-error"), "failed"); }
   DigestBatch next_launch;
   PrimeLaunchVerification(f.paths, {f.target}, f.target.id);
   CHECK_THROWS(VerifyCatalogLaunch(f.paths, {f.target}, f.target.id, f.target.manifest));
@@ -771,10 +770,41 @@ TEST_CASE("runtime failure remains visible without discarding a verified build",
   const auto error = f.paths.local()/"preparation"/(f.target.id+".runtime-error");
   Write(error, "Runtime failed\nReport: run/report.json\n");
   const auto state=Inspect(f.paths,f.target);
-  CHECK_FALSE(state.prepared); CHECK(state.inputs_ok); CHECK(state.interrupted);
+  CHECK(state.prepared); CHECK(state.inputs_ok); CHECK(state.interrupted);
   CHECK(std::any_of(state.issues.begin(),state.issues.end(),[](const auto& issue){return issue.Describe()=="Report: run/report.json";}));
   CHECK(fs::exists(f.target.exe));
-  fs::remove(error); CHECK(Inspect(f.paths,f.target).prepared);
+  const auto preview = Inspect(f.paths, f.target, InspectionMode::Preview);
+  CHECK(preview.launch_candidate); CHECK(preview.interrupted);
+  CHECK(std::any_of(preview.issues.begin(),preview.issues.end(),[](const auto& issue){return issue.Describe()=="Report: run/report.json";}));
+  CHECK_NOTHROW(VerifyCatalogLaunch(f.paths, {f.target}, f.target.id, f.target.manifest));
+  CHECK(fs::exists(error));
+  SECTION("changed executable remains blocked") { Write(f.target.exe, "changed since preparation"); }
+  SECTION("interrupted preparation remains blocked") { Write(PreparationMarker(f.paths, f.target), "interrupted"); }
+  CHECK_THROWS(VerifyCatalogLaunch(f.paths, {f.target}, f.target.id, f.target.manifest));
+  CHECK(fs::exists(error));
+}
+TEST_CASE("dashboard retains verified generic routes after a runtime failure", "[generic-aot][session]") {
+  Fixture f; REQUIRE(Import(f.paths, f.target, f.source) == 2);
+  const auto project = f.paths.local() / "aot" / f.target.id;
+  f.target.manifest = project / (f.target.id + "_manifest.toml");
+  Write(project / "preparation.toml", "kind='game'\n[library]\ntitle_id='12345678'\ncontent_type='00004000'\nfile_name='package'\n");
+  const auto fields = "\ngame_root='" + Utf8(f.target.game_root) + "'\n[entrypoint]\nfile_path='" +
+      Utf8(f.target.inputs.front().destination) + "'\n[x360n]\nuser_data_root='" +
+      Utf8(f.paths.local() / "user/console") + "'\nxex_sha256='" + Hash("dashboard") + "'\nnative_exe='";
+  Write(f.target.manifest, "[project]\nname='" + f.target.id + "'" + fields + Utf8(f.target.exe) + "'\n");
+  Write(f.target.exe, "verified generic build");
+  WriteTestReceipt(f.paths, f.target.id, f.target.manifest, f.target.exe,
+      {f.target.inputs[0].destination, f.target.inputs[1].destination});
+  const auto console = f.root / "titles/console/console_manifest.toml";
+  Write(console, "[project]\nname='console'" + fields + Utf8(NativeTitleExecutable(f.paths, "console")) + "'\nlaunch_library=true\n");
+  REQUIRE(LoadSessionProfile(f.paths, console, false).launch_targets == std::vector<fs::path>{f.target.manifest});
+  const auto error = f.paths.local() / "preparation" / (f.target.id + ".runtime-error");
+  Write(error, "Runtime failed\nReport: run/report.json\n");
+  CHECK(LoadSessionProfile(f.paths, console, false).launch_targets == std::vector<fs::path>{f.target.manifest});
+  CHECK(fs::exists(error));
+  SECTION("changed executable remains blocked") { Write(f.target.exe, "changed executable"); }
+  SECTION("interrupted preparation remains blocked") { Write(PreparationMarker(f.paths, f.target), "interrupted"); }
+  CHECK(LoadSessionProfile(f.paths, console, false).launch_targets.empty());
 }
 TEST_CASE("launcher completes missing registration from a valid build without manual repair", "[launcher-flow]") {
   Fixture f; Import(f.paths, f.target, f.source);

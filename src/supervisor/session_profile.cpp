@@ -179,8 +179,7 @@ SessionProfile LoadSessionProfile(const ProjectPaths& paths, const std::filesyst
         native = ResolveNativeExecutable(paths, id, io::weakly_canonical(dir.path() / PathFromUtf8(*configured)));
       }
       if (root == paths.local() / "aot" &&
-          (io::exists(paths.local() / "preparation" / (id + ".runtime-error")) ||
-           CheckPreparation(paths, id, candidate, native, receipt))) continue;
+          CheckPreparation(paths, id, candidate, native, receipt)) continue;
       if (io::weakly_canonical(candidate) != manifest)
         p.launch_targets.push_back(candidate);
       } catch (const VerificationCancelled&) { throw; }

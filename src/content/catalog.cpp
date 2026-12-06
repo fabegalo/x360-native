@@ -232,7 +232,7 @@ Inspection Inspect(const ProjectPaths& paths, const Target& t, InspectionMode mo
       io::ifstream log(marker); std::string line;
       for (unsigned n = 0; n < 30 && std::getline(log, line); ++n) r.issues.push_back(line);
     }
-    r.launch_candidate = r.verification_pending && t.aot && !r.interrupted &&
+    r.launch_candidate = r.verification_pending && t.aot && !io::exists(PreparationMarker(paths, t)) &&
         io::is_regular_file(t.exe) && io::is_regular_file(PreparationReceipt(t.exe));
     for (const auto& runtime : t.runtime_files) r.launch_candidate &= io::is_regular_file(runtime);
     if (r.launch_candidate && hints) ApplyReceiptHint(r, hints->Check(t.id, t.manifest, t.exe));
@@ -278,7 +278,8 @@ Inspection Inspect(const ProjectPaths& paths, const Target& t, InspectionMode mo
   }
   const auto runtime_error = paths.local() / "preparation" / (t.id + ".runtime-error");
   if (io::is_regular_file(runtime_error)) {
-    r.prepared = false; r.interrupted = true;
+    // A crash is execution evidence, not proof that the verified build changed.
+    r.interrupted = true;
     io::ifstream in(runtime_error); std::string line;
     for (unsigned n = 0; n < 30 && std::getline(in, line); ++n) r.issues.push_back(line);
   }

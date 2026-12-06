@@ -553,6 +553,26 @@ TEST_CASE("failed items expose the recorded cause without preparing again", "[la
   CHECK_FALSE(f.app.busy);
   CHECK_FALSE(fs::exists(f.root / "child-started.txt"));
 }
+TEST_CASE("runtime failure preserves retry status and diagnostics for a valid build", "[launcher-usability]") {
+  const bool en = GENERATE(false, true);
+  const bool preview = GENERATE(false, true);
+  english = en;
+  Frontend f;
+  auto game = f.TargetFixture(); game.kind = "game"; game.session = false;
+  f.Seed(game); f.app.home = false; f.app.games = true;
+  auto& inspection = f.app.checked[0].state;
+  inspection.verification_pending = preview;
+  inspection.prepared = !preview;
+  inspection.launch_candidate = inspection.interrupted = true;
+  inspection.issues = {"Runtime failed", "Report: preserved-run/report.json"};
+  InspectSelected(f.app);
+  CHECK(StatusOf(f.app, 0) == Row::Error);
+  CHECK(f.app.primary_label == (en ? "Prepared for My Games" : "Preparado para My Games"));
+  CHECK(f.app.status.find(en ? "last run failed" : "última execução falhou") != std::string::npos);
+  CHECK(f.app.details.find("preserved-run/report.json") != std::string::npos);
+  CHECK_FALSE(f.app.busy);
+  english = false;
+}
 TEST_CASE("launcher fonts cover every console language and country label", "[launcher-fonts]") {
   Headless headless;
   auto& io = ImGui::GetIO();

@@ -381,6 +381,8 @@ void InspectSelected(App& a) {
   const auto& t = a.targets[a.selected];
   a.selection_title = DisplayName(t);
   a.current = a.checked.at(a.selected).state;
+  const auto retry_message = Tr("A última execução falhou. O conteúdo continua preparado; tente novamente pela My Games. Consulte o Diagnóstico.",
+      "The last run failed. The content is still prepared; retry through My Games. See Diagnostics.");
   if (a.games && !a.import_view && !a.home && !t.aot) {
     a.next_action = kImportPage;
     const bool identified = a.current.inputs_ok || a.current.verification_pending;
@@ -410,7 +412,10 @@ void InspectSelected(App& a) {
     const auto row = StatusOf(a, a.selected);
     if (row == Row::Error) {
       chip(Tr("Falha na última tentativa", "Last attempt failed"), Tone::Err);
-      a.status = Tr("A última tentativa falhou. Selecione Ver erro para consultar o motivo.", "The last attempt failed. Select View error to see the cause.");
+      a.status = a.current.launch_candidate ? retry_message :
+          Tr("A última tentativa falhou. Selecione Ver erro para consultar o motivo.", "The last attempt failed. Select View error to see the cause.");
+      if (a.current.launch_candidate && !t.session)
+        primary(Tr("Preparado para My Games", "Prepared for My Games"));
     } else if (row == Row::Imported) {
       chip(a.current.receipt_stale ? Tr("Precisa preparar de novo", "Needs preparing again") : Tr("Não preparado", "Not prepared"), Tone::Warn);
       a.status = a.current.receipt_stale ?
@@ -488,6 +493,7 @@ void InspectSelected(App& a) {
       "\nMedia ID: " + (t.media_id.empty() ? "—" : t.media_id) + "\nOriginal PE: " + t.original_name;
   }
   if (!t.user_root.empty()) detail += "\nData: " + Utf8(t.user_root);
+  if (a.current.prepared && a.current.interrupted) state = retry_message;
   a.status = state;
   a.details = detail.empty() ? "Verificação concluída. Nenhum dado é enviado automaticamente.\nLogs de execução: " + Utf8(a.root / ".local/evidence/runs") : detail;
   if (page == Page::Home) {
