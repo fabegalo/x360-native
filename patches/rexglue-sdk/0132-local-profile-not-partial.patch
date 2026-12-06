@@ -1,18 +1,18 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 04c5c60fc59ca59846d7d94abd7f9bb71e0fef57..7a803ff3e11c00443a4f26c79764fc7c839849f1 100644
+index 902ed270150782572f5cd7d75eac916bfa9eef3b..5a00e576ef4e5406a8678c582ecfe3a43b363b66 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -322,3 +322,5 @@ REX_XAM_FORWARD(__imp__XGetOverlappedResult)
+@@ -321,3 +321,5 @@ REX_XAM_FORWARD(__imp__XGetOverlappedResult)
  REX_XAM_FORWARD(__imp__XamIsDataCenterMode)
  
  REX_XAM_FORWARD(__imp__XamIsNuiAutomationEnabled)
 +
 +REX_XAM_FORWARD(__imp__XamUserIsPartialProfile)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index dd8a1a0a40d0d7412adb5380e00e0008d3633c39..ac7ec76cec6ada861ac811da07d17e3d4382363e 100644
+index fbe0a415e2f74f71e15c050ec9cb67a0fca55fd5..415851a9fc16729199aeeae4f4cbffd20ec71b85 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1488,7 +1488,7 @@ REX_EXPORT_STUB(__imp__XamUserIsGuest);
+@@ -1489,7 +1489,7 @@ REX_EXPORT_STUB(__imp__XamUserIsGuest);
  REX_EXPORT_STUB(__imp__XamUserIsLogonPreviewModeEnabled);
  REX_EXPORT_STUB(__imp__XamUserIsParentalControlled);
  REX_EXPORT_STUB(__imp__XamUserIsPartial);
@@ -22,10 +22,10 @@ index dd8a1a0a40d0d7412adb5380e00e0008d3633c39..ac7ec76cec6ada861ac811da07d17e3d
  REX_EXPORT_STUB(__imp__XamUserLockLogonPreviewMode);
  
 diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
-index 73108a4e6ff4e5ceb7c48cca9838e027be6da38f..4891883414add579a08b52c528e9943ae9a63521 100644
+index 0a189eb75c34b4d3c4b07957a5e9e55a4487463c..4df45c2220f50368db5e97c5b6c07a66353b1c53 100644
 --- a/src/xam/xam_info.cpp
 +++ b/src/xam/xam_info.cpp
-@@ -464,6 +464,9 @@ u32 XamIsDataCenterMode_entry() { return 0; }
+@@ -471,6 +471,9 @@ u32 XamIsDataCenterMode_entry() { return 0; }
  // Original retail 17559 returns false; r3 must never leak from the caller.
  u32 XamIsNuiAutomationEnabled_entry() { return 0; }
  
@@ -35,7 +35,7 @@ index 73108a4e6ff4e5ceb7c48cca9838e027be6da38f..4891883414add579a08b52c528e9943a
  }  // namespace xam
  }  // namespace rex
  
-@@ -511,3 +514,5 @@ REX_XAM_BODY(__imp__XMemFree, rex::xam::XMemFree_entry)
+@@ -519,3 +522,5 @@ REX_XAM_BODY(__imp__XMemFree, rex::xam::XMemFree_entry)
  REX_XAM_BODY(__imp__XamIsDataCenterMode, rex::xam::XamIsDataCenterMode_entry)
  
  REX_XAM_BODY(__imp__XamIsNuiAutomationEnabled, rex::xam::XamIsNuiAutomationEnabled_entry)

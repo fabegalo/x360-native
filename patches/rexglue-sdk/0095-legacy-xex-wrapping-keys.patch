@@ -1,5 +1,5 @@
 diff --git a/src/base/settings/aliases.cpp b/src/base/settings/aliases.cpp
-index 72c00368b6ff02977ae802785396433c16ca72c3..0a2c59b55b64d32ef50b90e74294b2575ab885a5 100644
+index b376c159807daa0b756db169bdaaf05e809ec6c7..bafe6e84cc2eb379e497a01d792dee70e5373665 100644
 --- a/src/base/settings/aliases.cpp
 +++ b/src/base/settings/aliases.cpp
 @@ -16,6 +16,7 @@ namespace rex {
@@ -59,7 +59,7 @@ index c4592ad3fa11296c58244d3292f6b46a08628ae7..1faba71608ad7fecc0daeca939926ce1
  
  }  // namespace rex::filesystem
 diff --git a/src/filesystem/xex.cpp b/src/filesystem/xex.cpp
-index 47c0b6e8767730f404e742a5a7d1619fff872953..1866e79b1f30a8606abb4289b5623120fb9d754a 100644
+index df2fcd4eb43764f6710c8e05e6ae339c6cf36ec0..d849105246e6a2f4a5ef9b4ba3a89cd645bcd5a9 100644
 --- a/src/filesystem/xex.cpp
 +++ b/src/filesystem/xex.cpp
 @@ -1,6 +1,13 @@
@@ -159,7 +159,7 @@ index 47c0b6e8767730f404e742a5a7d1619fff872953..1866e79b1f30a8606abb4289b5623120
    copy.previous_session_key_ = previous_session_key_;
    copy.xex1_ = xex1_;
    copy.key_ = key_;
-@@ -521,7 +575,7 @@ Result<XEXImage> XEXImage::ApplyHeaderDeltaTo(const XEXImage& patch) const {
+@@ -524,7 +578,7 @@ Result<XEXImage> XEXImage::ApplyHeaderDeltaTo(const XEXImage& patch) const {
    }
    REX_TRY_VOID(out.ReadHeader());
    out.previous_session_key_ = session_key_;

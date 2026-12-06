@@ -93,10 +93,10 @@ index b3fcc9135870a9f34a5fe66cefd5f0ffcd4aefbc..860407c3ec24ba089273e51861c20583
    std::function<void()> profile_changed_;
    std::recursive_mutex settings_mutex_;
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
-index a14f99361f621f25ad1ad811a4c45f0e247b6f69..0e485cdbc4fd3c3864e361cd9f0dc0d81fd24d1a 100644
+index d209f21dfb3823e195021421c663d9ee1022d54e..6ab4e71f1c4c907107944c71c9984ca152685c06 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
-@@ -1015,7 +1015,7 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContentAllTypes
+@@ -1031,7 +1031,7 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContentAllTypes
  
  std::vector<u64> ContentManager::ListContentOwners(u32 device_id) {
    std::vector<u64> owners;
@@ -106,10 +106,10 @@ index a14f99361f621f25ad1ad811a4c45f0e247b6f69..0e485cdbc4fd3c3864e361cd9f0dc0d8
    std::error_code error;
    std::filesystem::directory_iterator entry(DeviceRoot(device_id), error), end;
 diff --git a/src/xam/content_manager.h b/src/xam/content_manager.h
-index 9ebc1e6f459047be1eb78cac7a438d1c7b895f58..28a3dab6c2d77d294c3935ef56ddda62b096d755 100644
+index 2677370412f60bc950e6ab13bcafbda9477eeec6..bcd2a8c4c912c2c5b9942556f765a807e7c87adf 100644
 --- a/src/xam/content_manager.h
 +++ b/src/xam/content_manager.h
-@@ -126,7 +126,7 @@ class ContentManager final : public rex::xam::IContentManager {
+@@ -129,7 +129,7 @@ class ContentManager final : public rex::xam::IContentManager {
                                                             u32 title_id = 0xFFFFFFFF) override;
    std::vector<kernel::XCONTENT_AGGREGATE_DATA> ListContentAllTypes(
        u32 device_id, u64 xuid, u32 title_filter = 0);
@@ -202,10 +202,10 @@ index 08dc462f85cf0613ed6020e816f9ff28bc2e7736..75b7a87e52f045cba5a37c801e8277f8
    uint64_t score = 0;
    uint64_t title_score = 0;
 diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
-index 76b2d32c69f8c9c79ca3f39a346e58672deb3651..33c72ac00dfbd7f966fb4b3a7fb2e03f5939a5cf 100644
+index 06bb8eae3735c15ee32a67db77e5f712da2a5e40..2e805844c207a0e72cb1619a1c3221ce8f21f036 100644
 --- a/src/xam/user_profile.cpp
 +++ b/src/xam/user_profile.cpp
-@@ -30,6 +30,8 @@
+@@ -31,6 +31,8 @@
  #include <rex/logging/log_category.h>
  #include <rex/platform/file.h>
  #include <rex/xam/content_manager.h>
@@ -214,7 +214,7 @@ index 76b2d32c69f8c9c79ca3f39a346e58672deb3651..33c72ac00dfbd7f966fb4b3a7fb2e03f
  #include <rex/xam/user_profile.h>
  
  namespace rex::xam {
-@@ -227,7 +229,7 @@ UserProfile::Identity UserProfile::FindLocal(u64 xuid) const {
+@@ -228,7 +230,7 @@ UserProfile::Identity UserProfile::FindLocal(u64 xuid) const {
    return {};
  }
  
@@ -223,7 +223,7 @@ index 76b2d32c69f8c9c79ca3f39a346e58672deb3651..33c72ac00dfbd7f966fb4b3a7fb2e03f
    std::lock_guard lock(identity_mutex_);
    identity_ = {};
    profiles_.clear();
-@@ -296,61 +298,286 @@ bool UserProfile::InitializeLocal(const std::filesystem::path& root) {
+@@ -297,61 +299,286 @@ bool UserProfile::InitializeLocal(const std::filesystem::path& root) {
    return true;
  }
  
@@ -542,7 +542,7 @@ index 76b2d32c69f8c9c79ca3f39a346e58672deb3651..33c72ac00dfbd7f966fb4b3a7fb2e03f
  }
  }
  
-@@ -394,8 +621,9 @@ std::vector<uint32_t> UserProfile::TitlesPlayed(uint64_t xuid) const {
+@@ -395,8 +622,9 @@ std::vector<uint32_t> UserProfile::TitlesPlayed(uint64_t xuid) const {
    {
      std::lock_guard lock(identity_mutex_);
      if (!storage_ready_ || !ValidLocalXuid(xuid)) return {};
@@ -553,7 +553,7 @@ index 76b2d32c69f8c9c79ca3f39a346e58672deb3651..33c72ac00dfbd7f966fb4b3a7fb2e03f
    return ReadTitlesPlayed(store, xuid).value_or(std::vector<uint32_t>{});
  }
  
-@@ -407,8 +635,9 @@ bool UserProfile::RecordTitlePlayed(uint32_t title_id) {
+@@ -408,8 +636,9 @@ bool UserProfile::RecordTitlePlayed(uint32_t title_id) {
    {
      std::lock_guard lock(identity_mutex_);
      if (!storage_ready_) return false;
@@ -564,7 +564,7 @@ index 76b2d32c69f8c9c79ca3f39a346e58672deb3651..33c72ac00dfbd7f966fb4b3a7fb2e03f
    auto loaded = ReadTitlesPlayed(store, account.xuid);
    if (!loaded) return false;  // Preserve an unreadable or corrupt committed history.
    auto titles = std::move(*loaded);
-@@ -420,7 +649,7 @@ bool UserProfile::RecordTitlePlayed(uint32_t title_id) {
+@@ -421,7 +650,7 @@ bool UserProfile::RecordTitlePlayed(uint32_t title_id) {
    {
      std::lock_guard lock(identity_mutex_);
      if (!storage_ready_) return false;
@@ -573,7 +573,7 @@ index 76b2d32c69f8c9c79ca3f39a346e58672deb3651..33c72ac00dfbd7f966fb4b3a7fb2e03f
    }
    std::error_code error;
    std::filesystem::create_directories(destination.parent_path(), error);
-@@ -437,21 +666,22 @@ bool UserProfile::RecordTitlePlayed(uint32_t title_id) {
+@@ -438,21 +667,22 @@ bool UserProfile::RecordTitlePlayed(uint32_t title_id) {
    return ok;
  }
  
@@ -604,7 +604,7 @@ index 76b2d32c69f8c9c79ca3f39a346e58672deb3651..33c72ac00dfbd7f966fb4b3a7fb2e03f
            0x000FFFFFFFFFFFFFull) | 1);
      } while (std::any_of(profiles_.begin(), profiles_.end(),
          [&](const auto& p) { return p.xuid == xuid; }));
-@@ -459,68 +689,128 @@ u32 UserProfile::CreateLocal(const std::string& name, u64* created_xuid) {
+@@ -460,68 +690,128 @@ u32 UserProfile::CreateLocal(const std::string& name, u64* created_xuid) {
      REXSYS_ERROR("Local profile identity generation: {}", error.what());
      return X_ERROR_FUNCTION_FAILED;
    }
@@ -779,7 +779,7 @@ index 76b2d32c69f8c9c79ca3f39a346e58672deb3651..33c72ac00dfbd7f966fb4b3a7fb2e03f
    next.erase(target);
    auto selected = identity_;
    const bool removed_selection = selected.xuid == xuid;
-@@ -530,7 +820,7 @@ u32 UserProfile::RemoveLocal(u64 xuid) {
+@@ -531,7 +821,7 @@ u32 UserProfile::RemoveLocal(u64 xuid) {
      selected.signin_state = 0;
      for (auto& profile : next) profile.signin_state = 0;
    }
@@ -788,7 +788,7 @@ index 76b2d32c69f8c9c79ca3f39a346e58672deb3651..33c72ac00dfbd7f966fb4b3a7fb2e03f
    profiles_ = std::move(next);
    identity_ = std::move(selected);
    if (removed_selection) {
-@@ -543,10 +833,13 @@ u32 UserProfile::RemoveLocal(u64 xuid) {
+@@ -544,10 +834,13 @@ u32 UserProfile::RemoveLocal(u64 xuid) {
        }
      }
    }
@@ -803,7 +803,7 @@ index 76b2d32c69f8c9c79ca3f39a346e58672deb3651..33c72ac00dfbd7f966fb4b3a7fb2e03f
  }
  
  u32 UserProfile::SetLocalSession(u64 xuid) {
-@@ -562,7 +855,7 @@ u32 UserProfile::SetLocalSession(u64 xuid) {
+@@ -563,7 +856,7 @@ u32 UserProfile::SetLocalSession(u64 xuid) {
    for (auto& p : next) p.signin_state = 0;
    it->signin_state = state;
    const auto selected = *it;
@@ -812,7 +812,7 @@ index 76b2d32c69f8c9c79ca3f39a346e58672deb3651..33c72ac00dfbd7f966fb4b3a7fb2e03f
    storage_epoch_.fetch_add(1, std::memory_order_acq_rel);
    const bool changed_identity = identity_.xuid != selected.xuid;
    profiles_ = std::move(next);
-@@ -635,7 +928,7 @@ UserProfile::Setting* UserProfile::GetSetting(uint32_t setting_id) {
+@@ -636,7 +929,7 @@ UserProfile::Setting* UserProfile::GetSetting(uint32_t setting_id) {
    if (setting_id == 0x10040012 && setting->type == Setting::Type::kInt32) {
      const auto account = identity();
      std::filesystem::path store;
@@ -821,7 +821,7 @@ index 76b2d32c69f8c9c79ca3f39a346e58672deb3651..33c72ac00dfbd7f966fb4b3a7fb2e03f
      const auto titles = account.signin_state && !store.empty()
          ? ReadTitlesPlayed(store, account.xuid) : std::optional<std::vector<uint32_t>>(std::vector<uint32_t>{});
      setting->load_failed = !titles;
-@@ -650,9 +943,9 @@ std::filesystem::path UserProfile::SettingPath(const Setting* setting) {
+@@ -651,9 +944,9 @@ std::filesystem::path UserProfile::SettingPath(const Setting* setting) {
      if (!content_ || !title_id_ || !title_id_()) return {};
      return content_->ResolveGameUserContentPath() / std::format("{:08X}", setting->setting_id);
    }

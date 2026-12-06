@@ -74,7 +74,7 @@ def main():
     p.add_argument("--family", choices=("standard", "gamma", "fixed16"), default="gamma")
     p.add_argument("--binary-dir", type=Path, help="optional local output for GPU comparisons")
     args = p.parse_args()
-    shaders = args.sdk_root.resolve() / "src/graphics/shaders"
+    shaders = args.sdk_root.resolve() / "src/gpu/xenos/shaders"
     sources = shaders / "resolve_sources"
     sha = lambda data: hashlib.sha256(data).hexdigest()
     root = Path(__file__).resolve().parents[2]

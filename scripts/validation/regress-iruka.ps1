@@ -44,7 +44,7 @@ $capture = Start-Process powershell -WindowStyle Hidden -PassThru -ArgumentList 
     "Start-Sleep 8; & '$root\scripts\diagnostics\../diagnostics/capture-window.ps1' -ProcessName iruka -Out '$shotA' -WaitSeconds 5; Start-Sleep 5; & '$root\scripts\diagnostics\../diagnostics/capture-window.ps1' -ProcessName iruka -Out '$shotB' -WaitSeconds 3")
 
 & $x360n run $exe --label $runLabel --timeout $Seconds --rex-log -- `
-    --gpu_plugin=xenos "--game_data_root=$gameRoot" "--user_data_root=$userRoot" | Out-Host
+    --gpu.driver=d3d12 "--title.game_root=$gameRoot" "--app.user_root=$userRoot" | Out-Host
 $runExit = $LASTEXITCODE
 [void]$capture.WaitForExit(30000)
 

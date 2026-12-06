@@ -1,18 +1,18 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index a6d5ea028a3ec9824ee09810d6ec543e7286a34d..2d0ef6550d6beaf6ae9e4847b0ffb79d737584be 100644
+index f0df260669d40701cb5d6f779c8db8edd9d85d30..b8980de68e68b7d33deae5e6c7ba9afb09310c30 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -330,3 +330,5 @@ REX_XAM_FORWARD(__imp__XamUserFlushLogonQueue)
+@@ -329,3 +329,5 @@ REX_XAM_FORWARD(__imp__XamUserFlushLogonQueue)
  REX_XAM_FORWARD(__imp__XamRegisterSysApp)
  
  REX_XAM_FORWARD(__imp__XamUnregisterSysApp)
 +
 +REX_XAM_FORWARD(__imp__XamShowGamerCardUI)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index c7bd5765114ed274e07031ad49db4980f19a669c..c7f4d5e22bf6f2f288df24cac391e849afdfffc8 100644
+index 01cd93edd537d403fa48737abe98f2041d6fce32..52ce71484527abff9f41639d80bce97807fade2c 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1377,7 +1377,7 @@ REX_EXPORT_STUB(__imp__XamShowFriendsUI);
+@@ -1378,7 +1378,7 @@ REX_EXPORT_STUB(__imp__XamShowFriendsUI);
  REX_EXPORT_STUB(__imp__XamShowFriendsUIp);
  REX_EXPORT_STUB(__imp__XamShowGameInviteUI);
  REX_EXPORT_STUB(__imp__XamShowGameVoiceChannelUI);
@@ -76,10 +76,10 @@ index 233faa9070efa253f852a02abfd7a41f4d9f5e82..423ed6652a30372fa586e8ccbae9e10d
 +
 +REX_XAM_BODY(__imp__XamShowGamerCardUI, rex::xam::XamShowGamerCardUI_entry)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index c05a1cc4743a763e0fce1ce0de837d97019970a1..e3a5f39c58a528eb10946c0d15d759c7fe67f808 100644
+index d22ed8eee04f65b64e4018e37f9e7bfe3f68969c..1439a3d89490e5a70fd58033e76540192d0f8fb1 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -835,3 +835,64 @@ REX_TEST_CASE("the first system notification listener receives initial storage a
+@@ -849,3 +849,64 @@ REX_TEST_CASE("the first system notification listener receives initial storage a
      CHECK(caller.Kernel("NtClose", {second}) == 0);
    });
  }

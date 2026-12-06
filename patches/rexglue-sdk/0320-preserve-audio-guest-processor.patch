@@ -1,8 +1,8 @@
 diff --git a/src/kernel/apu.cpp b/src/kernel/apu.cpp
-index d97037d61b34fd9ffcc735dcb012a4c288273d7a..664952ef640236621947b645b0d6af2655837a47 100644
+index 1365613343f41f936e0f3d38c552a105a1e9b8d3..63e9dd1b39b499bedf7b5845b019847ba6c8055d 100644
 --- a/src/kernel/apu.cpp
 +++ b/src/kernel/apu.cpp
-@@ -54,7 +54,8 @@ Result<void> APU::Setup() {
+@@ -64,7 +64,8 @@ Result<void> APU::Setup() {
      return Err(StatusError(status));
    }
    worker_running_ = true;

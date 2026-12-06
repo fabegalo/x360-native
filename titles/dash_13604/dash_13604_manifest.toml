@@ -1,6 +1,6 @@
 [project]
 name = "dash_13604"
-sdk_version = "0.12.0"
+sdk_version = "0.13.1"
 game_root = "../../.local/inputs/dashboards/13604/runtime"
 
 [entrypoint]

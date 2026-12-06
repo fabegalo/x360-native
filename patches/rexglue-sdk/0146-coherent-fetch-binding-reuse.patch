@@ -50,33 +50,11 @@ index 251710cde5a97ad337e352da38a212538decc11b..2784ce44c5f512a3024eab7952a4839f
    xenos::VertexFetch GetVertexFetch(u32 index) const {
      REX_ASSERT(index < 96);
      xenos::VertexFetch fetch;
-diff --git a/src/gpu/xenos/command_processor.cpp b/src/gpu/xenos/command_processor.cpp
-index 92731100b4e2c7bea2dace8752ef7ef5443ef489..3bd7080bb0e4c6134b8a31f1ba9d11aa2cbf02de 100644
---- a/src/gpu/xenos/command_processor.cpp
-+++ b/src/gpu/xenos/command_processor.cpp
-@@ -688,10 +688,15 @@ bool CommandProcessor::ExecutePacketType0(memory::RingBuffer* reader, u32 packet
- 
-   u32 base_index = (packet & 0x7FFF);
-   u32 write_one_reg = (packet >> 15) & 0x1;
-+  if (!write_one_reg) {
-+    // Use the existing constant-block paths, including ring wrap handling.
-+    // Other registers still pass through WriteRegister for their side effects.
-+    WriteRegisterRangeFromRing(reader, base_index, count);
-+    return true;
-+  }
-   for (u32 m = 0; m < count; m++) {
-     u32 reg_data = reader->ReadAndSwap<u32>();
--    u32 target_index = write_one_reg ? base_index : base_index + m;
--    WriteRegister(target_index, reg_data);
-+    WriteRegister(base_index, reg_data);
-   }
- 
-   return true;
 diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
-index 1645835cad786f59a96228c06cc424dc0c92b374..b1517595e13ee5ec96e82ff662aef96e42653466 100644
+index 98f5e70b3fee6325deb5e53e975045c837d0d479..c16f02a6f892d2938e2e04d4b804f1299d50fa8d 100644
 --- a/src/gpu/xenos/d3d12/command_processor.cpp
 +++ b/src/gpu/xenos/d3d12/command_processor.cpp
-@@ -1778,12 +1778,12 @@ void D3D12CommandProcessor::WriteRegistersFromMem(u32 start_index, u32* base, u3
+@@ -1780,12 +1780,12 @@ void D3D12CommandProcessor::WriteRegistersFromMem(u32 start_index, u32* base, u3
  
    if (start_index >= std::to_underlying(xenos::Register::SHADER_CONSTANT_FETCH_00_0) &&
        end_index <= std::to_underlying(xenos::Register::SHADER_CONSTANT_FETCH_31_5)) {
@@ -94,7 +72,7 @@ index 1645835cad786f59a96228c06cc424dc0c92b374..b1517595e13ee5ec96e82ff662aef96e
      if (texture_cache_) {
        texture_cache_->TextureFetchConstantsWritten(first_fetch_dword / 6, last_fetch_dword / 6);
      }
-@@ -2380,8 +2380,16 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
+@@ -2382,8 +2382,16 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
    if (!UpdateBindings(vertex_shader, pixel_shader, root_signature, memexport_used)) {
      return false;
    }
@@ -113,7 +91,7 @@ index 1645835cad786f59a96228c06cc424dc0c92b374..b1517595e13ee5ec96e82ff662aef96e
    for (u32 i = 0; i < rex::CountOf(constant_map_vertex.vertex_fetch_bitmap); ++i) {
      u32 vfetch_bits_remaining = constant_map_vertex.vertex_fetch_bitmap[i];
 diff --git a/src/gpu/xenos/d3d12/command_processor.h b/src/gpu/xenos/d3d12/command_processor.h
-index 7752e8dc8d6a007488d170028712781813dfd2d1..5b1dc0dc0f332fd3a69e0e911d8c040286b10c81 100644
+index 69356fe024a08e954a03607842096d7ac330a494..3be0be738cbfc3548b050984e74f0afe8d1bf4ad 100644
 --- a/src/gpu/xenos/d3d12/command_processor.h
 +++ b/src/gpu/xenos/d3d12/command_processor.h
 @@ -248,6 +248,7 @@ class D3D12CommandProcessor : public CommandProcessor {
@@ -125,7 +103,7 @@ index 7752e8dc8d6a007488d170028712781813dfd2d1..5b1dc0dc0f332fd3a69e0e911d8c0402
  
    /**
 diff --git a/src/gpu/xenos/shared_memory.cpp b/src/gpu/xenos/shared_memory.cpp
-index ef3cff1ec6dde44f2501085bb81ef1b1ae69bdc2..62981732da4372b16ecacabdc0231d57d02e9838 100644
+index 05ec0ffdd22e65b3442794037d9d144d4bcdf4e1..f776437a032a5ed3a859e69eeef4f98090653ab9 100644
 --- a/src/gpu/xenos/shared_memory.cpp
 +++ b/src/gpu/xenos/shared_memory.cpp
 @@ -92,12 +92,16 @@ void SharedMemory::InvalidateAllPages() {
@@ -145,7 +123,7 @@ index ef3cff1ec6dde44f2501085bb81ef1b1ae69bdc2..62981732da4372b16ecacabdc0231d57
  }
  
  void SharedMemory::ClearCache() {
-@@ -254,6 +258,7 @@ void SharedMemory::RangeWrittenByGPU(u32 start, u32 length) {
+@@ -253,6 +257,7 @@ void SharedMemory::RangeWrittenByGPU(u32 start, u32 length) {
    FireWatches(page_first, page_last, true);
  
    MarkRangeValid(start, length, true);
@@ -153,7 +131,7 @@ index ef3cff1ec6dde44f2501085bb81ef1b1ae69bdc2..62981732da4372b16ecacabdc0231d57
  }
  
  bool SharedMemory::IsRangeValid(const ScopeGuard&, u32 start, u32 length) const {
-@@ -531,6 +536,7 @@ PhysicalRange SharedMemory::OnPhysicalWrite(PhysicalRange range, bool exact_rang
+@@ -530,6 +535,7 @@ PhysicalRange SharedMemory::OnPhysicalWrite(PhysicalRange range, bool exact_rang
      system_page_flags_valid_and_gpu_written_[i] &= ~invalidate_bits;
    }
  
@@ -162,7 +140,7 @@ index ef3cff1ec6dde44f2501085bb81ef1b1ae69bdc2..62981732da4372b16ecacabdc0231d57
  
    return PhysicalRange{page_first << page_size_log2_, (page_last - page_first + 1)
 diff --git a/src/gpu/xenos/shared_memory.h b/src/gpu/xenos/shared_memory.h
-index 01fa61b2bf41a03addc76425d56a2dac2fe4c0c4..936fed03735b4f08d2ff4315e9035397058f61e5 100644
+index a6ea2531d861ba5896be9002f31d31a63326db24..1ae43f44f0a4a86b08477269119faab414e84071 100644
 --- a/src/gpu/xenos/shared_memory.h
 +++ b/src/gpu/xenos/shared_memory.h
 @@ -11,6 +11,7 @@
@@ -185,7 +163,7 @@ index 01fa61b2bf41a03addc76425d56a2dac2fe4c0c4..936fed03735b4f08d2ff4315e9035397
  
    using GlobalWatchCallback = void (*)(void* context, u32 address_first, u32 address_last,
                                         bool invalidated_by_gpu);
-@@ -163,6 +169,7 @@ class REX_GPU_XENOS_API SharedMemory : public rex::NonCopyable, public IPhysical
+@@ -170,6 +176,7 @@ class REX_GPU_XENOS_API SharedMemory : public rex::NonCopyable, public IPhysical
  
   private:
    IPhysicalMemory& physical_memory_;
@@ -194,7 +172,7 @@ index 01fa61b2bf41a03addc76425d56a2dac2fe4c0c4..936fed03735b4f08d2ff4315e9035397
  
    /** Log2 of the system page size, the invalidation granularity. */
 diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
-index b247dab580d099f6a5e184b943dac17149b235c9..1b4de8336219837c627412495b0f88580d15ec56 100644
+index 95855e44e7d6e4ab0f9c72f005c925874062a0f3..8405e3f7de91f3a07de6547bcb328f06c14863ff 100644
 --- a/src/gpu/xenos/vulkan/command_processor.cpp
 +++ b/src/gpu/xenos/vulkan/command_processor.cpp
 @@ -2095,13 +2095,13 @@ void VulkanCommandProcessor::WriteRegistersFromMem(u32 start_index, u32* base, u

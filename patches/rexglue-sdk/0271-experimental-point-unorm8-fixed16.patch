@@ -1,5 +1,5 @@
 diff --git a/src/base/settings/aliases.cpp b/src/base/settings/aliases.cpp
-index 933aa722343eab3c3abbda76e293c4ec0428ca5b..b362700b37024551bd71099290b57b74c641156d 100644
+index 1e5a033edfa45d44dbb4f5a2815274bb5457923d..fc2c4ff4edcf4341df9d5cc3abf207a16cb06b74 100644
 --- a/src/base/settings/aliases.cpp
 +++ b/src/base/settings/aliases.cpp
 @@ -139,6 +139,8 @@ constexpr std::pair<const char*, const char*> kAliases[] = {
@@ -12,10 +12,10 @@ index 933aa722343eab3c3abbda76e293c4ec0428ca5b..b362700b37024551bd71099290b57b74
      {"vulkan.vulkan_depth_bias_force_unorm", "gpu.vulkan.depth_bias_force_unorm"},
      {"xenos.vulkan_async_skip_incomplete_frames", "gpu.vulkan.async_skip_incomplete_frames"},
 diff --git a/src/gpu/xenos/d3d12/pipeline_cache.cpp b/src/gpu/xenos/d3d12/pipeline_cache.cpp
-index 15e8bf6f207e71adcc96c530033e932e650247c5..afe4bb735473d9524924dd7e90412ee36a2d11c8 100644
+index f48f5e6e6d06ace047221de3a6cbda29e2a7ccde..86da0254b2e7acdff3c7744a2e64581d2998fdda 100644
 --- a/src/gpu/xenos/d3d12/pipeline_cache.cpp
 +++ b/src/gpu/xenos/d3d12/pipeline_cache.cpp
-@@ -77,6 +77,7 @@ DXBCOptions PipelineCache::GetDXBCOptions() const {
+@@ -78,6 +78,7 @@ DXBCOptions PipelineCache::GetDXBCOptions() const {
    const D3D12Settings& settings = command_processor_.GetD3D12Settings();
    DXBCOptions options;
    options.source_map = settings.dxbc_source_map.Get();
@@ -37,7 +37,7 @@ index 0703d3ebb6b10bed3015d62e169fdb9c9c7a314c..88816a4bc7689a5bfe20d459ec925626
                "Native stencil value output for Intel");
    REX_SETTING(std::string, render_target_path, "",
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
-index bfde502003f88bf722c716959f5e22d97dcb7fbe..29958b0e4c733c401d6bedbf5be3affc4aa48bd2 100644
+index d18f93048c254c0219210c275268d88204c8a0e5..18bdb2955ecc65d1971c76f2a99847a07cbc2a3e 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
 @@ -84,6 +84,8 @@ u64 DXBCShaderTranslator::GetDefaultVertexShaderModification(
@@ -59,7 +59,7 @@ index bfde502003f88bf722c716959f5e22d97dcb7fbe..29958b0e4c733c401d6bedbf5be3affc
  }
  
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-index 498dcabefb8a22dc98c73d92c948adb0e8ce2611..9a81dd885bb0ba39c5469b81d0e5da297ec64dc9 100644
+index f84c5ee86c6b5c24bb6c56aed2d5292e3611db8a..2fc249a247dfbc7db39725064228fcab5cf12cf2 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 @@ -51,6 +51,7 @@ struct DXBCOptions {
@@ -80,7 +80,7 @@ index 498dcabefb8a22dc98c73d92c948adb0e8ce2611..9a81dd885bb0ba39c5469b81d0e5da29
      // Native opt-in for PA_SU_SC_MODE_CNTL.persp_corr_dis.
      static constexpr u64 kInterpolatorNoPerspective = static_cast<u64>(1) << 62;
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp
-index 2cdc6269c4a165d2cc523031d399990b8857fcdb..6804edcbcc10b38ce1d59dc7afe2c302986b0e57 100644
+index c6b198e2f6bf534df6de7b6fda5c14aded55dc72..8006e41018d8a26a38c5c7c762259c58b8ca2149 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp
 @@ -1717,6 +1717,30 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
@@ -131,10 +131,10 @@ index 2cdc6269c4a165d2cc523031d399990b8857fcdb..6804edcbcc10b38ce1d59dc7afe2c302
          a_.OpCase(dxbc::Src::LU(std::to_underlying(xenos::TextureSign::kUnsignedBiased)));
          a_.OpMAd(component_dest, component_src, dxbc::Src::LF(2.0f), dxbc::Src::LF(-1.0f));
          a_.OpBreak();
-@@ -1735,6 +1769,7 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
-         a_.OpBreak();
-         a_.OpEndSwitch();
-       }
+@@ -1765,6 +1799,7 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+                dxbc::Src::R(system_temp_result_), integer_scale_src);
+       a_.OpEndIf();
+       PopSystemTemp(2);
 +      if (unorm8_temp != UINT32_MAX) PopSystemTemp();
      }
      if (signs_temp != UINT32_MAX) {

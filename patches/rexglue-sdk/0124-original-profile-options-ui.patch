@@ -1,18 +1,18 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index e8bd8ecd344fb48bdf66baacf75e1e580f383d0c..9522ba65b28fc49ddfccd48ba8d1c9962e0609f1 100644
+index f139cd632175087b0047d9192481cd9ff30d97a3..4177a90605ab25124773404644823a0237761383 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -371,3 +371,5 @@ REX_XAM_FORWARD(__imp__XamNetworkStorageIsSupportedContentType)
+@@ -370,3 +370,5 @@ REX_XAM_FORWARD(__imp__XamNetworkStorageIsSupportedContentType)
  REX_XAM_FORWARD(__imp__XamNetworkStorageIsUserInSync)
  REX_XAM_FORWARD(__imp__XamNetworkStorageUserHasPrivilege)
  REX_XAM_FORWARD(__imp__XamNetworkStorageShouldHideFromTitle)
 +
 +REX_XAM_FORWARD(__imp__XamShowOptionsUI)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 21fcb464296ee6a41b681286fa3389dd40bfd909..37b0813ef9d71435b6d5702cd6af05ec5d6a467b 100644
+index cec2e8a3d2c365ca9a3ec93059bb9647c59cca8a..e6e10f197e21c3cfb1ee99d75619153992609d65 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1427,7 +1427,7 @@ REX_EXPORT_STUB(__imp__XamShowNuiSigninUI);
+@@ -1428,7 +1428,7 @@ REX_EXPORT_STUB(__imp__XamShowNuiSigninUI);
  REX_EXPORT_STUB(__imp__XamShowNuiVideoRichPresenceUI);
  REX_EXPORT_STUB(__imp__XamShowOptionalMediaUpdateRequiredUI);
  REX_EXPORT_STUB(__imp__XamShowOptionalMediaUpdateRequiredUIEx);
@@ -45,10 +45,10 @@ index 834fae6f5cfc1536bf429def4a646b64f10d18fe..0b136759ead9e27264819e6bb288cfe5
 +
 +REX_XAM_BODY(__imp__XamShowOptionsUI, rex::xam::XamShowOptionsUI_entry)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index ff89c4402cfc253a8ba4ea3dd310a319e8c5267a..3be85f45b48c6f7f773e237a958b6e00c855430f 100644
+index ea2246fb2d61a99abe0e35f6978032d96ea06dae..26b419fee5a394dd46c1524d10e5b98d67abd7c5 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1311,3 +1311,32 @@ REX_TEST_CASE("offline cloud storage capabilities never advertise a remote devic
+@@ -1325,3 +1325,32 @@ REX_TEST_CASE("offline cloud storage capabilities never advertise a remote devic
      }
    });
  }

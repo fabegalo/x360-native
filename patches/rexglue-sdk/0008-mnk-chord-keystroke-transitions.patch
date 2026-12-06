@@ -33,10 +33,10 @@ index 40c5ba4f004e9c084d8b5339c72dd86dc34815ac..c4d7fa267c70092fa0d11d9325e1df40
    void OnKey(const InputEvent& event, bool down);
    void OnChar(const InputEvent& event);
 diff --git a/src/hid/input_system.cpp b/src/hid/input_system.cpp
-index 549125194a3a9afef68c3a94c8c6ac4f27ee0e0b..ee3e65288d41f1e9348f5c29a1394ba7f2f4b7e4 100644
+index af4990efa49380dcc4d6f29aaf31204fc0dcf028..1338f63cb539bd084fd6a06d279463d9224501a4 100644
 --- a/src/hid/input_system.cpp
 +++ b/src/hid/input_system.cpp
-@@ -109,8 +109,8 @@ struct InputSystem::State {
+@@ -116,8 +116,8 @@ struct InputSystem::State {
    void RefreshDevicesLocked(std::vector<ConnectionEvent>& events);
    const detail::Device* FindDeviceLocked(const detail::DeviceKey& key) const;
    bool ChooseDeviceLocked(u32 user, detail::DeviceKey& out) const;
@@ -47,7 +47,7 @@ index 549125194a3a9afef68c3a94c8c6ac4f27ee0e0b..ee3e65288d41f1e9348f5c29a1394ba7
    void UpdateConnectionsLocked(std::vector<ConnectionEvent>& events);
    void Fire(const std::vector<ConnectionEvent>& events) const;
  };
-@@ -215,14 +215,15 @@ bool InputSystem::State::ChooseDeviceLocked(u32 user, detail::DeviceKey& out) co
+@@ -222,14 +222,15 @@ bool InputSystem::State::ChooseDeviceLocked(u32 user, detail::DeviceKey& out) co
    return true;
  }
  
@@ -65,7 +65,7 @@ index 549125194a3a9afef68c3a94c8c6ac4f27ee0e0b..ee3e65288d41f1e9348f5c29a1394ba7
      if (!state) {
        continue;
      }
-@@ -259,8 +260,8 @@ Result<rex::hid::PadState> InputSystem::State::ReadRawLocked(u32 user) {
+@@ -266,8 +267,8 @@ Result<rex::hid::PadState> InputSystem::State::ReadRawLocked(u32 user) {
    return merged;
  }
  
@@ -76,7 +76,7 @@ index 549125194a3a9afef68c3a94c8c6ac4f27ee0e0b..ee3e65288d41f1e9348f5c29a1394ba7
    if (!raw) {
      return std::unexpected(raw.error());
    }
-@@ -386,6 +387,8 @@ void InputSystem::Stop() {
+@@ -393,6 +394,8 @@ void InputSystem::Stop() {
    state.users = {};
    state.revisions.clear();
    state.connected = {};
@@ -85,7 +85,7 @@ index 549125194a3a9afef68c3a94c8c6ac4f27ee0e0b..ee3e65288d41f1e9348f5c29a1394ba7
    state.started = false;
  }
  
-@@ -691,6 +694,27 @@ void InputSystem::OnInputEvent(InputEvent& event) {
+@@ -700,6 +703,27 @@ void InputSystem::OnInputEvent(InputEvent& event) {
        break;
    }
    state.keyboard_mouse->OnEvent(forwarded);
@@ -234,7 +234,7 @@ index d6b9f073be1d760a2b1381df45f3b6e8d1f4ab29..a082539221649dcedc5cf56c4782a6ef
  }
  
 diff --git a/tests/unit/hid/input_system_test.cpp b/tests/unit/hid/input_system_test.cpp
-index 7ff7a504f7857a127a83d120bf9e322de51a50a8..6a4ef6a8b3c2c71ab9d6168faf46206517f99c5f 100644
+index 29455f4d970b3d0307d464f86fda018d656cab29..0907cfc74937bc08e539f078f73405e588f81adb 100644
 --- a/tests/unit/hid/input_system_test.cpp
 +++ b/tests/unit/hid/input_system_test.cpp
 @@ -11,6 +11,8 @@
@@ -246,7 +246,7 @@ index 7ff7a504f7857a127a83d120bf9e322de51a50a8..6a4ef6a8b3c2c71ab9d6168faf462065
  #include "../ui/ui_harness.h"
  
  #include <mutex>
-@@ -563,3 +565,141 @@ REX_TEST_CASE("a keyboard tap between two reads is a pad press", "[hid]") {
+@@ -582,3 +584,141 @@ REX_TEST_CASE("a keyboard tap between two reads is a pad press", "[hid]") {
    CHECK(*input.TakePadPresses(0) == 0);
    app.Shutdown();
  }

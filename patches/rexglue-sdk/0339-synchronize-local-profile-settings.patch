@@ -12,10 +12,10 @@ index 0abf828df32003d2580e1d2a59c70a7d475e712d..5283a6765880ac999e9223ccf2257b19
     * Returns a setting, loading a title specific one from disk if the title has not loaded it, null
     * when the ID is unknown.
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 72ad76590c00f03fff912b0e86f30e583e5da13b..7ce48fc28ba47a975bf8be2cbb2892402a4d4bb5 100644
+index 321d62816d8308780968bac54523ceaf58adfe5a..2469a8f457114276ab5cb89ae8c3197290eecb5e 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -206,6 +206,7 @@ REX_XAM_FORWARD(__imp__XamUserGetName)
+@@ -207,6 +207,7 @@ REX_XAM_FORWARD(__imp__XamUserGetName)
  REX_XAM_FORWARD(__imp__XamUserGetSigninInfo)
  REX_XAM_FORWARD(__imp__XamUserGetSigninState)
  REX_XAM_FORWARD(__imp__XamUserGetXUID)
@@ -24,10 +24,10 @@ index 72ad76590c00f03fff912b0e86f30e583e5da13b..7ce48fc28ba47a975bf8be2cbb289240
  REX_XAM_FORWARD(__imp__XamUserReadProfileSettings)
  REX_XAM_FORWARD(__imp__XamUserReadProfileSettingsEx)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 5172641edfaef669082c064d7f067ffc25d36c9b..13bbf6e54cad4d95e99f3178d7af603e29a026fa 100644
+index da59f1804565a6f1c6d86e4a4eeca73bee6fba36..e1df5e22b94f729eebcb6d1150653ab30dd8579d 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1497,7 +1497,6 @@ REX_EXPORT_STUB(__imp__XamUserOverrideDeviceBindings);
+@@ -1498,7 +1498,6 @@ REX_EXPORT_STUB(__imp__XamUserOverrideDeviceBindings);
  REX_EXPORT_STUB(__imp__XamUserOverrideGlobalState);
  REX_EXPORT_STUB(__imp__XamUserOverrideUserInfo);
  REX_EXPORT_STUB(__imp__XamUserPrefetchProfileSettings);
@@ -36,10 +36,10 @@ index 5172641edfaef669082c064d7f067ffc25d36c9b..13bbf6e54cad4d95e99f3178d7af603e
  REX_EXPORT_STUB(__imp__XamUserResetSubscriptionType);
  REX_EXPORT_STUB(__imp__XamUserUnlockLogonPreviewMode);
 diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
-index a7c8f9f86a7fa196099e261b00d783196da7bbb3..8c8e6abb02dd387cc0a5cb0094fae6fb8220d7bf 100644
+index add8332c4a244fb5accc74d2d37732e45fedc4f3..7b6041749e188f514780f6683aef1dc678833c9e 100644
 --- a/src/xam/user_profile.cpp
 +++ b/src/xam/user_profile.cpp
-@@ -911,6 +911,24 @@ bool UserProfile::AddSetting(std::unique_ptr<Setting> setting) {
+@@ -912,6 +912,24 @@ bool UserProfile::AddSetting(std::unique_ptr<Setting> setting) {
    return true;
  }
  

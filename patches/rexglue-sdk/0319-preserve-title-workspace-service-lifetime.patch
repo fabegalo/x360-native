@@ -1,5 +1,5 @@
 diff --git a/src/kernel/title_runtime.cpp b/src/kernel/title_runtime.cpp
-index 11143860715d3e625b25cf2b43558da2e4cb055b..19b9be98bc4bd4cb3594173e06d03a8a381a143d 100644
+index 28233c24dea4b30b0bc854c2344509e03dc8f182..ba99e307e9bfb5f2e7c77259f8d936b416c91e55 100644
 --- a/src/kernel/title_runtime.cpp
 +++ b/src/kernel/title_runtime.cpp
 @@ -140,7 +140,7 @@ kernel::IThreadRegistry& TitleRuntime::GetThreadRegistry() {
@@ -12,10 +12,10 @@ index 11143860715d3e625b25cf2b43558da2e4cb055b..19b9be98bc4bd4cb3594173e06d03a8a
  
  kernel::ISystemHeap& TitleRuntime::GetGuestHeap() {
 diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
-index cdf2b31e8e4b760a0092a3aab2e97019f8fd83bb..2e81b267fb27cec48820f9f5faf37fa378564ce7 100644
+index ebbf7b5caa543b36c60c3bbb4a9bbe23b0b9ff06..cfc1418c4efbcdf210e6410122d53abf86be8afb 100644
 --- a/src/kernel/title_state.cpp
 +++ b/src/kernel/title_state.cpp
-@@ -571,16 +571,18 @@ WorkspaceHeap& TitleState::GetWorkspace() {
+@@ -574,16 +574,18 @@ WorkspaceHeap& TitleState::GetWorkspace() {
  }
  
  Result<u32> TitleState::Allocate(u32 size, bool zero) {

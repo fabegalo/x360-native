@@ -1,5 +1,5 @@
 diff --git a/include/rex/kernel/object/kernel_thread.h b/include/rex/kernel/object/kernel_thread.h
-index b90563fb487719de5595344effe82dce6e1959b7..30cad762f4020bc14f16f606998791391f7d132f 100644
+index 1f84a5282b51293b9f4d416c5f36fc16499580df..654158ef0e6cf8f83622b26a79340b56879cebc3 100644
 --- a/include/rex/kernel/object/kernel_thread.h
 +++ b/include/rex/kernel/object/kernel_thread.h
 @@ -63,7 +63,7 @@ class ICallingThread {
@@ -45,10 +45,10 @@ index 579c3d1fe3a56d9f03d316d6d09e4387750f415a..e5e685c048ac9a391bbcafc6533a5785
    [[nodiscard]] virtual ICallingThread* GetCallingThread() = 0;
  
 diff --git a/src/kernel/kernel_thread.cpp b/src/kernel/kernel_thread.cpp
-index add1eb67849e788f6df7a1d9003270751856ecf8..550402fba1cd399e59662515fbfb265edd196bd8 100644
+index 5284e78a4710abd7728cda688bec3c00e3f6082d..d87362101faae6ee6f5d48a72f5e7b3091f9c79f 100644
 --- a/src/kernel/kernel_thread.cpp
 +++ b/src/kernel/kernel_thread.cpp
-@@ -232,10 +232,11 @@ bool KernelThread::CanCallGuestFunction(u32 address) const {
+@@ -235,10 +235,11 @@ bool KernelThread::CanCallGuestFunction(u32 address) const {
    return functions && functions->GetFunction(address);
  }
  

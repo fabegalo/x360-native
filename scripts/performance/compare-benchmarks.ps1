@@ -44,8 +44,8 @@ if(($seeda -join "`n") -ne ($seedb -join "`n")){$reasons.Add('Different user/cac
 $artifactsA=@($ea.artifacts | Where-Object {$_.file -notin $ChangedArtifacts} | ForEach-Object {"$($_.file):$($_.sha256)"} | Sort-Object)
 $artifactsB=@($eb.artifacts | Where-Object {$_.file -notin $ChangedArtifacts} | ForEach-Object {"$($_.file):$($_.sha256)"} | Sort-Object)
 if(($artifactsA -join "`n") -ne ($artifactsB -join "`n")){$reasons.Add('Unapproved binary/configuration changes')}
-$argsA=@($ea.arguments | Where-Object {$_ -notmatch '^--(log_file|user_data_root|cache_root|perf_log_csv)='} | Sort-Object)
-$argsB=@($eb.arguments | Where-Object {$_ -notmatch '^--(log_file|user_data_root|cache_root|perf_log_csv)='} | Sort-Object)
+$argsA=@($ea.arguments | Where-Object {$_ -notmatch '^--(log_file|user_data_root|cache_root|perf_log_csv|log[.]file_name|app[.](user_root|cache_root)|perf[.]log_csv)='} | Sort-Object)
+$argsB=@($eb.arguments | Where-Object {$_ -notmatch '^--(log_file|user_data_root|cache_root|perf_log_csv|log[.]file_name|app[.](user_root|cache_root)|perf[.]log_csv)='} | Sort-Object)
 if(($argsA -join "`n") -ne ($argsB -join "`n")){$reasons.Add('Different runtime settings')}
 $originalA=@($ea.original_xex | ForEach-Object {"$($_.path):$($_.sha256)"} | Sort-Object)
 $originalB=@($eb.original_xex | ForEach-Object {"$($_.path):$($_.sha256)"} | Sort-Object)

@@ -1,8 +1,8 @@
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
-index ef6b2aea2624ac02f2c18d78177ead966281a18c..48220679ed99776b5bf9411274fb72a056cab118 100644
+index a7effb97af3f4128b3d6eeeeeb0a2fe9ed495016..f5e4eb6053bbfb009821339309c0256069491b8e 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
-@@ -1084,6 +1084,35 @@ u32 ContentManager::GetContentAttributes(const kernel::XCONTENT_AGGREGATE_DATA&
+@@ -1109,6 +1109,35 @@ u32 ContentManager::GetContentAttributes(const kernel::XCONTENT_AGGREGATE_DATA&
  
  u32 ContentManager::GetContentMetadata(const kernel::XCONTENT_AGGREGATE_DATA& data, u8* output) try {
    if (!output || !ValidName(data.GetFileName())) return kernel::X_ERROR_INVALID_PARAMETER;

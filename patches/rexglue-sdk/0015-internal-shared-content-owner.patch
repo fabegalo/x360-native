@@ -20,10 +20,10 @@ index a836245cc55a47976b667455f4f17c939d0ffa38..833842091eea1d14bae8178793fa3820
      REX_ASSERT_ALWAYS();
      return kernel::X_ERROR_INVALID_PARAMETER;
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index 9a35e14256dd4afb3a77d0a019725b1ba5c74209..6fb3a9e9d3154f3f163d5474ff795b140c9e0d64 100644
+index abbd865d633fd9a5a043bb7f3615718e19bce78f..c2a308cba43261dc7ef7eff1bed4d4bab31061f8 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1125,3 +1125,40 @@ REX_TEST_CASE("content attributes retain packed BE timestamps, recursive byte si
+@@ -1139,3 +1139,40 @@ REX_TEST_CASE("content attributes retain packed BE timestamps, recursive byte si
      CHECK(caller.XAM("XamContentGetAttributesInternal", {0, output, 0}) == rex::kernel::X_ERROR_INVALID_PARAMETER);
    });
  }

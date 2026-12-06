@@ -24,7 +24,7 @@ index f4d038acef2f610c77fee105b17c86ac2629e341..b3fcc9135870a9f34a5fe66cefd5f0ff
    REX_XAM_API Identity identity() const;
    u64 GetXUID() const { std::lock_guard lock(identity_mutex_); return identity_.xuid; }
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
-index db397fb3eaec628dbf62c70ec0e50f986a22d77e..b10f00c3f2c5ab33e91898d2e9ae9649402bffb9 100644
+index d7dbf1038d9fd51e101393b0da6e82b5e83f76c3..cb78de266288963648ccf387784fff40998ffce1 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
 @@ -12,6 +12,7 @@
@@ -43,7 +43,7 @@ index db397fb3eaec628dbf62c70ec0e50f986a22d77e..b10f00c3f2c5ab33e91898d2e9ae9649
  
  bool IsUnlinkedStoragePath(const std::filesystem::path& path) {
    if (path.empty()) return false;
-@@ -234,10 +236,497 @@ ContentManager::ContentManager(const XAMTitle& title, rex::xam::UserProfile& use
+@@ -239,10 +241,497 @@ ContentManager::ContentManager(const XAMTitle& title, rex::xam::UserProfile& use
    }
  }
  
@@ -542,20 +542,20 @@ index db397fb3eaec628dbf62c70ec0e50f986a22d77e..b10f00c3f2c5ab33e91898d2e9ae9649
    if (QueryContentDeviceSpace(snapshot)) return std::nullopt;
    return snapshot;
 diff --git a/src/xam/content_manager.h b/src/xam/content_manager.h
-index b61e40d859414d4bf6e83d1c699e9ff575b01427..3b228cd473a79e037a2f0363ae713aee86f135ae 100644
+index 45c45bde3780f48168b3c4226239027454d59ba8..a05a507310f2e1849bdb950f12967b577588a155 100644
 --- a/src/xam/content_manager.h
 +++ b/src/xam/content_manager.h
-@@ -12,6 +12,9 @@
+@@ -12,7 +12,9 @@
  #pragma once
  
  #include <atomic>
 +#include <functional>
-+#include <condition_variable>
+ #include <condition_variable>
 +#include <unordered_set>
  #include <filesystem>
  #include <memory>
  #include <optional>
-@@ -94,6 +97,13 @@ class ContentManager final : public rex::xam::IContentManager {
+@@ -98,6 +100,13 @@ class ContentManager final : public rex::xam::IContentManager {
    std::optional<ContentDeviceInfo> GetDevice(u32 id) const override;
    std::vector<ContentDeviceInfo> GetDevices() const override;
    std::filesystem::path DeviceRoot(u32 id) const override;
@@ -569,7 +569,7 @@ index b61e40d859414d4bf6e83d1c699e9ff575b01427..3b228cd473a79e037a2f0363ae713aee
    void RetireStaleSaves();
    static bool ValidName(std::string_view name);
    u32 FlushContent(std::string_view root_name);
-@@ -194,6 +204,17 @@ class ContentManager final : public rex::xam::IContentManager {
+@@ -201,6 +210,17 @@ class ContentManager final : public rex::xam::IContentManager {
    std::filesystem::path root_path_;
    std::vector<ContentDeviceInfo> devices_;
    bool devices_valid_ = true;
@@ -588,10 +588,10 @@ index b61e40d859414d4bf6e83d1c699e9ff575b01427..3b228cd473a79e037a2f0363ae713aee
    rex::xam::UserProfile& user_profile_;
  
 diff --git a/tests/unit/kernel/kernel_fixture.cpp b/tests/unit/kernel/kernel_fixture.cpp
-index 38a9a7c7f7c1562914c5f881e9860f0615018907..bd52447a9287193676d164dec609896bd82876e4 100644
+index 699bde597e148bc47a5b692615a62630043c2dfe..d3eb9b95b803a38cf1d9b2799bdc699c05adecc6 100644
 --- a/tests/unit/kernel/kernel_fixture.cpp
 +++ b/tests/unit/kernel/kernel_fixture.cpp
-@@ -297,23 +297,25 @@ struct KernelFixture::Impl {
+@@ -300,23 +300,25 @@ struct KernelFixture::Impl {
    };
  
    Impl(const std::function<void(const std::filesystem::path&)>& populate,
@@ -622,7 +622,7 @@ index 38a9a7c7f7c1562914c5f881e9860f0615018907..bd52447a9287193676d164dec609896b
    auto* dispatcher = &kernel::GetFunctionDispatcher(GetRuntime());
    REQUIRE(dispatcher->InitializeFunctionTable(kCodeBase, kCodeSize, kCodeBase, kImageSize,
                                                /*is_entrypoint=*/true));
-@@ -345,7 +347,7 @@ bool KernelFixture::Pump() {
+@@ -348,7 +350,7 @@ bool KernelFixture::Pump() {
  }
  
  const std::filesystem::path& KernelFixture::GetRoot() const {

@@ -1,8 +1,8 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 97ec0219760ecdf947db96a60c7d520e14470521..dfd4652bdb8f698a92bf15da28f4b947fe8459bb 100644
+index 4f67f83aa8b35206654d8c1b5830c7e715aa45bc..c4c13df9cb83c0495f5d7ca0f0a9503076a25919 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -418,3 +418,7 @@ REX_XAM_FORWARD(__imp__XamGetCachedTitleNameEx)
+@@ -417,3 +417,7 @@ REX_XAM_FORWARD(__imp__XamGetCachedTitleNameEx)
  REX_XAM_FORWARD(__imp__XamUserIsGuest)
  
  REX_XAM_FORWARD(__imp__XamUserGetCachedUserFlags)
@@ -11,10 +11,10 @@ index 97ec0219760ecdf947db96a60c7d520e14470521..dfd4652bdb8f698a92bf15da28f4b947
 +
 +REX_XAM_FORWARD(__imp__XamReadTileEx)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 50f58eff9c7c073284f83826e6138fc840b8f217..dac43b4ea9196bd561f9b5dc00a4af3f811c9990 100644
+index 8316ccacd5e88812044dad4ca2883ea39b2d5a4d..5f75200fd7f97b2e003ae2793969b2556fdb8720 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -674,8 +674,6 @@ REX_EXPORT_STUB(__imp__XamReadGameTileImage);
+@@ -675,8 +675,6 @@ REX_EXPORT_STUB(__imp__XamReadGameTileImage);
  REX_EXPORT_STUB(__imp__XamReadImage);
  REX_EXPORT_STUB(__imp__XamReadString);
  REX_EXPORT_STUB(__imp__XamReadStrings);

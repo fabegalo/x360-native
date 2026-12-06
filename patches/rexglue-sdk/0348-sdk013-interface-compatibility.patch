@@ -1,0 +1,426 @@
+diff --git a/include/rex/apu/audio_system.h b/include/rex/apu/audio_system.h
+index bc7a1cb82f527f1a1872d6a5439df266521b2928..f71583b71733fceea6374dcd4613e39c11fde848 100644
+--- a/include/rex/apu/audio_system.h
++++ b/include/rex/apu/audio_system.h
+@@ -63,7 +63,7 @@ class REX_APU_API AudioSettings final : public SettingOwner {
+  * A sample that is not finite becomes silence. With apu.peak_limit above 0, a stream whose peak
+  * stays above it for two periods ramps to silence until a frame comes back under it.
+  */
+-REX_DECLARE_INTERFACE(IAudioSystem, 4)
++REX_DECLARE_INTERFACE(IAudioSystem, 5)
+   static constexpr u32 kMaxStreams = 8;
+ 
+   virtual AudioSettings& GetSettings() = 0;
+diff --git a/include/rex/kernel/object/object_table.h b/include/rex/kernel/object/object_table.h
+index 6b2c79fe7c854c96b4907e51ef22799e272186c1..0bcd9c4856c7745f917de555e8daa0f109713d16 100644
+--- a/include/rex/kernel/object/object_table.h
++++ b/include/rex/kernel/object/object_table.h
+@@ -39,7 +39,7 @@ struct AddOptions {
+  * Owns every kernel object and maps handle values to them. Handles are 0xF8000000 plus 4 times
+  * the slot. The pseudo handle 0xFFFFFFFF translates to 0 and 0xFFFFFFFE to the calling thread.
+  */
+-REX_DECLARE_INTERFACE(IObjectTable, 5)
++REX_DECLARE_INTERFACE(IObjectTable, 6)
+   virtual ~IObjectTable() = default;
+ 
+   /**
+diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
+index dcd2cdad81b67cdac7d9f2fddf600c668f6ffdbc..50620a315e65e051f7e38508200d4e7dce4485c0 100644
+--- a/src/gpu/xenos/d3d12/command_processor.cpp
++++ b/src/gpu/xenos/d3d12/command_processor.cpp
+@@ -3899,9 +3899,6 @@ void D3D12CommandProcessor::UpdateSystemConstantValues(
+   u32 texture_index;
+   while (rex::bit_scan_forward(textures_remaining, &texture_index)) {
+     textures_remaining &= ~(static_cast<u32>(1) << texture_index);
+-    u32 integer_scale_bits = texture_cache_->GetActiveIntegerScaleBits(texture_index);
+-    dirty |= system_constants_.texture_integer_scale_bits[texture_index] != integer_scale_bits;
+-    system_constants_.texture_integer_scale_bits[texture_index] = integer_scale_bits;
+     u32& texture_signs_uint = system_constants_.texture_swizzled_signs[texture_index >> 2];
+     u32 texture_signs_shift = (texture_index & 3) * 8;
+     u8 texture_signs = texture_cache_->GetActiveTextureSwizzledSigns(texture_index);
+diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
+index 62bf13471ce1ae5ac38b2cbc092d2e9d2fe54310..19e8c4b03956c713c9b9382b36e60423be1af604 100644
+--- a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
++++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
+@@ -1695,7 +1695,6 @@ const DXBCShaderTranslator::SystemConstantRDEF
+ 
+         {"xe_edram_blend_constant", ShaderRDEFTypeIndex::kFloat4,
+          sizeof(f32) * 4},
+-        {"xe_texture_integer_scale_bits", ShaderRDEFTypeIndex::kUint4Array8, sizeof(u32) * 32},
+         {"xe_param_gen_window_offset", ShaderRDEFTypeIndex::kFloat2, sizeof(f32) * 2},
+         {"xe_zpd_counter_index", ShaderRDEFTypeIndex::kUint, sizeof(u32), sizeof(u32)},
+ 
+diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
+index c2f7274cb0c6f7f8f6d468b9a5d91545b329188c..f230cd217a86ca9edbd6a0f98c5e503fb1c560fc 100644
+--- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
++++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
+@@ -402,16 +402,14 @@ class DXBCShaderTranslator : public ShaderTranslator {
+ 
+     // The constant blend factor for the respective modes.
+     f32 edram_blend_constant[4];
+-    // Canary packed integer conversion and point-filter metadata.
+-    u32 texture_integer_scale_bits[32];
+     f32 param_gen_window_offset[2];
+     u32 zpd_counter_index;
+     u32 param_gen_window_offset_padding;
+ 
+     /**
+      * Integer num_format on fixed-point textures. Each dword packs the scale that turns
+-     * normalized host samples back into guest integer values, 5 bits per component:
+-     * bits 0:3 = component bits - 1, bit 4 = signed. Zero means no scale.
++     * normalized host samples back into guest integer values, 6 bits per component:
++     * bits 0:3 = component bits - 1, bits 4:5 = sign mode. Zero means no conversion.
+      */
+     alignas(16) u32 texture_integer_scale_bits[32];
+ 
+@@ -466,7 +464,6 @@ class DXBCShaderTranslator : public ShaderTranslator {
+       kEDRAMRTBlendFactorsOps,
+ 
+       kEDRAMBlendConstant,
+-      kTextureIntegerScaleBits,
+       kParamGenWindowOffset,
+       kZpdCounterIndex,
+ 
+diff --git a/src/gpu/xenos/pipeline/shader/interpreter.h b/src/gpu/xenos/pipeline/shader/interpreter.h
+index c356f2661ded5e8e8481e37e702c3e217737d986..8fc7e0738ac5a0c229f754fb872a0dd6bc137d3d 100644
+--- a/src/gpu/xenos/pipeline/shader/interpreter.h
++++ b/src/gpu/xenos/pipeline/shader/interpreter.h
+@@ -131,7 +131,6 @@ class ShaderInterpreter {
+   const std::array<f32, 4> GetFloatConstant(u32 address, bool is_relative,
+                                               bool relative_address_is_a0) const;
+ 
+-  static f32 ReduceFloatPrecision(f32 value, u32 mantissa_bits);
+ 
+   void ExecuteALUInstruction(xenos::ucode::AluInstruction instr);
+   void StoreFetchResult(u32 dest, bool is_dest_relative, u32 swizzle, const f32* value);
+diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
+index d5de89f832bbe2dd213e94a562547d354a303745..0b728efcd5e288d7a8d36e66cea39b442e8913b9 100644
+--- a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
++++ b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
+@@ -349,7 +349,6 @@ void SPIRVShaderTranslator::StartTranslation() {
+        type_float4_array_4},
+       {"edram_blend_constant", offsetof(SystemConstants, edram_blend_constant),
+        type_float4},
+-      {"texture_integer_scale_bits", offsetof(SystemConstants, texture_integer_scale_bits), type_uint4_array_8},
+       {"param_gen_window_offset",
+        offsetof(SystemConstants, param_gen_window_offset), type_float2},
+       {"zpd_counter_index", offsetof(SystemConstants, zpd_counter_index), type_uint},
+diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
+index c7be68a4d1272784826d8b470be5b93c5626c578..e9aa105774e61a7dd41576eb2ff4a10bd03b748c 100644
+--- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
++++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
+@@ -357,8 +357,6 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+     u32 vertex_index_max;
+     f32 tessellation_factor_range_min;
+     f32 tessellation_factor_range_max;
+-    // Canary packed integer conversion and point-filter metadata.
+-    u32 texture_integer_scale_bits[32];
+     f32 param_gen_window_offset[2];
+     u32 zpd_counter_index;
+     u32 param_gen_window_offset_padding;
+@@ -366,7 +364,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+     /**
+      * Integer num_format on fixed-point textures, accessed as uint4[8] (std140). Each dword
+      * packs the scale that turns normalized host samples back into guest integer values,
+-     * 5 bits per component: bits 0:3 = component bits - 1, bit 4 = signed. Zero means no scale.
++     * 6 bits per component: bits 0:3 = component bits - 1, bits 4:5 = sign mode. Zero means no conversion.
+      */
+     alignas(16) u32 texture_integer_scale_bits[32];
+   };
+@@ -860,7 +858,6 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+   // destination. If the return value is ps itself (in the retain_prev case),
+   // returns spv::NoResult (handled as a special case, so if it's retain_prev,
+   // but don't need to write to anywhere, no OpLoad(ps) will be done).
+-  spv::Id ReduceFloatPrecision(spv::Id value, u32 mantissa_bits);
+ 
+   spv::Id ProcessScalarALUOperation(const ParsedALUInstruction& instr,
+                                     u8 memexport_em_potentially_written_before,
+@@ -1199,7 +1196,6 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+     kSystemConstantEDRAMRTKeepMask,
+     kSystemConstantEDRAMRTClamp,
+     kSystemConstantEDRAMBlendConstant,
+-    kSystemConstantTextureIntegerScaleBits,
+     kSystemConstantParamGenWindowOffset,
+     kSystemConstantZpdCounterIndex,
+     kSystemConstantTextureIntegerScaleBits,
+diff --git a/src/gpu/xenos/shaders/resolve_sources/fixed16_generated.json b/src/gpu/xenos/shaders/resolve_sources/fixed16_generated.json
+index 7abf0813e42919adcfc9b5609af1d56831713fca..c46eb81f834f8be78a3ce3b4b6f2b621eb778f13 100644
+--- a/src/gpu/xenos/shaders/resolve_sources/fixed16_generated.json
++++ b/src/gpu/xenos/shaders/resolve_sources/fixed16_generated.json
+@@ -69,7 +69,7 @@
+     "spirv-tools": "9a49b0883b9b635689a85b5647dbfcb223268151",
+     "spirv-headers": "29981f65241605e08b0ede4cfeb999fe3b723c6a",
+     "spirv_compiler_source_sha256": "9c813b4310615df2f89a1df2bd8da95f2c1b16c162b98ad16f74e3563658d9ce",
+-    "generator_source_sha256": "7f1320718fc7f8bcaa39bf875f8bb917d382f4130a024728ba0f46c7e2622d6e",
++    "generator_source_sha256": "b554be8d5d69fc2c30e2b08e6216f53477c06f06bec59c7117e4281d0606bb34",
+     "spirv_target": "vulkan1.0",
+     "fxc_flags": "/T cs_5_1 /O3 /Gfp /Gis /Qstrip_reflect /Qstrip_debug /Qstrip_priv"
+   },
+diff --git a/src/gpu/xenos/shaders/resolve_sources/generated.json b/src/gpu/xenos/shaders/resolve_sources/generated.json
+index 2bc5f3b6f652b6c6604255d332d337563d777c6b..8c2c6053ffb8af250f3fa9c4d27449fc4118920e 100644
+--- a/src/gpu/xenos/shaders/resolve_sources/generated.json
++++ b/src/gpu/xenos/shaders/resolve_sources/generated.json
+@@ -69,7 +69,7 @@
+     "spirv-tools": "9a49b0883b9b635689a85b5647dbfcb223268151",
+     "spirv-headers": "29981f65241605e08b0ede4cfeb999fe3b723c6a",
+     "spirv_compiler_source_sha256": "9c813b4310615df2f89a1df2bd8da95f2c1b16c162b98ad16f74e3563658d9ce",
+-    "generator_source_sha256": "7f1320718fc7f8bcaa39bf875f8bb917d382f4130a024728ba0f46c7e2622d6e",
++    "generator_source_sha256": "b554be8d5d69fc2c30e2b08e6216f53477c06f06bec59c7117e4281d0606bb34",
+     "spirv_target": "vulkan1.0",
+     "fxc_flags": "/T cs_5_1 /O3 /Gfp /Gis /Qstrip_reflect /Qstrip_debug /Qstrip_priv"
+   },
+diff --git a/src/gpu/xenos/shaders/resolve_sources/msaa_scaled_generated.json b/src/gpu/xenos/shaders/resolve_sources/msaa_scaled_generated.json
+index c5f32bebe2c5bebd89afdda375f718804a7505f3..2b291f5ac8089671bf6e8615599b8114cdfa0054 100644
+--- a/src/gpu/xenos/shaders/resolve_sources/msaa_scaled_generated.json
++++ b/src/gpu/xenos/shaders/resolve_sources/msaa_scaled_generated.json
+@@ -13,8 +13,8 @@
+   },
+   "tools": {
+     "fxc_sha256": "31fa10504b1551337de4d06ec2194143885a76a8b5a81177999e2faa34729183",
+-    "generator_source_sha256": "dc7b2bb2bf49669b3b04d42cbb21c727055d0baab2f844be95b82c163f791db8",
+-    "common_generator_source_sha256": "7f1320718fc7f8bcaa39bf875f8bb917d382f4130a024728ba0f46c7e2622d6e",
++    "generator_source_sha256": "c4caf4fc62928a5a81bec8862c29e60e5da8e9125a2cfa585eca1e81e94b3725",
++    "common_generator_source_sha256": "b554be8d5d69fc2c30e2b08e6216f53477c06f06bec59c7117e4281d0606bb34",
+     "spirv_compiler_source_sha256": "9c813b4310615df2f89a1df2bd8da95f2c1b16c162b98ad16f74e3563658d9ce",
+     "spirv_target": "vulkan1.0",
+     "fxc_flags": "/T cs_5_1 /O3 /Gfp /Gis /Qstrip_reflect /Qstrip_debug /Qstrip_priv",
+diff --git a/src/gpu/xenos/shaders/resolve_sources/standard_generated.json b/src/gpu/xenos/shaders/resolve_sources/standard_generated.json
+index 42794ae554f36431e645e7fb22b9ee9562f3598c..7ac1dfe60352963ab6eee6bdb9b7f9e941bd2186 100644
+--- a/src/gpu/xenos/shaders/resolve_sources/standard_generated.json
++++ b/src/gpu/xenos/shaders/resolve_sources/standard_generated.json
+@@ -69,7 +69,7 @@
+     "spirv-tools": "9a49b0883b9b635689a85b5647dbfcb223268151",
+     "spirv-headers": "29981f65241605e08b0ede4cfeb999fe3b723c6a",
+     "spirv_compiler_source_sha256": "9c813b4310615df2f89a1df2bd8da95f2c1b16c162b98ad16f74e3563658d9ce",
+-    "generator_source_sha256": "7f1320718fc7f8bcaa39bf875f8bb917d382f4130a024728ba0f46c7e2622d6e",
++    "generator_source_sha256": "b554be8d5d69fc2c30e2b08e6216f53477c06f06bec59c7117e4281d0606bb34",
+     "spirv_target": "vulkan1.0",
+     "fxc_flags": "/T cs_5_1 /O3 /Gfp /Gis /Qstrip_reflect /Qstrip_debug /Qstrip_priv"
+   },
+diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
+index 182aff599442f22d864704718153f8218c114790..7b7127d54b38745dcc89a2cf1175e71fb44eb91d 100644
+--- a/src/gpu/xenos/vulkan/command_processor.cpp
++++ b/src/gpu/xenos/vulkan/command_processor.cpp
+@@ -6229,9 +6229,6 @@ void VulkanCommandProcessor::UpdateSystemConstantValues(
+     u32 texture_index;
+     while (rex::bit_scan_forward(textures_remaining, &texture_index)) {
+       textures_remaining &= ~(UINT32_C(1) << texture_index);
+-      u32 integer_scale_bits = texture_cache_->GetActiveIntegerScaleBits(texture_index);
+-      dirty |= system_constants_.texture_integer_scale_bits[texture_index] != integer_scale_bits;
+-      system_constants_.texture_integer_scale_bits[texture_index] = integer_scale_bits;
+       u32& texture_signs_uint = system_constants_.texture_swizzled_signs[texture_index >> 2];
+       u32 texture_signs_shift = 8 * (texture_index & 3);
+       u8 texture_signs = texture_cache_->GetActiveTextureSwizzledSigns(texture_index);
+diff --git a/src/gpu/xenos/xenos_graphics_driver_base.cpp b/src/gpu/xenos/xenos_graphics_driver_base.cpp
+index bbab8dd451cbb916fd7bf0949c22ee82e889c8ed..fca79153e95538e2a8b39bcd726d68f5e5ee986d 100644
+--- a/src/gpu/xenos/xenos_graphics_driver_base.cpp
++++ b/src/gpu/xenos/xenos_graphics_driver_base.cpp
+@@ -31,6 +31,7 @@
+ #include <rex/gpu/graphics_driver.h>
+ #include <rex/gpu/graphics_system.h>
+ #include <rex/path_settings.h>
++#include <rex/platform/file.h>
+ #include <rex/xenos/register.h>
+ #include <rex/driver_context.h>
+ #include "gpu/xenos/host/graphics_provider.h"
+@@ -199,7 +200,7 @@ Result<void> XenosGraphicsDriverBase::AttachTitle(const TitleInfo& info, IPhysic
+   }
+   vsync_worker_thread_ = std::move(*thread);
+ 
+-  if (const std::filesystem::path cache_root = REX_PATHS().cache_root.Get(); !cache_root.empty()) {
++  if (const std::filesystem::path cache_root = platform::HostPath(REX_PATHS().cache_root.Get()); !cache_root.empty()) {
+     REX_TRY_VOID(InitializeShaderStorage(cache_root, title_info_.title_id, false));
+   }
+ 
+diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
+index 2727640acf95ee10000475a5ff813dfeeb15159c..e37462dd9de53110ba3f6a315158956369caf319 100644
+--- a/src/kernel/title_state.cpp
++++ b/src/kernel/title_state.cpp
+@@ -290,7 +290,7 @@ Result<void> TitleState::LoadKernel() {
+ 
+   // Tools read original inputs; only an executable gets a writable utility drive.
+   if (!tool_mode_) {
+-    auto cache_root = REX_PATHS().cache_root.Get();
++    auto cache_root = platform::HostPath(REX_PATHS().cache_root.Get());
+     if (cache_root.empty()) cache_root = user_data_root_ / "cache";
+     const auto utility = cache_root / "utility";
+     std::error_code error;
+diff --git a/src/kernel/workspace_heap.cpp b/src/kernel/workspace_heap.cpp
+index 70700f077c83ce175b40318d9ca6e98f6b55bc3c..2f15be5cbb4b63cdec6946b80954d8073322eeb1 100644
+--- a/src/kernel/workspace_heap.cpp
++++ b/src/kernel/workspace_heap.cpp
+@@ -192,8 +192,8 @@ Result<u32> WorkspaceHeap::Allocate(u32 size, bool zero) {
+ std::optional<u32> WorkspaceHeap::QueryAllocationSize(u32 address) const {
+   if (address < base_ || address - base_ >= size_) return std::nullopt;
+   std::lock_guard lock(mutex_);
+-  const auto block = ranges_->blocks.find(address - base_);
+-  return block == ranges_->blocks.end() ? 0 : block->second;
++  const auto block = free_list_->blocks.find(address - base_);
++  return block == free_list_->blocks.end() ? 0 : block->second;
+ }
+ 
+ void WorkspaceHeap::Free(u32 address) {
+diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
+index 6b4695b94dc872497bf500920a4d8295316f6fdc..4c70df43e74d1a270a9cd79b3c258e9955fed8ba 100644
+--- a/src/xam/content_manager.cpp
++++ b/src/xam/content_manager.cpp
+@@ -979,10 +979,8 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContent(
+     content_data.content_type = content_type; content_data.SetFileName(rex::string::PathToUTF8(name));
+     result.emplace_back(content_data);
+   }
+-  if (list_ec && list_ec != std::errc::no_such_file_or_directory &&
+-      list_ec != std::errc::not_a_directory) {
+-    REXSYS_WARN("content listing of '{}' stopped, {}", rex::string::PathToUTF8(package_root),
+-                list_ec.message());
++  if (list_ec && list_ec != std::errc::no_such_file_or_directory) {
++    throw std::filesystem::filesystem_error("directory_iterator", package_root, list_ec);
+   }
+ 
+   return result;
+diff --git a/tests/unit/kernel/kernel_fixture.cpp b/tests/unit/kernel/kernel_fixture.cpp
+index d3eb9b95b803a38cf1d9b2799bdc699c05adecc6..791b3ff2f4e9cffaf3b723e1ab08f8b8c0e4cb48 100644
+--- a/tests/unit/kernel/kernel_fixture.cpp
++++ b/tests/unit/kernel/kernel_fixture.cpp
+@@ -74,10 +74,10 @@ void TestStart(PPCContext& ctx, u8* base) {
+ 
+ codegen::ToolRuntime BuildTool(codegen::ToolApp& app, const std::filesystem::path& root,
+                                const std::function<void(const std::filesystem::path&)>& populate) {
++  ResetTitlePaths();
+   if (populate) {
+     populate(root);
+   }
+-  ResetTitlePaths();
+   auto tool = app.Open(root);
+   INFO((tool ? std::string() : tool.error().message));
+   REQUIRE(tool.has_value());
+diff --git a/tests/unit/kernel/title_fixture.h b/tests/unit/kernel/title_fixture.h
+index 4f225899efc9a878ef826f1bbf77733c626a7bf3..adb081efe8ba3aa7199bb0356b84f654b50e5f2f 100644
+--- a/tests/unit/kernel/title_fixture.h
++++ b/tests/unit/kernel/title_fixture.h
+@@ -54,7 +54,12 @@ struct KernelHost {
+ inline void ResetOwnedSettings(SettingOwner& owner) {
+   for (SettingBase* setting : owner.GetOwnedSettings()) {
+     INFO(setting->GetName());
+-    CHECK(setting->Reset());
++    // Init-only settings belong to the host, already initialized here.
++    if (setting->GetConstraints().mode == SettingMode::kInitOnly) {
++      CHECK(setting->GetText() == setting->GetDefaultText());
++    } else {
++      CHECK(setting->Reset());
++    }
+   }
+ }
+ 
+diff --git a/tests/unit/kernel/title_interfaces_test.cpp b/tests/unit/kernel/title_interfaces_test.cpp
+index b4e4180df18b9a9f84b61d8d43823a18874c4f64..bb60ea8f568de7305d0118aa0ccdd141500a4c30 100644
+--- a/tests/unit/kernel/title_interfaces_test.cpp
++++ b/tests/unit/kernel/title_interfaces_test.cpp
+@@ -11,6 +11,11 @@
+ #include "rex_test.h"
+ 
+ #include <array>
++#include <utility>
++#include <rex/apu/audio_system.h>
++#include <rex/gpu/graphics_system.h>
++#include <rex/hid/input_system.h>
++#include <rex/ui/ui_system.h>
+ 
+ #include <rex/kernel/module.h>
+ #include <rex/kernel/object/notification_broadcaster.h>
+@@ -156,3 +161,22 @@ REX_TEST_CASE("the interfaces are still served while the title tears down",
+     CHECK(seen[i] == expected[i]);
+   }
+ }
++
++REX_TEST_CASE("SDK extension interfaces reject legacy module ABIs", "[kernel][interfaces][sdk-migration]") {
++  rex::test::KernelFixture fixture;
++  auto* factory = rex::detail::GetAppInterfaceFactory();
++  REQUIRE(factory != nullptr);
++  const std::array<std::pair<InterfaceType, rex::u32>, 5> legacy = {{
++      {rex::apu::IAudioSystem::kInterface, 4},
++      {rex::gpu::IGraphicsSystem::kInterface, 9},
++      {rex::hid::IInputSystem::kInterface, 6},
++      {rex::ui::IUISystem::kInterface, 4},
++      {rex::kernel::IObjectTable::kInterface, 5}}};
++  for (const auto& [type, previous] : legacy) {
++    INFO(type.name);
++    CHECK(type.version > previous);
++    CHECK(factory->Find(type.name, previous) == nullptr);
++  }
++  const auto type = rex::kernel::IObjectTable::kInterface;
++  CHECK(factory->Find(type.name, type.version) == &fixture.GetRuntime().GetObjectTable());
++}
+diff --git a/tests/unit/kernel/title_runtime_test.cpp b/tests/unit/kernel/title_runtime_test.cpp
+index 04a57c70c15d9b7cebb8230982a39b67bebf3858..df32423f8ec654da297be39784b0260218b62ede 100644
+--- a/tests/unit/kernel/title_runtime_test.cpp
++++ b/tests/unit/kernel/title_runtime_test.cpp
+@@ -830,7 +830,9 @@ REX_TEST_CASE_METHOD(Title, "runtime roots load a synthetic original from a Unic
+   REQUIRE(rex::kernel::GetTitlePaths().game_root.Set(deep));
+   REQUIRE(rex::kernel::GetTitlePaths().entry.Set("default.xex"));
+   rex::kernel::TitleRuntime runtime(MakeImage());
+-  REQUIRE(runtime.Load());
++  const auto loaded = runtime.Load();
++  INFO((loaded ? std::string{} : loaded.error().message));
++  REQUIRE(loaded);
+   CHECK(runtime.GetTitleID() == rex::test::kTitleId);
+   CHECK(runtime.GetFileSystem().Stat("game:\\default.xex").has_value());
+   runtime.Unload();
+diff --git a/tests/unit/kernel/workspace_test.cpp b/tests/unit/kernel/workspace_test.cpp
+index 0336a91ed09b91b416e9a443d5149f9bd2b489c6..666e0d97576b73d50b5d9e16bd7b221e27f5f5f3 100644
+--- a/tests/unit/kernel/workspace_test.cpp
++++ b/tests/unit/kernel/workspace_test.cpp
+@@ -35,7 +35,6 @@ namespace {
+ constexpr u32 kNotEnoughMemory = 8;
+ constexpr u32 kOutOfMemory = 0x8007000E;
+ constexpr u32 kInvalidArg = 0x80070057;
+-constexpr u32 kUnexpected = 0x8000FFFF;
+ constexpr u32 kRange = 0x60000;
+ constexpr u32 kBlock = 0x20000;
+ 
+diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
+index 078f9e8716db13f593b7e4d9a0ba763883bc9edb..c766893d0c35a35700f91b66c454699b9b50510f 100644
+--- a/tests/unit/kernel/xam_test.cpp
++++ b/tests/unit/kernel/xam_test.cpp
+@@ -1886,11 +1886,18 @@ REX_TEST_CASE("typed settings persist per account and failed publication keeps t
+   const auto settings = profile.PackagePath(first) / "settings-v1";
+   auto bytes = rex::platform::ReadHostFile(settings / "10040111.dat");
+   REQUIRE(bytes); CHECK(*bytes == std::vector<rex::u8>{0xFF, 0xFF, 0xFF, 0x85});
+-  auto blocked = settings / "10040111.dat.tmp";
++  const auto blocked = settings / "10040111.dat";
++  const auto committed = settings / "10040111.committed";
++  std::filesystem::rename(blocked, committed);
+   REQUIRE(std::filesystem::create_directory(blocked));
++  { std::ofstream(blocked / "keep") << "preserve"; }
+   CHECK_FALSE(profile.AddSetting(std::make_unique<P::Int32Setting>(0x10040111, 999)));
+   CHECK(static_cast<P::Int32Setting*>(profile.GetSetting(0x10040111))->value == -123);
++  REQUIRE(rex::platform::ReadHostFile(committed));
++  CHECK(*rex::platform::ReadHostFile(committed) == *bytes);
++  REQUIRE(std::filesystem::remove(blocked / "keep"));
+   REQUIRE(std::filesystem::remove(blocked));
++  std::filesystem::rename(committed, blocked);
+   rex::u64 second = 0;
+   REQUIRE(profile.CreateLocal("Other", &second) == 0);
+   REQUIRE(profile.SetLocalSession(second) == 0);
+diff --git a/tests/unit/xam/language_test.cpp b/tests/unit/xam/language_test.cpp
+index 37d1612fa616bcd962ff44f9f1cb6b274159555b..446182a35448355b4ea05c484480575373439747 100644
+--- a/tests/unit/xam/language_test.cpp
++++ b/tests/unit/xam/language_test.cpp
+@@ -257,14 +257,15 @@ REX_TEST_CASE_METHOD(Fixture,
+   }
+ }
+ 
+-REX_TEST_CASE_METHOD(Fixture, "Language: XamGetLanguage returns the language XGetLanguage returns",
++REX_TEST_CASE_METHOD(Fixture, "Language: XamGetLanguage exposes console IDs and XGetLanguage retains legacy limits",
+                      "[xam][language]") {
+   for (u32 id = 1; id < static_cast<u32>(rex::kernel::XLanguage::kMaxLanguages); ++id) {
+     INFO(id);
+     { rex::test::ReleaseTestMemory(); }
+     BootedRuntime booted(id);
+-    CHECK(booted.CallXamGetLanguage() == id);
+-    CHECK(booted.CallXamGetLanguage() == booted.CallXGetLanguage());
++    const u32 console_id = id == 10 ? 1 : id;
++    CHECK(booted.CallXamGetLanguage() == console_id);
++    CHECK(booted.CallXGetLanguage() == (console_id < 10 ? console_id : 1));
+   }
+ }
+ 

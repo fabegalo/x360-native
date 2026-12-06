@@ -33,7 +33,7 @@ index 0000000000000000000000000000000000000000..4439408abe5c61820bdd16df76b0b7ba
 +
 +}  // namespace rex::ui
 diff --git a/src/base/CMakeLists.txt b/src/base/CMakeLists.txt
-index 4018ba5f54c544aea1d6138c6739fb6c8450a122..79334165569a9c4ca68566e4df5aad30250f85cd 100644
+index 633a3cb98e9a0237c25ed84802c6a548b43839c7..6a302e9cbde73549335c9f1ba59ab911110362a9 100644
 --- a/src/base/CMakeLists.txt
 +++ b/src/base/CMakeLists.txt
 @@ -14,6 +14,7 @@ target_sources(

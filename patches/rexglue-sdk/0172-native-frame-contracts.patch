@@ -60,10 +60,10 @@ index 0000000000000000000000000000000000000000..f9f403e58322fed111f6b7c53b82f096
 +};
 +}
 diff --git a/src/app/command_line.cpp b/src/app/command_line.cpp
-index 1b9d31c813734c18058363404161448df0018dc0..b5d01f2f866804d2b15865f2f6853683c084491a 100644
+index e56096a2043159fdd38dd5b1bab0eabe1b895ee7..d021fc3b40ab265fd4bf4a8933943bc80af3ad53 100644
 --- a/src/app/command_line.cpp
 +++ b/src/app/command_line.cpp
-@@ -20,8 +20,12 @@ struct Flag {
+@@ -19,8 +19,12 @@ struct Flag {
    std::string_view setting;
  };
  
@@ -78,10 +78,10 @@ index 1b9d31c813734c18058363404161448df0018dc0..b5d01f2f866804d2b15865f2f6853683
      {"user_data_root", "app.user_root"},
      {"content_data_root", "title.content_root"},
 diff --git a/src/base/CMakeLists.txt b/src/base/CMakeLists.txt
-index fec2649c6d2ce66a1b3027327f7bdb710f07fe9c..4018ba5f54c544aea1d6138c6739fb6c8450a122 100644
+index 91d0546c53bcaabd40b4df4fb85165f52d84add8..633a3cb98e9a0237c25ed84802c6a548b43839c7 100644
 --- a/src/base/CMakeLists.txt
 +++ b/src/base/CMakeLists.txt
-@@ -55,6 +55,7 @@ rex_target_headers(
+@@ -57,6 +57,7 @@ rex_target_headers(
    rexbase
    TOP
    DIRS
@@ -258,18 +258,18 @@ index 0a70a47c3da78ac7d10c67e0f8c7e05a9ac52093..1d76b2609a9cb3edaab91dad2f35b1c0
                            interval_ticks);
        DeliverVblanks(
 diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
-index fb9cc81a15ca90127bd8d3c0aea826f092728a67..cfc2c74815267bdb63750a346fc2ec19e8a61a2c 100644
+index 487c90fa17ec6bf8a59668c4215f77bcaa47dda5..a5f33a90144c37c17cf49c7e693fcb53634f7d44 100644
 --- a/src/kernel/title_state.cpp
 +++ b/src/kernel/title_state.cpp
-@@ -3,6 +3,7 @@
- #include <format>
+@@ -4,6 +4,7 @@
+ #include <system_error>
  
  #include <rex/chrono.h>
 +#include <rex/chrono/frame_timing.h>
  #include <rex/filesystem/mount.h>
  #include <rex/filesystem/file_system.h>
  #include "gpu/graphics_control.h"
-@@ -453,6 +454,7 @@ void TitleState::Shutdown() {
+@@ -456,6 +457,7 @@ void TitleState::Shutdown() {
      return;
    }
    StopThreads();

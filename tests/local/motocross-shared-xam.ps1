@@ -32,8 +32,8 @@ $user = "$root\.local\tmp\shared-xam-" + [DateTime]::UtcNow.ToString('yyyyMMddTH
 New-Item -ItemType Directory -Path $user | Out-Null
 $label = 'mm-shared-xam'
 $arguments = @('run', $exe, '--label', $label, '--timeout', "$Seconds", '--rex-log', '--',
-  '--gpu_plugin=xenos', '--mnk_mode=true', '--gpu_allow_invalid_fetch_constants=true',
-  "--game_data_root=$game", "--user_data_root=$user",
+  '--gpu_plugin=xenos', '--hid.mnk_mode=true', '--gpu_allow_invalid_fetch_constants=true',
+  "--title.game_root=$game", "--app.user_root=$user",
   '--x360n_dashboard_version=2.0.17559.0',
   "--x360n_system_ui_host=$host_dll", "--x360n_system_ui_root=$dash",
   "--x360n_avatar_xam_17559=$xam", "--x360n_avatar_catalog_17559=$catalog",

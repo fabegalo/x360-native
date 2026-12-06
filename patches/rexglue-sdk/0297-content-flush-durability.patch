@@ -18,19 +18,6 @@ index 3e21521736147adb2ecfb6395ac915261af95542..7068a26b02e5f6e334a6c58d493c8f7b
  
    REX_KERNEL_API void SetFindPattern(std::string_view pattern) override;
  
-diff --git a/include/rex/kernel/object/object_table.h b/include/rex/kernel/object/object_table.h
-index 5cb3c0c1a73b0a79e93ea49e07acb20eaca27983..6b2c79fe7c854c96b4907e51ef22799e272186c1 100644
---- a/include/rex/kernel/object/object_table.h
-+++ b/include/rex/kernel/object/object_table.h
-@@ -39,7 +39,7 @@ struct AddOptions {
-  * Owns every kernel object and maps handle values to them. Handles are 0xF8000000 plus 4 times
-  * the slot. The pseudo handle 0xFFFFFFFF translates to 0 and 0xFFFFFFFE to the calling thread.
-  */
--REX_DECLARE_INTERFACE(IObjectTable, 4)
-+REX_DECLARE_INTERFACE(IObjectTable, 5)
-   virtual ~IObjectTable() = default;
- 
-   /**
 diff --git a/src/kernel/object/file_object.cpp b/src/kernel/object/file_object.cpp
 index 6a22a56f295f1f60a69056f579a31f2cfa65e44b..23c2db88b65d09ecff2148ded29ab9158e2c3139 100644
 --- a/src/kernel/object/file_object.cpp
@@ -52,10 +39,10 @@ index 6a22a56f295f1f60a69056f579a31f2cfa65e44b..23c2db88b65d09ecff2148ded29ab915
  
  void NotifyIOCompletionPorts(TitleRuntime& runtime, FileObject& file,
 diff --git a/src/kernel/xboxkrnl/xboxkrnl_io.cpp b/src/kernel/xboxkrnl/xboxkrnl_io.cpp
-index be68c0bf4f0ad0e26333cb19be2c6f36332ca3b4..755d19c0d51c38480e572fe8ecfbd138f2052a7a 100644
+index ea2cf2bab1e74199f61be9d8ee3446ef28fa6cad..a22287dad817d22731011a6d5cb024a261624176 100644
 --- a/src/kernel/xboxkrnl/xboxkrnl_io.cpp
 +++ b/src/kernel/xboxkrnl/xboxkrnl_io.cpp
-@@ -561,8 +561,7 @@ u32 NtQueryDirectoryFile_entry(u32 file_handle, u32 event_handle, u32 apc_routin
+@@ -564,8 +564,7 @@ u32 NtQueryDirectoryFile_entry(u32 file_handle, u32 event_handle, u32 apc_routin
  u32 NtFlushBuffersFile_entry(u32 file_handle, GuestPtrT<X_IO_STATUS_BLOCK> io_status_block) {
    X_STATUS result = X_STATUS_INVALID_HANDLE;
    if (auto file = kernel::GetCurrent().GetObjectTable().Get<FileObject>(file_handle)) {
@@ -66,10 +53,10 @@ index be68c0bf4f0ad0e26333cb19be2c6f36332ca3b4..755d19c0d51c38480e572fe8ecfbd138
  
    if (io_status_block) {
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
-index dd8238ea1c1ef18732f6ab80a3a66b7fb93965bd..0f717ea317b4ca7662d8a57ed8a5f3c0226c126b 100644
+index e064c1a718719a4f3fd30f75acae851fc78c0a55..08157a6bad25b583354b38797a3e1450f1e99304 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
-@@ -116,6 +116,25 @@ ContentManager::ContentManager(const XAMTitle& title, rex::xam::UserProfile& use
+@@ -121,6 +121,25 @@ ContentManager::ContentManager(const XAMTitle& title, rex::xam::UserProfile& use
  
  ContentManager::~ContentManager() = default;
  
@@ -95,7 +82,7 @@ index dd8238ea1c1ef18732f6ab80a3a66b7fb93965bd..0f717ea317b4ca7662d8a57ed8a5f3c0
  void ContentManager::RetireStaleSaves() {
    std::lock_guard lock(mutex_);
    const auto epoch = user_profile_.GetStorageEpoch();
-@@ -456,6 +475,8 @@ Result<void> ContentManager::CloseContent(const std::string_view root_name) {
+@@ -500,6 +519,8 @@ Result<void> ContentManager::CloseContent(const std::string_view root_name) {
      open_root_name = it->first.GetView();
      saved = it->second->GetPackageContentData().content_type == kernel::XContentType::kSavedGame;
    }
@@ -105,10 +92,10 @@ index dd8238ea1c1ef18732f6ab80a3a66b7fb93965bd..0f717ea317b4ca7662d8a57ed8a5f3c0
    DetachPackage(open_root_name);
    return Ok();
 diff --git a/src/xam/content_manager.h b/src/xam/content_manager.h
-index b2904bd82d9f576dedf174b2337126a00d4be562..1304e5deba4cd784ae6d2946f58cc6008bc2830f 100644
+index 3e3d1c927b58ae7a87b72bd714e1eb82bc3e2086..ef134be87203bbf982d28f05da611e2e3c45a97f 100644
 --- a/src/xam/content_manager.h
 +++ b/src/xam/content_manager.h
-@@ -89,6 +89,7 @@ class ContentManager final : public rex::xam::IContentManager {
+@@ -93,6 +93,7 @@ class ContentManager final : public rex::xam::IContentManager {
    ContentManager(const XAMTitle& title, rex::xam::UserProfile& user_profile);
    ~ContentManager() override;
    void RetireStaleSaves();
@@ -133,10 +120,10 @@ index bee2e800e4cf0cad0e8007d32c8ca26faa6499e2..6779b40489d60b37e46c74efbf3fe213
      CurrentTitle().overlapped_dispatcher.Complete(overlapped_ptr.GetGuestAddress(),
                                                    {.result = result});
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index bdeea297403ff21a647955adf36c4cf2b6ce5538..1035e2a81dbc01edfb7b6342724d889e8fb2f34b 100644
+index bfd1173fcdd61c297214ae0318925508edde78a0..99c26e80b05a96e25e69b5d2a2b004d813ab81d1 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1547,3 +1547,27 @@ REX_TEST_CASE("save mount generations retire on logout and profile switch while
+@@ -1561,3 +1561,27 @@ REX_TEST_CASE("save mount generations retire on logout and profile switch while
      REQUIRE(manager.CloseContent("DLC"));
    });
  }

@@ -1,8 +1,8 @@
 diff --git a/tests/unit/base/driver_select_test.cpp b/tests/unit/base/driver_select_test.cpp
-index 990016907bf862cb43d6ae00cddc4e7d52cfa26d..4e68117cc884d0cd6f0488f53a0a0a654bcae75d 100644
+index d31bd1a6c4feef8a3c483420f4bc738a339367eb..436bb830ac04deb95fec6c7b796f08b1f8258cb1 100644
 --- a/tests/unit/base/driver_select_test.cpp
 +++ b/tests/unit/base/driver_select_test.cpp
-@@ -73,10 +73,13 @@ class TestModule final : public rex::IModule, public rex::IDriverModule {
+@@ -75,10 +75,13 @@ class TestModule final : public rex::IModule, public rex::IDriverModule {
    std::span<const rex::DriverRegistration> GetDrivers() const override { return kDrivers; }
  
   private:
@@ -18,7 +18,7 @@ index 990016907bf862cb43d6ae00cddc4e7d52cfa26d..4e68117cc884d0cd6f0488f53a0a0a65
  };
  
  struct Fixture {
-@@ -170,3 +173,25 @@ REX_TEST_CASE_METHOD(Fixture, "the app context runs work only on the creating th
+@@ -172,3 +175,25 @@ REX_TEST_CASE_METHOD(Fixture, "the app context runs work only on the creating th
    CHECK_FALSE(other_accepted);
    CHECK_FALSE(other_ran);
  }

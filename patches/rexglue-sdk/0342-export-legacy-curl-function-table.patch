@@ -1,23 +1,29 @@
---- a/src/xam/xam_state.h
-+++ b/src/xam/xam_state.h
-@@ -126,6 +126,9 @@
- 
-   /** Returns the XNetStartup parameter bytes, all 0 until the title sets them. */
-   std::array<u8, 13>& GetNetStartupParams() { return net_startup_params_; }
-+
-+  void SetCurlFunctionTable(u32 address) { curl_function_table_.store(address, std::memory_order_release); }
-+  u32 GetCurlFunctionTable() const { return curl_function_table_.load(std::memory_order_acquire); }
- 
-   void IncrementShownPrompts() { ++shown_prompts_; }
- 
-@@ -206,6 +209,7 @@
-   XAMLoaderState loader_state_;
-   SystemUIState system_ui_;
-   std::array<u8, 13> net_startup_params_{};
-+  std::atomic<u32> curl_function_table_{0};
-   std::atomic<int> shown_prompts_{0};
-   std::atomic<int> input_state_calls_{0};
-   ScopeGuard pad_watch_;
+diff --git a/src/kernel/xam/export_table.inc b/src/kernel/xam/export_table.inc
+index f0e1f57896e9df4348acb971c16766ae3b580038..7fc436a4a467dadd96fa4d486da55f55f213f817 100644
+--- a/src/kernel/xam/export_table.inc
++++ b/src/kernel/xam/export_table.inc
+@@ -1662,6 +1662,7 @@ REX_EXPORT(xam,      0x00000AE1, CurlWriteCacheEntryContent,
+ REX_EXPORT(xam,      0x00000AE2, CurlCloseCacheEntry,                                        kFunction),
+ REX_EXPORT(xam,      0x00000AE3, CurlEnumerateCacheEntry,                                    kFunction),
+ REX_EXPORT(xam,      0x00000AE5, CurlWipeBackingFiles,                                       kFunction),
++REX_EXPORT(xam,      0x00000AE6, CurlBindFunctionTable,                                      kFunction),
+ REX_EXPORT(xam,      0x00000AE7, CurlOpenTitleBackingFile,                                   kFunction),
+ REX_EXPORT(xam,      0x00000AEA, XamUserIsPartialProfile,                                    kFunction),
+ REX_EXPORT(xam,      0x00000AEB, XamLocateTitle,                                             kFunction),
+diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
+index 4a69e6759f3b9e580210d1da8b2ee715a43abe59..9dd709ba009df29a2cc094c669eb36fc45163fc7 100644
+--- a/src/kernel/xam/xam_forwards.cpp
++++ b/src/kernel/xam/xam_forwards.cpp
+@@ -15,6 +15,7 @@ REX_XAM_FORWARD(__imp__CompareFileTime)
+ REX_XAM_FORWARD(__imp__CopyFileA)
+ REX_XAM_FORWARD(__imp__CreateDirectoryA)
+ REX_XAM_FORWARD(__imp__CreateFileA)
++REX_XAM_FORWARD(__imp__CurlBindFunctionTable)
+ REX_XAM_FORWARD(__imp__DeleteFileA)
+ REX_XAM_FORWARD(__imp__FindFirstFileA)
+ REX_XAM_FORWARD(__imp__FindNextFileA)
+diff --git a/src/xam/xam_net.cpp b/src/xam/xam_net.cpp
+index 15ddad8614675341789fa366678c3d62b53c7b69..b19d3ff63ece8b1ef2b97842074df81b33404211 100644
 --- a/src/xam/xam_net.cpp
 +++ b/src/xam/xam_net.cpp
 @@ -42,6 +42,7 @@
@@ -28,11 +34,10 @@
  
  #if REX_PLATFORM_WIN32
  // Must be included last, it expects windows.h to be included before it.
-@@ -57,6 +58,16 @@
- 
+@@ -58,6 +59,16 @@
  namespace rex {
  namespace xam {
-+
+ 
 +// Retail 6717/6770 bind seven original cache callbacks followed by a size word.
 +// This setter retains the guest table; it neither calls it nor reports online access.
 +void CurlBindFunctionTable_entry(u32 table) {
@@ -42,10 +47,11 @@
 +  CurrentXAM().SetCurlFunctionTable(table);
 +  REXXAM_INFO("CurlBindFunctionTable bound original table {:08X}; Curl consumers remain unsupported", table);
 +}
- 
++
  constexpr u32 kWSAEINTR = 0x2714;
+ constexpr u32 kWSAEACCES = 0x271D;
  constexpr u32 kWSAEFAULT = 0x271E;
-@@ -1276,6 +1287,7 @@
+@@ -1280,6 +1291,7 @@ REX_XAM_BODY(__imp__NetDll_ioctlsocket, rex::xam::NetDll_ioctlsocket_entry)
  REX_XAM_BODY(__imp__NetDll_bind, rex::xam::NetDll_bind_entry)
  REX_XAM_BODY(__imp__NetDll_connect, rex::xam::NetDll_connect_entry)
  REX_XAM_BODY(__imp__NetDll_getsockname, rex::xam::NetDll_getsockname_entry)
@@ -53,23 +59,25 @@
  REX_XAM_BODY(__imp__NetDll_getsockopt, rex::xam::NetDll_getsockopt_entry)
  REX_XAM_BODY(__imp__NetDll_listen, rex::xam::NetDll_listen_entry)
  REX_XAM_BODY(__imp__NetDll_accept, rex::xam::NetDll_accept_entry)
---- a/src/kernel/xam/xam_forwards.cpp
-+++ b/src/kernel/xam/xam_forwards.cpp
-@@ -15,6 +15,7 @@
- REX_XAM_FORWARD(__imp__CopyFileA)
- REX_XAM_FORWARD(__imp__CreateDirectoryA)
- REX_XAM_FORWARD(__imp__CreateFileA)
-+REX_XAM_FORWARD(__imp__CurlBindFunctionTable)
- REX_XAM_FORWARD(__imp__DeleteFileA)
- REX_XAM_FORWARD(__imp__FindFirstFileA)
- REX_XAM_FORWARD(__imp__FindNextFileA)
---- a/src/kernel/xam/export_table.inc
-+++ b/src/kernel/xam/export_table.inc
-@@ -1662,6 +1662,7 @@
- REX_EXPORT(xam,      0x00000AE2, CurlCloseCacheEntry,                                        kFunction),
- REX_EXPORT(xam,      0x00000AE3, CurlEnumerateCacheEntry,                                    kFunction),
- REX_EXPORT(xam,      0x00000AE5, CurlWipeBackingFiles,                                       kFunction),
-+REX_EXPORT(xam,      0x00000AE6, CurlBindFunctionTable,                                      kFunction),
- REX_EXPORT(xam,      0x00000AE7, CurlOpenTitleBackingFile,                                   kFunction),
- REX_EXPORT(xam,      0x00000AEA, XamUserIsPartialProfile,                                    kFunction),
- REX_EXPORT(xam,      0x00000AEB, XamLocateTitle,                                             kFunction),
+diff --git a/src/xam/xam_state.h b/src/xam/xam_state.h
+index d525434ec62797425a3fcfa3b0a99b9e45fc3b27..e77116622727f60ea168050d9df13409bf495a48 100644
+--- a/src/xam/xam_state.h
++++ b/src/xam/xam_state.h
+@@ -127,6 +127,9 @@ class XAMState : public rex::NonCopyable {
+   /** Returns the XNetStartup parameter bytes, all 0 until the title sets them. */
+   std::array<u8, 13>& GetNetStartupParams() { return net_startup_params_; }
+ 
++  void SetCurlFunctionTable(u32 address) { curl_function_table_.store(address, std::memory_order_release); }
++  u32 GetCurlFunctionTable() const { return curl_function_table_.load(std::memory_order_acquire); }
++
+   void IncrementShownPrompts() { ++shown_prompts_; }
+ 
+   void DecrementShownPrompts() { --shown_prompts_; }
+@@ -206,6 +209,7 @@ class XAMState : public rex::NonCopyable {
+   XAMLoaderState loader_state_;
+   SystemUIState system_ui_;
+   std::array<u8, 13> net_startup_params_{};
++  std::atomic<u32> curl_function_table_{0};
+   std::atomic<int> shown_prompts_{0};
+   std::atomic<int> input_state_calls_{0};
+   ScopeGuard pad_watch_;

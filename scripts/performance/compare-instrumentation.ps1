@@ -14,7 +14,7 @@ function Identity($e) {
   $identity[$name]=@($e.$name | ForEach-Object {"$($_.file)$($_.path):$($_.sha256)"} | Sort-Object)
  }
  $identity['reduction_implementation']=if($e.reduction){@($e.reduction.script_sha256,$e.reduction.summary_sha256,$e.reduction.process_summary_sha256)}else{$null}
- $identity['arguments']=@($e.arguments | Where-Object {$_ -notmatch '^--(log_file|user_data_root|cache_root|perf_log_csv|perf_counters)='} | Sort-Object)
+ $identity['arguments']=@($e.arguments | Where-Object {$_ -notmatch '^--(log_file|user_data_root|cache_root|perf_log_csv|log[.]file_name|app[.](user_root|cache_root)|perf[.]log_csv|perf_counters|perf[.]counters)='} | Sort-Object)
  $identity | ConvertTo-Json -Depth 20 -Compress
 }
 if($data.Count -notin @(4,8)){$reasons.Add('Expected 4 or 8 chronological ABBA/BAAB runs')}
@@ -38,10 +38,10 @@ for($i=0;$i -lt $data.Count;$i++) {
  }
  if($r.external_start_seconds -ne $e.scenario.start_seconds -or $r.external_measured_seconds -ne $e.scenario.duration_seconds){$reasons.Add('External window differs from scenario')}
  if($e.instrumentation -eq 'off') {
-  if('--perf_counters=false' -notin $e.arguments -or @($e.arguments | Where-Object {$_ -match '^--perf_log_csv='}).Count){$reasons.Add('OFF contains enabled instrumentation')}
+  if(!@($e.arguments | Where-Object {$_ -match '^--perf[_.]counters=false$'}).Count -or @($e.arguments | Where-Object {$_ -match '^--perf[_.]log_csv='}).Count){$reasons.Add('OFF contains enabled instrumentation')}
   if($null -ne $r.fps_mean -or $null -ne $r.counters){$reasons.Add('OFF fabricated instrumented metrics')}
  } else {
-  if('--perf_counters=true' -notin $e.arguments -or !@($e.arguments | Where-Object {$_ -match '^--perf_log_csv=.+$'}).Count){$reasons.Add('ON missing complete instrumentation')}
+  if(!@($e.arguments | Where-Object {$_ -match '^--perf[_.]counters=true$'}).Count -or !@($e.arguments | Where-Object {$_ -match '^--perf[_.]log_csv=.+$'}).Count){$reasons.Add('ON missing complete instrumentation')}
   foreach($name in @('fps_mean','fps_1pct_low','frame_ms_mean','frame_ms_p95','frame_ms_p99')) {
    if(!(PositiveNumber $r.$name)){$reasons.Add("ON missing frame metric: $name")}
   }

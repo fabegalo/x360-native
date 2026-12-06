@@ -33,20 +33,20 @@ index 860407c3ec24ba089273e51861c2058387cc3585..0abf828df32003d2580e1d2a59c70a7d
    mutable std::mutex identity_mutex_;
    Identity identity_;
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index fefbc9d02b1d1bdaeb6dbd1f1cbb4c5ad1573af5..72ad76590c00f03fff912b0e86f30e583e5da13b 100644
+index 0189e5ee70dc927e461a32ce99875abe82a127e2..321d62816d8308780968bac54523ceaf58adfe5a 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -433,3 +433,5 @@ REX_XAM_FORWARD(__imp__XamContentGetLocalizedDeviceData)
+@@ -432,3 +432,5 @@ REX_XAM_FORWARD(__imp__XamContentGetLocalizedDeviceData)
  REX_XAM_FORWARD(__imp__XamContentCopyInternal)
  REX_XAM_FORWARD(__imp__XamContentMoveInternal)
  REX_XAM_FORWARD(__imp__XamContentRegisterChangeCallback)
 +
 +REX_XAM_FORWARD(__imp__XamWriteGamerTileEx)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index d81e8d4a69ffe57374e21c4eaedab1d94e07bafe..5172641edfaef669082c064d7f067ffc25d36c9b 100644
+index 5380bad066f09fbc7148a607fbc8dd06275fb7e5..da59f1804565a6f1c6d86e4a4eeca73bee6fba36 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -756,7 +756,6 @@ REX_EXPORT_STUB(__imp__XamWebInstrumentationSendReport);
+@@ -757,7 +757,6 @@ REX_EXPORT_STUB(__imp__XamWebInstrumentationSendReport);
  REX_EXPORT_STUB(__imp__XamWebInstrumentationSetUserVar);
  REX_EXPORT_STUB(__imp__XamWebInstrumentationSetUserVarNoEscape);
  REX_EXPORT_STUB(__imp__XamWriteBiometricData);
@@ -55,7 +55,7 @@ index d81e8d4a69ffe57374e21c4eaedab1d94e07bafe..5172641edfaef669082c064d7f067ffc
  REX_EXPORT_STUB(__imp__XamXStudioRequest);
  REX_EXPORT_STUB(__imp__XamXgiBlobTrackerSetMockInfo);
 diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
-index 33c72ac00dfbd7f966fb4b3a7fb2e03f5939a5cf..821a87746fbc66c55cdfb6d5c5b4b187dd121905 100644
+index 2e805844c207a0e72cb1619a1c3221ce8f21f036..e5a362eba2850bcdd63f16cdf10d620d138a2caf 100644
 --- a/src/xam/user_profile.cpp
 +++ b/src/xam/user_profile.cpp
 @@ -10,6 +10,8 @@
@@ -67,7 +67,7 @@ index 33c72ac00dfbd7f966fb4b3a7fb2e03f5939a5cf..821a87746fbc66c55cdfb6d5c5b4b187
  #include <optional>
  #include <algorithm>
  #include <array>
-@@ -880,6 +882,7 @@ u32 UserProfile::SetLocalSession(u64 xuid) {
+@@ -881,6 +883,7 @@ u32 UserProfile::SetLocalSession(u64 xuid) {
  bool UserProfile::AddSetting(std::unique_ptr<Setting> setting) {
    auto settings_lock = LockSettings();
    if (!setting) return false;
@@ -75,7 +75,7 @@ index 33c72ac00dfbd7f966fb4b3a7fb2e03f5939a5cf..821a87746fbc66c55cdfb6d5c5b4b187
    if (initializing_settings_) {
      const auto encoded = EncodeSetting(*setting);
      if (!encoded) return false;
-@@ -909,6 +912,7 @@ bool UserProfile::AddSetting(std::unique_ptr<Setting> setting) {
+@@ -910,6 +913,7 @@ bool UserProfile::AddSetting(std::unique_ptr<Setting> setting) {
  
  UserProfile::Setting* UserProfile::GetSetting(uint32_t setting_id) {
    auto settings_lock = LockSettings();
@@ -83,7 +83,7 @@ index 33c72ac00dfbd7f966fb4b3a7fb2e03f5939a5cf..821a87746fbc66c55cdfb6d5c5b4b187
    auto it = settings_.find(setting_id);
    if (it == settings_.end()) {
      auto setting = EmptySetting(setting_id);
-@@ -925,6 +929,7 @@ UserProfile::Setting* UserProfile::GetSetting(uint32_t setting_id) {
+@@ -926,6 +930,7 @@ UserProfile::Setting* UserProfile::GetSetting(uint32_t setting_id) {
    const auto title = setting->IsTitleSpecific() && title_id_ ? title_id_() : 0;
    if (setting->loaded_xuid != GetXUID() || (setting->IsTitleSpecific() && setting->loaded_title_id != title))
      LoadSetting(setting);
@@ -91,7 +91,7 @@ index 33c72ac00dfbd7f966fb4b3a7fb2e03f5939a5cf..821a87746fbc66c55cdfb6d5c5b4b187
    if (setting_id == 0x10040012 && setting->type == Setting::Type::kInt32) {
      const auto account = identity();
      std::filesystem::path store;
-@@ -983,4 +988,304 @@ bool UserProfile::SaveSetting(Setting* setting) {
+@@ -984,4 +989,304 @@ bool UserProfile::SaveSetting(Setting* setting) {
    return !error && rex::platform::WriteHostFile(path, *bytes, true).has_value();
  }
  

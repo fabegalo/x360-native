@@ -631,19 +631,6 @@ index 35cd596193f8e0c0a1eda772e7181d778e51eeaa..2b21b83743a7d725b87b5e57e51af553
      kXXXX = 0b00000000,
      kYYYY = 0b01010101,
      kZZZZ = 0b10101010,
-diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-index 0806fa61a09e36d513c80764b0ca3ff5a4b8918f..2dba2882be6bcb52b1cccbee6601ce57c435a6b3 100644
---- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-+++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-@@ -71,7 +71,7 @@ class DXBCShaderTranslator : public ShaderTranslator {
-      * Layout version in 0xYYYYMMDD form, increased on incompatible changes to invalidate pipeline
-      * storage.
-      */
--    static constexpr u32 kVersion = 0x20261127;
-+    static constexpr u32 kVersion = 0x20261128;
- 
-     // NOLINTNEXTLINE(performance-enum-size): packed key bit field, MSVC packs per type
-     // Opt-in for backends that make every possible destination resident and
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
 index 027aecf6774dd8ffa2ef4a910ffe7ff63599a9fe..424f7f03fc0b908d6c5a17d449d49c2fc5963cc9 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
@@ -838,19 +825,6 @@ index 027aecf6774dd8ffa2ef4a910ffe7ff63599a9fe..424f7f03fc0b908d6c5a17d449d49c2f
        }
      }
  
-diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-index 944f2f3f6aa5301f99768374d1f5294969838acc..e7f5b0ec3d417d3232554683b9f161153e1d3bfc 100644
---- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
-+++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-@@ -32,7 +32,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
-  public:
-   union Modification {
-     /** Pipeline storage version, incremented when the layout changes incompatibly. */
--    static constexpr u32 kVersion = 0x20261128;
-+    static constexpr u32 kVersion = 0x20261129;
- 
-     // NOLINTNEXTLINE(performance-enum-size): packed key bit field, MSVC packs per type
-     // Opt-in for backends that make every possible destination resident and
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
 index 709c37c512e15f78654daf34cb5f7874ab214401..3ef6116339ce47f418be5ac35a6ecef2ed1746d1 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp

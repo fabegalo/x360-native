@@ -1,18 +1,18 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 66c02d05c99cf73a11ee6a54582510ff04b74dfc..5b876b6cfa8bba1d65306e7cdf527b84934848d5 100644
+index 3ca9d7bdd2d6a006bf0c7911d9336ec508122d2d..f79a8dfa2ce92b60d5dab8bd12c002d83cf12759 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -382,3 +382,5 @@ REX_XAM_FORWARD(__imp__XamUserReadUserPreference)
+@@ -381,3 +381,5 @@ REX_XAM_FORWARD(__imp__XamUserReadUserPreference)
  REX_XAM_FORWARD(__imp__XamContentGetMetaDataInternal)
  
  REX_XAM_FORWARD(__imp__XamNetworkStorageDeviceHasCacheFile)
 +
 +REX_XAM_FORWARD(__imp__XamShowBrandedKeyboardUI)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 5536249a1883080047b10dbf180884bc1ac40841..702e97a11c6c841608cc2a17ab40360001dae01a 100644
+index 8a5b1e3b7dcce41287e89cafb68ceb93e7a8d603..ed3340345b707515f74b3d872ec5d863f07fd8dc 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1355,7 +1355,7 @@ REX_EXPORT_STUB(__imp__XamShowAvatarAwardsUI);
+@@ -1356,7 +1356,7 @@ REX_EXPORT_STUB(__imp__XamShowAvatarAwardsUI);
  REX_EXPORT_STUB(__imp__XamShowAvatarMiniCreatorUI);
  REX_EXPORT_STUB(__imp__XamShowBadDiscErrorUI);
  REX_EXPORT_STUB(__imp__XamShowBeaconsUI);

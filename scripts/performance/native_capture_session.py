@@ -79,7 +79,7 @@ def main() -> int:
     start.add_argument('--trigger-on-enter', action='store_true', help='start when Enter is pressed here')
     parser.add_argument('--profile-seconds', type=float, default=10, help='live profile kept after the capture')
     parser.add_argument('--timeout', type=float, default=900, help='limit for the whole title session')
-    parser.add_argument('--title-arg', action='append', default=[], help='extra title argument (e.g. --mnk_mode=true)')
+    parser.add_argument('--title-arg', action='append', default=[], help='extra title argument (e.g. --hid.mnk_mode=true)')
     parser.add_argument('--replay', type=Path, help='x360n_native_replay(.exe) directory (default: this build)')
     parser.add_argument('--replay-repeat', type=int, default=10)
     parser.add_argument('--ab', action='store_true', help='A/B the submission strategies on the captured frames')
@@ -110,12 +110,12 @@ def main() -> int:
         user.mkdir()
     capture = out / 'frames.x360nfc'
     trigger = out / 'go'
-    title_args = [f'--gpu_plugin=native', f'--gpu_backend={args.api}', '--log_level=info',
-                  f'--log_file={out / "rex.log"}', f'--user_data_root={user}', f'--cache_root={user / "cache"}',
+    title_args = [f'--gpu.driver=native-{args.api}', '--log.level=info',
+                  f'--log.file_name={out / "rex.log"}', f'--app.user_root={user}', f'--app.cache_root={user / "cache"}',
                   '--native_stats=true', f'--native_frame_profile={out / "live-frames.csv"}',
                   f'--native_capture={capture}', f'--native_capture_frames={args.frames}']
     if args.game_data_root:
-        title_args.append(f'--game_data_root={args.game_data_root.resolve()}')
+        title_args.append(f'--title.game_root={args.game_data_root.resolve()}')
     if args.skip_presents is not None:
         title_args.append(f'--native_capture_skip={args.skip_presents}')
     else:

@@ -1,8 +1,8 @@
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
-index 3891b05964417d91d6ac70cb643537c193ac1a6c..88dd12d015bc11f40ec6d41f9afe091752ce3095 100644
+index f347874fd6b033b8c406aedbf0f0ae7755f5a57e..f411595669de64d10041aff6983a6b3cfade9310 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
-@@ -206,6 +206,47 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContent(
+@@ -221,6 +221,47 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContent(
    return result;
  }
  
@@ -51,10 +51,10 @@ index 3891b05964417d91d6ac70cb643537c193ac1a6c..88dd12d015bc11f40ec6d41f9afe0917
      const std::string_view root_name, u64 xuid, const kernel::XCONTENT_AGGREGATE_DATA& data) {
    auto package_path = ResolvePackagePath(xuid, data);
 diff --git a/src/xam/content_manager.h b/src/xam/content_manager.h
-index 9f4e857a66b8192719313ef551fa263539fcc183..54539536ce17a8465dc859325ae9a01813430e2e 100644
+index f871f3d44d868147a804bde182df1c40fd9297df..e7772082689b1466382edb068e4b5798c5d6a6ff 100644
 --- a/src/xam/content_manager.h
 +++ b/src/xam/content_manager.h
-@@ -90,6 +90,8 @@ class ContentManager final : public rex::xam::IContentManager {
+@@ -94,6 +94,8 @@ class ContentManager final : public rex::xam::IContentManager {
    std::vector<kernel::XCONTENT_AGGREGATE_DATA> ListContent(u32 device_id, u64 xuid,
                                                             rex::kernel::XContentType content_type,
                                                             u32 title_id = 0xFFFFFFFF) override;
@@ -100,10 +100,10 @@ index 33c556c2854464e70832f6942e40922403f6d013..7daf0415fcddf4591528e27c6d3b1d30
                 items.GetItemCount());
  
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index f13b3ff93ccc8e0402b84852d5e5eda177930fac..2b0e6615dc3d31cec8c08a4d7d1c2d93557f9ce2 100644
+index 08f7a3f77a3dd8337e41aeb17635fed67cbdc1fb..4e9a5e9c7d4f5461728a8b8b00f42336802c75a8 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -28,6 +28,7 @@
+@@ -30,6 +30,7 @@
  #include "kernel/title_state.h"
  #include "xam/xam_state.h"
  #include "xam/enumerator_object.h"
@@ -111,7 +111,7 @@ index f13b3ff93ccc8e0402b84852d5e5eda177930fac..2b0e6615dc3d31cec8c08a4d7d1c2d93
  #include <atomic>
  #include <string>
  #include <string_view>
-@@ -1030,3 +1031,48 @@ REX_TEST_CASE("retail local profile creation uses a one-shot official handle and
+@@ -1044,3 +1045,48 @@ REX_TEST_CASE("retail local profile creation uses a one-shot official handle and
      CHECK(profile.identity().xuid == first);
    });
  }

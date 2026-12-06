@@ -48,19 +48,10 @@ index a597758948535373eba8035c95e5e7ac53dfe400..50e4c70cbf1fa32f84eb5fd46f19699b
        if (!(write_mask & 0b0001)) {
          keep_mask_low = ~static_cast<u32>(0);
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-index aa7a0604ea38ae449bde9f79a801655880ded58e..da4dba331f1ee672bbabdfca89358754118a68e2 100644
+index 042f788abee3627bcc87e982fd7250da5606e76f..8420a969001739cae55d9562569cb74627506cf1 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-@@ -70,7 +70,7 @@ class DXBCShaderTranslator : public ShaderTranslator {
-      * Layout version in 0xYYYYMMDD form, increased on incompatible changes to invalidate pipeline
-      * storage.
-      */
--    static constexpr u32 kVersion = 0x20261122;
-+    static constexpr u32 kVersion = 0x20261123;
- 
-     // NOLINTNEXTLINE(performance-enum-size): packed key bit field, MSVC packs per type
-     // Opt-in for backends that make every possible destination resident and
-@@ -778,8 +778,11 @@ class DXBCShaderTranslator : public ShaderTranslator {
+@@ -787,8 +787,11 @@ class DXBCShaderTranslator : public ShaderTranslator {
    bool ROV_BeginSampleCountScaleGuard();
    // Unpacks a 32bpp or a 64bpp color in packed_temp.packed_temp_components to
    // color_temp, using 2 temporary VGPRs.
@@ -1008,19 +999,10 @@ index 8acddcbd715cc03f08a35b4c4ecd5a83c013ede8..705f169a2ab826a2511f1175b86e373e
      }
      a_.OpBreak();
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-index 213da8dbbaea7df4e879f9fd121948ac898466c5..1f74a72040ea638d4506f41baa8054efff8027a6 100644
+index 180547bbd871905dbb4c54ed3ef2b354bfc5918e..44d3a3d9bbe73601f9fb7e029888717c4623d2b4 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-@@ -32,7 +32,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
-  public:
-   union Modification {
-     /** Pipeline storage version, incremented when the layout changes incompatibly. */
--    static constexpr u32 kVersion = 0x20261123;
-+    static constexpr u32 kVersion = 0x20261124;
- 
-     // NOLINTNEXTLINE(performance-enum-size): packed key bit field, MSVC packs per type
-     // Opt-in for backends that make every possible destination resident and
-@@ -927,9 +927,12 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -943,9 +943,12 @@ class SPIRVShaderTranslator : public ShaderTranslator {
     *
     * @param format_with_flags Uint ID of the color format with flags.
     */

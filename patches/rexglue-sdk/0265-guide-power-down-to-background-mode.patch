@@ -23,10 +23,10 @@ index 8d0f52556937495897511e88ce31c96286766d93..d385744f657cbed2d60ad4aebe2b700d
  REX_EXPORT_STUB(__imp__HalCallBackgroundModeNotificationRoutines);
  REX_EXPORT_STUB(__imp__HalGetMemoryInformation);
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index 0b78a9a10d70a71f3d7bd6b0ca76ac674153a0ad..0f0a4eb6f5fcd1f1a1877eca04e64e879fb066c7 100644
+index 7f78488f7c912c73c9024e30c27c597842cccfb3..4cc40be39e82432389a412705a0096c8fece7d5e 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1388,3 +1388,17 @@ REX_TEST_CASE("firmware exits preserve the requested routine and clear stale ima
+@@ -1402,3 +1402,17 @@ REX_TEST_CASE("firmware exits preserve the requested routine and clear stale ima
      CHECK_FALSE(loader.launch_data_present); CHECK(loader.launch_data.empty());
    }
  }

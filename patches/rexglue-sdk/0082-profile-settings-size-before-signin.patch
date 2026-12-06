@@ -21,10 +21,10 @@ index 34bddaf741a5343b913d3628f8dc5870987b8981..834fae6f5cfc1536bf429def4a646b64
      if (overlapped) {
        CurrentTitle().overlapped_dispatcher.Complete(
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index 4fce1db814e6e302aabfdd1fb6e49ee9a1cb8d77..f74af5d50bbedf2709434969c0992e380cd88cd8 100644
+index 87f97a894cf8e00db2dcc513187062514ddda720..8213947dad2985204a4fc800e3b5f8055beb04cc 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1240,3 +1240,34 @@ REX_TEST_CASE("system notification exports preserve private IDs and official wai
+@@ -1254,3 +1254,34 @@ REX_TEST_CASE("system notification exports preserve private IDs and official wai
      for (const auto handle : {matching, filtered, version1}) CHECK(caller.Kernel("NtClose", {handle}) == 0);
    });
  }

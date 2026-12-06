@@ -1,8 +1,8 @@
 diff --git a/src/ui/sdl3/sdl3_ui_driver.cpp b/src/ui/sdl3/sdl3_ui_driver.cpp
-index f8810bd06538f5a5b67cfdab1f0bfb4a6270e576..d5d2116fb0635dcd273f92feecb9433f75245a5d 100644
+index 843cb2dc5d652c64ff3dedcd054afbc9cac450c0..d62aa495c3f80167a8f7b65e959910245f4ddae1 100644
 --- a/src/ui/sdl3/sdl3_ui_driver.cpp
 +++ b/src/ui/sdl3/sdl3_ui_driver.cpp
-@@ -39,6 +39,19 @@ namespace rex::ui::sdl3 {
+@@ -40,6 +40,19 @@ namespace rex::ui::sdl3 {
  
  namespace {
  
@@ -22,7 +22,7 @@ index f8810bd06538f5a5b67cfdab1f0bfb4a6270e576..d5d2116fb0635dcd273f92feecb9433f
  std::unique_ptr<IDriver> CreateDriver() {
    return std::make_unique<SDL3UIDriver>();
  }
-@@ -554,6 +567,7 @@ Result<void> SDL3UIDriver::OpenWindow(const WindowConfig& config) {
+@@ -556,6 +569,7 @@ Result<void> SDL3UIDriver::OpenWindow(const WindowConfig& config) {
      }
      REXUI_INFO("parent_window attached: parent={}, child={}",
          reinterpret_cast<uintptr_t>(parent), reinterpret_cast<uintptr_t>(child));
@@ -30,7 +30,7 @@ index f8810bd06538f5a5b67cfdab1f0bfb4a6270e576..d5d2116fb0635dcd273f92feecb9433f
    }
  #endif
    SDL_ShowWindow(s.window);
-@@ -569,6 +583,9 @@ Result<void> SDL3UIDriver::OpenWindow(const WindowConfig& config) {
+@@ -571,6 +585,9 @@ Result<void> SDL3UIDriver::OpenWindow(const WindowConfig& config) {
  
  void SDL3UIDriver::CloseUIWindow() {
    State& s = *state_;

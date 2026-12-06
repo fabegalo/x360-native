@@ -109,12 +109,13 @@ struct RegistryGate {
         : SettingBase(owner,"registry_gate",rex::SettingType::kString,"Diagnostic registry lock holder"),gate(gate) {}
     rex::Result<void> Commit(rex::SettingLayer layer, std::string_view, CommitKind kind) override {
       REX_TRY_VOID(Admit(layer, kind));
-      if (FinishCommit(layer, kind, true)) {
+      if (FinishCommit(layer, kind, true, true)) {
         AdvanceGeneration();
         Notify();
       }
       return rex::Ok();
     }
+    rex::SettingEntry ReadEntry() const override { return {GetLayer(), Render()}; }
     void WaitForCommit() const override {}  // Only Register writes this diagnostic setting.
     std::string RenderDefault() const override { return {}; }
     std::string Render() const override {

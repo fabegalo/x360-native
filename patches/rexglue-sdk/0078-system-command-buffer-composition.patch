@@ -42,10 +42,10 @@ index 5e91ea767261f0112f223fbcbf9153cdf102fd75..f4d348b6833dd5eeb3362bcdf323b51e
    PM4_SET_BIN_MASK_HI       = 0x61,
    PM4_SET_BIN_SELECT_LO     = 0x62,
 diff --git a/src/gpu/xenos/command_processor.cpp b/src/gpu/xenos/command_processor.cpp
-index 6bba99abb1c1e4c680b0a35e68389646b4d8189b..4aea249a5f1f1bd4d7351b3df7d06d0a181e08b6 100644
+index f81cfd448c42087a104020dd5b9dee7cf9e69348..52a517893c1f8391359cf21993f04cce478c8ecc 100644
 --- a/src/gpu/xenos/command_processor.cpp
 +++ b/src/gpu/xenos/command_processor.cpp
-@@ -777,6 +777,9 @@ bool CommandProcessor::ExecutePacketType3(memory::RingBuffer* reader, u32 packet
+@@ -789,6 +789,9 @@ bool CommandProcessor::ExecutePacketType3(memory::RingBuffer* reader, u32 packet
      case PM4_XE_SWAP:
        result = ExecutePacketType3_XE_SWAP(reader, packet, count);
        break;
@@ -55,7 +55,7 @@ index 6bba99abb1c1e4c680b0a35e68389646b4d8189b..4aea249a5f1f1bd4d7351b3df7d06d0a
      case PM4_INDIRECT_BUFFER:
      case PM4_INDIRECT_BUFFER_PFD:
        result = ExecutePacketType3_INDIRECT_BUFFER(reader, packet, count);
-@@ -975,6 +978,55 @@ bool CommandProcessor::ExecutePacketType3_XE_SWAP(memory::RingBuffer* reader,
+@@ -987,6 +990,55 @@ bool CommandProcessor::ExecutePacketType3_XE_SWAP(memory::RingBuffer* reader,
    return true;
  }
  
@@ -112,10 +112,10 @@ index 6bba99abb1c1e4c680b0a35e68389646b4d8189b..4aea249a5f1f1bd4d7351b3df7d06d0a
                                                            [[maybe_unused]] u32 packet,
                                                            [[maybe_unused]] u32 count) {
 diff --git a/src/gpu/xenos/command_processor.h b/src/gpu/xenos/command_processor.h
-index 1ee9eb4509c80ea3118a5cc09c40df01210f295a..a2b63b6353dbeb0731a0ed6cf45168add1db7fe0 100644
+index 37654bed4b82ed5961957bb181fc3bf465cf60e6..790d21254633396ce9f065cd2340e32fba5bfef4 100644
 --- a/src/gpu/xenos/command_processor.h
 +++ b/src/gpu/xenos/command_processor.h
-@@ -322,7 +322,10 @@ class REX_GPU_XENOS_API CommandProcessor : public rex::NonCopyable {
+@@ -346,7 +346,10 @@ class REX_GPU_XENOS_API CommandProcessor : public rex::NonCopyable {
     * @return True when the packet executed.
     */
    bool ExecutePacketType3_XE_SWAP(memory::RingBuffer* reader, u32 packet, u32 count);
@@ -127,7 +127,7 @@ index 1ee9eb4509c80ea3118a5cc09c40df01210f295a..a2b63b6353dbeb0731a0ed6cf45168ad
    bool ExecutePacketType3_WAIT_REG_MEM(memory::RingBuffer* reader, u32 packet, u32 count);
    bool ExecutePacketType3_REG_RMW(memory::RingBuffer* reader, u32 packet, u32 count);
    bool ExecutePacketType3_REG_TO_MEM(memory::RingBuffer* reader, u32 packet, u32 count);
-@@ -637,6 +640,9 @@ class REX_GPU_XENOS_API CommandProcessor : public rex::NonCopyable {
+@@ -661,6 +664,9 @@ class REX_GPU_XENOS_API CommandProcessor : public rex::NonCopyable {
    u64 bin_select_ = 0xFFFFFFFFull;
    u64 bin_mask_ = 0xFFFFFFFFull;
  
@@ -138,10 +138,10 @@ index 1ee9eb4509c80ea3118a5cc09c40df01210f295a..a2b63b6353dbeb0731a0ed6cf45168ad
    Shader* active_pixel_shader_ = nullptr;
  
 diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
-index b52801b3ab4a94ebcf160bf9d6e903a265938218..d507b3011f85690c2badc4380c4c8f73f20dff2d 100644
+index a0d8c3241d0d733ed27ce9142ae704525aae65eb..a4dc37099806d20e3ba289a6917a80dbbcf9c2b6 100644
 --- a/src/kernel/title_state.cpp
 +++ b/src/kernel/title_state.cpp
-@@ -437,6 +437,7 @@ void TitleState::Shutdown() {
+@@ -440,6 +440,7 @@ void TitleState::Shutdown() {
      return;
    }
    StopThreads();

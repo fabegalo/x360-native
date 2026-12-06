@@ -1,7 +1,7 @@
 # Original application from the Retail 17559 system extension, not a Guide DLL.
 [project]
 name = "avatar_editor_17559"
-sdk_version = "0.12.0"
+sdk_version = "0.13.1"
 game_root = "../../.local/inputs/dashboards/17559/runtime/systemext/20449700"
 
 [entrypoint]
@@ -12,6 +12,6 @@ out_directory_path = "generated/editor"
 xex_sha256 = "4f322fe7b9956cf1faa74345b0c723b0ec92541d7b83655a3c823a3bdf4e2598"
 native_exe = "../../.local/build/titles/avatar_editor_17559/avatar_editor_17559.exe"
 user_data_root = "../../.local/user/dash17559"
-args = ["--gpu_plugin=xenos", "--mnk_mode=true"]
+args = ["--gpu_plugin=xenos", "--hid.mnk_mode=true"]
 avatar_service = "2.0.17559.0"
 avatar_xam_sha256 = "78b3dbd8ae866f4258f5444205486ea9f8451afaa30f469c875dcf345f828467"

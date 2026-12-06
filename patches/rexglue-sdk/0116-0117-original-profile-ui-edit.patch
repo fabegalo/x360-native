@@ -20,10 +20,10 @@ index f1dd3904958fa44d087310162881c8cd5875efa8..f424dd9f55949f10e193b5b1740520ec
    std::vector<std::unique_ptr<Setting>> setting_list_;
    std::unordered_map<u32, Setting*> settings_;
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 30ffeeda78df666e5832ec9e6ecbd38aa982509e..689cacd2498e299e4cfc426aef006ef63a70fcb3 100644
+index bc9dfde95adeb95078c79883a83dad3cf16ff22c..1f811abb66241cddbc057023f9a4708e903158cd 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -390,3 +390,17 @@ REX_XAM_FORWARD(__imp__XamInputSetKeyboardTranslationHud)
+@@ -389,3 +389,17 @@ REX_XAM_FORWARD(__imp__XamInputSetKeyboardTranslationHud)
  REX_XAM_FORWARD(__imp__XamLoaderRebootToDash)
  
  REX_XAM_FORWARD(__imp__XamProfileDelete)
@@ -42,10 +42,10 @@ index 30ffeeda78df666e5832ec9e6ecbd38aa982509e..689cacd2498e299e4cfc426aef006ef6
 +
 +REX_XAM_FORWARD(__imp__XamProfileRenameAccount)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 81756a73463916359963aea175147999ae6007ca..d51b156c091207c3a7d50f12024b0446cd0d853d 100644
+index 33d1332abe5baff2c3bc5eeda3e59ddd11ef60cd..d4a3d43d864dc12b99d2dd3ca12567f5b769d7c3 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -659,7 +659,7 @@ REX_EXPORT_STUB(__imp__XamProfileIsSaveWindowsLiveCredsEnabled);
+@@ -660,7 +660,7 @@ REX_EXPORT_STUB(__imp__XamProfileIsSaveWindowsLiveCredsEnabled);
  REX_EXPORT_STUB(__imp__XamProfileLoadWindowsLiveCredentials);
  REX_EXPORT_STUB(__imp__XamProfileOpen);
  REX_EXPORT_STUB(__imp__XamProfileRecoverTitle);
@@ -54,7 +54,7 @@ index 81756a73463916359963aea175147999ae6007ca..d51b156c091207c3a7d50f12024b0446
  REX_EXPORT_STUB(__imp__XamProfileSaveAccountInfo);
  REX_EXPORT_STUB(__imp__XamProfileSaveWindowsLiveCredentials);
  REX_EXPORT_STUB(__imp__XamProfileSetCachedWindowsLiveEmail);
-@@ -1346,11 +1346,11 @@ REX_EXPORT_STUB(__imp__XamIsUIThread);
+@@ -1347,11 +1347,11 @@ REX_EXPORT_STUB(__imp__XamIsUIThread);
  REX_EXPORT_STUB(__imp__XamNavigate);
  REX_EXPORT_STUB(__imp__XamNavigateBack);
  REX_EXPORT_STUB(__imp__XamOverrideHudOpenType);
@@ -70,7 +70,7 @@ index 81756a73463916359963aea175147999ae6007ca..d51b156c091207c3a7d50f12024b0446
  REX_EXPORT_STUB(__imp__XamShowAvatarAwardsUI);
  REX_EXPORT_STUB(__imp__XamShowAvatarMiniCreatorUI);
  REX_EXPORT_STUB(__imp__XamShowBadDiscErrorUI);
-@@ -1364,7 +1364,7 @@ REX_EXPORT_STUB(__imp__XamShowCsvTransitionUI);
+@@ -1365,7 +1365,7 @@ REX_EXPORT_STUB(__imp__XamShowCsvTransitionUI);
  REX_EXPORT_STUB(__imp__XamShowCustomMessageComposeUI);
  REX_EXPORT_STUB(__imp__XamShowCustomPlayerListUI);
  REX_EXPORT_STUB(__imp__XamShowDirectAcquireUI);
@@ -79,7 +79,7 @@ index 81756a73463916359963aea175147999ae6007ca..d51b156c091207c3a7d50f12024b0446
  REX_EXPORT_STUB(__imp__XamShowFirstRunWelcomeUI);
  REX_EXPORT_STUB(__imp__XamShowFitnessBodyProfileUI);
  REX_EXPORT_STUB(__imp__XamShowFitnessClearUI);
-@@ -1380,7 +1380,7 @@ REX_EXPORT_STUB(__imp__XamShowGameVoiceChannelUI);
+@@ -1381,7 +1381,7 @@ REX_EXPORT_STUB(__imp__XamShowGameVoiceChannelUI);
  
  REX_EXPORT_STUB(__imp__XamShowGamerCardUIForXUID);
  REX_EXPORT_STUB(__imp__XamShowGamerCardUIForXUIDp);
@@ -89,10 +89,10 @@ index 81756a73463916359963aea175147999ae6007ca..d51b156c091207c3a7d50f12024b0446
  REX_EXPORT_STUB(__imp__XamShowGoldUpgradeUI);
  REX_EXPORT_STUB(__imp__XamShowGraduateUserUI);
 diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
-index e7af79c7fd3c1885718726d35c2ab01d0d2fce77..8d4a5f356e9a7fe581dd2764c7c756937eb4d4f2 100644
+index ebe6ab186b80e930e0134b5b3ba6c9a9bee5551c..32991943415593499a76c413ce5b43695afeba95 100644
 --- a/src/xam/user_profile.cpp
 +++ b/src/xam/user_profile.cpp
-@@ -379,6 +379,33 @@ u32 UserProfile::CreateLocal(const std::string& name, u64* created_xuid) {
+@@ -380,6 +380,33 @@ u32 UserProfile::CreateLocal(const std::string& name, u64* created_xuid) {
    return X_ERROR_SUCCESS;
  }
  
@@ -214,10 +214,10 @@ index 0bc4d73ae6ac66f5e39b1c3e110b51d1fc39377a..d56b71c6b690a80da77b65eb0baea067
 +
 +REX_XAM_BODY(__imp__XamShowEditProfileUI, rex::xam::XamShowEditProfileUI_entry)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index 52810568af95cf0ce726a5d822d6fb0ac54d9a56..112fb8bc926b934622cb7b6e4bac0d1bedf38e78 100644
+index 564bda7c34ef81d5016b7bf8889eb3e58d947da1..b3d6cd0cd37445ff5003b0e04bd738cad07db436 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1983,3 +1983,75 @@ REX_TEST_CASE("failed profile removal preserves the committed identity and sign-
+@@ -1997,3 +1997,75 @@ REX_TEST_CASE("failed profile removal preserves the committed identity and sign-
    REQUIRE(reopened.InitializeLocal(root));
    CHECK(reopened.identity().xuid == xuid); CHECK(reopened.GetSigninState() == 1);
  }

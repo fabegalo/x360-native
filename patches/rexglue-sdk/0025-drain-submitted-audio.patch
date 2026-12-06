@@ -1,17 +1,8 @@
 diff --git a/include/rex/apu/audio_system.h b/include/rex/apu/audio_system.h
-index 12f4e7d1d793d17899765b7d3e3cc04df01054fd..bc7a1cb82f527f1a1872d6a5439df266521b2928 100644
+index 0051a0ab52845608efb691fc468e23e0a7bc65f8..bc7a1cb82f527f1a1872d6a5439df266521b2928 100644
 --- a/include/rex/apu/audio_system.h
 +++ b/include/rex/apu/audio_system.h
-@@ -63,7 +63,7 @@ class REX_APU_API AudioSettings final : public SettingOwner {
-  * A sample that is not finite becomes silence. With apu.peak_limit above 0, a stream whose peak
-  * stays above it for two periods ramps to silence until a frame comes back under it.
-  */
--REX_DECLARE_INTERFACE(IAudioSystem, 3)
-+REX_DECLARE_INTERFACE(IAudioSystem, 4)
-   static constexpr u32 kMaxStreams = 8;
- 
-   virtual AudioSettings& GetSettings() = 0;
-@@ -82,6 +82,13 @@ REX_DECLARE_INTERFACE(IAudioSystem, 3)
+@@ -82,6 +82,13 @@ REX_DECLARE_INTERFACE(IAudioSystem, 4)
     */
    virtual void CloseStream(AudioStreamID stream) = 0;
  
@@ -223,10 +214,10 @@ index 966bb1546684bdf0d711b9ca55feb3377782626c..c44cc4c3a1d5be62524f37cbf43ddfc6
      stream_ = nullptr;
    }
 diff --git a/src/kernel/apu.cpp b/src/kernel/apu.cpp
-index 10a2c359e2ab8908c3a8d151300bb16c624024f5..d97037d61b34fd9ffcc735dcb012a4c288273d7a 100644
+index 370d87f3f391050a8acb2d08dced20210b0bc07e..1365613343f41f936e0f3d38c552a105a1e9b8d3 100644
 --- a/src/kernel/apu.cpp
 +++ b/src/kernel/apu.cpp
-@@ -153,6 +153,9 @@ void APU::Shutdown() {
+@@ -163,6 +163,9 @@ void APU::Shutdown() {
      if (!client.in_use) {
        continue;
      }
@@ -236,7 +227,7 @@ index 10a2c359e2ab8908c3a8d151300bb16c624024f5..d97037d61b34fd9ffcc735dcb012a4c2
      audio_->CloseStream(client.stream);
      if (client.wrapped_callback_arg) {
        StateOf(runtime_).GetAddressSpace()->SystemHeapFree(client.wrapped_callback_arg);
-@@ -191,6 +194,9 @@ void APU::UnregisterClient(u32 index) {
+@@ -201,6 +204,9 @@ void APU::UnregisterClient(u32 index) {
    if (index >= kMaxClients || !clients_[index].in_use) {
      return;
    }
@@ -247,10 +238,10 @@ index 10a2c359e2ab8908c3a8d151300bb16c624024f5..d97037d61b34fd9ffcc735dcb012a4c2
    StateOf(runtime_).GetAddressSpace()->SystemHeapFree(clients_[index].wrapped_callback_arg);
    clients_[index] = {};
 diff --git a/tests/unit/apu/audio_system_test.cpp b/tests/unit/apu/audio_system_test.cpp
-index a221b4031e5dee9fefb7ec3e2aa143d23a203101..2740ef9db72bcb105ef1a3186567293b03b7f652 100644
+index 274b9d69b836a31eabcf92932233e605367b8ee4..b4b7bca3a96a230c59f58c9fff0bca79346386b1 100644
 --- a/tests/unit/apu/audio_system_test.cpp
 +++ b/tests/unit/apu/audio_system_test.cpp
-@@ -705,3 +705,76 @@ REX_TEST_CASE("the driver setting is frozen and the gain setting is not", "[apu]
+@@ -739,3 +739,76 @@ REX_TEST_CASE("the driver setting is frozen and the gain setting is not", "[apu]
      CHECK_FALSE(REX_SETTINGS().Find("apu.gain").value()->IsFrozen());
    });
  }

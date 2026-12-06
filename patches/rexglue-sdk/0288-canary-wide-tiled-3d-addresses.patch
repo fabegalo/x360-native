@@ -1,5 +1,5 @@
 diff --git a/include/rex/xenos/texture.h b/include/rex/xenos/texture.h
-index ed953e337425a5d96150bf99f6836f17b95d204b..da6816becceb0516c841f52142f940803f6eb5d5 100644
+index b6445807c4c1007c9418d0272682fe7c9241b07b..90c8307c83419adc18f068a7e1cde533a01905a6 100644
 --- a/include/rex/xenos/texture.h
 +++ b/include/rex/xenos/texture.h
 @@ -123,7 +123,7 @@ i32 GetTiledOffset2D(i32 x, i32 y, u32 pitch, u32 bytes_per_block_log2);

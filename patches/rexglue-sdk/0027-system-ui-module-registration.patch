@@ -88,10 +88,10 @@ index cd90f9a206a7db2162f6a85defeabb9c817ea98e..52bcaed953107ef608099f4d2b6baa77
     * @return The manager, valid between AttachTitle and DetachTitle.
     */
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 7e746813155e9a7d9ca126fec4ae5738cfc6bd7e..a6d5ea028a3ec9824ee09810d6ec543e7286a34d 100644
+index 864df98aa793f15f4e92e2c98706ae17651babab..f0df260669d40701cb5d6f779c8db8edd9d85d30 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -326,3 +326,7 @@ REX_XAM_FORWARD(__imp__XamIsNuiAutomationEnabled)
+@@ -325,3 +325,7 @@ REX_XAM_FORWARD(__imp__XamIsNuiAutomationEnabled)
  REX_XAM_FORWARD(__imp__XamUserIsPartialProfile)
  
  REX_XAM_FORWARD(__imp__XamUserFlushLogonQueue)
@@ -100,10 +100,10 @@ index 7e746813155e9a7d9ca126fec4ae5738cfc6bd7e..a6d5ea028a3ec9824ee09810d6ec543e
 +
 +REX_XAM_FORWARD(__imp__XamUnregisterSysApp)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index de99d4289fd2e6cb1860479566dbd9bef0e28cec..c7bd5765114ed274e07031ad49db4980f19a669c 100644
+index 8bd9f2e773dbc8022c0cf0149ed65a9094b21f9a..01cd93edd537d403fa48737abe98f2041d6fce32 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -679,7 +679,7 @@ REX_EXPORT_STUB(__imp__XamReadTileEx);
+@@ -680,7 +680,7 @@ REX_EXPORT_STUB(__imp__XamReadTileEx);
  REX_EXPORT_STUB(__imp__XamReadTileToTextureEx);
  REX_EXPORT_STUB(__imp__XamRegisterSMCNotification);
  REX_EXPORT_STUB(__imp__XamRegisterScreenSaverCallback);
@@ -112,7 +112,7 @@ index de99d4289fd2e6cb1860479566dbd9bef0e28cec..c7bd5765114ed274e07031ad49db4980
  REX_EXPORT_STUB(__imp__XamReleaseCameraPreviewStuff);
  REX_EXPORT_STUB(__imp__XamReloadSysApp);
  REX_EXPORT_STUB(__imp__XamReminderClearCache);
-@@ -732,7 +732,7 @@ REX_EXPORT_STUB(__imp__XamTestShowNuiTroubleshooterUI);
+@@ -733,7 +733,7 @@ REX_EXPORT_STUB(__imp__XamTestShowNuiTroubleshooterUI);
  REX_EXPORT_STUB(__imp__XamUIThreadDisableFontPatching);
  REX_EXPORT_STUB(__imp__XamUIThreadEnableFontPatching);
  REX_EXPORT_STUB(__imp__XamUnloadSysApp);
@@ -139,10 +139,10 @@ index a0fdb085bf9737b9f2a3d0ed271342ab5208398a..f0359691f1a3c19166b29ece7faf0a83
        struct MessageData {
          be_u32 user_index;
 diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
-index 4891883414add579a08b52c528e9943ae9a63521..97a896b9828cf5739d745db5a0c35a7140b05f68 100644
+index 4df45c2220f50368db5e97c5b6c07a66353b1c53..06d6aaa0d9fb7ce82e27a810277b2f9bbc47a2e1 100644
 --- a/src/xam/xam_info.cpp
 +++ b/src/xam/xam_info.cpp
-@@ -467,6 +467,16 @@ u32 XamIsNuiAutomationEnabled_entry() { return 0; }
+@@ -474,6 +474,16 @@ u32 XamIsNuiAutomationEnabled_entry() { return 0; }
  // Local account flags contain neither Live nor the partial-profile flag.
  u32 XamUserIsPartialProfile_entry() { return 0; }
  
@@ -159,7 +159,7 @@ index 4891883414add579a08b52c528e9943ae9a63521..97a896b9828cf5739d745db5a0c35a71
  }  // namespace xam
  }  // namespace rex
  
-@@ -516,3 +526,7 @@ REX_XAM_BODY(__imp__XamIsDataCenterMode, rex::xam::XamIsDataCenterMode_entry)
+@@ -524,3 +534,7 @@ REX_XAM_BODY(__imp__XamIsDataCenterMode, rex::xam::XamIsDataCenterMode_entry)
  REX_XAM_BODY(__imp__XamIsNuiAutomationEnabled, rex::xam::XamIsNuiAutomationEnabled_entry)
  
  REX_XAM_BODY(__imp__XamUserIsPartialProfile, rex::xam::XamUserIsPartialProfile_entry)

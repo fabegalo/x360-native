@@ -21,7 +21,7 @@ index 6d6e7c49b688e3e47d5b62cf67af2ca7823dc652..8da3870ff0faaad7c6b3188fc319fd74
  
  }  // namespace rex::gpu
 diff --git a/include/rex/gpu/graphics_system.h b/include/rex/gpu/graphics_system.h
-index 52efbf6ae0754926d26eb6f9367c749953d8e856..7c3bf0dc66d83baef810acb9155a511f102cd5de 100644
+index 4e317c70fb8574063743db9ab0d9c336684e06a5..826e5e983ba171512ef6258c0f6746d1094b9c7b 100644
 --- a/include/rex/gpu/graphics_system.h
 +++ b/include/rex/gpu/graphics_system.h
 @@ -13,6 +13,7 @@
@@ -32,16 +32,7 @@ index 52efbf6ae0754926d26eb6f9367c749953d8e856..7c3bf0dc66d83baef810acb9155a511f
  #include <rex/platform.h>
  #include <rex/setting.h>
  #include <rex/settings_registry.h>
-@@ -55,7 +56,7 @@ class REX_GPU_API GraphicsSettings final : public SettingOwner {
-  * Vd calls and GPU register accesses to a Xenos driver. With no driver a project that presents
-  * itself calls ReportFrame and UISystem::DrawOverlays from its own present.
-  */
--REX_DECLARE_INTERFACE(IGraphicsSystem, 8)
-+REX_DECLARE_INTERFACE(IGraphicsSystem, 9)
-   virtual GraphicsSettings& GetSettings() = 0;
- 
-   /** Presents an original system texture with its RGB16 LUT; false when unavailable. */
-@@ -64,6 +65,11 @@ REX_DECLARE_INTERFACE(IGraphicsSystem, 8)
+@@ -64,6 +65,11 @@ REX_DECLARE_INTERFACE(IGraphicsSystem, 10)
    virtual bool WaitForGuestVblank() = 0;
    virtual bool HasDriver() const = 0;
  
@@ -160,7 +151,7 @@ index be23d8cfde974fd3da629370e7c469c4badd4e19..4bedeb632e25403bbec380898bd9f06d
    bool PresentSystemFrame(const u32* fetch, const u16* gamma) override;
    bool WaitForGuestVblank() override;
 diff --git a/tests/unit/gpu/graphics_system_test.cpp b/tests/unit/gpu/graphics_system_test.cpp
-index 0202fbf7e650ab21bb7bfa89876dc601435229ea..0a3b572d63e5b8c212a4eb3bad408ea3e985262b 100644
+index 4997d425b6f3dcc9b679cffefe81e4e481aef4c2..da8a44823eb2a6c9d63bf13824f5e9472d16782b 100644
 --- a/tests/unit/gpu/graphics_system_test.cpp
 +++ b/tests/unit/gpu/graphics_system_test.cpp
 @@ -60,6 +60,7 @@ struct FakeData {
@@ -192,7 +183,7 @@ index 0202fbf7e650ab21bb7bfa89876dc601435229ea..0a3b572d63e5b8c212a4eb3bad408ea3
    void InitializeRingBuffer(rex::u32, rex::u32) override { ++g_fake.ring_calls; }
    void EnableReadPointerWriteBack(rex::u32, rex::u32) override { ++g_fake.write_back_calls; }
    rex::u32 ReadRegister(rex::u32) override { return 7; }
-@@ -462,3 +470,26 @@ REX_TEST_CASE("loading a provider adds its scope and unloading removes it", "[gp
+@@ -467,3 +475,26 @@ REX_TEST_CASE("loading a provider adds its scope and unloading removes it", "[gp
  }
  
  }  // namespace settings_scope_tests

@@ -1,8 +1,8 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index a878686ef8137f021961357c063eeeacf70222a4..547da3bb8c3abcf001aa689fea8a0fa3b9bc8607 100644
+index 91202bc5ef6bf43ea82b833a255a1fe11fe4817e..cd41c5529684923d77311d6c259df6b7ae18bfa4 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -268,3 +268,23 @@ REX_XAM_FORWARD(__imp__XMemFree)
+@@ -267,3 +267,23 @@ REX_XAM_FORWARD(__imp__XMemFree)
  REX_XAM_FORWARD(__imp__XamUserLogon)
  
  REX_XAM_FORWARD(__imp__XamUserLogonEx)
@@ -27,10 +27,10 @@ index a878686ef8137f021961357c063eeeacf70222a4..547da3bb8c3abcf001aa689fea8a0fa3
 +
 +REX_XAM_FORWARD(__imp__lstrcpynW)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 6bb20083d548d36586edd64cf2ef087db1e8f40a..5ce742702fadc29c18bc9b94b48068c03eca392f 100644
+index 163089474cba39f200b26d5979c13030c3ffcbc9..1fd782a69acd39ccc7209bad3ed5e84ab0acdd9d 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -224,10 +224,10 @@ REX_EXPORT_STUB(__imp__XGetOverlappedResult);
+@@ -225,10 +225,10 @@ REX_EXPORT_STUB(__imp__XGetOverlappedResult);
  REX_EXPORT_STUB(__imp__XGetSSLCertBypassEnabled);
  REX_EXPORT_STUB(__imp__XMPRegisterCodec);
  
@@ -43,7 +43,7 @@ index 6bb20083d548d36586edd64cf2ef087db1e8f40a..5ce742702fadc29c18bc9b94b48068c0
  REX_EXPORT_STUB(__imp__XMemSize);
  REX_EXPORT_STUB(__imp__XNetLogonClearTicketCaches);
  REX_EXPORT_STUB(__imp__XNetLogonGetDnsString);
-@@ -645,17 +645,17 @@ REX_EXPORT_STUB(__imp__XamPrepareGamerTiles);
+@@ -646,17 +646,17 @@ REX_EXPORT_STUB(__imp__XamPrepareGamerTiles);
  REX_EXPORT_STUB(__imp__XamProfileClose);
  REX_EXPORT_STUB(__imp__XamProfileControlPec);
  REX_EXPORT_STUB(__imp__XamProfileCreate);
@@ -65,7 +65,7 @@ index 6bb20083d548d36586edd64cf2ef087db1e8f40a..5ce742702fadc29c18bc9b94b48068c0
  REX_EXPORT_STUB(__imp__XamProfileLoadWindowsLiveCredentials);
  REX_EXPORT_STUB(__imp__XamProfileOpen);
  REX_EXPORT_STUB(__imp__XamProfileRecoverTitle);
-@@ -1022,7 +1022,7 @@ REX_EXPORT_STUB(__imp__lstrcatW);
+@@ -1023,7 +1023,7 @@ REX_EXPORT_STUB(__imp__lstrcatW);
  REX_EXPORT_STUB(__imp__lstrcpyA);
  REX_EXPORT_STUB(__imp__lstrcpyW);
  REX_EXPORT_STUB(__imp__lstrcpynA);
@@ -74,9 +74,9 @@ index 6bb20083d548d36586edd64cf2ef087db1e8f40a..5ce742702fadc29c18bc9b94b48068c0
  REX_EXPORT_STUB(__imp__lstrlenA);
  REX_EXPORT_STUB(__imp__lstrlenW);
  REX_EXPORT_STUB(__imp__wsprintfA);
-@@ -1468,8 +1468,8 @@ REX_EXPORT_STUB(__imp__XamUserFlushLogonQueue);
+@@ -1469,8 +1469,8 @@ REX_EXPORT_STUB(__imp__XamUserFlushLogonQueue);
  REX_EXPORT_STUB(__imp__XamUserGetAge);
- REX_EXPORT_STUB(__imp__XamUserGetAgeGroup);
+ REX_EXPORT_STUB_RETURN(__imp__XamUserGetAgeGroup, rex::kernel::X_ERROR_FUNCTION_FAILED);
  REX_EXPORT_STUB(__imp__XamUserGetCachedUserFlags);
 -REX_EXPORT_STUB(__imp__XamUserGetDeviceId);
 -REX_EXPORT_STUB(__imp__XamUserGetIndexFromXUID);
@@ -85,7 +85,7 @@ index 6bb20083d548d36586edd64cf2ef087db1e8f40a..5ce742702fadc29c18bc9b94b48068c0
  REX_EXPORT_STUB(__imp__XamUserGetMembershipTierFromXUID);
  REX_EXPORT_STUB(__imp__XamUserGetOnlineCountryFromXUID);
  REX_EXPORT_STUB(__imp__XamUserGetOnlineLanguageFromXUID);
-@@ -1479,7 +1479,7 @@ REX_EXPORT_STUB(__imp__XamUserGetRequestedUserIndexMask);
+@@ -1480,7 +1480,7 @@ REX_EXPORT_STUB(__imp__XamUserGetRequestedUserIndexMask);
  REX_EXPORT_STUB(__imp__XamUserGetSubscriptionType);
  REX_EXPORT_STUB(__imp__XamUserGetUserFlags);
  REX_EXPORT_STUB(__imp__XamUserGetUserFlagsFromXUID);
@@ -291,10 +291,10 @@ index ba638cc4d974ba0c6b104740c056c0308fa334f5..e157ef91bae6db3a21b31649e018439a
 +
 +REX_XAM_BODY(__imp__XamUserGetDeviceId, rex::xam::XamUserGetDeviceId_entry)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index b28f75ed7bb4866e901eb9f3927b348004c4f641..236d41a326c628a6b486a2fd46befcf7b721fa23 100644
+index eab3e5a54220c186392e0d83c8a3dac411b55786..08c1339a3f75eb33733f6136fd5defed24db3b55 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -27,6 +27,7 @@
+@@ -29,6 +29,7 @@
  #include "kernel_fixture.h"
  #include "kernel/title_state.h"
  #include "xam/xam_state.h"
@@ -302,7 +302,7 @@ index b28f75ed7bb4866e901eb9f3927b348004c4f641..236d41a326c628a6b486a2fd46befcf7
  #include <atomic>
  #include <string>
  #include <string_view>
-@@ -530,3 +531,82 @@ REX_TEST_CASE("XAM profile corruption and failed publication preserve the origin
+@@ -544,3 +545,82 @@ REX_TEST_CASE("XAM profile corruption and failed publication preserve the origin
    std::ifstream in(root / "profiles" / "local-v1.dat", std::ios::binary);
    CHECK(std::string(std::istreambuf_iterator<char>(in), {}) == "corrupt");
  }

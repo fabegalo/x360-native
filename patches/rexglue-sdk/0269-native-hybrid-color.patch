@@ -1,5 +1,5 @@
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
-index 9ed38081fd532ddc3039ce32445ed9e233ac8e0d..6bc502e3b5263daf1f4b561f9884ed924c802972 100644
+index 2eaf2a5a25ebdd4829256a3b89d0afccb776f7c8..b0421e645954615021391da13280dfa4396c8e1e 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
 @@ -467,7 +467,13 @@ void DXBCShaderTranslator::StartVertexOrDomainShader() {
@@ -16,7 +16,7 @@ index 9ed38081fd532ddc3039ce32445ed9e233ac8e0d..6bc502e3b5263daf1f4b561f9884ed92
      StartPixelShaderLoadROVParameters();
  
      if (IsROVDepthStencilEarly()) {
-@@ -2552,9 +2558,10 @@ void DXBCShaderTranslator::WriteOutputSignature() {
+@@ -2554,9 +2560,10 @@ void DXBCShaderTranslator::WriteOutputSignature() {
        semantic_offset += dxbc::AppendAlignedString(shader_object_, "XEPSIZE");
      }
    } else if (IsPixelShader()) {
@@ -29,7 +29,7 @@ index 9ed38081fd532ddc3039ce32445ed9e233ac8e0d..6bc502e3b5263daf1f4b561f9884ed92
        size_t target_position = SIZE_MAX;
        u32 color_targets_written_count = rex::BitCount(color_targets_written);
        if (color_targets_written) {
-@@ -2590,8 +2597,9 @@ void DXBCShaderTranslator::WriteOutputSignature() {
+@@ -2592,8 +2599,9 @@ void DXBCShaderTranslator::WriteOutputSignature() {
          coverage.never_writes_mask = 0b1110;
        }
  
@@ -40,7 +40,7 @@ index 9ed38081fd532ddc3039ce32445ed9e233ac8e0d..6bc502e3b5263daf1f4b561f9884ed92
          depth_position = shader_object_.size();
          shader_object_.resize(shader_object_.size() + kParameterDwords);
          ++parameter_count;
-@@ -2907,12 +2915,16 @@ void DXBCShaderTranslator::WriteShaderCode() {
+@@ -2909,12 +2917,16 @@ void DXBCShaderTranslator::WriteShaderCode() {
            dxbc::SystemValueName::kIsFrontFace);
      }
      if (edram_rov_used_) {
@@ -60,7 +60,7 @@ index 9ed38081fd532ddc3039ce32445ed9e233ac8e0d..6bc502e3b5263daf1f4b561f9884ed92
        for (u32 i = 0; i < xenos::kMaxColorRenderTargets; ++i) {
          if (color_targets_written & (static_cast<u32>(1) << i)) {
            ao_.OpDclOutput(dxbc::Dest::O(i));
-@@ -2921,7 +2933,8 @@ void DXBCShaderTranslator::WriteShaderCode() {
+@@ -2923,7 +2935,8 @@ void DXBCShaderTranslator::WriteShaderCode() {
        if ((color_targets_written & 0b1) && !global_flag_force_early_depth_stencil) {
          ao_.OpDclOutput(dxbc::Dest::OMask());
        }
@@ -71,7 +71,7 @@ index 9ed38081fd532ddc3039ce32445ed9e233ac8e0d..6bc502e3b5263daf1f4b561f9884ed92
                                          Modification::DepthStencilMode::kFloat24Truncating) {
            ao_.OpDclOutput(dxbc::Dest::ODepthLE());
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-index bca9ae0d44638fc6ee16f13199548aabb8aacda5..40244638c36439c742b9a65a96800d771ccf00a1 100644
+index c1ed78dcfcc31e454e24170d9b33c329e111daed..0879d1ddd18fec0681a4b3a6293a98b3bb3ddecb 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 @@ -81,6 +81,9 @@ class DXBCShaderTranslator : public ShaderTranslator {
@@ -84,7 +84,7 @@ index bca9ae0d44638fc6ee16f13199548aabb8aacda5..40244638c36439c742b9a65a96800d77
      // Native opt-in for PA_SU_SC_MODE_CNTL.persp_corr_dis.
      static constexpr u64 kInterpolatorNoPerspective = static_cast<u64>(1) << 62;
  
-@@ -655,7 +658,12 @@ class DXBCShaderTranslator : public ShaderTranslator {
+@@ -664,7 +667,12 @@ class DXBCShaderTranslator : public ShaderTranslator {
    }
    bool IsDXBCDomainShader() const {
      return IsVertexShader() && Shader::IsHostVertexShaderTypeDomain(

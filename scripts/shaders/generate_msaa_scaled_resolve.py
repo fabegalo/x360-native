@@ -20,7 +20,7 @@ def main():
     p.add_argument('--binary-dir', type=Path)
     p.add_argument('--verify', action='store_true')
     args = p.parse_args()
-    shaders = args.sdk_root.resolve() / 'src/graphics/shaders'
+    shaders = args.sdk_root.resolve() / 'src/gpu/xenos/shaders'
     sources = shaders / 'resolve_sources'
     name = 'resolve_msaa_scaled_16bpp_cs'
     sha = lambda data: hashlib.sha256(data).hexdigest()

@@ -1,8 +1,8 @@
 diff --git a/src/kernel/apu.cpp b/src/kernel/apu.cpp
-index 664952ef640236621947b645b0d6af2655837a47..2046211a594076e59c65adc9779dce543698b0bc 100644
+index 63e9dd1b39b499bedf7b5845b019847ba6c8055d..5b3b3e6f2883351fe535a7bf5b3de97e563db6f6 100644
 --- a/src/kernel/apu.cpp
 +++ b/src/kernel/apu.cpp
-@@ -93,7 +93,7 @@ void APU::WorkerMain() {
+@@ -103,7 +103,7 @@ void APU::WorkerMain() {
        u32 client_callback_arg;
        {
          std::lock_guard lock(mutex_);
@@ -11,7 +11,7 @@ index 664952ef640236621947b645b0d6af2655837a47..2046211a594076e59c65adc9779dce54
          client_callback_arg = clients_[index].wrapped_callback_arg;
        }
        if (client_callback) {
-@@ -118,14 +118,14 @@ void APU::WorkerMain() {
+@@ -128,14 +128,14 @@ void APU::WorkerMain() {
    worker_running_ = false;
  }
  
@@ -30,7 +30,7 @@ index 664952ef640236621947b645b0d6af2655837a47..2046211a594076e59c65adc9779dce54
      paused_ = false;
      if (parked_) {
        parked_ = false;
-@@ -133,15 +133,23 @@ void APU::StopWorker() {
+@@ -143,15 +143,23 @@ void APU::StopWorker() {
      }
    }
    if (worker_thread_) {
@@ -63,7 +63,7 @@ index 664952ef640236621947b645b0d6af2655837a47..2046211a594076e59c65adc9779dce54
      worker_thread_ = 0;
    }
 diff --git a/src/kernel/apu.h b/src/kernel/apu.h
-index 73066000fe31147ffc51b1283ea79c86cbc12939..1ed6402446bb2b3dc7973b657db037637732b37f 100644
+index 92ff5ecd19020316cbb5582ef9ebb261eff005ba..c6e4927b50ae6c54bc55b92678b8ee09096b2828 100644
 --- a/src/kernel/apu.h
 +++ b/src/kernel/apu.h
 @@ -58,6 +58,9 @@ class APU : public NonCopyable {
@@ -77,22 +77,22 @@ index 73066000fe31147ffc51b1283ea79c86cbc12939..1ed6402446bb2b3dc7973b657db03763
    void StopWorker();
  
 diff --git a/src/kernel/process.cpp b/src/kernel/process.cpp
-index 8812d8656e069d9bcadfc071fe8434b286263057..71e9c66e40883ecbfa27134ecc72ecc45f772ec1 100644
+index 3d668c611a6728462ed17321b6471a66fb0aeb58..988263a44bff55d163fb5c0063758cf10d53fb04 100644
 --- a/src/kernel/process.cpp
 +++ b/src/kernel/process.cpp
-@@ -388,6 +388,7 @@ void kernel::TitleState::TerminateTitle() {
+@@ -391,6 +391,7 @@ void kernel::TitleState::TerminateTitle() {
+     apu_->Silence();
    }
- 
    const auto timeout = std::chrono::milliseconds(GetRuntimeSettings().terminate_timeout_ms.Get());
 +  if (apu_) apu_->QuiesceCallbacks();
    const bool notification_overran = RunTitleTerminateNotifications(timeout);
    StopGuestThreads(timeout, notification_overran);
  
-@@ -432,6 +433,7 @@ void kernel::TitleState::StopGuestThreads(std::chrono::milliseconds timeout,
- }
- 
+@@ -437,6 +438,7 @@ void kernel::TitleState::StopGuestThreads(std::chrono::milliseconds timeout,
  void kernel::TitleState::StopThreads() {
-+  if (apu_) apu_->QuiesceCallbacks();
+   if (apu_) {
+     apu_->Silence();
++    apu_->QuiesceCallbacks();
+   }
    const auto timeout = std::chrono::milliseconds(GetRuntimeSettings().terminate_timeout_ms.Get());
    StopGuestThreads(timeout);
-   if (dispatcher_) {

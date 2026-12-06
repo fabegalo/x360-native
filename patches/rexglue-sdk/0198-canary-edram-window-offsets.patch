@@ -1,5 +1,5 @@
 diff --git a/src/base/settings/aliases.cpp b/src/base/settings/aliases.cpp
-index 04cec9e4ea8a04f2c7c1f8399d6cff7bef2408cf..24defd67e8ef2a3fbba1c78abdcf734fed50dc2d 100644
+index 2e7019f3c9bcd982b2677fd0ba1507d3a7348cd2..36bc1509194b12516c0c1893b0a931b9b8c488d9 100644
 --- a/src/base/settings/aliases.cpp
 +++ b/src/base/settings/aliases.cpp
 @@ -59,6 +59,8 @@ constexpr std::pair<const char*, const char*> kAliases[] = {
@@ -12,10 +12,10 @@ index 04cec9e4ea8a04f2c7c1f8399d6cff7bef2408cf..24defd67e8ef2a3fbba1c78abdcf734f
      {"xenos.xenos_sample_positions", "gpu.xenos.sample_positions"},
      {"xenos.sample_positions", "gpu.xenos.sample_positions"},
 diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
-index e35604fd794c90e98a5d078e5df4d7c567cfb108..b01783f4e35518d1cda460032751a18ba3a533da 100644
+index b357027764cafc9359be6c36cccaefb06a49b670..761538cda155abe6bbeeda6a2a3a279c51f01422 100644
 --- a/src/gpu/xenos/d3d12/command_processor.cpp
 +++ b/src/gpu/xenos/d3d12/command_processor.cpp
-@@ -2249,8 +2249,15 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
+@@ -2251,8 +2251,15 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
    u32 normalized_color_mask =
        pixel_shader ? draw_state::GetNormalizedColorMask(regs, pixel_shader->GetWritesColorTargets())
                     : 0;
@@ -33,7 +33,7 @@ index e35604fd794c90e98a5d078e5df4d7c567cfb108..b01783f4e35518d1cda460032751a18b
      return false;
    }
  
-@@ -2310,31 +2317,36 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
+@@ -2312,31 +2319,36 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
    viewport_key.pa_cl_vte_cntl = regs[std::to_underlying(xenos::Register::PA_CL_VTE_CNTL)];
    viewport_key.pa_su_sc_mode_cntl = regs[std::to_underlying(xenos::Register::PA_SU_SC_MODE_CNTL)];
    viewport_key.pa_su_vtx_cntl = regs[std::to_underlying(xenos::Register::PA_SU_VTX_CNTL)];
@@ -81,7 +81,7 @@ index e35604fd794c90e98a5d078e5df4d7c567cfb108..b01783f4e35518d1cda460032751a18b
    scissor.offset[0] *= draw_resolution_scale_x;
    scissor.offset[1] *= draw_resolution_scale_y;
    scissor.extent[0] *= draw_resolution_scale_x;
-@@ -2354,11 +2366,16 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
+@@ -2356,11 +2368,16 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
    // Update system constants before uploading them.
    // TODO(Triang3l): With ROV, pass the disabled render target mask for safety.
  
@@ -103,7 +103,7 @@ index e35604fd794c90e98a5d078e5df4d7c567cfb108..b01783f4e35518d1cda460032751a18b
    if (!UpdateBindings(vertex_shader, pixel_shader, root_signature, memexport_used)) {
      return false;
    }
-@@ -3454,10 +3471,11 @@ void D3D12CommandProcessor::UpdateFixedFunctionState(
+@@ -3471,10 +3488,11 @@ void D3D12CommandProcessor::UpdateFixedFunctionState(
  }
  
  void D3D12CommandProcessor::UpdateSystemConstantValues(
@@ -119,7 +119,7 @@ index e35604fd794c90e98a5d078e5df4d7c567cfb108..b01783f4e35518d1cda460032751a18b
  #if REXGPU_FINE_GRAINED_DRAW_SCOPES
    REX_PROFILE_SCOPE("gpu");
  #endif  // REXGPU_FINE_GRAINED_DRAW_SCOPES
-@@ -3634,6 +3652,21 @@ void D3D12CommandProcessor::UpdateSystemConstantValues(
+@@ -3651,6 +3669,21 @@ void D3D12CommandProcessor::UpdateSystemConstantValues(
      system_constants_.ndc_offset[i] = viewport_info.ndc_offset[i];
    }
  
@@ -141,7 +141,7 @@ index e35604fd794c90e98a5d078e5df4d7c567cfb108..b01783f4e35518d1cda460032751a18b
    if (vgt_draw_initiator.prim_type == xenos::PrimitiveType::kPointList) {
      auto pa_su_point_minmax = regs.Get<xenos::reg::PA_SU_POINT_MINMAX>();
      auto pa_su_point_size = regs.Get<xenos::reg::PA_SU_POINT_SIZE>();
-@@ -3729,7 +3762,13 @@ void D3D12CommandProcessor::UpdateSystemConstantValues(
+@@ -3750,7 +3783,13 @@ void D3D12CommandProcessor::UpdateSystemConstantValues(
        dirty |= system_constants_.edram_rt_keep_mask[i][1] != rt_keep_masks[i][1];
        system_constants_.edram_rt_keep_mask[i][1] = rt_keep_masks[i][1];
        if (rt_keep_masks[i][0] != UINT32_MAX || rt_keep_masks[i][1] != UINT32_MAX) {
@@ -156,7 +156,7 @@ index e35604fd794c90e98a5d078e5df4d7c567cfb108..b01783f4e35518d1cda460032751a18b
          dirty |= system_constants_.edram_rt_base_dwords_scaled[i] != rt_base_dwords_scaled;
          system_constants_.edram_rt_base_dwords_scaled[i] = rt_base_dwords_scaled;
          u32 format_flags = RenderTargetCache::AddPSIColorFormatFlags(color_info.color_format);
-@@ -3747,7 +3786,11 @@ void D3D12CommandProcessor::UpdateSystemConstantValues(
+@@ -3768,7 +3807,11 @@ void D3D12CommandProcessor::UpdateSystemConstantValues(
    }
  
    if (edram_rov_used) {
@@ -170,7 +170,7 @@ index e35604fd794c90e98a5d078e5df4d7c567cfb108..b01783f4e35518d1cda460032751a18b
      system_constants_.edram_depth_base_dwords_scaled = depth_base_dwords_scaled;
  
 diff --git a/src/gpu/xenos/d3d12/command_processor.h b/src/gpu/xenos/d3d12/command_processor.h
-index 3254d29e748c6f23a44859c422a45d5d3982e211..7752e8dc8d6a007488d170028712781813dfd2d1 100644
+index 9c34080b6eb6928c9c03cf6698d964bf7b6a97be..69356fe024a08e954a03607842096d7ac330a494 100644
 --- a/src/gpu/xenos/d3d12/command_processor.h
 +++ b/src/gpu/xenos/d3d12/command_processor.h
 @@ -389,7 +389,7 @@ class D3D12CommandProcessor : public CommandProcessor {
@@ -1560,7 +1560,7 @@ index 4e4963d2619b13f9d1c2aaee987dcea35b2a4d3e..a1c001b0bc56c8fef77a8d91b2ea3fe0
    /**
     * Render targets of the last successful update draw. Index 0 is depth, colors start from 1.
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
-index 00eb01fd963e8a0265e2e7df1a20ad5bda3ae78c..d3826d6f2afffbcc5b914e9be4ce1213bd1831c5 100644
+index 31f690f7cbfabc85f950d01191402b1fabe6db44..84901872b2540bc7012ed2a645f4ccbaf68026d9 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
 @@ -514,7 +514,15 @@ void DXBCShaderTranslator::StartPixelShader() {
@@ -1677,14 +1677,14 @@ index 00eb01fd963e8a0265e2e7df1a20ad5bda3ae78c..d3826d6f2afffbcc5b914e9be4ce1213
 +         sizeof(f32) * 4},
 +        {"xe_param_gen_window_offset", ShaderRDEFTypeIndex::kFloat2,
 +         sizeof(f32) * 2, sizeof(u32) * 2},
- };
  
- void DXBCShaderTranslator::WriteResourceDefinition() {
+         {"xe_texture_integer_scale_bits", ShaderRDEFTypeIndex::kUint4Array8, sizeof(u32) * 32},
+ };
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-index f01f53d182282e73039ccef4b6f5ed2411a0cace..a1d17ec1b9e84cbe0cadc393bfe2efb079e349fd 100644
+index fa1c74d9ae6e6dee2b3858f320891915c605ef80..dcefa21b70463cf0478bb013ed6d57510c2ac45b 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-@@ -331,9 +331,12 @@ class DXBCShaderTranslator : public ShaderTranslator {
+@@ -331,7 +331,10 @@ class DXBCShaderTranslator : public ShaderTranslator {
       */
      u32 edram_rt_blend_factors_ops[4];
  
@@ -1693,25 +1693,22 @@ index f01f53d182282e73039ccef4b6f5ed2411a0cace..a1d17ec1b9e84cbe0cadc393bfe2efb0
 +    f32 param_gen_window_offset[2];
 +    u32 param_gen_window_offset_padding[2];
  
--   private:
-+  private:
-     friend class DXBCShaderTranslator;
- 
-     enum class Index : u8 {
-@@ -384,6 +387,7 @@ class DXBCShaderTranslator : public ShaderTranslator {
+     /**
+      * Integer num_format on fixed-point textures. Each dword packs the scale that turns
+@@ -391,6 +394,7 @@ class DXBCShaderTranslator : public ShaderTranslator {
        kEDRAMRTBlendFactorsOps,
  
        kEDRAMBlendConstant,
 +      kParamGenWindowOffset,
  
-       kCount,
-     };
+       kTextureIntegerScaleBits,
+ 
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
-index 28e9def212eb1eda01d583c3dca843855f63ddb0..2dc39c7a293bb9775f5bb996851d10ef70b631b2 100644
+index 04a682939de455988b145bc202ee03687c1c340a..4fdb9c83bcaefd4cfb7db3335af31035501ce0d6 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
-@@ -254,56 +254,77 @@ void SPIRVShaderTranslator::StartTranslation() {
-   builder_->addDecoration(type_uint4_array_4, spv::DecorationArrayStride, sizeof(u32) * 4);
+@@ -259,56 +259,77 @@ void SPIRVShaderTranslator::StartTranslation() {
+                 "std140 requires 16-byte alignment for uint4 arrays");
    const SystemConstant system_constants[] = {
        {"flags", offsetof(SystemConstants, flags), type_uint},
 -      {"vertex_index_load_address", offsetof(SystemConstants, vertex_index_load_address),
@@ -1827,10 +1824,10 @@ index 28e9def212eb1eda01d583c3dca843855f63ddb0..2dc39c7a293bb9775f5bb996851d10ef
 +       type_float4},
 +      {"param_gen_window_offset",
 +       offsetof(SystemConstants, param_gen_window_offset), type_float2},
+       {"texture_integer_scale_bits", offsetof(SystemConstants, texture_integer_scale_bits),
+        type_uint4_array_8},
    };
-   id_vector_temp_.clear();
-   id_vector_temp_.reserve(rex::CountOf(system_constants));
-@@ -2898,7 +2919,19 @@ void SPIRVShaderTranslator::StartFragmentShaderInMain() {
+@@ -2905,7 +2926,19 @@ void SPIRVShaderTranslator::StartFragmentShaderInMain() {
    if (param_gen_interpolator != UINT32_MAX) {
      Modification modification = GetSPIRVShaderModification();
      // OpFNegate flips the sign bit of 0.0 only since SPIR-V 1.5 revision 2, so use OpBitwiseXor.
@@ -1850,7 +1847,7 @@ index 28e9def212eb1eda01d583c3dca843855f63ddb0..2dc39c7a293bb9775f5bb996851d10ef
      REX_ASSERT(input_fragment_coordinates_ != spv::NoResult);
      id_vector_temp_.clear();
      id_vector_temp_.push_back(const_int_0_);
-@@ -2913,6 +2946,10 @@ void SPIRVShaderTranslator::StartFragmentShaderInMain() {
+@@ -2920,6 +2953,10 @@ void SPIRVShaderTranslator::StartFragmentShaderInMain() {
            spv::OpFMul, type_float, param_gen_x,
            builder_->makeFloatConstant(1.0f / static_cast<f32>(draw_resolution_scale_x_)));
      }
@@ -1861,7 +1858,7 @@ index 28e9def212eb1eda01d583c3dca843855f63ddb0..2dc39c7a293bb9775f5bb996851d10ef
      param_gen_x = builder_->CreateUnaryBuiltinCall(type_float, ext_inst_glsl_std_450_,
                                                     GLSLstd450FAbs, param_gen_x);
      if (!modification.pixel.param_gen_point) {
-@@ -2947,6 +2984,10 @@ void SPIRVShaderTranslator::StartFragmentShaderInMain() {
+@@ -2954,6 +2991,10 @@ void SPIRVShaderTranslator::StartFragmentShaderInMain() {
            spv::OpFMul, type_float, param_gen_y,
            builder_->makeFloatConstant(1.0f / static_cast<f32>(draw_resolution_scale_y_)));
      }
@@ -1873,7 +1870,7 @@ index 28e9def212eb1eda01d583c3dca843855f63ddb0..2dc39c7a293bb9775f5bb996851d10ef
                                                     GLSLstd450FAbs, param_gen_y);
      if (modification.pixel.param_gen_point) {
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-index 039d25b82eafc19c1f9eb99abcc34a9465863f01..4cfb010d7ae9d7fd8a2c3116a2a5056b1bf82b68 100644
+index c5ad66c79ec7d3f2993f3299edfbab9a27db31cd..bd16501c601d5695d4b40581009d8f72ce3bf2da 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
 @@ -287,6 +287,8 @@ class SPIRVShaderTranslator : public ShaderTranslator {
@@ -1882,19 +1879,19 @@ index 039d25b82eafc19c1f9eb99abcc34a9465863f01..4cfb010d7ae9d7fd8a2c3116a2a5056b
      f32 tessellation_factor_range_max;
 +    f32 param_gen_window_offset[2];
 +    u32 param_gen_window_offset_padding[2];
-   };
  
-   enum ConstantBuffer : u8 {
-@@ -1081,6 +1083,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+     /**
+      * Integer num_format on fixed-point textures, accessed as uint4[8] (std140). Each dword
+@@ -1097,6 +1099,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
      kSystemConstantEDRAMRTKeepMask,
      kSystemConstantEDRAMRTClamp,
      kSystemConstantEDRAMBlendConstant,
 +    kSystemConstantParamGenWindowOffset,
+     kSystemConstantTextureIntegerScaleBits,
    };
    spv::Id uniform_system_constants_;
-   spv::Id uniform_float_constants_;
 diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
-index 9cf81564f3cfa0540e7f194407b19802d2a1ee97..7c2ba64e2dd4402f4626c7f56de32f8798e0a8e2 100644
+index 4aac7fa1d8879f2583883a4e9bf2c6ca684bd967..3675d6682355bea50f6c9be038dd0dc33e27f7fe 100644
 --- a/src/gpu/xenos/vulkan/command_processor.cpp
 +++ b/src/gpu/xenos/vulkan/command_processor.cpp
 @@ -3638,8 +3638,15 @@ bool VulkanCommandProcessor::IssueDraw(xenos::PrimitiveType prim_type, u32 index
@@ -2029,7 +2026,7 @@ index 9cf81564f3cfa0540e7f194407b19802d2a1ee97..7c2ba64e2dd4402f4626c7f56de32f87
    if (vgt_draw_initiator.prim_type == xenos::PrimitiveType::kPointList) {
      auto pa_su_point_minmax = regs.Get<xenos::reg::PA_SU_POINT_MINMAX>();
      auto pa_su_point_size = regs.Get<xenos::reg::PA_SU_POINT_SIZE>();
-@@ -5899,10 +5938,18 @@ void VulkanCommandProcessor::UpdateSystemConstantValues(
+@@ -5903,10 +5942,18 @@ void VulkanCommandProcessor::UpdateSystemConstantValues(
        system_constants_.edram_rt_keep_mask[i][0] = rt_keep_masks[i][0];
        dirty |= system_constants_.edram_rt_keep_mask[i][1] != rt_keep_masks[i][1];
        system_constants_.edram_rt_keep_mask[i][1] = rt_keep_masks[i][1];
@@ -2052,7 +2049,7 @@ index 9cf81564f3cfa0540e7f194407b19802d2a1ee97..7c2ba64e2dd4402f4626c7f56de32f87
          u32 format_flags = RenderTargetCache::AddPSIColorFormatFlags(color_info.color_format);
          dirty |= system_constants_.edram_rt_format_flags[i] != format_flags;
          system_constants_.edram_rt_format_flags[i] = format_flags;
-@@ -5918,10 +5965,16 @@ void VulkanCommandProcessor::UpdateSystemConstantValues(
+@@ -5922,10 +5969,16 @@ void VulkanCommandProcessor::UpdateSystemConstantValues(
    }
  
    if (edram_fragment_shader_interlock) {

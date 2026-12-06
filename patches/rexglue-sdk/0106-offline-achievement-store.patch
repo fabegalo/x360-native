@@ -100,10 +100,10 @@ index 8a3646aef559c70976942a544a7a9b3131df2bf2..926a24e3c5b47df7986db1cf96d69e96
    /** Returns the title ID of the executable, 0 when the executable has no execution info. */
    [[nodiscard]] virtual u32 GetTitleID() const = 0;
 diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
-index f674d549e9322e388b26f7aa7823abdb5d01dd39..744ad202ede539b27d7cee07cde8e3a1ac2ef976 100644
+index 71f1f232f85b002ab1cb1a11bde697ca773237d0..4ba9a7651dba215bfebaba88b454798734fa595a 100644
 --- a/src/kernel/title_state.cpp
 +++ b/src/kernel/title_state.cpp
-@@ -802,6 +802,11 @@ void TitleState::LoadAchievements() {
+@@ -805,6 +805,11 @@ void TitleState::LoadAchievements() {
    }
  
    xam_managers_->GetAchievementManager().ReplaceAchievements(std::move(achievements));

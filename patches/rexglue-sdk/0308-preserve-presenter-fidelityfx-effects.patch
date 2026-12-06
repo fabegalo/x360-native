@@ -1,5 +1,5 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index d2c17b8b4085ba72de22bb920bb02612484a47f6..f47891bc48480242a192f2f189384269c79b91aa 100644
+index f563c4adc6e61fef2e07d58938eb4852a9fface0..4335da7234cfc69ea0c3fa1b4e8662e1aa26ff31 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
 @@ -48,6 +48,7 @@ option(REXGLUE_BUILD_TESTS "Build unit tests" ${PROJECT_IS_TOP_LEVEL})
@@ -155,21 +155,8 @@ index 0000000000000000000000000000000000000000..8170bf8d47f2ddb70ca91afbe538c0e2
 +    endforeach()
 +  endif()
 +endforeach()
-diff --git a/include/rex/gpu/graphics_system.h b/include/rex/gpu/graphics_system.h
-index c324c92f5e37c50a7eeffa750f49017bcf87a92b..52efbf6ae0754926d26eb6f9367c749953d8e856 100644
---- a/include/rex/gpu/graphics_system.h
-+++ b/include/rex/gpu/graphics_system.h
-@@ -55,7 +55,7 @@ class REX_GPU_API GraphicsSettings final : public SettingOwner {
-  * Vd calls and GPU register accesses to a Xenos driver. With no driver a project that presents
-  * itself calls ReportFrame and UISystem::DrawOverlays from its own present.
-  */
--REX_DECLARE_INTERFACE(IGraphicsSystem, 7)
-+REX_DECLARE_INTERFACE(IGraphicsSystem, 8)
-   virtual GraphicsSettings& GetSettings() = 0;
- 
-   /** Presents an original system texture with its RGB16 LUT; false when unavailable. */
 diff --git a/src/base/settings/aliases.cpp b/src/base/settings/aliases.cpp
-index 3ff941bb3b6a27c9741135dbff8da8532db54255..bcf385841c95df8e376031210a5abf0205a15513 100644
+index d5562f3b0423b85bf3d2d13d53fee360b00c3c17..98ed5b7018f05d578dbd6fcc1245cbba8425a20f 100644
 --- a/src/base/settings/aliases.cpp
 +++ b/src/base/settings/aliases.cpp
 @@ -23,6 +23,13 @@ constexpr std::pair<const char*, const char*> kAliases[] = {
@@ -11651,7 +11638,7 @@ index 0000000000000000000000000000000000000000..21fe7802b05860962517788050f38e88
 +    0x000100FD, 0x00010038,
 +};
 diff --git a/src/gpu/xenos/host/vulkan/vulkan_presenter.cpp b/src/gpu/xenos/host/vulkan/vulkan_presenter.cpp
-index bc63e3e01e93d1411cae43ddf24debe0ec896ab3..0034ec7abdf2589fdc8d37e65bd02471dcc008ca 100644
+index 568ad46e98ccf7b97cc90894b8c871d7ee8300a9..295df499ddb297caa8bfe05aeff3d1fa097d39ad 100644
 --- a/src/gpu/xenos/host/vulkan/vulkan_presenter.cpp
 +++ b/src/gpu/xenos/host/vulkan/vulkan_presenter.cpp
 @@ -27,6 +27,15 @@
@@ -11733,7 +11720,7 @@ index bc63e3e01e93d1411cae43ddf24debe0ec896ab3..0034ec7abdf2589fdc8d37e65bd02471
  #include "../shaders/vulkan_spirv/guest_output_triangle_strip_rect_vs.h"
  }  // namespace shaders
  
-@@ -115,6 +177,9 @@ VulkanPresenter::~VulkanPresenter() {
+@@ -106,6 +168,9 @@ VulkanPresenter::~VulkanPresenter() {
  
    ui_submission_tracker_.Shutdown();
    guest_output_image_refresher_submission_tracker_.Shutdown();
@@ -11743,7 +11730,7 @@ index bc63e3e01e93d1411cae43ddf24debe0ec896ab3..0034ec7abdf2589fdc8d37e65bd02471
  
    const VulkanDevice::Functions& dfn = vulkan_device_->GetFunctions();
    const VkDevice device = vulkan_device_->GetDevice();
-@@ -128,14 +193,21 @@ VulkanPresenter::~VulkanPresenter() {
+@@ -119,14 +184,21 @@ VulkanPresenter::~VulkanPresenter() {
      dfn.vkDestroyCommandPool(device, ui_setup_command_buffer.command_pool, nullptr);
    }
  
@@ -11767,7 +11754,7 @@ index bc63e3e01e93d1411cae43ddf24debe0ec896ab3..0034ec7abdf2589fdc8d37e65bd02471
    for (VkShaderModule& shader_module : guest_output_paint_fs_) {
      objects::DestroyAndNullHandle(dfn.vkDestroyShaderModule, device, shader_module);
    }
-@@ -147,6 +219,174 @@ VulkanPresenter::~VulkanPresenter() {
+@@ -138,6 +210,174 @@ VulkanPresenter::~VulkanPresenter() {
                                  guest_output_paint_image_descriptor_set_layout_);
  }
  
@@ -11942,7 +11929,7 @@ index bc63e3e01e93d1411cae43ddf24debe0ec896ab3..0034ec7abdf2589fdc8d37e65bd02471
  gpu::Surface::TypeFlags VulkanPresenter::GetSurfaceTypesSupportedByInstance(
      const VulkanInstance::Extensions& instance_extensions) {
    if (!instance_extensions.ext_KHR_surface) {
-@@ -1051,7 +1291,10 @@ Presenter::PaintResult VulkanPresenter::DriverPaintAndPresent(bool execute_ui_dr
+@@ -1067,7 +1307,10 @@ Presenter::PaintResult VulkanPresenter::DriverPaintAndPresent(bool execute_ui_dr
          guest_output_properties, paint_context_.swapchain_extent.width,
          paint_context_.swapchain_extent.height, max_framebuffer_extent.width,
          max_framebuffer_extent.height, guest_output_paint_config);
@@ -11954,7 +11941,7 @@ index bc63e3e01e93d1411cae43ddf24debe0ec896ab3..0034ec7abdf2589fdc8d37e65bd02471
        size_t guest_output_image_paint_ref_index = SIZE_MAX;
        size_t guest_output_image_paint_ref_new_index = SIZE_MAX;
        for (size_t i = 0; i < paint_context_.guest_output_image_paint_refs.size(); ++i) {
-@@ -1106,33 +1349,134 @@ Presenter::PaintResult VulkanPresenter::DriverPaintAndPresent(bool execute_ui_dr
+@@ -1122,33 +1365,134 @@ Presenter::PaintResult VulkanPresenter::DriverPaintAndPresent(bool execute_ui_dr
          dfn.vkUpdateDescriptorSets(device, 1, &guest_output_image_descriptor_write, 0, nullptr);
        }
  
@@ -12110,7 +12097,7 @@ index bc63e3e01e93d1411cae43ddf24debe0ec896ab3..0034ec7abdf2589fdc8d37e65bd02471
          paint_context_.guest_output_image_paint_refs[guest_output_image_paint_ref_index].first =
              current_paint_submission_index;
          paint_context_.guest_output_image_paint_last_submission = current_paint_submission_index;
-@@ -1144,55 +1488,156 @@ Presenter::PaintResult VulkanPresenter::DriverPaintAndPresent(bool execute_ui_dr
+@@ -1160,55 +1504,156 @@ Presenter::PaintResult VulkanPresenter::DriverPaintAndPresent(bool execute_ui_dr
          VkRect2D guest_output_scissor;
          guest_output_scissor.offset.x = 0;
          guest_output_scissor.offset.y = 0;
@@ -12313,7 +12300,7 @@ index bc63e3e01e93d1411cae43ddf24debe0ec896ab3..0034ec7abdf2589fdc8d37e65bd02471
          dfn.vkCmdBindDescriptorSets(
              draw_command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
              guest_output_paint_pipeline_layout, 0, 1,
-@@ -1209,47 +1654,84 @@ Presenter::PaintResult VulkanPresenter::DriverPaintAndPresent(bool execute_ui_dr
+@@ -1225,47 +1670,84 @@ Presenter::PaintResult VulkanPresenter::DriverPaintAndPresent(bool execute_ui_dr
                                 VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(effect_rect_constants),
                                 &effect_rect_constants);
  
@@ -12436,7 +12423,7 @@ index bc63e3e01e93d1411cae43ddf24debe0ec896ab3..0034ec7abdf2589fdc8d37e65bd02471
        }
      }
    }
-@@ -1436,10 +1918,10 @@ bool VulkanPresenter::InitializeSurfaceIndependent() {
+@@ -1453,10 +1935,10 @@ bool VulkanPresenter::InitializeSurfaceIndependent() {
    guest_output_paint_push_constant_range_rect.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
    guest_output_paint_push_constant_range_rect.offset = 0;
    guest_output_paint_push_constant_range_rect.size = sizeof(GuestOutputPaintRectangleConstants);
@@ -12450,7 +12437,7 @@ index bc63e3e01e93d1411cae43ddf24debe0ec896ab3..0034ec7abdf2589fdc8d37e65bd02471
        guest_output_paint_push_constant_ranges[0].offset +
        guest_output_paint_push_constant_ranges[0].size;
    VkPipelineLayoutCreateInfo guest_output_paint_pipeline_layout_create_info;
-@@ -1455,21 +1937,35 @@ bool VulkanPresenter::InitializeSurfaceIndependent() {
+@@ -1472,21 +1954,35 @@ bool VulkanPresenter::InitializeSurfaceIndependent() {
    for (size_t i = 0; i < static_cast<size_t>(kGuestOutputPaintPipelineLayoutCount); ++i) {
      switch (static_cast<GuestOutputPaintPipelineLayoutIndex>(i)) {
        case kGuestOutputPaintPipelineLayoutIndexBilinear:
@@ -12492,7 +12479,7 @@ index bc63e3e01e93d1411cae43ddf24debe0ec896ab3..0034ec7abdf2589fdc8d37e65bd02471
      }
    }
  
-@@ -1496,6 +1992,38 @@ bool VulkanPresenter::InitializeSurfaceIndependent() {
+@@ -1513,6 +2009,38 @@ bool VulkanPresenter::InitializeSurfaceIndependent() {
          shader_module_create_info.codeSize = sizeof(shaders::kGuestOutputBilinearDitherPS);
          shader_module_create_info.pCode = shaders::kGuestOutputBilinearDitherPS;
          break;
@@ -12531,7 +12518,7 @@ index bc63e3e01e93d1411cae43ddf24debe0ec896ab3..0034ec7abdf2589fdc8d37e65bd02471
        default:
          continue;
      }
-@@ -1508,13 +2036,85 @@ bool VulkanPresenter::InitializeSurfaceIndependent() {
+@@ -1525,13 +2053,85 @@ bool VulkanPresenter::InitializeSurfaceIndependent() {
      }
    }
  
@@ -12621,7 +12608,7 @@ index bc63e3e01e93d1411cae43ddf24debe0ec896ab3..0034ec7abdf2589fdc8d37e65bd02471
    guest_output_paint_descriptor_pool_sizes[0].type = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
    guest_output_paint_descriptor_pool_sizes[0].descriptorCount =
 diff --git a/src/gpu/xenos/host/vulkan/vulkan_presenter.h b/src/gpu/xenos/host/vulkan/vulkan_presenter.h
-index 5501212f871a25c0244c5b32bccfd27fa2abed90..ba28fbde47a26c2decdc52d0a075811d74016f76 100644
+index a7156ec1a2c75826c1e97e0a9c066905ddb584ad..9182c21bb230b36e26474e1f10356d50585526a0 100644
 --- a/src/gpu/xenos/host/vulkan/vulkan_presenter.h
 +++ b/src/gpu/xenos/host/vulkan/vulkan_presenter.h
 @@ -247,6 +247,12 @@ class VulkanPresenter final : public Presenter {
@@ -12657,7 +12644,7 @@ index 5501212f871a25c0244c5b32bccfd27fa2abed90..ba28fbde47a26c2decdc52d0a075811d
        default:
          REX_UNHANDLED_CASE(effect);
          return kGuestOutputPaintPipelineLayoutCount;
-@@ -299,7 +318,12 @@ class VulkanPresenter final : public Presenter {
+@@ -297,7 +316,12 @@ class VulkanPresenter final : public Presenter {
      static constexpr u32 kSubmissionCount = 3;
  
      struct GuestOutputPaintPipeline {
@@ -12671,7 +12658,7 @@ index 5501212f871a25c0244c5b32bccfd27fa2abed90..ba28fbde47a26c2decdc52d0a075811d
        VkPipeline swapchain_pipeline = VK_NULL_HANDLE;
        VkFormat swapchain_format = VK_FORMAT_UNDEFINED;
      };
-@@ -307,8 +331,11 @@ class VulkanPresenter final : public Presenter {
+@@ -305,8 +329,11 @@ class VulkanPresenter final : public Presenter {
      enum GuestOutputDescriptorSet : u8 {
        kGuestOutputDescriptorSetGuestOutput0Sampled,
  
@@ -12684,7 +12671,7 @@ index 5501212f871a25c0244c5b32bccfd27fa2abed90..ba28fbde47a26c2decdc52d0a075811d
      };
  
      struct UISetupCommandBuffer {
-@@ -392,7 +419,17 @@ class VulkanPresenter final : public Presenter {
+@@ -391,7 +418,17 @@ class VulkanPresenter final : public Presenter {
          guest_output_image_paint_refs;
      u64 guest_output_image_paint_last_submission = 0;
  
@@ -12774,10 +12761,10 @@ index d82d196a9f94cab025e6f5c7cb6e308a3febbafc..25b157ff797988a0ae3ebe3f2955b621
    REX_SETTING(std::string, present_aspect, "",
                "Aspect ratio to present at as W:H, such as 16:9, instead of the video mode's. "
 diff --git a/thirdparty/CMakeLists.txt b/thirdparty/CMakeLists.txt
-index 3fe946e431ebbd2d204495ac3ecdb3787c799924..ab4ecb271e7c30d0d76ea3918f19e3e515817a8e 100644
+index e90cd21cdad04606fe61d97eef7a0cfa672490e8..b6ed64b89ae50d75deb1e96335bc9e6e5e6cf27c 100644
 --- a/thirdparty/CMakeLists.txt
 +++ b/thirdparty/CMakeLists.txt
-@@ -686,3 +686,5 @@ set_target_properties(
+@@ -698,3 +698,5 @@ set_target_properties(
               VISIBILITY_INLINES_HIDDEN ON
               FOLDER "thirdparty/FFmpeg"
  )

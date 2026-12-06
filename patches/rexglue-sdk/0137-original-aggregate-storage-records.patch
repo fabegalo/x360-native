@@ -1,8 +1,8 @@
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
-index 021bc4ba9ae50ce875e5585a5f2d9510e2fc15e0..c68e2380fa87b49beaf98f6c3f01523b4d268dbe 100644
+index 7fa6cd26eef2c30a84dced7f62777561ccec632f..ec1e3060936613e92266a49fa2a593e2449e634f 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
-@@ -318,6 +318,30 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContentAllTypes
+@@ -334,6 +334,30 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContentAllTypes
    return result;
  }
  
@@ -34,10 +34,10 @@ index 021bc4ba9ae50ce875e5585a5f2d9510e2fc15e0..c68e2380fa87b49beaf98f6c3f01523b
      const std::string_view root_name, u64 xuid, const kernel::XCONTENT_AGGREGATE_DATA& data) {
    auto package_path = ResolvePackagePath(xuid, data);
 diff --git a/src/xam/content_manager.h b/src/xam/content_manager.h
-index e8aca98c82d34774ec6feff88705d6aa1baaabdb..5cd761eef719bcae020751fd0c9cb939b4c0d7b9 100644
+index fb438076d973ed2c3068db64d355b616f4b86ff2..c514424fe990b1829515c4b452b8f1a30d6e4747 100644
 --- a/src/xam/content_manager.h
 +++ b/src/xam/content_manager.h
-@@ -99,6 +99,7 @@ class ContentManager final : public rex::xam::IContentManager {
+@@ -103,6 +103,7 @@ class ContentManager final : public rex::xam::IContentManager {
                                                             u32 title_id = 0xFFFFFFFF) override;
    std::vector<kernel::XCONTENT_AGGREGATE_DATA> ListContentAllTypes(
        u32 device_id, u64 xuid, u32 title_filter = 0);
@@ -185,10 +185,10 @@ index 7daf0415fcddf4591528e27c6d3b1d305f43bd2c..a36d9414ff95936b932e1021ebe8ea07
  }  // namespace xam
  }  // namespace rex
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index 72eacbfeaafa54b652e1a0cac065e90ab549acb4..4d79b2e5becf58ea4d36aee94ae57ed3d7aa3ee7 100644
+index 4338312de4432a41fb239835f1fdbfe5e12affca..78d2ed91a0949046cdee1e50da95940a1599961d 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1046,32 +1046,53 @@ REX_TEST_CASE("all-type content enumeration filters canonical directories and pr
+@@ -1060,32 +1060,53 @@ REX_TEST_CASE("all-type content enumeration filters canonical directories and pr
          "0000000000000000/584108B7/Headers/000D0000",
          "E000000000000001/584108B7/000D0000/owned"})
        std::filesystem::create_directories(root / path);

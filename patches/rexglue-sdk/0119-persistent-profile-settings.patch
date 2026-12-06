@@ -37,7 +37,7 @@ index 63dcb827b8db584a076b78ff377cdbecb701f98a..2207d2c2bb6c8c6b95baa4a59e8dbc7d
  
  }  // namespace rex::xam
 diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
-index 847b9b0c18a08659828cb1773fb6ede0d99c4767..ddbc217f93804a65c9c35d481aac301375cee149 100644
+index 888f1b8a0ac754df749ae559d9c194128f7c3274..742c5800ae2286bd72efcd92f9687752bd8ce836 100644
 --- a/src/xam/user_profile.cpp
 +++ b/src/xam/user_profile.cpp
 @@ -10,6 +10,7 @@
@@ -48,7 +48,7 @@ index 847b9b0c18a08659828cb1773fb6ede0d99c4767..ddbc217f93804a65c9c35d481aac3013
  #include <algorithm>
  #include <array>
  #include <cstring>
-@@ -33,6 +34,102 @@
+@@ -34,6 +35,102 @@
  namespace rex::xam {
  using namespace rex::kernel;
  
@@ -151,7 +151,7 @@ index 847b9b0c18a08659828cb1773fb6ede0d99c4767..ddbc217f93804a65c9c35d481aac3013
  UserProfile::UserProfile() {
    // https://cs.rin.ru/forum/viewtopic.php?f=38&t=60668&hilit=gfwl+live&start=195
    // https://github.com/arkem/py360/blob/master/py360/constants.py
-@@ -99,6 +196,7 @@ UserProfile::UserProfile() {
+@@ -100,6 +197,7 @@ UserProfile::UserProfile() {
    AddSetting(std::make_unique<BinarySetting>(0x63E83FFE));
    // XPROFILE_TITLE_SPECIFIC3
    AddSetting(std::make_unique<BinarySetting>(0x63E83FFD));
@@ -159,7 +159,7 @@ index 847b9b0c18a08659828cb1773fb6ede0d99c4767..ddbc217f93804a65c9c35d481aac3013
  }
  
  namespace {
-@@ -309,16 +407,23 @@ u32 UserProfile::SetLocalSession(u64 xuid) {
+@@ -310,16 +408,23 @@ u32 UserProfile::SetLocalSession(u64 xuid) {
  }
  
  
@@ -188,7 +188,7 @@ index 847b9b0c18a08659828cb1773fb6ede0d99c4767..ddbc217f93804a65c9c35d481aac3013
      for (auto vec_it = setting_list_.begin(); vec_it != setting_list_.end(); ++vec_it) {
        if (vec_it->get() == previous_setting) {
          vec_it->swap(setting);
-@@ -326,52 +431,77 @@ void UserProfile::AddSetting(std::unique_ptr<Setting> setting) {
+@@ -327,57 +432,77 @@ void UserProfile::AddSetting(std::unique_ptr<Setting> setting) {
        }
      }
    } else {
@@ -252,7 +252,12 @@ index 847b9b0c18a08659828cb1773fb6ede0d99c4767..ddbc217f93804a65c9c35d481aac3013
 -  if (setting->IsTitleSpecific()) {
 -    auto serialized_setting = setting->Serialize();
 -    auto content_dir = content_->ResolveGameUserContentPath();
--    std::filesystem::create_directories(content_dir);
+-    std::error_code ec;
+-    std::filesystem::create_directories(content_dir, ec);
+-    if (ec) {
+-      REXSYS_WARN("profile setting is not saved, {}", ec.message());
+-      return;
+-    }
 -    auto setting_id = std::format("{:08X}", setting->setting_id);
 -    auto file_path = content_dir / setting_id;
 -    if (auto written = rex::platform::WriteHostFile(file_path, serialized_setting); !written) {
@@ -532,10 +537,10 @@ index 9057964429c01b636a7750137651001a22f2b4f7..0bc4d73ae6ac66f5e39b1c3e110b51d1
  
  u32 XamUserCheckPrivilege_entry(u32 user_index, [[maybe_unused]] u32 mask, MappedU32 out_value) {
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index 4701ee3e151910fb8ed15357cff607d4902f5829..767b8405015576335a660a7adfa0fbc5ee6ae431 100644
+index cf9f0abcd60a2cb9c4a5b2b15dbb9d4e2e60bc2a..fdf236e7285e31a01902ef1bf1d9e7561e98ea5c 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1803,3 +1803,85 @@ REX_TEST_CASE("gamer tile keys preserve the descriptor ABI and bounded hexadecim
+@@ -1817,3 +1817,85 @@ REX_TEST_CASE("gamer tile keys preserve the descriptor ABI and bounded hexadecim
      CHECK(c.XAM("XamParseGamerTileKey", {0, output, output + 4, output + 8}) == rex::kernel::X_ERROR_INVALID_PARAMETER);
    });
  }

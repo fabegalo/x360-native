@@ -24,10 +24,10 @@ index 366a6e6405b8a0842ba557b65a9a801330fa9737..31734d86e96a75906515d84ff58c801e
  
    /**
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 8a38cd76af8969070bda7729fba8c2ad5900a448..fefbc9d02b1d1bdaeb6dbd1f1cbb4c5ad1573af5 100644
+index 71b207c8a51c67c530e3290c58b3d1db85357a50..0189e5ee70dc927e461a32ce99875abe82a127e2 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -429,3 +429,7 @@ REX_XAM_FORWARD(__imp__XamLoaderRegisterLaunchRequestCallback)
+@@ -428,3 +428,7 @@ REX_XAM_FORWARD(__imp__XamLoaderRegisterLaunchRequestCallback)
  
  REX_XAM_FORWARD(__imp__XamContentGetDefaultDevice)
  REX_XAM_FORWARD(__imp__XamContentGetLocalizedDeviceData)
@@ -36,10 +36,10 @@ index 8a38cd76af8969070bda7729fba8c2ad5900a448..fefbc9d02b1d1bdaeb6dbd1f1cbb4c5a
 +REX_XAM_FORWARD(__imp__XamContentMoveInternal)
 +REX_XAM_FORWARD(__imp__XamContentRegisterChangeCallback)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 4cce76b4de834e5afd626702a31d70c07cb87059..d81e8d4a69ffe57374e21c4eaedab1d94e07bafe 100644
+index 599fd9f65d2641f6040122a01c1e18db11092916..5380bad066f09fbc7148a607fbc8dd06275fb7e5 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1047,7 +1047,6 @@ REX_EXPORT_STUB(__imp__XamAvatarSetManifest);
+@@ -1048,7 +1048,6 @@ REX_EXPORT_STUB(__imp__XamAvatarSetManifest);
  REX_EXPORT_STUB(__imp__XamAvatarSetMocks);
  REX_EXPORT_STUB(__imp__XamAvatarWearNow);
  REX_EXPORT_STUB(__imp__XamContentClosePackageFile);
@@ -47,7 +47,7 @@ index 4cce76b4de834e5afd626702a31d70c07cb87059..d81e8d4a69ffe57374e21c4eaedab1d9
  REX_EXPORT_STUB(__imp__XamContentCreateAndMountPackage);
  REX_EXPORT_STUB(__imp__XamContentCreateEnumeratorInternal);
  REX_EXPORT_STUB(__imp__XamContentDismountAndClosePackage);
-@@ -1071,11 +1070,9 @@ REX_EXPORT_STUB(__imp__XamContentLaunchImageInternal);
+@@ -1072,11 +1071,9 @@ REX_EXPORT_STUB(__imp__XamContentLaunchImageInternal);
  REX_EXPORT_STUB(__imp__XamContentLockUnlockPackageHeaders);
  REX_EXPORT_STUB(__imp__XamContentMountInstalledGame);
  REX_EXPORT_STUB(__imp__XamContentMountPackage);
@@ -80,10 +80,10 @@ index b662f0d638bd283098207cb0f0b2cee55d97566e..346d8c43a45006f04cbc253ead42b34b
      case 0x00021005:
      case 0x00021010:
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
-index a9d224c0c09fdac2b8d4c662cc8ad35d96afd27f..81b905a3df3c88055024d8839efa7547effdcf07 100644
+index dfab6dc19d20a65d5ab355289fba7973a275a73b..982752daf7b92c087cc433a55cc1145e6588196a 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
-@@ -746,6 +746,53 @@ std::filesystem::path ContentManager::DeviceRoot(uint32_t id) const {
+@@ -751,6 +751,53 @@ std::filesystem::path ContentManager::DeviceRoot(uint32_t id) const {
  
  ContentManager::~ContentManager() = default;
  
@@ -138,10 +138,10 @@ index a9d224c0c09fdac2b8d4c662cc8ad35d96afd27f..81b905a3df3c88055024d8839efa7547
    if (name.empty() || name == "." || name == ".." || name.back() == '.' || name.back() == ' ') return false;
    if (std::any_of(name.begin(), name.end(), [](unsigned char ch) { return ch >= 128; }) &&
 diff --git a/src/xam/content_manager.h b/src/xam/content_manager.h
-index 9a034d6da59297e6d59047e53163003b4459ce11..9ebc1e6f459047be1eb78cac7a438d1c7b895f58 100644
+index b4c67a93134a8bdf81ee15804755ff61e941e27f..2677370412f60bc950e6ab13bcafbda9477eeec6 100644
 --- a/src/xam/content_manager.h
 +++ b/src/xam/content_manager.h
-@@ -97,6 +97,17 @@ class ContentManager final : public rex::xam::IContentManager {
+@@ -100,6 +100,17 @@ class ContentManager final : public rex::xam::IContentManager {
    std::optional<ContentDeviceInfo> GetDevice(u32 id) const override;
    std::vector<ContentDeviceInfo> GetDevices() const override;
    std::filesystem::path DeviceRoot(u32 id) const override;
@@ -159,7 +159,7 @@ index 9a034d6da59297e6d59047e53163003b4459ce11..9ebc1e6f459047be1eb78cac7a438d1c
    using TransferProgress = std::function<bool(u64, u64, bool)>;
    enum class TransferStage { Prepared, PackagePublished, HeaderPublished, SourcePrepared, SourcePackageRetired, SourceHeaderRetired, SourceRetired };
    using TransferCheckpoint = std::function<void(TransferStage)>;
-@@ -206,6 +217,9 @@ class ContentManager final : public rex::xam::IContentManager {
+@@ -212,6 +223,9 @@ class ContentManager final : public rex::xam::IContentManager {
    std::filesystem::path root_path_;
    std::vector<ContentDeviceInfo> devices_;
    bool devices_valid_ = true;

@@ -22,20 +22,20 @@ index e914f940cff17df91c11cc46909195ee2906ddd5..f0f0e012ad71a5116e92287a553d8483
      return true;
    }
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 5a0be73e330eb1777c4497e31569067b7b420396..212617ca930bf95ea908283e38e8cfc1ddde7e71 100644
+index ca62f0de5537d28c07ace6997e7001a654c3966f..e0cfad0a331d637e434c731c836d43891369c5f4 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -342,3 +342,5 @@ REX_XAM_FORWARD(__imp__XamAppUnloadSelf)
+@@ -341,3 +341,5 @@ REX_XAM_FORWARD(__imp__XamAppUnloadSelf)
  REX_XAM_FORWARD(__imp__XamAppUnloadStack)
  
  REX_XAM_FORWARD(__imp__XamEnableSystemAppInput)
 +
 +REX_XAM_FORWARD(__imp__XamInputGetKeystrokeHudEx)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 27bf9dda8f5e43230679a47201d5c71bc5724ebb..b55afc944560371b60b4a82ee98d8bd08c5633cb 100644
+index 64fec1cce9b50c730c28198515c2fbec3b842187..830afa2781968e9244e76b07598a23e471aeb691 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1097,7 +1097,7 @@ REX_EXPORT_STUB(__imp__XamInputEnableAutobind);
+@@ -1098,7 +1098,7 @@ REX_EXPORT_STUB(__imp__XamInputEnableAutobind);
  REX_EXPORT_STUB(__imp__XamInputGetFailedConnectionOrBind);
  REX_EXPORT_STUB(__imp__XamInputGetKeyLocks);
  

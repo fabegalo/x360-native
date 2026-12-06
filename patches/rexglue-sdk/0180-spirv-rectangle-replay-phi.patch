@@ -1,8 +1,8 @@
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
-index 2dc39c7a293bb9775f5bb996851d10ef70b631b2..f01559cef6efaac98d9f55e3301f33736d5695f0 100644
+index 4fdb9c83bcaefd4cfb7db3335af31035501ce0d6..02243ab0f91266fabb46ecb84f0ea96be5902261 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
-@@ -646,23 +646,7 @@ std::vector<u8> SPIRVShaderTranslator::CompleteTranslation() {
+@@ -653,23 +653,7 @@ std::vector<u8> SPIRVShaderTranslator::CompleteTranslation() {
        builder_->createBranch(main_loop_merge_);
      }
  
@@ -27,7 +27,7 @@ index 2dc39c7a293bb9775f5bb996851d10ef70b631b2..f01559cef6efaac98d9f55e3301f3373
      function_main_->addBlock(main_loop_merge_);
      builder_->setBuildPoint(main_loop_merge_);
      if (rectangle_vertex_loop) {
-@@ -1090,8 +1074,39 @@ std::vector<u8> SPIRVShaderTranslator::CompleteTranslation() {
+@@ -1097,8 +1081,39 @@ std::vector<u8> SPIRVShaderTranslator::CompleteTranslation() {
        function_main_->addBlock(main_loop_exit_);
        builder_->setBuildPoint(main_loop_exit_);
      }
@@ -67,16 +67,3 @@ index 2dc39c7a293bb9775f5bb996851d10ef70b631b2..f01559cef6efaac98d9f55e3301f3373
    ExportToMemory(GetCurrentShader().GetMemExportEMPotentiallyWrittenBeforeEnd());
  
    if (IsVertexShader() && !IsSPIRVComputeShader() && !rectangle_vertex_loop) {
-diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-index 4cfb010d7ae9d7fd8a2c3116a2a5056b1bf82b68..32949a80cd3e87fb872e5162895dd47fce0b555c 100644
---- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
-+++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-@@ -32,7 +32,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
-  public:
-   union Modification {
-     /** Pipeline storage version, incremented when the layout changes incompatibly. */
--    static constexpr u32 kVersion = 0x14;
-+    static constexpr u32 kVersion = 0x15;
- 
-     // NOLINTNEXTLINE(performance-enum-size): packed key bit field, MSVC packs per type
-     enum class DepthStencilMode : u32 {

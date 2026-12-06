@@ -261,7 +261,7 @@ index 0000000000000000000000000000000000000000..a59f15233bf57ac76f015547d8566eb9
 +}
 +}  // namespace rex::gpu
 diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
-index 7c2ba64e2dd4402f4626c7f56de32f8798e0a8e2..4d739981e169d68cb786823423f4eb031fb9463d 100644
+index 3675d6682355bea50f6c9be038dd0dc33e27f7fe..d66ae2d2895787981c36aecdb933dc37a409f5b4 100644
 --- a/src/gpu/xenos/vulkan/command_processor.cpp
 +++ b/src/gpu/xenos/vulkan/command_processor.cpp
 @@ -9,6 +9,7 @@

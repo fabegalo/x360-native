@@ -1,8 +1,8 @@
 diff --git a/src/gpu/xenos/command_processor.cpp b/src/gpu/xenos/command_processor.cpp
-index 8d71d9cf5800ca337c61b3b42d7bb8f043cf48e7..92731100b4e2c7bea2dace8752ef7ef5443ef489 100644
+index 4e44c00a72983942afd298650702a81320a840e7..0ad54208260f002654a7088b8d4d0646b1547a52 100644
 --- a/src/gpu/xenos/command_processor.cpp
 +++ b/src/gpu/xenos/command_processor.cpp
-@@ -45,7 +45,7 @@ using namespace rex::xenos;
+@@ -46,7 +46,7 @@ using namespace rex::xenos;
  
  #if defined(REX_GPU_VALIDATE_PACKET)
  // Optional backend capability gate. Absent in the original Xenos build.
@@ -11,7 +11,7 @@ index 8d71d9cf5800ca337c61b3b42d7bb8f043cf48e7..92731100b4e2c7bea2dace8752ef7ef5
  #endif
  
  namespace {
-@@ -653,7 +653,7 @@ void CommandProcessor::ExecutePacket(u32 ptr, u32 count) {
+@@ -666,7 +666,7 @@ void CommandProcessor::ExecutePacket(u32 ptr, u32 count) {
  bool CommandProcessor::ExecutePacket(memory::RingBuffer* reader) {
    const u32 packet = reader->ReadAndSwap<u32>();
  #if defined(REX_GPU_VALIDATE_PACKET)

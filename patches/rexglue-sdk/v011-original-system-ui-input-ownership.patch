@@ -1,5 +1,5 @@
 diff --git a/include/rex/hid/input_system.h b/include/rex/hid/input_system.h
-index 61e2143c57f0709ee0e19581827a16ba8ec55408..5ad9e0382faac6b716d1bf13778bb4ad739fb438 100644
+index 16492f9857a70f351ef784e61aaa1900a02a4aa6..64343ff68c406d1d0788aec2a0711f020394d4bb 100644
 --- a/include/rex/hid/input_system.h
 +++ b/include/rex/hid/input_system.h
 @@ -31,6 +31,8 @@ namespace rex::hid {
@@ -11,16 +11,7 @@ index 61e2143c57f0709ee0e19581827a16ba8ec55408..5ad9e0382faac6b716d1bf13778bb4ad
  
    REX_SETTING(std::string, drivers, "sdl3", "Input drivers in priority order, comma separated",
                kInitOnly);
-@@ -51,7 +53,7 @@ class REX_HID_API InputSettings final : public SettingOwner {
-  * one when nothing else is present. Without input capture only the keyboard and mouse source reads
-  * neutral, and AcquireUIBlock makes every user neutral. Any thread.
-  */
--REX_DECLARE_INTERFACE(IInputSystem, 5)
-+REX_DECLARE_INTERFACE(IInputSystem, 6)
-   static constexpr u32 kMaxUsers = 4;
-   /** false gives the original HUD raw keyboard text; true restores controller bindings. */
-   virtual void SetKeyboardTranslation(bool enabled) = 0;
-@@ -62,6 +64,7 @@ REX_DECLARE_INTERFACE(IInputSystem, 5)
+@@ -62,6 +64,7 @@ REX_DECLARE_INTERFACE(IInputSystem, 9)
    struct PadReading {
      u32 packet = 0; /**< Increases whenever the state changes. */
      PadState state; /**< After deadzone and guide masking, neutral while blocked or not captured. */
@@ -118,7 +109,7 @@ index c43a64ed289ed9284ced15760f1a5ce008bb0640..419f2c254c5b1578bdab7724aa9a8deb
      return true;
    }
 diff --git a/src/hid/input_system.cpp b/src/hid/input_system.cpp
-index 14e74a4431b0a9e3f2ec19c555adcd29e22b5941..3eaffcd8a0f3897ee5e533abf6523337dbfff47f 100644
+index ce53f49ee9b544a30ee2a50f31e18d05da19437a..07e4cc29083bfc0ee0d360eb5df36fe7b243bed7 100644
 --- a/src/hid/input_system.cpp
 +++ b/src/hid/input_system.cpp
 @@ -78,6 +78,7 @@ struct InputSystem::State {
@@ -129,7 +120,7 @@ index 14e74a4431b0a9e3f2ec19c555adcd29e22b5941..3eaffcd8a0f3897ee5e533abf6523337
    std::array<rex::hid::PadState, detail::kMaxUsers> last_state{};
    std::array<u64, detail::kMaxUsers> last_signature{};
    std::atomic<i32> ui_blocks{0};
-@@ -175,7 +176,14 @@ void InputSystem::State::RefreshDevicesLocked(std::vector<ConnectionEvent>& even
+@@ -182,7 +183,14 @@ void InputSystem::State::RefreshDevicesLocked(std::vector<ConnectionEvent>& even
      }
    }
    devices = std::move(seen);
@@ -145,7 +136,7 @@ index 14e74a4431b0a9e3f2ec19c555adcd29e22b5941..3eaffcd8a0f3897ee5e533abf6523337
    UpdateConnectionsLocked(events);
  }
  
-@@ -287,7 +295,7 @@ Result<InputSystem::PadReading> InputSystem::State::ReadUserLocked(u32 user, boo
+@@ -294,7 +302,7 @@ Result<InputSystem::PadReading> InputSystem::State::ReadUserLocked(u32 user, boo
      last_state[user] = state;
      last_signature[user] = signature;
    }
@@ -154,7 +145,7 @@ index 14e74a4431b0a9e3f2ec19c555adcd29e22b5941..3eaffcd8a0f3897ee5e533abf6523337
  }
  
  void InputSystem::State::Fire(const std::vector<ConnectionEvent>& events) const {
-@@ -395,6 +403,7 @@ void InputSystem::Stop() {
+@@ -402,6 +410,7 @@ void InputSystem::Stop() {
    state.users = {};
    state.revisions.clear();
    state.connected = {};
@@ -621,7 +612,7 @@ index 376273af8dc6de81c3bcf3f1314cf4868fd66bed..1de1e9ae5b00a87b3af71db844338f9c
    user_profile_ = std::make_unique<rex::xam::UserProfile>();
    content_manager_ = std::make_unique<ContentManager>(title_, *user_profile_);
 diff --git a/tests/unit/hid/input_harness.h b/tests/unit/hid/input_harness.h
-index c9bd931e41400739dc81843ffe6002468e5a63b0..1a4d27a82b0c5a8be2d2df230565b77cb203ee6d 100644
+index 284c9c940ed038af1c147c6b358356334f4cb4aa..691022603ea4c64ce3119d7d8e79e70509abbcfb 100644
 --- a/tests/unit/hid/input_harness.h
 +++ b/tests/unit/hid/input_harness.h
 @@ -46,6 +46,7 @@ struct FakeState {

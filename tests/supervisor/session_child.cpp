@@ -29,9 +29,10 @@ int main(int argc, char** argv) {
   if (driver != "vulkan") return 78;
 #endif
   const bool dashboard = arg("--role=") == "dashboard";
-  const auto root = PathFromUtf8(arg("--game_data_root="));
+  const auto root = PathFromUtf8(arg("--title.game_root="));
   const auto storage = root.parent_path() / (mode == "storage" ? "isolated" : "user");
   if (PathFromUtf8(arg("--x360n_profile_root=")) != storage / "dashboard") return 75;
+  if (PathFromUtf8(arg("--title.content_root=")) != storage / "dashboard") return 80;
   const auto output = PathFromUtf8(arg("--x360n_handoff_out="));
   const auto input = arg("--x360n_handoff_in=");
   unsigned step = 0;
@@ -69,9 +70,9 @@ int main(int argc, char** argv) {
     std::ofstream(root / "version-observed.txt", std::ios::app | std::ios::binary)
         << arg("--x360n_dashboard_version=") << '\n';
   if (mode == "storage") {
-    if (PathFromUtf8(arg("--user_data_root=")) != storage / (dashboard ? "dashboard" : "game")) return 77;
+    if (PathFromUtf8(arg("--app.user_root=")) != storage / (dashboard ? "dashboard" : "game")) return 77;
     std::ofstream(root / "storage-observed.txt", std::ios::app | std::ios::binary)
-        << arg("--user_data_root=") << '\n';
+        << arg("--app.user_root=") << '\n';
   }
   // Real interaction is represented by a dwell every 16 launches. The other
   // transitions deliberately form fast bursts to test watchdog recovery.

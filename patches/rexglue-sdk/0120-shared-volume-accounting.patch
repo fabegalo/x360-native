@@ -81,10 +81,10 @@ index 7922bcb396bb8e355d7a02e198628c3148a71bf7..a075c527d13d75361740109092067735
    /** Returns the folder of the running title's user content for the signed in profile. */
    [[nodiscard]] virtual std::filesystem::path ResolveGameUserContentPath() = 0;
 diff --git a/src/filesystem/file_system.cpp b/src/filesystem/file_system.cpp
-index c74202ecc9fdfe0d3f14fde4ae2815cf417e23fd..5587f1693d378c623bd1aebce66fabd9206666a9 100644
+index 3112b316f509b9dcdcae89d3e4079db379515537..eed5765542656b212856effe5b3647851d44b7d1 100644
 --- a/src/filesystem/file_system.cpp
 +++ b/src/filesystem/file_system.cpp
-@@ -489,7 +489,7 @@ Result<void> FileSystem::Move(Node& node, std::string_view to, bool replace_exis
+@@ -502,7 +502,7 @@ Result<void> FileSystem::Move(Node& node, std::string_view to, bool replace_exis
  Result<VolumeStat> FileSystem::GetVolume(std::string_view path) {
    std::lock_guard lock(mutex_);
    REX_TRY(Resolved resolved, ResolveMount(path));
@@ -199,10 +199,10 @@ index 972321bf8c7737a36d7d505b464de5842e54fe7a..1b39f4b0f4efe3f194767a2723797459
    /**
     * Returns the node at a path relative to the mount, or null.
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 2d3e56bb224abc2cb4d218882b08e759fc4de203..8a38cd76af8969070bda7729fba8c2ad5900a448 100644
+index bb444cc16a112be48059f86868db5d5d017cafdf..71b207c8a51c67c530e3290c58b3d1db85357a50 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -426,3 +426,6 @@ REX_XAM_FORWARD(__imp__XamReadTileEx)
+@@ -425,3 +425,6 @@ REX_XAM_FORWARD(__imp__XamReadTileEx)
  REX_XAM_FORWARD(__imp__XamUserCreateTitlesPlayedEnumerator)
  
  REX_XAM_FORWARD(__imp__XamLoaderRegisterLaunchRequestCallback)
@@ -210,10 +210,10 @@ index 2d3e56bb224abc2cb4d218882b08e759fc4de203..8a38cd76af8969070bda7729fba8c2ad
 +REX_XAM_FORWARD(__imp__XamContentGetDefaultDevice)
 +REX_XAM_FORWARD(__imp__XamContentGetLocalizedDeviceData)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index cae64cf2cc23638551973c2059c5e3f1dc831a7d..4cce76b4de834e5afd626702a31d70c07cb87059 100644
+index 5bc9db72d1b03348f835cbb861b417e8796d3e66..599fd9f65d2641f6040122a01c1e18db11092916 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1083,10 +1083,10 @@ REX_EXPORT_STUB(__imp__XamContentSetThumbnailInternal);
+@@ -1084,10 +1084,10 @@ REX_EXPORT_STUB(__imp__XamContentSetThumbnailInternal);
  REX_EXPORT_STUB(__imp__XamContentWritePackageHeader);
  REX_EXPORT_STUB(__imp__XamContentAddCacheDevice);
  REX_EXPORT_STUB(__imp__XamContentDeviceCheckUpdates);
@@ -227,10 +227,10 @@ index cae64cf2cc23638551973c2059c5e3f1dc831a7d..4cce76b4de834e5afd626702a31d70c0
  REX_EXPORT_STUB(__imp__XamInputControl);
  REX_EXPORT_STUB(__imp__XamInputEnableAutobind);
 diff --git a/src/kernel/xboxkrnl/xboxkrnl_io_info.cpp b/src/kernel/xboxkrnl/xboxkrnl_io_info.cpp
-index 88c685188b849c07e1b0e2c4739da76a4945437f..01265b902ea3502ca7790250fc29174d67fd042c 100644
+index 4fe4876ec478f4c41f79419e1a439ffe08d3fccb..61463cb77379b95c95b1b8b4170b117f9ca07aa4 100644
 --- a/src/kernel/xboxkrnl/xboxkrnl_io_info.cpp
 +++ b/src/kernel/xboxkrnl/xboxkrnl_io_info.cpp
-@@ -362,7 +362,9 @@ u32 NtQueryVolumeInformationFile_entry(u32 file_handle,
+@@ -364,7 +364,9 @@ u32 NtQueryVolumeInformationFile_entry(u32 file_handle,
        break;
      }
      case XFileFsSizeInformation: {
@@ -241,7 +241,7 @@ index 88c685188b849c07e1b0e2c4739da76a4945437f..01265b902ea3502ca7790250fc29174d
        auto info = info_ptr.As<X_FILE_FS_SIZE_INFORMATION*>();
        info->total_allocation_units = volume.total_allocation_units;
        info->available_allocation_units = volume.available_allocation_units;
-@@ -373,7 +375,9 @@ u32 NtQueryVolumeInformationFile_entry(u32 file_handle,
+@@ -375,7 +377,9 @@ u32 NtQueryVolumeInformationFile_entry(u32 file_handle,
        break;
      }
      case XFileFsAttributeInformation: {
@@ -253,7 +253,7 @@ index 88c685188b849c07e1b0e2c4739da76a4945437f..01265b902ea3502ca7790250fc29174d
        auto info = info_ptr.As<X_FILE_FS_ATTRIBUTE_INFORMATION*>();
        info->attributes = volume.attributes;
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
-index eb9dcbe56e74e4e185014b4b8228097df28dde81..db397fb3eaec628dbf62c70ec0e50f986a22d77e 100644
+index c790d871f4fec079134553e1d1620b104db2cc35..d7dbf1038d9fd51e101393b0da6e82b5e83f76c3 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
 @@ -106,7 +106,8 @@ u32 QueryContentDeviceSpace(ContentDeviceInfo& device) {
@@ -291,7 +291,7 @@ index eb9dcbe56e74e4e185014b4b8228097df28dde81..db397fb3eaec628dbf62c70ec0e50f98
    entry.flags = folder ? filesystem::MountFlags::kWritable : filesystem::MountFlags::kNone;
    if (data.content_type == kernel::XContentType::kSavedGame)
      entry.flags |= filesystem::MountFlags::kRevokeOnUnmount;
-@@ -177,6 +196,7 @@ ContentManager::ContentManager(const XAMTitle& title, rex::xam::UserProfile& use
+@@ -182,6 +201,7 @@ ContentManager::ContentManager(const XAMTitle& title, rex::xam::UserProfile& use
        root_path_(platform::HostPath(title.content_data_root.empty() ? title.user_data_root : title.content_data_root)),
        user_profile_(user_profile) {
    devices_.push_back({1, DeviceType::kHDD, 0, 0, u"Hard Drive", root_path_});
@@ -299,7 +299,7 @@ index eb9dcbe56e74e4e185014b4b8228097df28dde81..db397fb3eaec628dbf62c70ec0e50f98
    const auto config_path = root_path_ / "storage.toml";
    if (!std::filesystem::exists(config_path)) return;
    try {
-@@ -205,6 +225,7 @@ ContentManager::ContentManager(const XAMTitle& title, rex::xam::UserProfile& use
+@@ -210,6 +230,7 @@ ContentManager::ContentManager(const XAMTitle& title, rex::xam::UserProfile& use
          devices_.push_back({uint32_t(id), type == "mu" ? DeviceType::kMU : DeviceType::kUSB,
              0, 0, rex::string::ToUTF16(name), root_path_ / "storage" / std::format("{:08X}", id),
              limit((*table)["capacity_bytes"]), limit((*table)["reserve_bytes"])});
@@ -307,7 +307,7 @@ index eb9dcbe56e74e4e185014b4b8228097df28dde81..db397fb3eaec628dbf62c70ec0e50f98
        }
      }
    } catch (const std::exception& error) {
-@@ -246,16 +267,8 @@ bool ContentManager::ValidName(std::string_view name) {
+@@ -251,16 +272,8 @@ bool ContentManager::ValidName(std::string_view name) {
  }
  
  void ContentManager::CheckStoragePath(const std::filesystem::path& path) const {
@@ -326,7 +326,7 @@ index eb9dcbe56e74e4e185014b4b8228097df28dde81..db397fb3eaec628dbf62c70ec0e50f98
  }
  
  u32 ContentManager::FlushContent(std::string_view root_name) {
-@@ -291,7 +304,7 @@ void ContentManager::RetireStaleSaves() {
+@@ -296,7 +309,7 @@ void ContentManager::RetireStaleSaves() {
  
  std::filesystem::path ContentManager::ResolvePackageRoot(u64 xuid,
                                                           rex::kernel::XContentType content_type,
@@ -335,7 +335,7 @@ index eb9dcbe56e74e4e185014b4b8228097df28dde81..db397fb3eaec628dbf62c70ec0e50f98
    if (title_id == kernel::kRunningTitleID) {
      title_id = this->GetTitleID();
    }
-@@ -300,7 +313,7 @@ std::filesystem::path ContentManager::ResolvePackageRoot(u64 xuid,
+@@ -305,7 +318,7 @@ std::filesystem::path ContentManager::ResolvePackageRoot(u64 xuid,
    auto content_type_str = std::format("{:08X}", static_cast<u32>(content_type));
  
    // Layout is content_root/xuid/title_id/content_type/
@@ -344,7 +344,7 @@ index eb9dcbe56e74e4e185014b4b8228097df28dde81..db397fb3eaec628dbf62c70ec0e50f98
  }
  
  std::filesystem::path ContentManager::ResolvePackagePath(
-@@ -314,7 +327,7 @@ std::filesystem::path ContentManager::ResolvePackagePath(
+@@ -319,7 +332,7 @@ std::filesystem::path ContentManager::ResolvePackagePath(
  
    if (!ValidName(data.GetFileName())) throw std::filesystem::filesystem_error(
        "invalid content name", std::make_error_code(std::errc::invalid_argument));
@@ -353,7 +353,7 @@ index eb9dcbe56e74e4e185014b4b8228097df28dde81..db397fb3eaec628dbf62c70ec0e50f98
    auto path = rex::platform::ResolveEntryCase(package_root, data.GetFileName());
    CheckStoragePath(path);
    return path;
-@@ -322,7 +335,7 @@ std::filesystem::path ContentManager::ResolvePackagePath(
+@@ -327,7 +340,7 @@ std::filesystem::path ContentManager::ResolvePackagePath(
  
  std::filesystem::path ContentManager::ResolvePackageHeaderPath(
      const std::string_view file_name, u64 xuid, u32 title_id,
@@ -362,7 +362,7 @@ index eb9dcbe56e74e4e185014b4b8228097df28dde81..db397fb3eaec628dbf62c70ec0e50f98
    if (title_id == kernel::kRunningTitleID) {
      title_id = this->GetTitleID();
    }
-@@ -338,7 +351,7 @@ std::filesystem::path ContentManager::ResolvePackageHeaderPath(
+@@ -343,7 +356,7 @@ std::filesystem::path ContentManager::ResolvePackageHeaderPath(
  
    if (!ValidName(file_name)) throw std::filesystem::filesystem_error(
        "invalid content name", std::make_error_code(std::errc::invalid_argument));
@@ -371,7 +371,7 @@ index eb9dcbe56e74e4e185014b4b8228097df28dde81..db397fb3eaec628dbf62c70ec0e50f98
                                     content_type_str, final_name);
    CheckStoragePath(path);
    return path;
-@@ -348,7 +361,7 @@ std::filesystem::path ContentManager::ResolveHeaderPathFor(
+@@ -353,7 +366,7 @@ std::filesystem::path ContentManager::ResolveHeaderPathFor(
      u64 xuid, const kernel::XCONTENT_AGGREGATE_DATA& data) const {
    const u64 used_xuid =
        (data.xuid != static_cast<u64>(-1) && data.xuid != 0) ? static_cast<u64>(data.xuid) : xuid;
@@ -380,16 +380,16 @@ index eb9dcbe56e74e4e185014b4b8228097df28dde81..db397fb3eaec628dbf62c70ec0e50f98
  }
  
  std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContent(
-@@ -359,7 +372,7 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContent(
-     title_id = this->GetTitleID();
+@@ -365,7 +378,7 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContent(
    }
  
+   WaitForInstalls();
 -  auto package_root = ResolvePackageRoot(xuid, content_type, title_id);
 +  auto package_root = ResolvePackageRoot(xuid, content_type, title_id, device_id);
-   if (!std::filesystem::exists(package_root)) return result;
    CheckStoragePath(package_root);
-   for (const auto& child : std::filesystem::directory_iterator(package_root)) {
-@@ -373,7 +386,7 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContent(
+   std::error_code ec;
+   std::error_code list_ec;
+@@ -384,7 +397,7 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContent(
  
      kernel::XCONTENT_AGGREGATE_DATA content_data{};
      if (auto header =
@@ -398,7 +398,7 @@ index eb9dcbe56e74e4e185014b4b8228097df28dde81..db397fb3eaec628dbf62c70ec0e50f98
        content_data = *header;
      } else {
        content_data.device_id = device_id;
-@@ -407,7 +420,7 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContentAllTypes
+@@ -423,7 +436,7 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContentAllTypes
      }
      return true;
    };
@@ -407,7 +407,7 @@ index eb9dcbe56e74e4e185014b4b8228097df28dde81..db397fb3eaec628dbf62c70ec0e50f98
    std::error_code error;
    std::filesystem::directory_iterator title(user_root, error), end;
    while (!error && title != end) {
-@@ -436,9 +449,9 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContentAllTypes
+@@ -452,9 +465,9 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContentAllTypes
  std::vector<u64> ContentManager::ListContentOwners(u32 device_id) {
    std::vector<u64> owners;
    const auto device = GetContentDeviceInfo(device_id);
@@ -419,7 +419,7 @@ index eb9dcbe56e74e4e185014b4b8228097df28dde81..db397fb3eaec628dbf62c70ec0e50f98
    if (error == std::errc::no_such_file_or_directory) return owners;
    if (error) throw std::filesystem::filesystem_error("content owners", root_path_, error);
    for (; entry != end; ++entry) {
-@@ -474,8 +487,10 @@ std::unique_ptr<ContentPackage> ContentManager::ResolvePackage(
+@@ -499,8 +512,10 @@ std::unique_ptr<ContentPackage> ContentManager::ResolvePackage(
      if (resolved.xuid == 0 || resolved.xuid == u64(-1)) resolved.xuid = xuid;
      if (resolved.title_id == kernel::kRunningTitleID) resolved.title_id = GetTitleID();
    }
@@ -431,18 +431,19 @@ index eb9dcbe56e74e4e185014b4b8228097df28dde81..db397fb3eaec628dbf62c70ec0e50f98
    return package->IsMounted() ? std::move(package) : nullptr;
  }
  
-@@ -605,8 +620,8 @@ Result<void> ContentManager::WriteContentHeaderFile(u64 xuid, kernel::XCONTENT_A
+@@ -640,9 +655,9 @@ Result<void> ContentManager::WriteContentHeaderFile(u64 xuid, kernel::XCONTENT_A
  
  Result<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ReadContentHeaderFile(
      const std::string_view file_name, u64 xuid, u32 title_id,
 -    rex::kernel::XContentType content_type) const try {
--  auto header_file_path = ResolvePackageHeaderPath(file_name, xuid, title_id, content_type);
 +    rex::kernel::XContentType content_type, u32 device_id) const try {
+   WaitForInstalls();
+-  auto header_file_path = ResolvePackageHeaderPath(file_name, xuid, title_id, content_type);
 +  auto header_file_path = ResolvePackageHeaderPath(file_name, xuid, title_id, content_type, device_id);
    constexpr u32 kHeaderSize = sizeof(kernel::XCONTENT_AGGREGATE_DATA);
  
-   if (!std::filesystem::exists(header_file_path)) {
-@@ -770,7 +785,7 @@ Result<void> ContentManager::DeleteContent(u64 xuid, const kernel::XCONTENT_AGGR
+   std::error_code ec;
+@@ -819,7 +834,7 @@ Result<void> ContentManager::DeleteContent(u64 xuid, const kernel::XCONTENT_AGGR
    u64 used_xuid =
        (data.xuid != static_cast<u64>(-1) && data.xuid != 0) ? static_cast<u64>(data.xuid) : xuid;
    auto header_path =
@@ -452,10 +453,10 @@ index eb9dcbe56e74e4e185014b4b8228097df28dde81..db397fb3eaec628dbf62c70ec0e50f98
    const u32 title_id =
        data.title_id == kernel::kRunningTitleID ? GetTitleID() : static_cast<u32>(data.title_id);
 diff --git a/src/xam/content_manager.h b/src/xam/content_manager.h
-index b99723856adde524c01995888de8b689afb3e63e..b61e40d859414d4bf6e83d1c699e9ff575b01427 100644
+index c0808ca0384e8798c15fb1e5b6d4c2ce8b0983dd..45c45bde3780f48168b3c4226239027454d59ba8 100644
 --- a/src/xam/content_manager.h
 +++ b/src/xam/content_manager.h
-@@ -58,7 +58,8 @@ class ContentPackage {
+@@ -62,7 +62,8 @@ class ContentPackage {
   public:
    ContentPackage(filesystem::IFileSystem& file_system, u32 device_index,
                   const std::string_view root_name, const kernel::XCONTENT_AGGREGATE_DATA& data,
@@ -465,7 +466,7 @@ index b99723856adde524c01995888de8b689afb3e63e..b61e40d859414d4bf6e83d1c699e9ff5
    ~ContentPackage();
  
    void LoadPackageLicenseMask(const std::filesystem::path& header_path);
-@@ -122,7 +123,7 @@ class ContentManager final : public rex::xam::IContentManager {
+@@ -126,7 +127,7 @@ class ContentManager final : public rex::xam::IContentManager {
                                                      u32 license_mask = 0) override;
    [[nodiscard]] Result<kernel::XCONTENT_AGGREGATE_DATA> ReadContentHeaderFile(
        std::string_view file_name, u64 xuid, u32 title_id,
@@ -474,7 +475,7 @@ index b99723856adde524c01995888de8b689afb3e63e..b61e40d859414d4bf6e83d1c699e9ff5
    std::filesystem::path ResolveGameUserContentPath() override;
    bool IsContentOpen(const kernel::XCONTENT_AGGREGATE_DATA& data) const override;
    void CloseOpenedFilesFromContent(std::string_view root_name) override;
-@@ -163,14 +164,14 @@ class ContentManager final : public rex::xam::IContentManager {
+@@ -167,14 +168,14 @@ class ContentManager final : public rex::xam::IContentManager {
    std::unique_ptr<rex::filesystem::IXDBFTitleData> GetModuleXDBF(
        const kernel::ILoadedModule& exec_module) const;
    std::filesystem::path ResolvePackageRoot(u64 xuid, rex::kernel::XContentType content_type,
@@ -491,7 +492,7 @@ index b99723856adde524c01995888de8b689afb3e63e..b61e40d859414d4bf6e83d1c699e9ff5
  
    std::filesystem::path ResolveManifestPath(u64 xuid,
                                              const kernel::XCONTENT_AGGREGATE_DATA& data) const;
-@@ -193,6 +194,7 @@ class ContentManager final : public rex::xam::IContentManager {
+@@ -200,6 +201,7 @@ class ContentManager final : public rex::xam::IContentManager {
    std::filesystem::path root_path_;
    std::vector<ContentDeviceInfo> devices_;
    bool devices_valid_ = true;
@@ -659,10 +660,10 @@ index e9012d1cd2539fdaa105723d44b064d1f71b2dcc..15864788fd70068d00fcbddf5c8277e7
 +REX_XAM_BODY(__imp__XamContentGetDefaultDevice, rex::xam::XamContentGetDefaultDevice_entry)
 +REX_XAM_BODY(__imp__XamContentGetLocalizedDeviceData, rex::xam::XamContentGetDeviceData_entry)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index 0723d68446f796022792441c9b3cb0a24c0c4a5b..ff7ac22399b6918da8f7ab089f5d9629eb3cbe72 100644
+index 57fb7f8845019484bc6d210bf52e741b9f96bdfb..c99022bcc729a704cc5ee7221e97d73a497617b1 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -31,6 +31,7 @@
+@@ -33,6 +33,7 @@
  #include "xam/xam_state.h"
  #include "xam/enumerator_object.h"
  #include <rex/filesystem/file_system_factory.h>
@@ -670,7 +671,7 @@ index 0723d68446f796022792441c9b3cb0a24c0c4a5b..ff7ac22399b6918da8f7ab089f5d9629
  #include <set>
  #include <atomic>
  #include <string>
-@@ -1049,6 +1050,9 @@ REX_TEST_CASE("all-type content enumeration filters canonical directories and pr
+@@ -1063,6 +1064,9 @@ REX_TEST_CASE("all-type content enumeration filters canonical directories and pr
        std::filesystem::create_directories(root / path);
      std::ofstream(root / "E000000000000001/584108B7/000D0000/owned/payload", std::ios::binary).write("seven!!", 7);
    });
@@ -680,7 +681,7 @@ index 0723d68446f796022792441c9b3cb0a24c0c4a5b..ff7ac22399b6918da8f7ab089f5d9629
    fixture.RunOnGuestThread([&](Caller& caller) {
      const auto handle_ptr = caller.Alloc(4), count_ptr = caller.Alloc(4);
      const auto buffer = caller.Alloc(588);
-@@ -1112,6 +1116,9 @@ REX_TEST_CASE("content attributes retain packed BE timestamps, recursive byte si
+@@ -1126,6 +1130,9 @@ REX_TEST_CASE("content attributes retain packed BE timestamps, recursive byte si
      std::ofstream(package / "payload", std::ios::binary).write("actual bytes", 12);
      std::ofstream(package / "sub" / "more", std::ios::binary).write("abc", 3);
    });

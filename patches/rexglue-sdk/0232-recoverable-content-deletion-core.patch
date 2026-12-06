@@ -1,8 +1,8 @@
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
-index b10f00c3f2c5ab33e91898d2e9ae9649402bffb9..a9d224c0c09fdac2b8d4c662cc8ad35d96afd27f 100644
+index cb78de266288963648ccf387784fff40998ffce1..dfab6dc19d20a65d5ab355289fba7973a275a73b 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
-@@ -1269,57 +1269,47 @@ Result<void> ContentManager::SetContentThumbnail(u64 xuid,
+@@ -1318,60 +1318,50 @@ Result<void> ContentManager::SetContentThumbnail(u64 xuid,
    return Err<void>(kernel::XResultError(kernel::X_ERROR_ACCESS_DENIED));
  }
  
@@ -15,9 +15,18 @@ index b10f00c3f2c5ab33e91898d2e9ae9649402bffb9..a9d224c0c09fdac2b8d4c662cc8ad35d
 -  const std::filesystem::path manifest_path = ResolveManifestPath(used_xuid, data);
 -  const u32 title_id =
 -      data.title_id == kernel::kRunningTitleID ? GetTitleID() : static_cast<u32>(data.title_id);
--
++Result<void> ContentManager::DeleteContent(u64 xuid, const kernel::XCONTENT_AGGREGATE_DATA& data) {
++  const u32 error = DeleteContent(xuid, data, nullptr);
++  return error ? Err(kernel::XResultError(error)) : Ok();
++}
+ 
++u32 ContentManager::DeleteContent(u64 xuid, const kernel::XCONTENT_AGGREGATE_DATA& data,
++    bool* source_removed, const TransferCheckpoint& checkpoint) try {
+   std::vector<std::string> warnings;
 -  {
--    std::lock_guard lock(mutex_);
+-    const rex::ScopeGuard log_warnings([&warnings] { detail::LogWarnings(warnings); });
+-    std::unique_lock lock(mutex_);
+-    install_done_.wait(lock, [&] { return !IsInstalling(package_path); });
 -
 -    auto opened_data = data;
 -    if (opened_data.content_type == kernel::XContentType::kSavedGame) {
@@ -39,23 +48,18 @@ index b10f00c3f2c5ab33e91898d2e9ae9649402bffb9..a9d224c0c09fdac2b8d4c662cc8ad35d
 -    if (ec2) return Err(kernel::XResultError(kernel::X_ERROR_ACCESS_DENIED));
 -    std::filesystem::remove(manifest_path, ec2);
 -
--    std::vector<EnableEntry>& entries = LoadEnableEntriesLocked();
+-    std::vector<EnableEntry>& entries = LoadEnableEntriesLocked(warnings);
 -    const std::string file_name = data.GetFileName();
 -    if (std::erase_if(entries, [&](const EnableEntry& entry) {
 -          return entry.title_id == title_id && entry.content_type == data.content_type &&
 -                 entry.file_name == file_name;
 -        }) != 0) {
--      SaveEnableEntriesLocked();
+-      SaveEnableEntriesLocked(warnings);
 -    }
-+Result<void> ContentManager::DeleteContent(u64 xuid, const kernel::XCONTENT_AGGREGATE_DATA& data) {
-+  const u32 error = DeleteContent(xuid, data, nullptr);
-+  return error ? Err(kernel::XResultError(error)) : Ok();
-+}
- 
+-
 -    if (dir_removed == 0 && !header_removed) {
 -      return Err(kernel::XResultError(kernel::X_ERROR_FILE_NOT_FOUND));
-+u32 ContentManager::DeleteContent(u64 xuid, const kernel::XCONTENT_AGGREGATE_DATA& data,
-+    bool* source_removed, const TransferCheckpoint& checkpoint) try {
++  const rex::ScopeGuard log_warnings([&warnings] { detail::LogWarnings(warnings); });
 +  if (source_removed) *source_removed = false;
 +  auto storage_lock = user_profile_.LockSettings();
 +  const auto volume = GetDevice(data.device_id);
@@ -65,6 +69,7 @@ index b10f00c3f2c5ab33e91898d2e9ae9649402bffb9..a9d224c0c09fdac2b8d4c662cc8ad35d
 +  normalized.title_id = data.title_id == kernel::kRunningTitleID ? GetTitleID() : u32(data.title_id);
 +  if (IsContentOpen(normalized) || SignedInProfile(normalized)) return kernel::X_ERROR_ACCESS_DENIED;
 +  const auto package = ResolvePackagePath(xuid, normalized);
++  WaitForInstall(package);
 +  const auto header = ResolveHeaderPathFor(xuid, normalized);
 +  bool ignored_removed = false;
 +  bool& removed = source_removed ? *source_removed : ignored_removed;
@@ -80,11 +85,11 @@ index b10f00c3f2c5ab33e91898d2e9ae9649402bffb9..a9d224c0c09fdac2b8d4c662cc8ad35d
 +      std::error_code error;
 +      std::filesystem::remove(ResolveManifestPath(normalized.xuid, normalized), error);
 +      if (error && !result) result = kernel::X_ERROR_ACCESS_DENIED;
-+      auto& entries = LoadEnableEntriesLocked();
++      auto& entries = LoadEnableEntriesLocked(warnings);
 +      if (std::erase_if(entries, [&](const EnableEntry& entry) {
 +            return entry.title_id == normalized.title_id && entry.content_type == normalized.content_type &&
 +                   entry.file_name == normalized.GetFileName();
-+          })) SaveEnableEntriesLocked();
++          })) SaveEnableEntriesLocked(warnings);
      }
 +    NotifyContentChanged();
    }
@@ -99,10 +104,10 @@ index b10f00c3f2c5ab33e91898d2e9ae9649402bffb9..a9d224c0c09fdac2b8d4c662cc8ad35d
  std::filesystem::path ContentManager::ResolveGameUserContentPath() {
    auto title_id = std::format("{:08X}", this->GetTitleID());
 diff --git a/src/xam/content_manager.h b/src/xam/content_manager.h
-index 3b228cd473a79e037a2f0363ae713aee86f135ae..9a034d6da59297e6d59047e53163003b4459ce11 100644
+index a05a507310f2e1849bdb950f12967b577588a155..b4c67a93134a8bdf81ee15804755ff61e941e27f 100644
 --- a/src/xam/content_manager.h
 +++ b/src/xam/content_manager.h
-@@ -104,6 +104,8 @@ class ContentManager final : public rex::xam::IContentManager {
+@@ -107,6 +107,8 @@ class ContentManager final : public rex::xam::IContentManager {
        u32 destination_device, u64 destination_xuid, bool move,
        const TransferProgress& progress = {}, bool* destination_committed = nullptr,
        const TransferCheckpoint& checkpoint = {}, bool* source_removed = nullptr);

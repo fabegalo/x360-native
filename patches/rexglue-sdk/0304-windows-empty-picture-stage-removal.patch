@@ -1,8 +1,8 @@
 diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
-index 821a87746fbc66c55cdfb6d5c5b4b187dd121905..a7c8f9f86a7fa196099e261b00d783196da7bbb3 100644
+index e5a362eba2850bcdd63f16cdf10d620d138a2caf..add8332c4a244fb5accc74d2d37732e45fedc4f3 100644
 --- a/src/xam/user_profile.cpp
 +++ b/src/xam/user_profile.cpp
-@@ -31,6 +31,7 @@
+@@ -32,6 +32,7 @@
  
  #include <rex/logging/log_category.h>
  #include <rex/platform/file.h>
@@ -10,7 +10,7 @@ index 821a87746fbc66c55cdfb6d5c5b4b187dd121905..a7c8f9f86a7fa196099e261b00d78319
  #include <rex/xam/content_manager.h>
  #include <rex/xam/device.h>
  #include <rex/hash.h>
-@@ -1101,6 +1102,19 @@ X_RESULT PictureCleanup(const fs::path& stage) {
+@@ -1102,6 +1103,19 @@ X_RESULT PictureCleanup(const fs::path& stage) {
      if (ec) return PictureFsError(ec);
    }
    fs::remove(stage, ec);

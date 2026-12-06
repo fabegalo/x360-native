@@ -1,8 +1,8 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 3c95708457ff9d7d6674e1f9972193614cbe8589..e8bd8ecd344fb48bdf66baacf75e1e580f383d0c 100644
+index afa812df13de4ce9502b3ac361a4bcca888d50e3..f139cd632175087b0047d9192481cd9ff30d97a3 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -364,3 +364,10 @@ REX_XAM_FORWARD(__imp__XamContentGetAttributesInternal)
+@@ -363,3 +363,10 @@ REX_XAM_FORWARD(__imp__XamContentGetAttributesInternal)
  REX_XAM_FORWARD(__imp__XamContentLaunchImageInternalEx)
  
  REX_XAM_FORWARD(__imp__XNotifyBroadcast)
@@ -14,10 +14,10 @@ index 3c95708457ff9d7d6674e1f9972193614cbe8589..e8bd8ecd344fb48bdf66baacf75e1e58
 +REX_XAM_FORWARD(__imp__XamNetworkStorageUserHasPrivilege)
 +REX_XAM_FORWARD(__imp__XamNetworkStorageShouldHideFromTitle)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 63f02ff17cfae607824dffbec70d525eee195559..21fcb464296ee6a41b681286fa3389dd40bfd909 100644
+index 4e5f8d3c7db29e148bbb7263ccd7f5107d776bde..cec2e8a3d2c365ca9a3ec93059bb9647c59cca8a 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -580,21 +580,21 @@ REX_EXPORT_STUB(__imp__XamNetworkStorageGetTitleProperties);
+@@ -581,21 +581,21 @@ REX_EXPORT_STUB(__imp__XamNetworkStorageGetTitleProperties);
  REX_EXPORT_STUB(__imp__XamNetworkStorageGetUserLastError);
  REX_EXPORT_STUB(__imp__XamNetworkStorageGetUserNetworkSyncTime);
  REX_EXPORT_STUB(__imp__XamNetworkStorageGetUserProperties);
@@ -46,10 +46,10 @@ index 63f02ff17cfae607824dffbec70d525eee195559..21fcb464296ee6a41b681286fa3389dd
  REX_EXPORT_STUB(__imp__XamOfflineTimerForceQuery);
  REX_EXPORT_STUB(__imp__XamOfflineTimerGetContractData);
 diff --git a/src/xam/xam_net.cpp b/src/xam/xam_net.cpp
-index 68f0caa6626641dfd2c6e935fb5ec3ba4b377125..ad85b1a9972a391a699589e260a6d4b076447bfc 100644
+index 1fca83751abd950c73015ce77e3bf42ecd393277..270f716f7d9fed286600f60963229d5ce6840c28 100644
 --- a/src/xam/xam_net.cpp
 +++ b/src/xam/xam_net.cpp
-@@ -1224,6 +1224,14 @@ void NetDll_WSASetLastError_entry(u32 error_code) {
+@@ -1228,6 +1228,14 @@ void NetDll_WSASetLastError_entry(u32 error_code) {
    CurrentThread().SetLastError(error_code);
  }
  
@@ -64,7 +64,7 @@ index 68f0caa6626641dfd2c6e935fb5ec3ba4b377125..ad85b1a9972a391a699589e260a6d4b0
  }  // namespace xam
  }  // namespace rex
  
-@@ -1278,3 +1286,10 @@ REX_XAM_BODY(__imp__NetDll___WSAFDIsSet, rex::xam::NetDll___WSAFDIsSet_entry)
+@@ -1282,3 +1290,10 @@ REX_XAM_BODY(__imp__NetDll___WSAFDIsSet, rex::xam::NetDll___WSAFDIsSet_entry)
  REX_XAM_BODY(__imp__NetDll_WSASetLastError, rex::xam::NetDll_WSASetLastError_entry)
  
  REX_XAM_BODY(__imp__NetDll_WSACancelOverlappedIO, rex::xam::NetDll_WSACancelOverlappedIO_entry)
@@ -76,10 +76,10 @@ index 68f0caa6626641dfd2c6e935fb5ec3ba4b377125..ad85b1a9972a391a699589e260a6d4b0
 +REX_XAM_BODY(__imp__XamNetworkStorageUserHasPrivilege, rex::xam::XamNetworkStorageUserHasPrivilege_entry)
 +REX_XAM_BODY(__imp__XamNetworkStorageShouldHideFromTitle, rex::xam::XamNetworkStorageShouldHideFromTitle_entry)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index f3891ec11b01abb145ecd1b1de645dabfb29bd79..ff89c4402cfc253a8ba4ea3dd310a319e8c5267a 100644
+index f6bca6ab58b11d3c91f091f6d45a0095f5233478..ea2246fb2d61a99abe0e35f6978032d96ea06dae 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1298,3 +1298,16 @@ REX_TEST_CASE("title return distinguishes dashboard, termination and explicit im
+@@ -1312,3 +1312,16 @@ REX_TEST_CASE("title return distinguishes dashboard, termination and explicit im
      else CHECK(loader.launch_path.empty());
    }
  }

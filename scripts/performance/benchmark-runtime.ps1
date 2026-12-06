@@ -85,18 +85,18 @@ try {
 }catch{$hardware['query_error']=$_.Exception.Message}
 $artifacts=@(Get-ChildItem -LiteralPath (Split-Path $exe) -File | Where-Object {$_.Extension -in @('.exe','.dll','.toml')} | ForEach-Object {@{file=$_.Name;sha256=(Get-FileHash $_.FullName).Hash.ToLower()}})
 $csv=Join-Path $out 'frames.csv'
-if(@($scenario.arguments | Where-Object {$_ -match '^--gpu[_-](plugin|backend)(=|$)'}).Count){throw 'Scenario must not override renderer/API selection'}
+if(@($scenario.arguments | Where-Object {$_ -match '^--(gpu[_-](plugin|backend)|gpu[.]driver)(=|$)'}).Count){throw 'Scenario must not override renderer/API selection'}
 $scenarioArguments=@($scenario.arguments | ForEach-Object {$_.Replace('{user_root}',$user)})
-$argsList=@("--gpu_plugin=$Renderer","--gpu_backend=$Api",'--mnk_mode=true','--log_level=info',"--log_file=$out/rex.log","--game_data_root=$(Join-Path $root $scenario.game_root)","--user_data_root=$user","--cache_root=$user/cache")+$scenarioArguments
-if(@($scenario.arguments | Where-Object {$_ -match '^--perf_'}).Count){throw 'Scenario must not override instrumentation mode'}
-if($Instrumentation -eq 'On'){$argsList+=@('--perf_counters=true',"--perf_log_csv=$csv")}
+$argsList=@("--gpu.driver=$(if($Renderer -eq 'native'){'native-'})$Api",'--hid.mnk_mode=true','--log.level=info',"--log.file_name=$out/rex.log","--title.game_root=$(Join-Path $root $scenario.game_root)","--app.user_root=$user","--app.cache_root=$user/cache")+$scenarioArguments
+if(@($scenario.arguments | Where-Object {$_ -match '^--perf[_.]'}).Count){throw 'Scenario must not override instrumentation mode'}
+if($Instrumentation -eq 'On'){$argsList+=@('--perf.counters=true',"--perf.log_csv=$csv")}
 else{
  # CLI11 rejects an empty string option. Use the empty default, and reject
  # configurations which could silently enable CSV collection from a file.
  foreach($config in Get-ChildItem (Split-Path $exe) -Filter '*.toml' -File) {
-  if(Select-String $config.FullName -Pattern '^\s*perf_log_csv\s*=' -Quiet){throw 'OFF requires a configuration without perf_log_csv override'}
+  if(Select-String $config.FullName -Pattern '^\s*(perf_log_csv|perf[.]log_csv|log_csv)\s*=' -Quiet){throw 'OFF requires a configuration without perf_log_csv override'}
  }
- $argsList+='--perf_counters=false'
+ $argsList+='--perf.counters=false'
 }
 $metadata=[ordered]@{schema=1;title=$Title;label=$Label;utc=[DateTime]::UtcNow.ToString('o');head=(& git -C $root rev-parse HEAD).Trim();sdk_head=(& git -C "$root/external/rexglue-sdk" rev-parse HEAD).Trim();lock_sha256=(Get-FileHash "$root/deps.lock.json").Hash.ToLower();scenario=$scenario;scenario_sha256=(Get-FileHash $ScenarioFile).Hash.ToLower();hardware=$hardware;artifacts=$artifacts;arguments=$argsList;seed=$seedInventory;cache_condition='identical existing cache seed, OS filesystem cache uncontrolled';termination=$null;scene_verified=$false;runtime_origin_approx_ms=$null}
 $metadata | ConvertTo-Json -Depth 15 | Set-Content "$out/environment.json" -Encoding utf8

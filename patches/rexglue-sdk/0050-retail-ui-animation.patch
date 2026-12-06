@@ -1,18 +1,18 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index edaeb18762a9fdf5d9312a62ff871d48e72d0e3b..04c5c60fc59ca59846d7d94abd7f9bb71e0fef57 100644
+index dbe1078cf7a111adab1b10adba56cc334f2168ef..902ed270150782572f5cd7d75eac916bfa9eef3b 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -320,3 +320,5 @@ REX_XAM_FORWARD(__imp__XGetOverlappedExtendedError)
+@@ -319,3 +319,5 @@ REX_XAM_FORWARD(__imp__XGetOverlappedExtendedError)
  REX_XAM_FORWARD(__imp__XGetOverlappedResult)
  
  REX_XAM_FORWARD(__imp__XamIsDataCenterMode)
 +
 +REX_XAM_FORWARD(__imp__XamIsNuiAutomationEnabled)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index f712043a365e3667ecae075bd7713c37f7e2bbaa..dd8a1a0a40d0d7412adb5380e00e0008d3633c39 100644
+index 68f1f51a700445c98b2f5cdf7357851f40b83264..fbe0a415e2f74f71e15c050ec9cb67a0fca55fd5 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -506,7 +506,7 @@ REX_EXPORT_STUB(__imp__XamIsDvrRecording);
+@@ -507,7 +507,7 @@ REX_EXPORT_STUB(__imp__XamIsDvrRecording);
  REX_EXPORT_STUB(__imp__XamIsIptvEnabled);
  REX_EXPORT_STUB(__imp__XamIsNatalPlaybackEnabled);
  REX_EXPORT_STUB(__imp__XamIsNetworkCaptivePortal);
@@ -22,10 +22,10 @@ index f712043a365e3667ecae075bd7713c37f7e2bbaa..dd8a1a0a40d0d7412adb5380e00e0008
  REX_EXPORT_STUB(__imp__XamIsOptionalMediaUpdateInstalled);
  REX_EXPORT_STUB(__imp__XamIsScreenSaverActive);
 diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
-index b946b70e34b6fd5bdbc06ab2c5ccd6eedc250ae7..73108a4e6ff4e5ceb7c48cca9838e027be6da38f 100644
+index 71d4b683d5dd3ce0f2843461f07c8100835b3283..0a189eb75c34b4d3c4b07957a5e9e55a4487463c 100644
 --- a/src/xam/xam_info.cpp
 +++ b/src/xam/xam_info.cpp
-@@ -461,6 +461,9 @@ u32 XamSwapDisc_entry(u32 disc_number) {
+@@ -468,6 +468,9 @@ u32 XamSwapDisc_entry(u32 disc_number) {
  // Original retail console mode has no data-center flag.
  u32 XamIsDataCenterMode_entry() { return 0; }
  
@@ -35,7 +35,7 @@ index b946b70e34b6fd5bdbc06ab2c5ccd6eedc250ae7..73108a4e6ff4e5ceb7c48cca9838e027
  }  // namespace xam
  }  // namespace rex
  
-@@ -506,3 +509,5 @@ REX_XAM_BODY(__imp__XMemAlloc, rex::xam::XMemAlloc_entry)
+@@ -514,3 +517,5 @@ REX_XAM_BODY(__imp__XMemAlloc, rex::xam::XMemAlloc_entry)
  REX_XAM_BODY(__imp__XMemFree, rex::xam::XMemFree_entry)
  
  REX_XAM_BODY(__imp__XamIsDataCenterMode, rex::xam::XamIsDataCenterMode_entry)

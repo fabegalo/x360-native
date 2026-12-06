@@ -1,8 +1,8 @@
 diff --git a/src/hid/sdl3/sdl3_input_driver.cpp b/src/hid/sdl3/sdl3_input_driver.cpp
-index 9b7a4517e163f53b880b392366303451b3d627bb..ca65bd44a23945aec7fa3e16bdeafd84a18e27c6 100644
+index c7395cd98c12e5ddce6e38c61b56ddb898d78df1..4ca70a0f499b906635f569369910fc390949a32b 100644
 --- a/src/hid/sdl3/sdl3_input_driver.cpp
 +++ b/src/hid/sdl3/sdl3_input_driver.cpp
-@@ -161,6 +161,7 @@ i32 GetXInputSlot([[maybe_unused]] SDL_Gamepad* gamepad) {
+@@ -163,6 +163,7 @@ i32 GetXInputSlot([[maybe_unused]] SDL_Gamepad* gamepad) {
  struct SDL3InputDriver::State {
    struct Controller {
      SDL_Gamepad* sdl = nullptr;
@@ -10,7 +10,7 @@ index 9b7a4517e163f53b880b392366303451b3d627bb..ca65bd44a23945aec7fa3e16bdeafd84
      PadDeviceID id = kInvalidPadDeviceID;
      PadState state;
      u16 presses = 0;
-@@ -222,12 +223,13 @@ void SDL3InputDriver::State::HandleEvent(const SDL_Event& event) {
+@@ -224,12 +225,13 @@ void SDL3InputDriver::State::HandleEvent(const SDL_Event& event) {
  }
  
  std::unique_lock<std::mutex> SDL3InputDriver::State::DrainAndLock() {
@@ -26,7 +26,7 @@ index 9b7a4517e163f53b880b392366303451b3d627bb..ca65bd44a23945aec7fa3e16bdeafd84
    for (const SDL_Event& event : events) {
      ProcessEventLocked(event);
    }
-@@ -273,6 +275,7 @@ void SDL3InputDriver::State::OnJoystickAddedLocked(const SDL_Event& event) {
+@@ -275,6 +277,7 @@ void SDL3InputDriver::State::OnJoystickAddedLocked(const SDL_Event& event) {
  }
  
  void SDL3InputDriver::State::OnGamepadAddedLocked(const SDL_Event& event) {
@@ -34,7 +34,7 @@ index 9b7a4517e163f53b880b392366303451b3d627bb..ca65bd44a23945aec7fa3e16bdeafd84
    SDL_Gamepad* gamepad = SDL_OpenGamepad(event.gdevice.which);
    if (!gamepad) {
      REXHID_WARN("SDL: cannot open gamepad: {}", SDL_GetError());
-@@ -280,6 +283,7 @@ void SDL3InputDriver::State::OnGamepadAddedLocked(const SDL_Event& event) {
+@@ -282,6 +285,7 @@ void SDL3InputDriver::State::OnGamepadAddedLocked(const SDL_Event& event) {
    }
    Controller controller;
    controller.sdl = gamepad;
@@ -42,7 +42,7 @@ index 9b7a4517e163f53b880b392366303451b3d627bb..ca65bd44a23945aec7fa3e16bdeafd84
    controller.id = PadDeviceID{next_id++};
    controller.xinput_slot = GetXInputSlot(gamepad);
    REXHID_DEBUG("SDL GamepadAdded: \"{}\", VendorID(0x{:04X}), ProductID(0x{:04X}), slot {}",
-@@ -380,7 +384,7 @@ void SDL3InputDriver::State::OnButtonLocked(const SDL_Event& event) {
+@@ -382,7 +386,7 @@ void SDL3InputDriver::State::OnButtonLocked(const SDL_Event& event) {
  SDL3InputDriver::State::Controller* SDL3InputDriver::State::FindByInstance(
      SDL_JoystickID instance) {
    for (Controller& controller : controllers) {
@@ -51,7 +51,7 @@ index 9b7a4517e163f53b880b392366303451b3d627bb..ca65bd44a23945aec7fa3e16bdeafd84
        return &controller;
      }
    }
-@@ -400,7 +404,9 @@ void SDL3InputDriver::State::Pump() const {
+@@ -402,7 +406,9 @@ void SDL3InputDriver::State::Pump() const {
    if (!running || !events_up) {
      return;
    }
@@ -62,7 +62,7 @@ index 9b7a4517e163f53b880b392366303451b3d627bb..ca65bd44a23945aec7fa3e16bdeafd84
  }
  
  SDL3InputDriver::SDL3InputDriver() : SettingOwner("hid.sdl") {}
-@@ -472,19 +478,22 @@ void SDL3InputDriver::Shutdown() {
+@@ -482,19 +488,22 @@ void SDL3InputDriver::Shutdown() {
    state_->context->GetSettingsRegistry().Unregister(*this);
    std::shared_ptr<State> state = std::move(state_);
    const Result<void> ran = state->context->RunOnUIThread([state]() {
@@ -87,10 +87,10 @@ index 9b7a4517e163f53b880b392366303451b3d627bb..ca65bd44a23945aec7fa3e16bdeafd84
        state->events_up = false;
      }
 diff --git a/tests/unit/app/app_test.cpp b/tests/unit/app/app_test.cpp
-index f91499ab9dc9326f56de81b4be41be324f928bc1..bf0343426104ea9e9208d7805d7055a575014555 100644
+index 72b65552ad993eeeb2dd32ba341eea3fc11ae68a..0626b126e0049c31a04930d91133e6dfbb9a5e1c 100644
 --- a/tests/unit/app/app_test.cpp
 +++ b/tests/unit/app/app_test.cpp
-@@ -511,6 +511,7 @@ REX_TEST_CASE_METHOD(Fixture,
+@@ -542,6 +542,7 @@ REX_TEST_CASE_METHOD(Fixture,
                       "[app][app][restart]") {
    rex::log::LogCaptureSink sink;
    auto sink_guard = REX_LOGGER().AddSink(sink);
@@ -98,7 +98,7 @@ index f91499ab9dc9326f56de81b4be41be324f928bc1..bf0343426104ea9e9208d7805d7055a5
    RestartApp app(RequestIn::kConfigure);
    REQUIRE(app.Init(Args()));
    CHECK(rex::app::IsShutdownRequested());
-@@ -518,7 +519,7 @@ REX_TEST_CASE_METHOD(Fixture,
+@@ -549,7 +550,7 @@ REX_TEST_CASE_METHOD(Fixture,
    REQUIRE(app.Shutdown() == 0);
    sink_guard.Reset();
    std::vector<rex::log::CapturedMessage> entries;
@@ -107,7 +107,7 @@ index f91499ab9dc9326f56de81b4be41be324f928bc1..bf0343426104ea9e9208d7805d7055a5
    CHECK(std::ranges::none_of(entries, [](const rex::log::CapturedMessage& entry) {
      return entry.level >= rex::log::Level::kWarn;
    }));
-@@ -534,6 +535,7 @@ REX_TEST_CASE_METHOD(Fixture,
+@@ -565,6 +566,7 @@ REX_TEST_CASE_METHOD(Fixture,
                       "[app][app][restart]") {
    rex::log::LogCaptureSink sink;
    auto sink_guard = REX_LOGGER().AddSink(sink);
@@ -115,7 +115,7 @@ index f91499ab9dc9326f56de81b4be41be324f928bc1..bf0343426104ea9e9208d7805d7055a5
    RestartApp app(RequestIn::kAction);
    REQUIRE(app.Init(Args({"--repair"})));
    CHECK(rex::app::IsShutdownRequested());
-@@ -541,7 +543,7 @@ REX_TEST_CASE_METHOD(Fixture,
+@@ -572,7 +574,7 @@ REX_TEST_CASE_METHOD(Fixture,
    REQUIRE(app.Shutdown() == 0);
    sink_guard.Reset();
    std::vector<rex::log::CapturedMessage> entries;
@@ -125,7 +125,7 @@ index f91499ab9dc9326f56de81b4be41be324f928bc1..bf0343426104ea9e9208d7805d7055a5
      return entry.level >= rex::log::Level::kWarn;
    }));
 diff --git a/tests/unit/hid/sdl3_input_test.cpp b/tests/unit/hid/sdl3_input_test.cpp
-index 3b44b1cd3c022f243c0ef778fe7efaa1537cf449..74cc9772e3e2784692f125a1e045c1f9404a8751 100644
+index c9c235182d5b4d31b28230f522aa2d617ec1bba3..a2d69bf1464c04015d66e4f95e603ab7fb82c77f 100644
 --- a/tests/unit/hid/sdl3_input_test.cpp
 +++ b/tests/unit/hid/sdl3_input_test.cpp
 @@ -11,6 +11,9 @@
@@ -138,7 +138,7 @@ index 3b44b1cd3c022f243c0ef778fe7efaa1537cf449..74cc9772e3e2784692f125a1e045c1f9
  
  #include <SDL3/SDL_gamepad.h>
  #include <SDL3/SDL_hints.h>
-@@ -197,3 +200,64 @@ REX_TEST_CASE_METHOD(Fixture, "sdl3 a press and release between two reads is a p
+@@ -219,3 +222,64 @@ REX_TEST_CASE_METHOD(Fixture, "hid.sdl.background_events sets SDL's background j
    driver->Shutdown();
    context.RunPosted();
  }

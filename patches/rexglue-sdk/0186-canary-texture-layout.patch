@@ -1,5 +1,5 @@
 diff --git a/include/rex/xenos/texture.h b/include/rex/xenos/texture.h
-index d28d71aee53953c9835d2b50b273b4de11e2baea..65148af8b3309701e8f89c2129d83cbdc9d602f5 100644
+index aaf0a3a73fb1288d61055f4ef7d50368c4828370..edf4b0d1191b465ff4346da207f34c78a49a3268 100644
 --- a/include/rex/xenos/texture.h
 +++ b/include/rex/xenos/texture.h
 @@ -68,7 +68,7 @@ bool GetPackedMipOffset(u32 width, u32 height, u32 depth, xenos::TextureFormat f

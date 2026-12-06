@@ -60,7 +60,7 @@ index b9dbab9beeaf13aa03e74a80ccb8fd8229e9f84a..5bcd1e048aca11edff77687292a061da
  
    spv::Id CreateQuadOp(spv::Op op_code, spv::Id type_id, spv::Id operand1, spv::Id operand2,
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
-index f01559cef6efaac98d9f55e3301f33736d5695f0..e0c1dec8653f095021bf4e6c53db459c2f99ebdd 100644
+index 02243ab0f91266fabb46ecb84f0ea96be5902261..359d950484f2d7d12aa689427047c3efefd06f79 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
 @@ -15,6 +15,7 @@
@@ -71,7 +71,7 @@ index f01559cef6efaac98d9f55e3301f33736d5695f0..e0c1dec8653f095021bf4e6c53db459c
  #include <vector>
  
  #include <SPIRV/GLSL.std.450.h>
-@@ -1084,6 +1085,30 @@ std::vector<u8> SPIRVShaderTranslator::CompleteTranslation() {
+@@ -1091,6 +1092,30 @@ std::vector<u8> SPIRVShaderTranslator::CompleteTranslation() {
      function_main_->addBlock(main_loop_continue_);
      builder_->setBuildPoint(main_loop_continue_);
      if (has_main_switch) {
@@ -102,7 +102,7 @@ index f01559cef6efaac98d9f55e3301f33736d5695f0..e0c1dec8653f095021bf4e6c53db459c
        // OpPhi, if added, must be the first in the block.
        // If labels were added, but not jumps (for example, due to the call
        // instruction not being implemented as of October 18, 2020), send an
-@@ -1204,6 +1229,10 @@ std::vector<u8> SPIRVShaderTranslator::CompleteTranslation() {
+@@ -1211,6 +1236,10 @@ std::vector<u8> SPIRVShaderTranslator::CompleteTranslation() {
      }
    }
  
@@ -113,16 +113,3 @@ index f01559cef6efaac98d9f55e3301f33736d5695f0..e0c1dec8653f095021bf4e6c53db459c
    std::vector<unsigned int> module_uints;
    builder_->dump(module_uints);
    std::vector<u8> module_bytes;
-diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-index c388613712f0366913a31b949a014d93041a8eb6..0068004b2ee3e66ce1d1ea30cb8329070391def0 100644
---- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
-+++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-@@ -32,7 +32,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
-  public:
-   union Modification {
-     /** Pipeline storage version, incremented when the layout changes incompatibly. */
--    static constexpr u32 kVersion = 0x16;
-+    static constexpr u32 kVersion = 0x17;
- 
-     // NOLINTNEXTLINE(performance-enum-size): packed key bit field, MSVC packs per type
-     enum class DepthStencilMode : u32 {

@@ -1,8 +1,8 @@
 diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
-index c305547bcfe6c8742cf8fc40fdb6da6996156a50..8979ee1caef5ace8bd929107a981c301acbf2e72 100644
+index cd34d4771ce22234bf6c5d67ea7cf17afe6191a2..f394395980651351f8ec5896f5d31f525f115d5e 100644
 --- a/src/gpu/xenos/d3d12/command_processor.cpp
 +++ b/src/gpu/xenos/d3d12/command_processor.cpp
-@@ -3439,13 +3439,19 @@ void D3D12CommandProcessor::UpdateSystemConstantValues(
+@@ -3456,13 +3456,19 @@ void D3D12CommandProcessor::UpdateSystemConstantValues(
      }
    }
  
@@ -76,7 +76,7 @@ index 0ac22e17540125027ae15813d2f57d14518eb186..4e4963d2619b13f9d1c2aaee987dcea3
    virtual ~RenderTargetCache();
  
 diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
-index 4ee63267661317c62b2b553a79e397469828f4a6..add401e42dadd8ae440059d5b30c70a2bbe70c8f 100644
+index 673cf07222305cf53b180ebe2d3143f2e274d867..af4820c2f1b4f23d90e0c219c16f689a917e52b8 100644
 --- a/src/gpu/xenos/vulkan/command_processor.cpp
 +++ b/src/gpu/xenos/vulkan/command_processor.cpp
 @@ -5577,13 +5577,19 @@ void VulkanCommandProcessor::UpdateSystemConstantValues(

@@ -1,5 +1,5 @@
 diff --git a/include/rex/xenos/texture.h b/include/rex/xenos/texture.h
-index da6816becceb0516c841f52142f940803f6eb5d5..d28d71aee53953c9835d2b50b273b4de11e2baea 100644
+index 90c8307c83419adc18f068a7e1cde533a01905a6..aaf0a3a73fb1288d61055f4ef7d50368c4828370 100644
 --- a/include/rex/xenos/texture.h
 +++ b/include/rex/xenos/texture.h
 @@ -32,6 +32,7 @@ namespace rex::xenos {
@@ -40,7 +40,7 @@ index c0da0ccbc7899a642c393e6eeaa5a3e956c2c852..6b7ac13e14154c667b11745b430e20f1
    xenos::AnisoFilter aniso_filter = binding.aniso_filter == xenos::AnisoFilter::kUseFetchConst
                                          ? fetch.aniso_filter
 diff --git a/src/gpu/xenos/pipeline/texture/cache.h b/src/gpu/xenos/pipeline/texture/cache.h
-index c1bd5bae4f9f8b39b2a2bf0c62e8aeda5dab7c6d..9ac81a7c0f5393a008ad63b0e5e0e646315deed0 100644
+index 8f9ea284b3107a557ec339f12955eb898426d3b2..7ec5e6d7503303d4d2992f7f43bb9e6581e2ec30 100644
 --- a/src/gpu/xenos/pipeline/texture/cache.h
 +++ b/src/gpu/xenos/pipeline/texture/cache.h
 @@ -41,8 +41,8 @@ namespace rex::gpu {

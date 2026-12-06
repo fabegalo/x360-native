@@ -29,7 +29,7 @@ index f70471a9c3a735041cd53582110d0a630faed655..1bf94288f37cbfafeb5b86165c729acf
    std::vector<std::unique_ptr<Setting>> setting_list_;
    std::unordered_map<u32, Setting*> settings_;
 diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
-index e898f6285b2878f8e1940dc45e66584e9ea5f884..9aa3ac7894304ebd58efa6485fc6407f0273eeda 100644
+index 1489875c6bd8a0eced37fefd3170a86802c32ca9..65207fa76e75875fef0b0015198be14cd0349ff5 100644
 --- a/src/xam/user_profile.cpp
 +++ b/src/xam/user_profile.cpp
 @@ -13,6 +13,7 @@
@@ -40,7 +40,7 @@ index e898f6285b2878f8e1940dc45e66584e9ea5f884..9aa3ac7894304ebd58efa6485fc6407f
  #include <random>
  #include <rex/platform.h>
  #if REX_PLATFORM_WIN32
-@@ -117,48 +118,104 @@ UserProfile::Identity UserProfile::identity() const {
+@@ -118,48 +119,104 @@ UserProfile::Identity UserProfile::identity() const {
    return identity_;
  }
  
@@ -166,7 +166,7 @@ index e898f6285b2878f8e1940dc45e66584e9ea5f884..9aa3ac7894304ebd58efa6485fc6407f
    temporary += ".tmp";
    auto* file = rex::platform::OpenFile(temporary, "wb");
    if (!file) { REXSYS_ERROR("Local profile staging open failed: {}", errno); return false; }
-@@ -172,47 +229,77 @@ bool UserProfile::PersistIdentity(const Identity& next) {
+@@ -173,47 +230,77 @@ bool UserProfile::PersistIdentity(const Identity& next) {
    if (fclose(file)) { REXSYS_ERROR("Local profile close failed: {}", errno); ok = false; }
    if (ok) {
  #if REX_PLATFORM_WIN32
@@ -294,10 +294,10 @@ index f9b288d8142be5be8b47a4aaedd61439e02a3cd2..79d7fe8a0941903faad5a7066e691f00
    *account = AccountFor(identity);
    return kernel::X_ERROR_SUCCESS;
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index 236d41a326c628a6b486a2fd46befcf7b721fa23..1d43502a07835eea68581f2ceb6026efe79c8610 100644
+index 08c1339a3f75eb33733f6136fd5defed24db3b55..4ca6681bef453f45b83d57eaca8a720c8476d3d0 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -610,3 +610,65 @@ REX_TEST_CASE("retail profile enumeration uses real handles and preserves comple
+@@ -624,3 +624,65 @@ REX_TEST_CASE("retail profile enumeration uses real handles and preserves comple
      CHECK(caller.XAM("XamProfileEnumerate", {handle, 2, buffer, 0}) == rex::kernel::X_ERROR_INVALID_HANDLE);
    });
  }

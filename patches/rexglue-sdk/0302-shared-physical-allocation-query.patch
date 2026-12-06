@@ -1,16 +1,3 @@
-diff --git a/include/rex/gpu/graphics_system.h b/include/rex/gpu/graphics_system.h
-index 8d3754922cde23075a3394dba42ee4b152ec991b..ad5ea21cdb1cd86e636bb7cbe61d5616aa4f6e46 100644
---- a/include/rex/gpu/graphics_system.h
-+++ b/include/rex/gpu/graphics_system.h
-@@ -55,7 +55,7 @@ class REX_GPU_API GraphicsSettings final : public SettingOwner {
-  * Vd calls and GPU register accesses to a Xenos driver. With no driver a project that presents
-  * itself calls ReportFrame and UISystem::DrawOverlays from its own present.
-  */
--REX_DECLARE_INTERFACE(IGraphicsSystem, 5)
-+REX_DECLARE_INTERFACE(IGraphicsSystem, 6)
-   virtual GraphicsSettings& GetSettings() = 0;
- 
-   /** Presents an original system texture with its RGB16 LUT; false when unavailable. */
 diff --git a/include/rex/guest.h b/include/rex/guest.h
 index 8cd5d11cc141d414abe87f653a14f0902357282b..6673d05787c1c5b7ba9ae0f16a9619186f4ae2bb 100644
 --- a/include/rex/guest.h
@@ -28,10 +15,10 @@ index 8cd5d11cc141d414abe87f653a14f0902357282b..6673d05787c1c5b7ba9ae0f16a961918
    [[nodiscard]] virtual Result<void> NotifyPhysicalWrite(PhysicalRange range) = 0;
  };
 diff --git a/include/rex/kernel/heap.h b/include/rex/kernel/heap.h
-index ef09f55029412eede88ff17c58af5b760cbf4b34..c9b69a6d2cdcc588d52750066cb96cde1bceab58 100644
+index c58accadaada7708ac0f1ee3bfc1e95d26ec789e..9d10474eb0cbd14089e2240824f7ae5053dd32f8 100644
 --- a/include/rex/kernel/heap.h
 +++ b/include/rex/kernel/heap.h
-@@ -680,6 +680,9 @@ class REX_KERNEL_API GuestAddressSpace : public ISystemHeap {
+@@ -688,6 +688,9 @@ class REX_KERNEL_API GuestAddressSpace : public ISystemHeap {
     */
    u32 GetPhysicalAddress(u32 address) const;
  
@@ -42,10 +29,10 @@ index ef09f55029412eede88ff17c58af5b760cbf4b34..c9b69a6d2cdcc588d52750066cb96cde
  
    void Fill(u32 address, u32 size, u8 value) const;
 diff --git a/src/kernel/memory.cpp b/src/kernel/memory.cpp
-index 6c395a47de26ad3dd2560078f46a05f33ac459fb..af89cc0f3ee36ebd9ba045f542443665b1be42d8 100644
+index 1646542af6db7ab747d1edc600bf6bae76ea0646..2ba6650e95949627b062fcda20472249644282fa 100644
 --- a/src/kernel/memory.cpp
 +++ b/src/kernel/memory.cpp
-@@ -519,6 +519,27 @@ u32 GuestAddressSpace::HostToGuestVirtual(const void* host_address) const {
+@@ -562,6 +562,27 @@ u32 GuestAddressSpace::HostToGuestVirtual(const void* host_address) const {
    return rex::memory::HostPtrToGuest(virtual_membase_, host_address);
  }
  
@@ -74,7 +61,7 @@ index 6c395a47de26ad3dd2560078f46a05f33ac459fb..af89cc0f3ee36ebd9ba045f542443665
    const BaseHeap* heap = LookupHeap(address);
    if (!heap || heap->GetHeapType() != kernel::HeapType::kGuestPhysical) {
 diff --git a/src/kernel/title_context.cpp b/src/kernel/title_context.cpp
-index fa5f34b45c5d302bfb6d4db656c1052c6d247664..386d87d1a9ab34d8320c57c7613532171a584546 100644
+index 278a29f74537aa25e78deddaea2d9fd1411365b8..a88bd0a8775bc11a43392d55bb56852f16fbc475 100644
 --- a/src/kernel/title_context.cpp
 +++ b/src/kernel/title_context.cpp
 @@ -100,6 +100,10 @@ Result<void> TitleContext::CopyToPhysical(u32 address, std::span<const std::byte

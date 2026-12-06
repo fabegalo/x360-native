@@ -1,5 +1,5 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index f47891bc48480242a192f2f189384269c79b91aa..21c364cff4d0c04f429f362a57eaa49ad9fee21c 100644
+index 4335da7234cfc69ea0c3fa1b4e8662e1aa26ff31..6370742f1f0bc6d824e2e92cc2c6bd9e34a1dce1 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
 @@ -44,6 +44,8 @@ if (PROJECT_IS_TOP_LEVEL)
@@ -50,7 +50,7 @@ index e86a6af2cb208a11d70e97a956e7894b2130c15e..7fab663c3bc348757a56204ad3cf46d2
  #define REX_API __declspec(dllexport)
  #else
 diff --git a/src/base/CMakeLists.txt b/src/base/CMakeLists.txt
-index 45cfead13aa2a323dcb701ae139e155a8c1fd3fb..94d94095eaf5e9012c63cb5f7fe572f81030a4d5 100644
+index 6ea8272b913d0fbc9d74ca3d5d77d450e83cdd56..c5be4fe00057d5cecc044ef5d3d90947904feca9 100644
 --- a/src/base/CMakeLists.txt
 +++ b/src/base/CMakeLists.txt
 @@ -1,4 +1,9 @@
@@ -83,7 +83,7 @@ index 36e71a16e028cc0037ec928ad786bd69dbf4d2b4..8df1fabb25cfc23da585c86f5f55aa89
  rex_target_headers(rexfilesystem DIRS filesystem)
  rexglue_link_host_allocator(rexfilesystem)
 diff --git a/src/filesystem/xex.cpp b/src/filesystem/xex.cpp
-index 25e3b3eaccb69156ce99477a143cb20de3afce4a..2d0f360eef5cea68a127eb7bb67d58b6b47b0a06 100644
+index a35f5febcfdca9c437f923f3a1884911f2d6a525..ee57d86c49a477215e2a1ec2f8f21c3fbdd06457 100644
 --- a/src/filesystem/xex.cpp
 +++ b/src/filesystem/xex.cpp
 @@ -54,14 +54,26 @@ XEXSettings& XEXOptions() {
@@ -114,7 +114,7 @@ index 25e3b3eaccb69156ce99477a143cb20de3afce4a..2d0f360eef5cea68a127eb7bb67d58b6
    if (!in) return Err<Key>(ErrorCategory::kCrypto, "Local XEX key file cannot be opened");
    const std::string wanted = key == XEXKey::kRetailXEX1 ? "xex1-retail" : "xex1-devkit";
 diff --git a/thirdparty/CMakeLists.txt b/thirdparty/CMakeLists.txt
-index ab4ecb271e7c30d0d76ea3918f19e3e515817a8e..77922c493a5ddea81565254150540d3900247072 100644
+index b6ed64b89ae50d75deb1e96335bc9e6e5e6cf27c..5f111e03927f08ddd8254f751758baaf98e73c95 100644
 --- a/thirdparty/CMakeLists.txt
 +++ b/thirdparty/CMakeLists.txt
 @@ -45,7 +45,11 @@ set(REQUIRED_SUBMODULES

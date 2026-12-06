@@ -1,8 +1,8 @@
 diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
-index b1517595e13ee5ec96e82ff662aef96e42653466..b11c9338fd35c991d1b9a9a3caeba20ef6f08654 100644
+index c16f02a6f892d2938e2e04d4b804f1299d50fa8d..cc5255428ed8d9ac458e7596e4732643a534b1cc 100644
 --- a/src/gpu/xenos/d3d12/command_processor.cpp
 +++ b/src/gpu/xenos/d3d12/command_processor.cpp
-@@ -2805,7 +2805,7 @@ bool D3D12CommandProcessor::IssueCopyReadbackResolvePath() {
+@@ -2807,7 +2807,7 @@ bool D3D12CommandProcessor::IssueCopyReadbackResolvePath() {
    }
  
    bool is_scaled = texture_cache_->IsDrawResolutionScaled();
@@ -11,7 +11,7 @@ index b1517595e13ee5ec96e82ff662aef96e42653466..b11c9338fd35c991d1b9a9a3caeba20e
    ReadbackBuffer& rb = readback_buffers_[resolve_key];
    rb.last_used_frame = frame_current_;
  
-@@ -4576,8 +4576,9 @@ bool D3D12CommandProcessor::UpdateBindings(const D3D12Shader* vertex_shader,
+@@ -4597,8 +4597,9 @@ bool D3D12CommandProcessor::UpdateBindings(const D3D12Shader* vertex_shader,
    return true;
  }
  
@@ -23,7 +23,7 @@ index b1517595e13ee5ec96e82ff662aef96e42653466..b11c9338fd35c991d1b9a9a3caeba20e
      return;
    }
 diff --git a/src/gpu/xenos/d3d12/command_processor.h b/src/gpu/xenos/d3d12/command_processor.h
-index 5b1dc0dc0f332fd3a69e0e911d8c040286b10c81..6691df1566886cbb3e367c15eeeb0a93ebd4b163 100644
+index 3be0be738cbfc3548b050984e74f0afe8d1bf4ad..93f6ea14c1955e6d0c8407f989aaf17cabda0d4f 100644
 --- a/src/gpu/xenos/d3d12/command_processor.h
 +++ b/src/gpu/xenos/d3d12/command_processor.h
 @@ -11,6 +11,7 @@
@@ -100,7 +100,7 @@ index 0000000000000000000000000000000000000000..00469919d7b1d68a2230f5f62e8d0dd7
 +}
 +}  // namespace rex::gpu
 diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
-index 1b4de8336219837c627412495b0f88580d15ec56..87a4104b776a831d460029232c7f3f936f439818 100644
+index 8405e3f7de91f3a07de6547bcb328f06c14863ff..95a9b2c3577e8fa0e19b8900f3facbadc2a1d9cc 100644
 --- a/src/gpu/xenos/vulkan/command_processor.cpp
 +++ b/src/gpu/xenos/vulkan/command_processor.cpp
 @@ -4268,7 +4268,7 @@ bool VulkanCommandProcessor::IssueCopyReadbackResolvePath() {

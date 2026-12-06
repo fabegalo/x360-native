@@ -53,9 +53,9 @@ public static class SigninInput {
 }
 "@
 
-$arguments = @('--gpu_plugin=xenos', '--mnk_mode=true', '--dash17559_boot_intro=false',
-    '--keybind_dpad_up=U', '--keybind_dpad_right=H', '--keybind_dpad_down=J', '--keybind_dpad_left=K', '--keybind_guide=G', '--log_level=debug',
-    "--game_data_root=`"$GameRoot`"", "--user_data_root=`"$UserDataRoot`"", "--log_file=`"$Out/rex.log`"")
+$arguments = @('--gpu_plugin=xenos', '--hid.mnk_mode=true', '--dash17559_boot_intro=false',
+    '--keybind_dpad_up=U', '--keybind_dpad_right=H', '--keybind_dpad_down=J', '--keybind_dpad_left=K', '--keybind_guide=G', '--log.level=debug',
+    "--title.game_root=`"$GameRoot`"", "--app.user_root=`"$UserDataRoot`"", "--log.file_name=`"$Out/rex.log`"")
 if ($Hosted) { $arguments += '--dash17559_signin_ui=true' }
 $process = $null
 $watch = [Diagnostics.Stopwatch]::StartNew()

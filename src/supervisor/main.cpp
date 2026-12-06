@@ -476,17 +476,18 @@ int Run(const ProjectPaths& p, const fs::path& exe_in, std::vector<std::string> 
   }
 
   // ReXGlue apps built as WIN32 GUI programs log to a file, not to stdout:
-  // --rex-log points the log_file cvar into the run directory so it is kept
+  // --rex-log points log.file_name into the run directory so it is kept
   // and scanned like the captured streams.
   fs::path rex_log_file = dir / "rex.log";
-  if (rex_log) args.insert(args.begin(), "--log_file=" + PathUtf8(rex_log_file));
+  if (rex_log) args.insert(args.begin(), "--log.file_name=" + PathUtf8(rex_log_file));
   // Manual startup diagnostics only; no title is launched by enabling this.
   // Reuse the pinned runtime's first-swap CSV, in this transition's own run dir.
   const char* startup_metrics = std::getenv("X360N_STARTUP_METRICS");
   if (startup_metrics && std::string_view(startup_metrics) == "1") {
-    std::erase_if(args, [](const auto& arg) { return arg.starts_with("--perf_counters=") || arg.starts_with("--perf_log_csv="); });
-    args.push_back("--perf_counters=true");
-    args.push_back("--perf_log_csv=" + PathUtf8(dir / "startup.csv"));
+    std::erase_if(args, [](const auto& arg) { return arg.starts_with("--perf_counters=") || arg.starts_with("--perf_log_csv=") ||
+          arg.starts_with("--perf.counters=") || arg.starts_with("--perf.log_csv="); });
+    args.push_back("--perf.counters=true");
+    args.push_back("--perf.log_csv=" + PathUtf8(dir / "startup.csv"));
   }
   if (handoff) {
     *handoff = dir / "handoff.bin";
@@ -768,8 +769,8 @@ int Session(const ProjectPaths& paths, const fs::path& manifest, int timeout, bo
       auto args = SessionConsoleArguments(SessionRendererArguments(
           SessionProfileArguments(active, skip_boot_intro && active.manifest == dashboard.manifest),
           renderer_settings), console_settings);
-      args.push_back("--game_data_root=" + PathUtf8(active.game_root));
-      args.push_back("--user_data_root=" + PathUtf8(active.user_root));
+      args.push_back("--title.game_root=" + PathUtf8(active.game_root));
+      args.push_back("--app.user_root=" + PathUtf8(active.user_root));
       if (const auto discs = desktop::OpticalDiscArgument(catalog, active.game_root); !discs.empty())
         args.push_back(discs);
       // Identity and the console hard drive (XContent: saves, DLC, installs)
@@ -952,7 +953,7 @@ int main(int argc, char** argv) {
                 "exception (crash.txt, report.json); slower");
   bool rex_log = false;
   run->add_flag("--rex-log", rex_log,
-                "ReXGlue app: pass --log_file=<run dir>/rex.log to the child and scan it for stubs");
+                "ReXGlue app: pass --log.file_name=<run dir>/rex.log to the child and scan it for stubs");
   run->add_option("args", child_args,
                   "Arguments passed to the child (after --); it runs in the executable's "
                   "directory, so pass absolute paths");

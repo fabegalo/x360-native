@@ -29,7 +29,7 @@ def main():
     # Keep these experimental bytecodes and copied sources outside version control.
     if not output.is_relative_to(root / '.local'):
         parser.error('--output must be inside the ignored .local directory')
-    sources = root / 'external/rexglue-sdk/src/graphics/shaders/resolve_sources'
+    sources = root / 'external/rexglue-sdk/src/gpu/xenos/shaders/resolve_sources'
     stage = output / 'sources'
     stage.mkdir(parents=True, exist_ok=True)
     sha = lambda data: hashlib.sha256(data).hexdigest()

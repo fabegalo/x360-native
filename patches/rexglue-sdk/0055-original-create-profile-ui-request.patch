@@ -1,8 +1,8 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 212617ca930bf95ea908283e38e8cfc1ddde7e71..4cce8837f2245bd9a43466808a139ef1ffc9b9d2 100644
+index e0cfad0a331d637e434c731c836d43891369c5f4..caac8efc44691c809794bea967311dc52339c595 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -344,3 +344,7 @@ REX_XAM_FORWARD(__imp__XamAppUnloadStack)
+@@ -343,3 +343,7 @@ REX_XAM_FORWARD(__imp__XamAppUnloadStack)
  REX_XAM_FORWARD(__imp__XamEnableSystemAppInput)
  
  REX_XAM_FORWARD(__imp__XamInputGetKeystrokeHudEx)
@@ -11,10 +11,10 @@ index 212617ca930bf95ea908283e38e8cfc1ddde7e71..4cce8837f2245bd9a43466808a139ef1
 +
 +REX_XAM_FORWARD(__imp__XamShowCreateProfileUIEx)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index b55afc944560371b60b4a82ee98d8bd08c5633cb..baa9b36dcb00e7f194af50e177e943c3b70eb383 100644
+index 830afa2781968e9244e76b07598a23e471aeb691..52a5c188a6a5c9ffe8a89c976dc980fbf12b222c 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1358,8 +1358,8 @@ REX_EXPORT_STUB(__imp__XamShowBeaconsUI);
+@@ -1359,8 +1359,8 @@ REX_EXPORT_STUB(__imp__XamShowBeaconsUI);
  REX_EXPORT_STUB(__imp__XamShowBrandedKeyboardUI);
  REX_EXPORT_STUB(__imp__XamShowChangeGamerTileUI);
  REX_EXPORT_STUB(__imp__XamShowComplaintUI);

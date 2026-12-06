@@ -1,18 +1,18 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 689cacd2498e299e4cfc426aef006ef63a70fcb3..99fb112f80a20b6abc06252f97e2c361369b68c4 100644
+index 1f811abb66241cddbc057023f9a4708e903158cd..73f6ddbb8dfb78cb9a9a760e42c67cff1e778058 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -404,3 +404,5 @@ REX_XAM_FORWARD(__imp__XamShowAvatarAwardGamesUI)
+@@ -403,3 +403,5 @@ REX_XAM_FORWARD(__imp__XamShowAvatarAwardGamesUI)
  REX_XAM_FORWARD(__imp__XamShowEditProfileUI)
  
  REX_XAM_FORWARD(__imp__XamProfileRenameAccount)
 +
 +REX_XAM_FORWARD(__imp__XamShowAvatarMiniCreatorUI)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index d51b156c091207c3a7d50f12024b0446cd0d853d..fe544fc1776762561a4a8a8211132c06b052ed49 100644
+index d4a3d43d864dc12b99d2dd3ca12567f5b769d7c3..6e2606ca5758f5c7fc7b79b9212a6a2e8436e85a 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1352,7 +1352,7 @@ REX_EXPORT_STUB(__imp__XamOverrideHudOpenType);
+@@ -1353,7 +1353,7 @@ REX_EXPORT_STUB(__imp__XamOverrideHudOpenType);
  REX_EXPORT_STUB(__imp__XamShowAndWaitForMessageBoxEx);
  
  REX_EXPORT_STUB(__imp__XamShowAvatarAwardsUI);
@@ -56,10 +56,10 @@ index d56b71c6b690a80da77b65eb0baea0672a4d8689..f189fe5b74c418dba26646ba96af5f8b
 +
 +REX_XAM_BODY(__imp__XamShowAvatarMiniCreatorUI, rex::xam::XamShowAvatarMiniCreatorUI_entry)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index 112fb8bc926b934622cb7b6e4bac0d1bedf38e78..602ffcbc774a29fcc80a9b3cd7e4a6e56c2a9974 100644
+index b3d6cd0cd37445ff5003b0e04bd738cad07db436..0a0b34d7f67424a83297a132de59a30a4671dfc9 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -2055,3 +2055,26 @@ REX_TEST_CASE("profile rename commits before profile notification and preserves
+@@ -2069,3 +2069,26 @@ REX_TEST_CASE("profile rename commits before profile notification and preserves
      CHECK(c.Kernel("NtClose", {listener}) == 0);
    });
  }

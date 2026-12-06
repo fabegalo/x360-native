@@ -66,10 +66,10 @@ index 0b136759ead9e27264819e6bb288cfe5a631ecf1..05ca81ad2db398610b39af300cb738d4
    for (unsigned i = 1; i < 4; ++i)
      if (memory::load_and_swap<u64>(bytes + i * stride)) return 0x80004001u;
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index 3be85f45b48c6f7f773e237a958b6e00c855430f..0b78a9a10d70a71f3d7bd6b0ca76ac674153a0ad 100644
+index 26b419fee5a394dd46c1524d10e5b98d67abd7c5..7f78488f7c912c73c9024e30c27c597842cccfb3 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1340,3 +1340,51 @@ REX_TEST_CASE("profile options request the original Guide page and propagate dis
+@@ -1354,3 +1354,51 @@ REX_TEST_CASE("profile options request the original Guide page and propagate dis
      CHECK_FALSE(ui.GetSystemUiSession().visible);
    });
  }

@@ -1,5 +1,5 @@
 diff --git a/include/rex/kernel/title_runtime.h b/include/rex/kernel/title_runtime.h
-index fb7c297f2b914d183021292978d06a423f294fcb..93742d54d7ed9c3ab80aa9c76f12cf747edb1d0d 100644
+index 267b276c17616ec4bec5cb69240fb70e0b131d7f..983b404571d116b1e7739435435d3df93a30bc2e 100644
 --- a/include/rex/kernel/title_runtime.h
 +++ b/include/rex/kernel/title_runtime.h
 @@ -167,6 +167,16 @@ class REX_KERNEL_API TitleRuntime final : public rex::NonCopyable {
@@ -20,7 +20,7 @@ index fb7c297f2b914d183021292978d06a423f294fcb..93742d54d7ed9c3ab80aa9c76f12cf74
  
    kernel::IModuleRegistry& GetModuleRegistry();
 diff --git a/src/kernel/title_runtime.cpp b/src/kernel/title_runtime.cpp
-index fe97751861b7729a1d8bfaccef36718bf2fdc60e..bb813d38fb7af3166f82c323cfea848facec874d 100644
+index 7b496b96fb19ac87e610382352d8da45fb1216ae..1abbde18c3c02f16bd899ff9c8c7e8078e7506c2 100644
 --- a/src/kernel/title_runtime.cpp
 +++ b/src/kernel/title_runtime.cpp
 @@ -111,6 +111,10 @@ rex::ScopeGuard TitleRuntime::OnTitleExit(rex::MoveOnlyFunction<void(TitleExitRe
@@ -35,10 +35,10 @@ index fe97751861b7729a1d8bfaccef36718bf2fdc60e..bb813d38fb7af3166f82c323cfea848f
    return state_->GetGuestMemory();
  }
 diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
-index eeae1e74873fa1f5990e7b056b56dedb98a8fa80..140f6a9bf8e292b6ce180f405f1c8230696e7b8f 100644
+index 02ee22ba04f98fcb0f35feb32a61e4bd4889f8cc..6932d83918898953b9982b461955c53b1c022ee0 100644
 --- a/src/kernel/title_state.cpp
 +++ b/src/kernel/title_state.cpp
-@@ -455,31 +455,39 @@ void TitleState::Shutdown() {
+@@ -458,31 +458,39 @@ void TitleState::Shutdown() {
      return;
    }
    StopThreads();
@@ -100,7 +100,7 @@ index eeae1e74873fa1f5990e7b056b56dedb98a8fa80..140f6a9bf8e292b6ce180f405f1c8230
  }
  
  void TitleState::SetAudioPaused(bool paused) {
-@@ -601,6 +609,19 @@ rex::ScopeGuard TitleState::OnTitleExit(rex::MoveOnlyFunction<void(TitleExitReas
+@@ -604,6 +612,19 @@ rex::ScopeGuard TitleState::OnTitleExit(rex::MoveOnlyFunction<void(TitleExitReas
    });
  }
  

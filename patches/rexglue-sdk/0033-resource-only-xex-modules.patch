@@ -49,7 +49,7 @@ index 938011193fd93060e875b1ccc779d1e7ab6c334e..d09091bb8424a6f6074eddb580046d65
 +
  }  // namespace rex::filesystem
 diff --git a/src/filesystem/xex.cpp b/src/filesystem/xex.cpp
-index f268826d396af83b1dcc420eca8449c77051d996..47c0b6e8767730f404e742a5a7d1619fff872953 100644
+index 06d9cdf84a5e5c7d3540bd59d6ce9655af366230..df2fcd4eb43764f6710c8e05e6ae339c6cf36ec0 100644
 --- a/src/filesystem/xex.cpp
 +++ b/src/filesystem/xex.cpp
 @@ -330,7 +330,7 @@ Result<void> XEXImage::Decode(std::span<const u8> file, std::span<u8> image) {

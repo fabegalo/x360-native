@@ -12,10 +12,10 @@ index 2cc0666a2fb2ac3f88078a55342d894b101cf645..5ec36b0f2e61f56efbbe220b9f5164e0
    const auto result = XamUserReadProfileSettingsEx(title_id, user_index, xuid_count, xuids, setting_count,
                                        setting_ids, unk_2, buffer_size_ptr, buffer_ptr, overlapped);
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index cab2243e6b5a0b00e0326f0c69e14fad5b35e8c2..ff7f6724be683f3f1d086c3702eb4e65f3a42f6c 100644
+index b77bd4feb4578c44a73f101d6493bb6b8da060b4..d2d3981831994a9c58ee57e0d26a77029fbb6da6 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1277,7 +1277,7 @@ REX_TEST_CASE("profile setting sizing precedes account lookup for both exports",
+@@ -1291,7 +1291,7 @@ REX_TEST_CASE("profile setting sizing precedes account lookup for both exports",
        for (const bool by_xuid : {false, true}) {
          const auto call = [&](u32 output) {
            if (ex) return c.XAM("XamUserReadProfileSettingsEx",
@@ -24,7 +24,7 @@ index cab2243e6b5a0b00e0326f0c69e14fad5b35e8c2..ff7f6724be683f3f1d086c3702eb4e65
            return c.XAM("XamUserReadProfileSettings",
                {0, 255, by_xuid ? 1u : 0u, by_xuid ? xuid : 0u, 1, ids, size, output, 0});
          };
-@@ -2129,3 +2129,18 @@ REX_TEST_CASE("original achievement callbacks can unregister themselves on the u
+@@ -2143,3 +2143,18 @@ REX_TEST_CASE("original achievement callbacks can unregister themselves on the u
    ui.NotifyAchievementUnlocked(0xE123456789ABCDEFull, 2, 42, 99);
    CHECK(calls == 1);
  }

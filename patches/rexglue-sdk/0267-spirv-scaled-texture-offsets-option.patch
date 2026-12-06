@@ -1,5 +1,5 @@
 diff --git a/src/base/settings/aliases.cpp b/src/base/settings/aliases.cpp
-index 3501c11b64d7a658c743f9bbd3c3435f04757359..933aa722343eab3c3abbda76e293c4ec0428ca5b 100644
+index 64687504a51dfc934742dbcec3c38bfe40fa726f..1e5a033edfa45d44dbb4f5a2815274bb5457923d 100644
 --- a/src/base/settings/aliases.cpp
 +++ b/src/base/settings/aliases.cpp
 @@ -121,8 +121,9 @@ constexpr std::pair<const char*, const char*> kAliases[] = {
@@ -15,10 +15,10 @@ index 3501c11b64d7a658c743f9bbd3c3435f04757359..933aa722343eab3c3abbda76e293c4ec
      {"vulkan.require_fill_mode_non_solid", "gpu.vulkan.require_fill_mode_non_solid"},
      {"vulkan.log_debug_messages", "gpu.vulkan.log_debug_messages"},
 diff --git a/src/gpu/xenos/d3d12/pipeline_cache.cpp b/src/gpu/xenos/d3d12/pipeline_cache.cpp
-index d4b5f7b8d2fa7569097a3ab625368a765667ad23..15e8bf6f207e71adcc96c530033e932e650247c5 100644
+index 00694841764d4f8b7f4fe1909723e20eed1dc652..f48f5e6e6d06ace047221de3a6cbda29e2a7ccde 100644
 --- a/src/gpu/xenos/d3d12/pipeline_cache.cpp
 +++ b/src/gpu/xenos/d3d12/pipeline_cache.cpp
-@@ -79,7 +79,7 @@ DXBCOptions PipelineCache::GetDXBCOptions() const {
+@@ -80,7 +80,7 @@ DXBCOptions PipelineCache::GetDXBCOptions() const {
    options.source_map = settings.dxbc_source_map.Get();
    options.use_switch = settings.dxbc_switch.Get();
    options.fuzzy_alpha_epsilon = settings.use_fuzzy_alpha_epsilon.Get();
@@ -41,10 +41,10 @@ index de20a1cbf234ad726e245682abb4adb9fba47a6b..0703d3ebb6b10bed3015d62e169fdb9c
                "Native stencil value output for Intel");
    REX_SETTING(std::string, render_target_path, "",
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-index 7216d2dc5ac861fdc078d20ef20087537bb0019c..24ebeb1c91f38fcc0d23ba396fd4583c63337dfc 100644
+index d230d64f84f0cec26650f18ec8c996bd416fb105..c1facd26d585e35a25ca939291a4b0ef65bcf4d1 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-@@ -375,13 +375,15 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -382,13 +382,15 @@ class SPIRVShaderTranslator : public ShaderTranslator {
  
    SPIRVShaderTranslator(const Features& features, bool native_2x_msaa_with_attachments,
                          bool native_2x_msaa_no_attachments, bool edram_fragment_shader_interlock,
@@ -62,7 +62,7 @@ index 7216d2dc5ac861fdc078d20ef20087537bb0019c..24ebeb1c91f38fcc0d23ba396fd4583c
  
    u64 GetDefaultVertexShaderModification(u32 dynamic_addressable_register_count,
                                           Shader::HostVertexShaderType host_vertex_shader_type =
-@@ -984,6 +986,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -1000,6 +1002,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
    bool edram_fragment_shader_interlock_;
    u32 draw_resolution_scale_x_;
    u32 draw_resolution_scale_y_;
@@ -71,7 +71,7 @@ index 7216d2dc5ac861fdc078d20ef20087537bb0019c..24ebeb1c91f38fcc0d23ba396fd4583c
    bool is_depth_only_fragment_shader_ = false;
  
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp
-index 639529d345991e4e9723342c542484a91b493c91..854bd83af2986df171d92db053c67db8763b7523 100644
+index 4d5f30b28a6774f33297d33789b9de2f9082fa14..fda13c7b4c501b338c390d949c764f90c9fc7147 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp
 @@ -890,8 +890,12 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
@@ -90,10 +90,10 @@ index 639529d345991e4e9723342c542484a91b493c91..854bd83af2986df171d92db053c67db8
      spv::Id const_texture_resolution_scale_reciprocal[] = {spv::NoResult, spv::NoResult};
      if (revert_resolution_scale_axes) {
 diff --git a/src/gpu/xenos/vulkan/pipeline_cache.cpp b/src/gpu/xenos/vulkan/pipeline_cache.cpp
-index d9237a75d578a81304b219ba50ddd81db03b53c3..75ea911bc22680cf6079be4d8ca328aa26df37d3 100644
+index 1feda50556bdb6817b78a01d07ec8e85437e608d..9dc5e40ffdd23623456fb447f090e73aff846988 100644
 --- a/src/gpu/xenos/vulkan/pipeline_cache.cpp
 +++ b/src/gpu/xenos/vulkan/pipeline_cache.cpp
-@@ -114,7 +114,8 @@ bool VulkanPipelineCache::Initialize() {
+@@ -115,7 +115,8 @@ bool VulkanPipelineCache::Initialize() {
        render_target_cache_.IsMSAA2xAttachmentsSupported(),
        render_target_cache_.IsMSAA2xNoAttachmentsSupported(), edram_fragment_shader_interlock,
        render_target_cache_.GetDrawResolutionScaleX(),

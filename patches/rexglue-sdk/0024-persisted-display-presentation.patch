@@ -1,5 +1,5 @@
 diff --git a/include/rex/gpu/graphics_system.h b/include/rex/gpu/graphics_system.h
-index c65bed4f65c15545224132b8f9ddec668f241e8e..8d3754922cde23075a3394dba42ee4b152ec991b 100644
+index c65bed4f65c15545224132b8f9ddec668f241e8e..4e317c70fb8574063743db9ab0d9c336684e06a5 100644
 --- a/include/rex/gpu/graphics_system.h
 +++ b/include/rex/gpu/graphics_system.h
 @@ -55,9 +55,13 @@ class REX_GPU_API GraphicsSettings final : public SettingOwner {
@@ -7,7 +7,7 @@ index c65bed4f65c15545224132b8f9ddec668f241e8e..8d3754922cde23075a3394dba42ee4b1
   * itself calls ReportFrame and UISystem::DrawOverlays from its own present.
   */
 -REX_DECLARE_INTERFACE(IGraphicsSystem, 4)
-+REX_DECLARE_INTERFACE(IGraphicsSystem, 5)
++REX_DECLARE_INTERFACE(IGraphicsSystem, 10)
    virtual GraphicsSettings& GetSettings() = 0;
  
 +  /** Presents an original system texture with its RGB16 LUT; false when unavailable. */
@@ -32,7 +32,7 @@ index e38eab6f47f6ecc04796554ef46320c9f9d79f46..38e9c95dd2156f5e6b46b399c7c85697
    virtual u32 ReadRegister(u32 index) = 0;
  
 diff --git a/include/rex/kernel/title_runtime.h b/include/rex/kernel/title_runtime.h
-index b1d128c59854135fd9270b09a57b6b00f8534fcf..fb7c297f2b914d183021292978d06a423f294fcb 100644
+index 3059d70c98a9b9d0b798bc173c861174f3fbc4df..267b276c17616ec4bec5cb69240fb70e0b131d7f 100644
 --- a/include/rex/kernel/title_runtime.h
 +++ b/include/rex/kernel/title_runtime.h
 @@ -85,6 +85,13 @@ namespace rex::kernel {
@@ -107,10 +107,10 @@ index e0c17a403f01e447b7c3eb8a4e317d66f3ae7505..3966f36afee030104e6001d842885806
    std::string GetDriverName() const override;
    void ReportFrame() override;
 diff --git a/src/gpu/xenos/command_processor.cpp b/src/gpu/xenos/command_processor.cpp
-index 6e362fd77d1e7d581882e7d2ebd20fc1e111d423..dfacf8917e2ce527d40c2da46a13bc1e289ec9c7 100644
+index 967fceadbf6fdcef5a14f9efa0e6186e0c0cbe53..2f8156f07cf1a1a92a3ab37e2466bbf32b166836 100644
 --- a/src/gpu/xenos/command_processor.cpp
 +++ b/src/gpu/xenos/command_processor.cpp
-@@ -944,6 +944,28 @@ bool CommandProcessor::ExecutePacketType3_INTERRUPT(memory::RingBuffer* reader,
+@@ -956,6 +956,28 @@ bool CommandProcessor::ExecutePacketType3_INTERRUPT(memory::RingBuffer* reader,
    return true;
  }
  
@@ -140,7 +140,7 @@ index 6e362fd77d1e7d581882e7d2ebd20fc1e111d423..dfacf8917e2ce527d40c2da46a13bc1e
                                                    [[maybe_unused]] u32 packet, u32 count) {
    REX_PROFILE_SCOPE("gpu");
 diff --git a/src/gpu/xenos/command_processor.h b/src/gpu/xenos/command_processor.h
-index 98a20b3ee22d1c33428b2f9a4bce13ebf69839cd..a57e7a752bec46c926d2f4a9e528a69769149257 100644
+index 5a3626a1fc9e8d11b660691ac299d215b3ea7912..a83a296ef6b3cf716a5145ef51400fd244acc5b9 100644
 --- a/src/gpu/xenos/command_processor.h
 +++ b/src/gpu/xenos/command_processor.h
 @@ -137,6 +137,8 @@ class REX_GPU_XENOS_API CommandProcessor : public rex::NonCopyable {
@@ -161,10 +161,10 @@ index 98a20b3ee22d1c33428b2f9a4bce13ebf69839cd..a57e7a752bec46c926d2f4a9e528a697
    static constexpr u32 kQueryFinished = std::byteswap(0xFFFFFEEDu);
  
 diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
-index f9a92976f5bf9a61c61ba9c8b8df76a9e00b80b0..14e46dce3a91c2777918178a9aa76ac8e2be212b 100644
+index 27bd5570668a8610fb8ee87ba5d632445a0395be..dcd2cdad81b67cdac7d9f2fddf600c668f6ffdbc 100644
 --- a/src/gpu/xenos/d3d12/command_processor.cpp
 +++ b/src/gpu/xenos/d3d12/command_processor.cpp
-@@ -1878,6 +1878,7 @@ ID3D12Resource* D3D12CommandProcessor::ComposeDisplayOverlay(
+@@ -1880,6 +1880,7 @@ ID3D12Resource* D3D12CommandProcessor::ComposeDisplayOverlay(
  
  void D3D12CommandProcessor::IssueSwap([[maybe_unused]] u32 frontbuffer_ptr, u32 frontbuffer_width,
                                        u32 frontbuffer_height) {
@@ -172,7 +172,7 @@ index f9a92976f5bf9a61c61ba9c8b8df76a9e00b80b0..14e46dce3a91c2777918178a9aa76ac8
    REX_PROFILE_SCOPE("gpu");
    vertex_buffers_in_sync_[0] = 0;
    vertex_buffers_in_sync_[1] = 0;
-@@ -1968,7 +1969,7 @@ void D3D12CommandProcessor::IssueSwap([[maybe_unused]] u32 frontbuffer_ptr, u32
+@@ -1970,7 +1971,7 @@ void D3D12CommandProcessor::IssueSwap([[maybe_unused]] u32 frontbuffer_ptr, u32
    swap_texture_resource = ComposeDisplayOverlay(swap_texture_resource, swap_texture_srv_desc,
        guest_output_width, guest_output_height, display_width, display_height);
  
@@ -182,7 +182,7 @@ index f9a92976f5bf9a61c61ba9c8b8df76a9e00b80b0..14e46dce3a91c2777918178a9aa76ac8
        [this, &swap_texture_srv_desc, frontbuffer_format, swap_texture_resource, guest_output_width,
         guest_output_height](gpu::Presenter::GuestOutputRefreshContext& context) -> bool {
 diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
-index fd78188d2bb49a91b87847f26d45a1acabca1226..44b557535c782efd2e159105da5433f4e9d21e4d 100644
+index 13e8420b47683ea5a9fa1669807ad644b93789c0..182aff599442f22d864704718153f8218c114790 100644
 --- a/src/gpu/xenos/vulkan/command_processor.cpp
 +++ b/src/gpu/xenos/vulkan/command_processor.cpp
 @@ -2465,6 +2465,7 @@ void main() {
@@ -280,7 +280,7 @@ index 4892b3eb7bf43a0b62fea0ad4746743cf499fc00..be23d8cfde974fd3da629370e7c469c4
    ScopeGuard vsync_worker_thread_;
  
 diff --git a/src/kernel/title_runtime.cpp b/src/kernel/title_runtime.cpp
-index 2dcde54ed452f21bd024b30ebe0dd8ddfdd51ff1..fe97751861b7729a1d8bfaccef36718bf2fdc60e 100644
+index f9d2cdc6d078ed6e8a135f8f62fced2e3c9a0018..7b496b96fb19ac87e610382352d8da45fb1216ae 100644
 --- a/src/kernel/title_runtime.cpp
 +++ b/src/kernel/title_runtime.cpp
 @@ -54,6 +54,10 @@ TitleRuntime::TitleRuntime(const ppc::PPCImage& image) : TitleRuntime(image, fal
@@ -295,10 +295,10 @@ index 2dcde54ed452f21bd024b30ebe0dd8ddfdd51ff1..fe97751861b7729a1d8bfaccef36718b
    state_->Unload();
    state_.reset();
 diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
-index 744ad202ede539b27d7cee07cde8e3a1ac2ef976..eeae1e74873fa1f5990e7b056b56dedb98a8fa80 100644
+index 4ba9a7651dba215bfebaba88b454798734fa595a..02ee22ba04f98fcb0f35feb32a61e4bd4889f8cc 100644
 --- a/src/kernel/title_state.cpp
 +++ b/src/kernel/title_state.cpp
-@@ -456,6 +456,7 @@ void TitleState::Shutdown() {
+@@ -459,6 +459,7 @@ void TitleState::Shutdown() {
    }
    StopThreads();
    chrono::FrameTiming::Reset();

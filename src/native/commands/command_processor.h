@@ -19,7 +19,7 @@ class CommandProcessor final : public rex::gpu::CommandProcessor {
   // Guest-observable points: the read pointer is written back after a
   // primary buffer, and waits poll memory the guest or a resolve may write.
   void OnPrimaryBufferEnd() override { CompleteGuestWrites(kGuestSyncBufferEnd); }
-  void PrepareForWait() override { CompleteGuestWrites(kGuestSyncWait); }
+  void PrepareForWait(bool = false, uint32_t = 0, uint32_t = 0) override { CompleteGuestWrites(kGuestSyncWait); }
   // The system buffer's completion fence is next: its resolves must be visible first.
   void OnSystemCommandsExecuted() override {
     CompleteGuestWrites(kGuestSyncPacket, rex::xenos::PM4_XE_SYSTEM_COMMANDS);

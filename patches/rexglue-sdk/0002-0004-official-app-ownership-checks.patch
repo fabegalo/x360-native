@@ -1,5 +1,5 @@
 diff --git a/tests/unit/kernel/title_fakes.h b/tests/unit/kernel/title_fakes.h
-index 8db58c1345aa3256dd58b9acc1e8c25eac880d93..fa0e7d37ce82e63f0ff09490435e5d631cad5fae 100644
+index a6682e7a00cda8fa42c410db08eb190fc2566634..e1924b609d837d8a0ddd0c68c040301b9207efcf 100644
 --- a/tests/unit/kernel/title_fakes.h
 +++ b/tests/unit/kernel/title_fakes.h
 @@ -44,10 +44,14 @@ namespace rex::test {
@@ -59,7 +59,7 @@ index 8db58c1345aa3256dd58b9acc1e8c25eac880d93..fa0e7d37ce82e63f0ff09490435e5d63
  inline std::unique_ptr<rex::IDriver> CreateInput() {
    return std::make_unique<CountingInput>();
 diff --git a/tests/unit/ui/title_app_test.cpp b/tests/unit/ui/title_app_test.cpp
-index 7ee9ef74a8782e2bafda4d80b6155fc71cbb6b75..7520ba17a44efb270e0f8724e976200835cae895 100644
+index be663a76781720a896411f53d13f393ea8663e22..99acd37436cb5caf277d0adfc11c5ead8f0894ab 100644
 --- a/tests/unit/ui/title_app_test.cpp
 +++ b/tests/unit/ui/title_app_test.cpp
 @@ -27,6 +27,7 @@
@@ -70,7 +70,7 @@ index 7ee9ef74a8782e2bafda4d80b6155fc71cbb6b75..7520ba17a44efb270e0f8724e9762008
  #include <rex/path_settings.h>
  #include <rex/cli.h>
  #include <rex/platform/thread.h>
-@@ -443,6 +444,41 @@ REX_TEST_CASE_METHOD(StepFixture, "title app runs its steps in order", "[ui][tit
+@@ -447,6 +448,41 @@ REX_TEST_CASE_METHOD(StepFixture, "title app runs its steps in order", "[ui][tit
    CHECK(rex::test::g_counts.graphics_detach == 1);
  }
  

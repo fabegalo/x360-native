@@ -1,5 +1,5 @@
 diff --git a/src/kernel/process.cpp b/src/kernel/process.cpp
-index 4f5cdb9658138f123899dc974e0f318c7360322d..8812d8656e069d9bcadfc071fe8434b286263057 100644
+index 719013d7e63ef27644ceca3cf8ff6c56dd94e428..3d668c611a6728462ed17321b6471a66fb0aeb58 100644
 --- a/src/kernel/process.cpp
 +++ b/src/kernel/process.cpp
 @@ -261,30 +261,36 @@ void kernel::TitleState::RemoveTitleTerminateNotification(u32 registration) {

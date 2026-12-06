@@ -24,7 +24,7 @@ def main():
             name = f"resolve_full_{bpp}bpp{suffix}_cs"
             for directory, extension in (("bytecode/d3d12_5_1", ".dxbc"),
                                          ("vulkan_spirv", ".spv")):
-                relative = f"src/graphics/shaders/{directory}/{name}.h"
+                relative = f"src/gpu/xenos/shaders/{directory}/{name}.h"
                 source = subprocess.check_output(
                     ["git", "-C", str(sdk), "show", sdk_info["commit"] + ":" + relative],
                     text=True)

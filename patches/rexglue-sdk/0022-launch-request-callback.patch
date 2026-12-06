@@ -1,5 +1,5 @@
 diff --git a/include/rex/kernel/object/kernel_thread.h b/include/rex/kernel/object/kernel_thread.h
-index abfbc558f71229ed9aa30576b1effec80a12df55..b90563fb487719de5595344effe82dce6e1959b7 100644
+index cded17eaa4bd9a62bc6f91088f36ced8600b0f41..1f84a5282b51293b9f4d416c5f36fc16499580df 100644
 --- a/include/rex/kernel/object/kernel_thread.h
 +++ b/include/rex/kernel/object/kernel_thread.h
 @@ -21,6 +21,7 @@
@@ -65,10 +65,10 @@ index 419f2c254c5b1578bdab7724aa9a8debc59fe1c6..99f0ecc8dfb3c877b10ab7b51fe7bbd1
    std::function<void(u32)> capture_opening, capture_closing;
    // The original-system host selects and renders the original module.
 diff --git a/src/kernel/kernel_thread.cpp b/src/kernel/kernel_thread.cpp
-index d421a2528a3008bcf3694893fd3e24127597155a..add1eb67849e788f6df7a1d9003270751856ecf8 100644
+index 2ea5e4ce6a586876a0853cd2cf8cb19846a3ad7a..5284e78a4710abd7728cda688bec3c00e3f6082d 100644
 --- a/src/kernel/kernel_thread.cpp
 +++ b/src/kernel/kernel_thread.cpp
-@@ -226,6 +226,23 @@ u32 KernelThread::GetCurrentThreadHandle() {
+@@ -229,6 +229,23 @@ u32 KernelThread::GetCurrentThreadHandle() {
    return thread->GetHandle();
  }
  
@@ -93,20 +93,20 @@ index d421a2528a3008bcf3694893fd3e24127597155a..add1eb67849e788f6df7a1d900327075
    return GetGuestObject<X_KTHREAD>()->last_error;
  }
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 0f4c1df52ba91e1c413419120b686ca0cf7c184c..2d3e56bb224abc2cb4d218882b08e759fc4de203 100644
+index 1e3bcd85a65f1daea6b56c65f1cf3b51a7e43b2a..bb444cc16a112be48059f86868db5d5d017cafdf 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -424,3 +424,5 @@ REX_XAM_FORWARD(__imp__XamReadTile)
+@@ -423,3 +423,5 @@ REX_XAM_FORWARD(__imp__XamReadTile)
  REX_XAM_FORWARD(__imp__XamReadTileEx)
  
  REX_XAM_FORWARD(__imp__XamUserCreateTitlesPlayedEnumerator)
 +
 +REX_XAM_FORWARD(__imp__XamLoaderRegisterLaunchRequestCallback)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 2e7afc4f21ea59273a535bb0800a6cee85c28225..cae64cf2cc23638551973c2059c5e3f1dc831a7d 100644
+index f3a48514364e6cce889cc242cc0df523fcc0c003..5bc9db72d1b03348f835cbb861b417e8796d3e66 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -534,7 +534,6 @@ REX_EXPORT_STUB(__imp__XamLoaderLaunchTitleForReason);
+@@ -535,7 +535,6 @@ REX_EXPORT_STUB(__imp__XamLoaderLaunchTitleForReason);
  REX_EXPORT_STUB(__imp__XamLoaderLaunchTitleOnDvd);
  
  REX_EXPORT_STUB(__imp__XamLoaderRebootToServerDash);

@@ -1,5 +1,5 @@
 diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
-index b01783f4e35518d1cda460032751a18ba3a533da..4777529340bca60aed57ca69949927f9d2745833 100644
+index 761538cda155abe6bbeeda6a2a3a279c51f01422..38967105b8f6b9f284cf3229f1905fced476e371 100644
 --- a/src/gpu/xenos/d3d12/command_processor.cpp
 +++ b/src/gpu/xenos/d3d12/command_processor.cpp
 @@ -9,6 +9,7 @@
@@ -10,7 +10,7 @@ index b01783f4e35518d1cda460032751a18ba3a533da..4777529340bca60aed57ca69949927f9
  #include <bit>
  #include "gpu/xenos/zpd_report.h"
  #include <algorithm>
-@@ -2393,6 +2394,12 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
+@@ -2395,6 +2396,12 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
          continue;
        }
        xenos::VertexFetch vfetch_constant = regs.GetVertexFetch(vfetch_index);

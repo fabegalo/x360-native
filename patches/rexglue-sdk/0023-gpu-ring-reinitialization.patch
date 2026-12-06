@@ -1,8 +1,8 @@
 diff --git a/src/gpu/xenos/command_processor.cpp b/src/gpu/xenos/command_processor.cpp
-index b15d7088c5ce2a6d39a6d7554336b94fc01e04d3..6e362fd77d1e7d581882e7d2ebd20fc1e111d423 100644
+index f6d7eea6ced67bb904ad8a9b88c6e2a48529459a..967fceadbf6fdcef5a14f9efa0e6186e0c0cbe53 100644
 --- a/src/gpu/xenos/command_processor.cpp
 +++ b/src/gpu/xenos/command_processor.cpp
-@@ -217,7 +217,7 @@ void CommandProcessor::RunPendingFns() {
+@@ -230,7 +230,7 @@ void CommandProcessor::RunPendingFns() {
  }
  
  void CommandProcessor::CallInThread(rex::MoveOnlyFunction<void()> fn) {
@@ -11,7 +11,7 @@ index b15d7088c5ce2a6d39a6d7554336b94fc01e04d3..6e362fd77d1e7d581882e7d2ebd20fc1
      fn();
      return;
    }
-@@ -338,16 +338,18 @@ void CommandProcessor::ShutdownContext() {
+@@ -351,16 +351,18 @@ void CommandProcessor::ShutdownContext() {
  }
  
  void CommandProcessor::InitializeRingBuffer(u32 ptr, u32 size_log2) {

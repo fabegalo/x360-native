@@ -1,8 +1,8 @@
 diff --git a/src/gpu/xenos/vulkan/pipeline_cache.cpp b/src/gpu/xenos/vulkan/pipeline_cache.cpp
-index 08b0409b0a6822108070bb6b73b85e0b54352438..d9237a75d578a81304b219ba50ddd81db03b53c3 100644
+index 86ee30808e11e81dac3649993cdb57ce06198d75..1feda50556bdb6817b78a01d07ec8e85437e608d 100644
 --- a/src/gpu/xenos/vulkan/pipeline_cache.cpp
 +++ b/src/gpu/xenos/vulkan/pipeline_cache.cpp
-@@ -92,6 +92,20 @@ VulkanPipelineCache::~VulkanPipelineCache() {
+@@ -93,6 +93,20 @@ VulkanPipelineCache::~VulkanPipelineCache() {
  bool VulkanPipelineCache::Initialize() {
    const gpu::vulkan::VulkanDevice* const vulkan_device = command_processor_.GetVulkanDevice();
  
@@ -23,7 +23,7 @@ index 08b0409b0a6822108070bb6b73b85e0b54352438..d9237a75d578a81304b219ba50ddd81d
    bool edram_fragment_shader_interlock =
        render_target_cache_.GetPath() == RenderTargetCache::Path::kPixelShaderInterlock;
  
-@@ -584,6 +598,15 @@ void VulkanPipelineCache::Shutdown() {
+@@ -590,6 +604,15 @@ void VulkanPipelineCache::Shutdown() {
    const gpu::vulkan::VulkanDevice::Functions& dfn = vulkan_device->GetFunctions();
    const VkDevice device = vulkan_device->GetDevice();
  
@@ -39,7 +39,7 @@ index 08b0409b0a6822108070bb6b73b85e0b54352438..d9237a75d578a81304b219ba50ddd81d
    ProcessDeferredPipelineDestructions(true);
  
    last_pipeline_ = nullptr;
-@@ -3119,7 +3142,7 @@ bool VulkanPipelineCache::CreatePipeline(const PipelineCreationArguments& creati
+@@ -3125,7 +3148,7 @@ bool VulkanPipelineCache::CreatePipeline(const PipelineCreationArguments& creati
    const gpu::vulkan::VulkanDevice::Functions& dfn = vulkan_device->GetFunctions();
    const VkDevice device = vulkan_device->GetDevice();
    VkPipeline pipeline;

@@ -1,5 +1,5 @@
 diff --git a/src/gpu/xenos/shared_memory.cpp b/src/gpu/xenos/shared_memory.cpp
-index f831fb69b9c9b2eff983a937899b04859b8bea7b..e2f7ff3f6065d95d5e8a529e78825c48f21a4a50 100644
+index eb57cefbba67bd9d10294449e6020d7b8b16e370..32ced5268646ae3f0194a7a4d0d0d712b863832f 100644
 --- a/src/gpu/xenos/shared_memory.cpp
 +++ b/src/gpu/xenos/shared_memory.cpp
 @@ -37,6 +37,9 @@ void SharedMemory::InitializeCommon() {
@@ -57,7 +57,7 @@ index f831fb69b9c9b2eff983a937899b04859b8bea7b..e2f7ff3f6065d95d5e8a529e78825c48
  }
  
  void SharedMemory::ClearCache() {
-@@ -318,6 +339,10 @@ void SharedMemory::MarkRangeValid(u32 start, u32 length, bool written_by_gpu) {
+@@ -317,6 +338,10 @@ void SharedMemory::MarkRangeValid(u32 start, u32 length, bool written_by_gpu) {
        system_page_flags_valid_[i] |= valid_bits;
        u64& gpu_written = system_page_flags_valid_and_gpu_written_[i];
        gpu_written = written_by_gpu ? (gpu_written | valid_bits) : (gpu_written & ~valid_bits);
@@ -69,10 +69,10 @@ index f831fb69b9c9b2eff983a937899b04859b8bea7b..e2f7ff3f6065d95d5e8a529e78825c48
    }
  
 diff --git a/src/gpu/xenos/shared_memory.h b/src/gpu/xenos/shared_memory.h
-index 8841a96a7051164288ba0d74baff1f5dd939998c..cec09d23cd80e1a406616de585d025ebbbcdc57a 100644
+index 3bd43226c7f35376bcd58f99104d5c70d9962123..63563951b2adaf6058e5d98f7f30fa5ffc95f5b5 100644
 --- a/src/gpu/xenos/shared_memory.h
 +++ b/src/gpu/xenos/shared_memory.h
-@@ -213,6 +213,11 @@ class REX_GPU_XENOS_API SharedMemory : public rex::NonCopyable, public IPhysical
+@@ -220,6 +220,11 @@ class REX_GPU_XENOS_API SharedMemory : public rex::NonCopyable, public IPhysical
    std::vector<u64> system_page_flags_valid_;
    std::vector<u64> system_page_flags_valid_and_gpu_written_;
    u32 num_system_page_flags_ = 0;

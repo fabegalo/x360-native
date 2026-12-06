@@ -24,10 +24,10 @@ index b5f6aa2c8c7d1debbe58a01ea9dc81aac3b52c22..7bcfee07f2defca010f329ceecd93dd3
    }
    bool RequestSystemUiResume(u32 module) {
 diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
-index 62b01fe384596cc66e8679b75d8533394cbc23dc..875503e66671e5fd000fbd7f6f44364897ec8bc0 100644
+index 6dee02b067373d3f39e461895ea052e1ea6fe6c6..22eda7abf0385e5296f0793a6fb9ae769a5c0689 100644
 --- a/src/xam/xam_info.cpp
 +++ b/src/xam/xam_info.cpp
-@@ -489,7 +489,7 @@ u32 GetTickCount_entry() { return rex::Clock::GetGuestUptimeMillis(); }
+@@ -496,7 +496,7 @@ u32 GetTickCount_entry() { return rex::Clock::GetGuestUptimeMillis(); }
  u32 XamAppUnloadSelf_entry() { return CurrentXAM().GetSystemUI().RequestSystemUiClose() ? 0 : 1627; }
  u32 XamAppUnloadStack_entry(u32 flags) {
    if (flags) return 87;
@@ -37,10 +37,10 @@ index 62b01fe384596cc66e8679b75d8533394cbc23dc..875503e66671e5fd000fbd7f6f443648
  u32 XamEnableSystemAppInput_entry(u32 user, u32 enable) {
    return CurrentXAM().GetSystemUI().EnableSystemUiInput(user, enable != 0) ? 0 : 1627;
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index 0f0a4eb6f5fcd1f1a1877eca04e64e879fb066c7..470a38801485c99cade3fd4292d4fd457c688528 100644
+index 4cc40be39e82432389a412705a0096c8fece7d5e..a9ab25566adc42eb6261b6d205d2df9bb2c6f95b 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1402,3 +1402,32 @@ REX_TEST_CASE("Guide background power down uses the existing firmware shutdown l
+@@ -1416,3 +1416,32 @@ REX_TEST_CASE("Guide background power down uses the existing firmware shutdown l
    CHECK(loader.exit_request == rex::xam::XAMLoaderState::ExitRequest::Firmware);
    CHECK(loader.firmware_routine == 5);
  }

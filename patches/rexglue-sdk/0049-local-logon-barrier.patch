@@ -1,25 +1,25 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 7a803ff3e11c00443a4f26c79764fc7c839849f1..7e746813155e9a7d9ca126fec4ae5738cfc6bd7e 100644
+index 5a00e576ef4e5406a8678c582ecfe3a43b363b66..864df98aa793f15f4e92e2c98706ae17651babab 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -324,3 +324,5 @@ REX_XAM_FORWARD(__imp__XamIsDataCenterMode)
+@@ -323,3 +323,5 @@ REX_XAM_FORWARD(__imp__XamIsDataCenterMode)
  REX_XAM_FORWARD(__imp__XamIsNuiAutomationEnabled)
  
  REX_XAM_FORWARD(__imp__XamUserIsPartialProfile)
 +
 +REX_XAM_FORWARD(__imp__XamUserFlushLogonQueue)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index ac7ec76cec6ada861ac811da07d17e3d4382363e..de99d4289fd2e6cb1860479566dbd9bef0e28cec 100644
+index 415851a9fc16729199aeeae4f4cbffd20ec71b85..8bd9f2e773dbc8022c0cf0149ed65a9094b21f9a 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1464,7 +1464,7 @@ REX_EXPORT_STUB(__imp__XamUserAllowedToPostToSocialNetwork);
+@@ -1465,7 +1465,7 @@ REX_EXPORT_STUB(__imp__XamUserAllowedToPostToSocialNetwork);
  REX_EXPORT_STUB(__imp__XamUserCreateAvatarAssetEnumerator);
  REX_EXPORT_STUB(__imp__XamUserCreatePlayerEnumerator);
  REX_EXPORT_STUB(__imp__XamUserCreateTitlesPlayedEnumerator);
 -REX_EXPORT_STUB(__imp__XamUserFlushLogonQueue);
 +
  REX_EXPORT_STUB(__imp__XamUserGetAge);
- REX_EXPORT_STUB(__imp__XamUserGetAgeGroup);
+ REX_EXPORT_STUB_RETURN(__imp__XamUserGetAgeGroup, rex::kernel::X_ERROR_FUNCTION_FAILED);
  REX_EXPORT_STUB(__imp__XamUserGetCachedUserFlags);
 diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
 index aafe0e7742587497db4f7b6c5b0feb1b279dad98..233faa9070efa253f852a02abfd7a41f4d9f5e82 100644
@@ -54,10 +54,10 @@ index aafe0e7742587497db4f7b6c5b0feb1b279dad98..233faa9070efa253f852a02abfd7a41f
 +
 +REX_XAM_BODY(__imp__XamUserFlushLogonQueue, rex::xam::XamUserFlushLogonQueue_entry)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index 98b7a6489e25f027a0c62506f8a24f0c76d6da0e..365f40812e9f264e9810529a549e24ed300a4cf4 100644
+index 13c84fdf4d5d0902e9ccb2b72d0c6fef40b03fcc..3b8ba9980a1b159619e9a91f774fea57388acbf7 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -753,3 +753,25 @@ REX_TEST_CASE("public overlapped queries honor nonblocking requests and complete
+@@ -767,3 +767,25 @@ REX_TEST_CASE("public overlapped queries honor nonblocking requests and complete
      CHECK(caller.XAM("XamGetCurrentDemand", {0, 0}) == 0);
    });
  }

@@ -1,6 +1,8 @@
+diff --git a/src/kernel/module_registry.cpp b/src/kernel/module_registry.cpp
+index 6037fb2ac17a9a9ce7f4eeb9ad8f2374a15696c3..99853206d02c9a7400d4cac72ef0d0d31b930c32 100644
 --- a/src/kernel/module_registry.cpp
 +++ b/src/kernel/module_registry.cpp
-@@ -394,11 +394,17 @@
+@@ -398,11 +398,17 @@ Result<X_HANDLE> ModuleRegistry::LoadUserModule(std::string_view raw_name, bool
          rex::string::utf8_find_base_guest_path(executable_module->path), name);
    }
  
@@ -20,20 +22,19 @@
      REXSYS_WARN("LoadUserModule: '{}' already being loaded by another thread", path);
      return Err<X_HANDLE>(StatusError(X_STATUS_UNSUCCESSFUL));
    }
-@@ -407,9 +413,9 @@
+@@ -411,9 +417,9 @@ Result<X_HANDLE> ModuleRegistry::LoadUserModule(std::string_view raw_name, bool
      ModuleRegistry* registry;
      const std::string& key;
      ~LoadingMarkerGuard() { registry->EndLoad(key); }
 -  } loading_guard{this, path};
--
--  if (auto existing = FindUserModule(path)) {
 +  } loading_guard{this, identity_path};
-+
+ 
+-  if (auto existing = FindUserModule(path)) {
 +  if (auto existing = FindUserModule(identity_path)) {
      AcquireReference(*table_.Get<ModuleObject>(*existing));
      return *existing;
    }
-@@ -516,7 +522,7 @@
+@@ -520,7 +526,7 @@ Result<X_HANDLE> ModuleRegistry::LoadUserModule(std::string_view raw_name, bool
    if (!AddUser(created)) {
      ReleaseDependencies(*module, call_entry);
      CloseOwned(table_, created);

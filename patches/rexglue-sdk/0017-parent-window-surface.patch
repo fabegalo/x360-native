@@ -1,8 +1,8 @@
 diff --git a/src/ui/sdl3/sdl3_ui_driver.cpp b/src/ui/sdl3/sdl3_ui_driver.cpp
-index 035393bfce66a4adef267badbfa6c0153c21a400..f8810bd06538f5a5b67cfdab1f0bfb4a6270e576 100644
+index 66350ba1472e24d83d190f92c749d7636cb98c83..843cb2dc5d652c64ff3dedcd054afbc9cac450c0 100644
 --- a/src/ui/sdl3/sdl3_ui_driver.cpp
 +++ b/src/ui/sdl3/sdl3_ui_driver.cpp
-@@ -26,6 +26,10 @@
+@@ -27,6 +27,10 @@
  #include "ui/sdl3/sdl_virtual_key.h"
  #include "ui/sdl3/video_scope.h"
  
@@ -13,7 +13,7 @@ index 035393bfce66a4adef267badbfa6c0153c21a400..f8810bd06538f5a5b67cfdab1f0bfb4a
  #if REX_PLATFORM_MAC
  #include <CoreFoundation/CoreFoundation.h>
  #include <SDL3/SDL_metal.h>
-@@ -492,6 +496,15 @@ Result<void> SDL3UIDriver::OpenWindow(const WindowConfig& config) {
+@@ -494,6 +498,15 @@ Result<void> SDL3UIDriver::OpenWindow(const WindowConfig& config) {
  #else
    const int width = static_cast<int>(config.width);
    const int height = static_cast<int>(config.height);
@@ -29,7 +29,7 @@ index 035393bfce66a4adef267badbfa6c0153c21a400..f8810bd06538f5a5b67cfdab1f0bfb4a
  #endif
    s.window = SDL_CreateWindow(config.title.c_str(), width, height, flags);
    if (!s.window) {
-@@ -506,7 +519,7 @@ Result<void> SDL3UIDriver::OpenWindow(const WindowConfig& config) {
+@@ -508,7 +521,7 @@ Result<void> SDL3UIDriver::OpenWindow(const WindowConfig& config) {
    s.monitor = config.monitor;
    SetLimits(config.min_width, config.min_height, config.aspect_ratio);
    s.CenterOnMonitor();
@@ -38,7 +38,7 @@ index 035393bfce66a4adef267badbfa6c0153c21a400..f8810bd06538f5a5b67cfdab1f0bfb4a
      s.ApplyFullscreenMode();
      SDL_SetWindowFullscreen(s.window, true);
    }
-@@ -514,8 +527,42 @@ Result<void> SDL3UIDriver::OpenWindow(const WindowConfig& config) {
+@@ -516,8 +529,42 @@ Result<void> SDL3UIDriver::OpenWindow(const WindowConfig& config) {
    CFPreferencesSetAppValue(CFSTR("ApplePressAndHoldEnabled"), kCFBooleanFalse,
                             kCFPreferencesCurrentApplication);
    CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication);
@@ -81,7 +81,7 @@ index 035393bfce66a4adef267badbfa6c0153c21a400..f8810bd06538f5a5b67cfdab1f0bfb4a
    s.has_focus = (SDL_GetWindowFlags(s.window) & SDL_WINDOW_INPUT_FOCUS) != 0;
    return Ok();
  }
-@@ -570,6 +617,7 @@ void SDL3UIDriver::SetFullscreen(bool fullscreen, bool exclusive, i32 monitor, u
+@@ -577,6 +624,7 @@ void SDL3UIDriver::SetFullscreen(bool fullscreen, bool exclusive, i32 monitor, u
    if (!s.window) {
      return;
    }
@@ -90,7 +90,7 @@ index 035393bfce66a4adef267badbfa6c0153c21a400..f8810bd06538f5a5b67cfdab1f0bfb4a
    s.fullscreen = fullscreen;
    s.exclusive = exclusive;
 diff --git a/src/ui/sdl3/sdl3_ui_driver.h b/src/ui/sdl3/sdl3_ui_driver.h
-index 7e10ac947dfe8228d44073dbaf0e1510b0664670..380775685c76bfe97707b6b69fd4b27976bab550 100644
+index 81f99ad1572dc87df35ddbde4d754cf06dc60503..9d827f3b9e1b3375302beddd8db0b65d67ea4604 100644
 --- a/src/ui/sdl3/sdl3_ui_driver.h
 +++ b/src/ui/sdl3/sdl3_ui_driver.h
 @@ -29,6 +29,9 @@ class SDL3UIDriver final : public IUIDriver, public SettingOwner {

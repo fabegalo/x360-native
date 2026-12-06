@@ -1,5 +1,5 @@
 diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
-index 1fe2d53c838ed11b8782baa72ecaf9c880cd898c..6f6719a8d168d2f56e66a5bc50eb9b4531017414 100644
+index 35baa60476e264fc6e1a6388077f420fc6834591..ff40de5db0e34e177dc671e80f7fd9f4b31a9b0e 100644
 --- a/src/gpu/xenos/d3d12/command_processor.cpp
 +++ b/src/gpu/xenos/d3d12/command_processor.cpp
 @@ -9,6 +9,7 @@
@@ -10,7 +10,7 @@ index 1fe2d53c838ed11b8782baa72ecaf9c880cd898c..6f6719a8d168d2f56e66a5bc50eb9b45
  #include "gpu/xenos/d3d12/inactive_vertex_fetch.h"
  #include <bit>
  #include "gpu/xenos/zpd_report.h"
-@@ -2186,6 +2187,34 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
+@@ -2188,6 +2189,34 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
    }
    bool memexport_used = memexport_used_vertex || memexport_used_pixel;
  
@@ -45,7 +45,7 @@ index 1fe2d53c838ed11b8782baa72ecaf9c880cd898c..6f6719a8d168d2f56e66a5bc50eb9b45
    if (!BeginSubmission(true)) {
      return false;
    }
-@@ -2453,13 +2482,6 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
+@@ -2455,13 +2484,6 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
      }
    }
  
@@ -59,7 +59,7 @@ index 1fe2d53c838ed11b8782baa72ecaf9c880cd898c..6f6719a8d168d2f56e66a5bc50eb9b45
    for (const draw_state::MemExportRange& memexport_range : memexport_ranges_) {
      if (!shared_memory_->RequestRange(memexport_range.base_address_dwords << 2,
                                        memexport_range.size_bytes)) {
-@@ -2477,6 +2499,8 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
+@@ -2479,6 +2501,8 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
      }
    }
  
@@ -68,7 +68,7 @@ index 1fe2d53c838ed11b8782baa72ecaf9c880cd898c..6f6719a8d168d2f56e66a5bc50eb9b45
    D3D_PRIMITIVE_TOPOLOGY primitive_topology;
    if (primitive_processing_result.IsTessellated()) {
      switch (primitive_processing_result.host_primitive_type) {
-@@ -2644,84 +2668,24 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
+@@ -2646,84 +2670,24 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
        }
      } else {
        // Stream constants can be invalid or dynamic, so destinations may be unknown.
@@ -162,7 +162,7 @@ index 1fe2d53c838ed11b8782baa72ecaf9c880cd898c..6f6719a8d168d2f56e66a5bc50eb9b45
    auto prepare_readback_slot = [&](u32 index, u32 size) -> bool {
      if (readback.buffers[index] && readback.mapped_data[index] && size <= readback.sizes[index]) {
        return true;
-@@ -2762,51 +2726,91 @@ bool D3D12CommandProcessor::IssueDrawMemexportReadbackFastPath(u32 total_size) {
+@@ -2764,51 +2728,91 @@ bool D3D12CommandProcessor::IssueDrawMemexportReadbackFastPath(u32 total_size) {
      readback.sizes[index] = size;
      readback.submission_written[index] = 0;
      readback.written_size[index] = 0;
@@ -285,7 +285,7 @@ index 1fe2d53c838ed11b8782baa72ecaf9c880cd898c..6f6719a8d168d2f56e66a5bc50eb9b45
    return true;
  }
  
-@@ -4664,8 +4668,13 @@ void D3D12CommandProcessor::EvictOldReadbackBuffers(
+@@ -4685,8 +4689,13 @@ void D3D12CommandProcessor::EvictOldReadbackBuffers(
                                         : 0;
    for (auto it = buffer_map.begin(); it != buffer_map.end();) {
      ReadbackBuffer& readback = it->second;
@@ -302,7 +302,7 @@ index 1fe2d53c838ed11b8782baa72ecaf9c880cd898c..6f6719a8d168d2f56e66a5bc50eb9b45
        ++it;
        continue;
 diff --git a/src/gpu/xenos/d3d12/command_processor.h b/src/gpu/xenos/d3d12/command_processor.h
-index 6beee70eca9ef6348f74a00ac80c51b15e5a381d..5f146ecbbb7697dd645a6a7ae92a23cf332f0da4 100644
+index 6de2b318cb9c3248c94ea302b1d2d0ae79a46e26..d2d33ce5b3353b0befeaf963fa06d5fbfc3e34e3 100644
 --- a/src/gpu/xenos/d3d12/command_processor.h
 +++ b/src/gpu/xenos/d3d12/command_processor.h
 @@ -402,8 +402,12 @@ class D3D12CommandProcessor : public CommandProcessor {
@@ -387,7 +387,7 @@ index 0000000000000000000000000000000000000000..bd193d0c8b595ac44d295faea5dd9355
 +}
 +}  // namespace rex::gpu
 diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
-index c17423fcecd6fef3098cbd878fd09ef9455a44bd..2f31b66a38b7972e0e1a07ac1e965e73bd822030 100644
+index 359f92c8ec9e7a3f530d991f93325539452a889b..dc86d1a5eeb14ec7fe8084542a7d1dd880fb1fbf 100644
 --- a/src/gpu/xenos/vulkan/command_processor.cpp
 +++ b/src/gpu/xenos/vulkan/command_processor.cpp
 @@ -9,6 +9,7 @@

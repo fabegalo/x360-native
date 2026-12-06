@@ -1,5 +1,5 @@
 diff --git a/include/rex/platform/file.h b/include/rex/platform/file.h
-index 54a727a8d87a58ed145daccc90a5aef9a8aaa2eb..a75559acbda89ad70c94a76740a856076215ba37 100644
+index 00b673c421cfe7cf82f7d170197ed8c91d003fce..fe3639b0baaf39d60046254daba652ae9dadce83 100644
 --- a/include/rex/platform/file.h
 +++ b/include/rex/platform/file.h
 @@ -25,6 +25,12 @@
@@ -16,44 +16,44 @@ index 54a727a8d87a58ed145daccc90a5aef9a8aaa2eb..a75559acbda89ad70c94a76740a85607
   * @return The absolute path, or empty when the host does not report it.
   */
 diff --git a/src/app/title_app.cpp b/src/app/title_app.cpp
-index 142eab6417a8541d4564b40a1ffca46878b21660..e83b07629ba5c324914838b4b314e6744a1a74f0 100644
+index a9357c44a88d3981ec4fd41509f9a6b285ae1051..a62133b5100c130153c0d8a374be92baeef22e19 100644
 --- a/src/app/title_app.cpp
 +++ b/src/app/title_app.cpp
-@@ -122,7 +122,7 @@ Result<void> TitleApp::LaunchTitle() {
-   if (game_root.empty()) {
-     return failure("--game_data_root was not provided");
+@@ -126,7 +126,7 @@ Result<void> TitleApp::LaunchTitle() {
    }
--  if (!std::filesystem::is_directory(game_root)) {
-+  if (!std::filesystem::is_directory(platform::HostPath(game_root))) {
-     return failure(std::format("--game_data_root {} does not exist", game_root.string()));
-   }
- 
+   // A folder with the game files, or a disc image file.
+   std::error_code exists_ec;
+-  if (!std::filesystem::exists(game_root, exists_ec)) {
++  if (!std::filesystem::exists(platform::HostPath(game_root), exists_ec)) {
+     if (exists_ec) {
+       return failure(std::format("--game_data_root {} cannot be checked, {}",
+                                  rex::string::PathToUTF8(game_root), exists_ec.message()));
 diff --git a/src/base/log_file.cpp b/src/base/log_file.cpp
-index 95380a678081482b8c82e2adbf5a1aeea22f501c..0386af517f38f42d77260cd8e4944a8f43ed6bde 100644
+index 764172267b153247e94a2ee1ece4df2433cf4a87..f695329c2ebc637b25066b99270513cd0e9ec2fd 100644
 --- a/src/base/log_file.cpp
 +++ b/src/base/log_file.cpp
-@@ -107,7 +107,7 @@ std::filesystem::path ResolveLogFile(const LogFileConfig& config) {
+@@ -117,7 +117,7 @@ std::filesystem::path ResolveLogFile(const LogFileConfig& config) {
    if (!config.path.empty()) {
      return config.path;
    }
 -  const std::filesystem::path folder = config.folder.empty() ? DefaultLogFolder() : config.folder;
-+  const auto folder = platform::HostPath(config.folder.empty() ? DefaultLogFolder() : config.folder);
-   const std::string name =
-       config.name.empty() ? platform::GetExecutablePath().stem().string() : config.name;
-   std::error_code ec;
++  const std::filesystem::path folder = platform::HostPath(config.folder.empty() ? DefaultLogFolder() : config.folder);
+   const std::string name = config.name.empty()
+                                ? rex::string::PathToUTF8(platform::GetExecutablePath().stem())
+                                : config.name;
 diff --git a/src/base/log_sink.cpp b/src/base/log_sink.cpp
-index 3273b44bbd473ebbbb4fe83302954990a1a439ed..496caf82781f76c94d5c70f87e19492d3dad60bd 100644
+index 6c6da8cc622a9641e70f09535ad29ed278a07ce0..1b4744ea41cd05f0b508aac4f301ad1ced17e82c 100644
 --- a/src/base/log_sink.cpp
 +++ b/src/base/log_sink.cpp
-@@ -15,6 +15,7 @@
- #include <utility>
+@@ -17,6 +17,7 @@
+ #include <rex/string/text.h>
  
  #include "base/logger.h"
 +#include <rex/platform/file.h>
  
  namespace rex::log {
  
-@@ -102,10 +103,11 @@ std::string FormatLine(const Message& message, const LineFormat& format) {
+@@ -104,10 +105,11 @@ std::string FormatLine(const Message& message, const LineFormat& format) {
  Result<std::unique_ptr<LogFileSink>> LogFileSink::Open(const std::filesystem::path& path,
                                                         LineFormat format) {
    std::error_code ec;
@@ -67,12 +67,12 @@ index 3273b44bbd473ebbbb4fe83302954990a1a439ed..496caf82781f76c94d5c70f87e19492d
 +  std::ofstream file(host_path, std::ios::out | std::ios::app | std::ios::binary);
    if (!file) {
      return Err<std::unique_ptr<LogFileSink>>(
-         ErrorCategory::kIO, std::format("log file {} could not be opened", path.string()));
+         ErrorCategory::kIO,
 diff --git a/src/base/platform/file.cpp b/src/base/platform/file.cpp
-index 20ae34865f3f2d052ec8ea8d58fd95eff63546bb..6e2726cd25d6440d762cb96f4b5556911bf7d392 100644
+index 34dfd6b7cb28c8f4580b9033a93d54c6e405c99b..3cd8f79df0fb351b9f7f19b336f21a9430432be1 100644
 --- a/src/base/platform/file.cpp
 +++ b/src/base/platform/file.cpp
-@@ -19,12 +19,38 @@
+@@ -17,12 +17,38 @@
  
  namespace rex::platform {
  
@@ -141,18 +141,18 @@ index 8169a89e8a5d696100fd607ec50838625b6c218f..ecf568da2fb2406ea999a362f4107d0b
    provider->root_ = std::move(root);
    return std::unique_ptr<Provider>(std::move(provider));
 diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
-index cfc2c74815267bdb63750a346fc2ec19e8a61a2c..f674d549e9322e388b26f7aa7823abdb5d01dd39 100644
+index a5f33a90144c37c17cf49c7e693fcb53634f7d44..71f1f232f85b002ab1cb1a11bde697ca773237d0 100644
 --- a/src/kernel/title_state.cpp
 +++ b/src/kernel/title_state.cpp
-@@ -3,6 +3,7 @@
- #include <format>
+@@ -4,6 +4,7 @@
+ #include <system_error>
  
  #include <rex/chrono.h>
 +#include <rex/platform/file.h>
  #include <rex/chrono/frame_timing.h>
  #include <rex/filesystem/mount.h>
  #include <rex/filesystem/file_system.h>
-@@ -104,12 +105,12 @@ TitleState::~TitleState() {
+@@ -105,12 +106,12 @@ TitleState::~TitleState() {
  
  void TitleState::ResolveRoots() {
    const TitlePaths& paths = GetTitlePaths();
@@ -169,8 +169,8 @@ index cfc2c74815267bdb63750a346fc2ec19e8a61a2c..f674d549e9322e388b26f7aa7823abdb
  }
  
  filesystem::IFileSystem* TitleState::GetFileSystem() const {
-@@ -822,7 +823,7 @@ Result<void> TitleState::CreateXAM() {
-     user_data_root = std::filesystem::absolute(user_data_root);
+@@ -830,7 +831,7 @@ Result<void> TitleState::CreateXAM() {
+     }
    }
    auto content_root = GetTitlePaths().content_root.Get();
 -  if (!content_root.empty()) content_root = std::filesystem::absolute(content_root);
@@ -179,10 +179,10 @@ index cfc2c74815267bdb63750a346fc2ec19e8a61a2c..f674d549e9322e388b26f7aa7823abdb
    xam_managers_ = GetKernelServices()->managers;
    if (auto attached = xam_->AttachTitle(rex::xam::XAMKernelInterfaces{
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
-index a0deaf659eccce475e8b9dfeb27c7d619d91345f..ab13fc011b8c06b49997223a46c45af7d3208e28 100644
+index e395120f5760aabfdb3456f1ff6cc4d85466d5f2..5129a928e3baeb6edf6957b914b5a99cd803af00 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
-@@ -118,7 +118,7 @@ constexpr std::string_view kGameUserContentDirName = "profile";
+@@ -123,7 +123,7 @@ constexpr std::string_view kGameUserContentDirName = "profile";
  
  ContentManager::ContentManager(const XAMTitle& title, rex::xam::UserProfile& user_profile)
      : title_(title),
@@ -192,10 +192,10 @@ index a0deaf659eccce475e8b9dfeb27c7d619d91345f..ab13fc011b8c06b49997223a46c45af7
  
  ContentManager::~ContentManager() = default;
 diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
-index ddbc217f93804a65c9c35d481aac301375cee149..9307f17bc3c5e2f0aaee7e9e2c27269f07285a99 100644
+index 742c5800ae2286bd72efcd92f9687752bd8ce836..c8280d4aea340be5ddfc5431632c5421155e4f2e 100644
 --- a/src/xam/user_profile.cpp
 +++ b/src/xam/user_profile.cpp
-@@ -232,8 +232,9 @@ bool UserProfile::InitializeLocal(const std::filesystem::path& root) {
+@@ -233,8 +233,9 @@ bool UserProfile::InitializeLocal(const std::filesystem::path& root) {
    profiles_.clear();
    storage_ready_ = false;
    if (root.empty()) return false;
@@ -208,7 +208,7 @@ index ddbc217f93804a65c9c35d481aac301375cee149..9307f17bc3c5e2f0aaee7e9e2c27269f
    const bool version2 = std::filesystem::exists(v2, error);
    if (error) return false;
 diff --git a/tests/unit/base/host_paths_test.cpp b/tests/unit/base/host_paths_test.cpp
-index c12b20e294dd912a9260aa9827e9e4b0d7a4f4e4..be6d0b2a26ff4a934a18c521cdb8ffdd147bf0a7 100644
+index a8c8664177560ba4d3b958bcfa608ace1bec3f5a..af1f27dbccc3115e8f3533b5bb5520c9b95c4000 100644
 --- a/tests/unit/base/host_paths_test.cpp
 +++ b/tests/unit/base/host_paths_test.cpp
 @@ -21,6 +21,8 @@
@@ -220,7 +220,7 @@ index c12b20e294dd912a9260aa9827e9e4b0d7a4f4e4..be6d0b2a26ff4a934a18c521cdb8ffdd
  
  #if !REX_PLATFORM_WIN32
  #include <sys/stat.h>
-@@ -226,3 +228,39 @@ REX_TEST_CASE("Names that only look like device names are kept", "[base][paths]"
+@@ -238,3 +240,39 @@ REX_TEST_CASE("Names that only look like device names are kept", "[base][paths]"
  REX_TEST_CASE("Bytes of a multi byte character pass through unchanged", "[base][paths]") {
    CHECK(rex::platform::SanitizeFolderName("caf\xc3\xa9") == "caf\xc3\xa9");
  }
@@ -261,10 +261,10 @@ index c12b20e294dd912a9260aa9827e9e4b0d7a4f4e4..be6d0b2a26ff4a934a18c521cdb8ffdd
 +  CHECK(std::filesystem::is_regular_file(HostPath(log)));
 +}
 diff --git a/tests/unit/kernel/title_runtime_test.cpp b/tests/unit/kernel/title_runtime_test.cpp
-index a47dcbabf520a8b960240c371e43f5775e305999..cf47fae2a61ff8d9b3b5621af65e9b8838fd1bbb 100644
+index 8ed60d8938d11b43a15682d02b10d73f301ab5b0..04a57c70c15d9b7cebb8230982a39b67bebf3858 100644
 --- a/tests/unit/kernel/title_runtime_test.cpp
 +++ b/tests/unit/kernel/title_runtime_test.cpp
-@@ -731,3 +731,19 @@ REX_TEST_CASE("successive runtimes use the same console hard drive without movin
+@@ -819,3 +819,19 @@ REX_TEST_CASE("successive runtimes use the same console hard drive without movin
    }
    CHECK(std::filesystem::is_directory(disk.path / "0000000000000000/12345678/000D0000/shared-package"));
  }
@@ -285,7 +285,7 @@ index a47dcbabf520a8b960240c371e43f5775e305999..cf47fae2a61ff8d9b3b5621af65e9b88
 +  runtime.Unload();
 +}
 diff --git a/tests/unit/xam/achievement_manager_test.cpp b/tests/unit/xam/achievement_manager_test.cpp
-index 0f9b30259fd231e3a6f5f4c764b7d547388efb51..e823e04248dcf85e736a039426c4367c02f546ee 100644
+index 30d2ff0275e802fc1404b341f4b55558e9771ae7..070de36e08db02e3a4abaf808d9d48812342d204 100644
 --- a/tests/unit/xam/achievement_manager_test.cpp
 +++ b/tests/unit/xam/achievement_manager_test.cpp
 @@ -19,6 +19,7 @@
@@ -296,7 +296,7 @@ index 0f9b30259fd231e3a6f5f4c764b7d547388efb51..e823e04248dcf85e736a039426c4367c
  
  #include <rex/kernel/title_runtime.h>
  #include <rex/kernel/title_paths.h>
-@@ -196,10 +197,10 @@ REX_TEST_CASE("runtime metadata root overrides legacy metadata discovery", "[xam
+@@ -217,10 +218,10 @@ REX_TEST_CASE("runtime metadata root overrides legacy metadata discovery", "[xam
      rex::test::LoadedTitle loaded(
          {}, false, [&] { REQUIRE(rex::kernel::GetTitlePaths().game_root.Set(game_root)); });
      rex::kernel::TitleRuntime& runtime = loaded.runtime;
@@ -309,7 +309,7 @@ index 0f9b30259fd231e3a6f5f4c764b7d547388efb51..e823e04248dcf85e736a039426c4367c
    }
  
    {
-@@ -208,7 +209,7 @@ REX_TEST_CASE("runtime metadata root overrides legacy metadata discovery", "[xam
+@@ -229,7 +230,7 @@ REX_TEST_CASE("runtime metadata root overrides legacy metadata discovery", "[xam
        REQUIRE(rex::kernel::GetTitlePaths().metadata_root.Set(temp.path / "custom"));
      });
      rex::kernel::TitleRuntime& runtime = loaded.runtime;

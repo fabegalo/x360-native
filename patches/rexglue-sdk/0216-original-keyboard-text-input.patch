@@ -1,13 +1,13 @@
 diff --git a/include/rex/hid/input_system.h b/include/rex/hid/input_system.h
-index 313163658d7d292ccab267ab15dc50123f0f45a0..61e2143c57f0709ee0e19581827a16ba8ec55408 100644
+index 59aba1390d09524b44923ac3242bf2f301812515..16492f9857a70f351ef784e61aaa1900a02a4aa6 100644
 --- a/include/rex/hid/input_system.h
 +++ b/include/rex/hid/input_system.h
 @@ -51,8 +51,10 @@ class REX_HID_API InputSettings final : public SettingOwner {
   * one when nothing else is present. Without input capture only the keyboard and mouse source reads
   * neutral, and AcquireUIBlock makes every user neutral. Any thread.
   */
--REX_DECLARE_INTERFACE(IInputSystem, 4)
-+REX_DECLARE_INTERFACE(IInputSystem, 5)
+-REX_DECLARE_INTERFACE(IInputSystem, 8)
++REX_DECLARE_INTERFACE(IInputSystem, 9)
    static constexpr u32 kMaxUsers = 4;
 +  /** false gives the original HUD raw keyboard text; true restores controller bindings. */
 +  virtual void SetKeyboardTranslation(bool enabled) = 0;
@@ -15,11 +15,15 @@ index 313163658d7d292ccab267ab15dc50123f0f45a0..61e2143c57f0709ee0e19581827a16ba
    /** The user value for GetKeystroke that takes a keystroke from any user. */
    static constexpr u32 kAnyUser = 0xFF;
 diff --git a/include/rex/ui/ui_system.h b/include/rex/ui/ui_system.h
-index 22bcf0560516280d0aa82f234f9bb45c118bb78e..dc3647c4c107d073de7af1d35ceaac3f0734aa04 100644
+index 580f654e049216fbe19a837e679f75cdbc6d7e9e..2bcbc375334758f543beafdcb5f2fc4a2992c834 100644
 --- a/include/rex/ui/ui_system.h
 +++ b/include/rex/ui/ui_system.h
-@@ -154,6 +154,8 @@ class REX_UI_API UISettings final : public SettingOwner {
- REX_DECLARE_INTERFACE(IUISystem, 3)
+@@ -152,9 +152,11 @@ class REX_UI_API UISettings final : public SettingOwner {
+  * Window, ImGui, overlay and dialog calls belong on the UI thread. Calls marked "any thread" are
+  * safe everywhere.
+  */
+-REX_DECLARE_INTERFACE(IUISystem, 5)
++REX_DECLARE_INTERFACE(IUISystem, 6)
  /** Returns the player's UI settings. */
    virtual UISettings& GetSettings() = 0;
 +  /** Original system text owns keyboard delivery before overlays. Any thread. */
@@ -50,10 +54,10 @@ index c4d7fa267c70092fa0d11d9325e1df4064b9eb4e..32caf9630cc948cd94e035b332980c3e
    f32 mouse_dy_ = 0.0f;
    std::deque<rex::hid::PadKeystroke> queue_;
 diff --git a/src/hid/input_system.cpp b/src/hid/input_system.cpp
-index ee3e65288d41f1e9348f5c29a1394ba7f2f4b7e4..14e74a4431b0a9e3f2ec19c555adcd29e22b5941 100644
+index 1338f63cb539bd084fd6a06d279463d9224501a4..ce53f49ee9b544a30ee2a50f31e18d05da19437a 100644
 --- a/src/hid/input_system.cpp
 +++ b/src/hid/input_system.cpp
-@@ -379,6 +379,14 @@ Result<void> InputSystem::Start(std::span<rex::hid::IInputDriver* const> selecte
+@@ -386,6 +386,14 @@ Result<void> InputSystem::Start(std::span<rex::hid::IInputDriver* const> selecte
    return {};
  }
  
@@ -189,20 +193,20 @@ index 622ba70498870a600c57c724c2ac4b47af50c47a..a738a3edd6ad5666cdfa5b5915e1d309
    pressed_ = 0;
    mouse_dx_ = 0.0f;
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 5b876b6cfa8bba1d65306e7cdf527b84934848d5..4b8184337767662bc85a296f191760a07fb33d96 100644
+index f79a8dfa2ce92b60d5dab8bd12c002d83cf12759..fecff02d5a8f6e63b045f1004d535a0c5203abc0 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -384,3 +384,5 @@ REX_XAM_FORWARD(__imp__XamContentGetMetaDataInternal)
+@@ -383,3 +383,5 @@ REX_XAM_FORWARD(__imp__XamContentGetMetaDataInternal)
  REX_XAM_FORWARD(__imp__XamNetworkStorageDeviceHasCacheFile)
  
  REX_XAM_FORWARD(__imp__XamShowBrandedKeyboardUI)
 +
 +REX_XAM_FORWARD(__imp__XamInputSetKeyboardTranslationHud)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 702e97a11c6c841608cc2a17ab40360001dae01a..52d3d837df40a5c553cce4a6f88ea75fa9450951 100644
+index ed3340345b707515f74b3d872ec5d863f07fd8dc..f120b5ea83e7c8459503fd7c4f4eba7597aaf5f8 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1108,7 +1108,7 @@ REX_EXPORT_STUB(__imp__XamInputResetLayoutKeyboard);
+@@ -1109,7 +1109,7 @@ REX_EXPORT_STUB(__imp__XamInputResetLayoutKeyboard);
  REX_EXPORT_STUB(__imp__XamInputSendStayAliveRequest);
  REX_EXPORT_STUB(__imp__XamInputSendXenonButtonPress);
  REX_EXPORT_STUB(__imp__XamInputSetKeyLocks);
@@ -247,7 +251,7 @@ index ce603de967664f9c3b9a0e0cdade85a009ae0419..a31a28c9e87be7362ce174e53578d9ee
      std::lock_guard delivery(delivery_mutex);
      std::vector<rex::ui::IUIEventListener*> snapshot;
 diff --git a/src/ui/ui_state.h b/src/ui/ui_state.h
-index 6115f52286d25558e66f11261d7945ace63bf12e..2114dd45b047a0313895fc5c94bb3f90db686be2 100644
+index bf7dcd0aebaff4747d95397864e1998cb4d3b84a..518c7dc45f9065f5f37bb8aa172ebb2d5377f498 100644
 --- a/src/ui/ui_state.h
 +++ b/src/ui/ui_state.h
 @@ -85,6 +85,8 @@ struct UISystem::State {
@@ -260,10 +264,10 @@ index 6115f52286d25558e66f11261d7945ace63bf12e..2114dd45b047a0313895fc5c94bb3f90
  
    std::mutex post_mutex;
 diff --git a/src/ui/ui_system.cpp b/src/ui/ui_system.cpp
-index da861386f5de696e8c6c141c4f18ef351dd6be8b..705e9688adda8ef9a75c22923a9a7874a2260d82 100644
+index ef0169da0fac12732e63a62df381e2b8504fd553..d3e5a4929d540aadbe90bb971a89fa48c10b770b 100644
 --- a/src/ui/ui_system.cpp
 +++ b/src/ui/ui_system.cpp
-@@ -124,6 +124,21 @@ void UISystem::State::ExecutePosts() {
+@@ -125,6 +125,21 @@ void UISystem::State::ExecutePosts() {
    }
  }
  
@@ -285,7 +289,7 @@ index da861386f5de696e8c6c141c4f18ef351dd6be8b..705e9688adda8ef9a75c22923a9a7874
  void UISystem::PostTask(MoveOnlyFunction<void()> fn) {
    {
      std::lock_guard lock(state_->post_mutex);
-@@ -248,7 +263,10 @@ ui::Style& UISystem::GetStyle() {
+@@ -249,7 +264,10 @@ ui::Style& UISystem::GetStyle() {
  
  void UISystem::State::CreateImGui() {
    ui::ImGuiHost::Hooks hooks;
@@ -297,7 +301,7 @@ index da861386f5de696e8c6c141c4f18ef351dd6be8b..705e9688adda8ef9a75c22923a9a7874
    hooks.set_mouse_capture = [this](bool captured) { driver->CaptureMouse(captured); };
    hooks.get_clipboard = [this] { return driver->GetClipboardText(); };
    hooks.set_clipboard = [this](std::string_view text) { driver->SetClipboardText(text); };
-@@ -345,6 +363,8 @@ void UISystem::State::OpenWindow() {
+@@ -353,6 +371,8 @@ void UISystem::State::OpenWindow() {
  }
  
  void UISystem::State::CloseWindow() {
@@ -307,7 +311,7 @@ index da861386f5de696e8c6c141c4f18ef351dd6be8b..705e9688adda8ef9a75c22923a9a7874
      return;
    }
 diff --git a/src/ui/ui_system.h b/src/ui/ui_system.h
-index f0be5b9a560b8ff5169085a5a75bd64206d5955a..2bc0e1a991411560e6d5989f3cc4a7a368411d2e 100644
+index 498cebdfd8f63154f66f84ba59cd6ec094d02bd1..46dedacada0b8494000fc0d2148b08c15cd1309d 100644
 --- a/src/ui/ui_system.h
 +++ b/src/ui/ui_system.h
 @@ -61,6 +61,7 @@ class UISystem final : public rex::ui::IUISystem, public IUIControl, public IUIT
@@ -388,10 +392,10 @@ index 40fd3eeab67e3de2d1c9e35a1caf7ee0877985fa..d2202d6bfec06e2936247dbb9f354253
  }
  
 diff --git a/tests/unit/hid/input_system_test.cpp b/tests/unit/hid/input_system_test.cpp
-index 6a4ef6a8b3c2c71ab9d6168faf46206517f99c5f..006a3e2547ef47d64c549c559e316f78bab97af8 100644
+index 0907cfc74937bc08e539f078f73405e588f81adb..4d900cd3312044f0bc3e8c49b731126df16fd096 100644
 --- a/tests/unit/hid/input_system_test.cpp
 +++ b/tests/unit/hid/input_system_test.cpp
-@@ -703,3 +703,110 @@ REX_TEST_CASE("capturing MNK button edges preserves unpolled mouse motion", "[hi
+@@ -722,3 +722,110 @@ REX_TEST_CASE("capturing MNK button edges preserves unpolled mouse motion", "[hi
    CHECK(second->state.thumb_ry == 0);
    app.Shutdown();
  }

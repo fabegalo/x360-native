@@ -25,7 +25,7 @@ index 47eaedd734bff95c566065d7cc2c6f867ff49b7b..b7b3ba354fd86253105609575e159c39
    }
    void OpAtomicOr(const Dest& dest, const Src& address, u32 address_components, const Src& value) {
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
-index d3826d6f2afffbcc5b914e9be4ce1213bd1831c5..8bfc900bcc3d78b5cbc8e15cc0253a435a1bebd3 100644
+index 84901872b2540bc7012ed2a645f4ccbaf68026d9..5d42ffe36e426e6780dd87497ee6e99c2d847121 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
 @@ -59,11 +59,15 @@ DXBCShaderTranslator::DXBCShaderTranslator(const XenosSettings& settings,
@@ -47,7 +47,7 @@ index d3826d6f2afffbcc5b914e9be4ce1213bd1831c5..8bfc900bcc3d78b5cbc8e15cc0253a43
    is_depth_only_pixel_shader_ = false;
    return translation.GetTranslatedBinary();
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-index a1d17ec1b9e84cbe0cadc393bfe2efb079e349fd..309e5b0b7bc6218230db206108e5b801330a51ca 100644
+index dcefa21b70463cf0478bb013ed6d57510c2ac45b..448ff87f4b6704541aed3b155869906f4b236a02 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 @@ -118,8 +118,11 @@ class DXBCShaderTranslator : public ShaderTranslator {
@@ -63,7 +63,7 @@ index a1d17ec1b9e84cbe0cadc393bfe2efb079e349fd..309e5b0b7bc6218230db206108e5b801
      } pixel;
  
      explicit Modification(u64 modification_value = 0) : value(modification_value) {
-@@ -456,7 +459,12 @@ class DXBCShaderTranslator : public ShaderTranslator {
+@@ -465,7 +468,12 @@ class DXBCShaderTranslator : public ShaderTranslator {
     *
     * Resets the translator state.
     */

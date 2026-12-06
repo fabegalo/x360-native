@@ -1,18 +1,18 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index ecbcca6b8b394e4ea15b9435eef15d844d314266..3c95708457ff9d7d6674e1f9972193614cbe8589 100644
+index 871fc309bd8f0b3f031db2b2f5cc3a741eb7c62c..afa812df13de4ce9502b3ac361a4bcca888d50e3 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -362,3 +362,5 @@ REX_XAM_FORWARD(__imp__XamProfileGetCreationStatus)
+@@ -361,3 +361,5 @@ REX_XAM_FORWARD(__imp__XamProfileGetCreationStatus)
  REX_XAM_FORWARD(__imp__XamContentGetAttributesInternal)
  
  REX_XAM_FORWARD(__imp__XamContentLaunchImageInternalEx)
 +
 +REX_XAM_FORWARD(__imp__XNotifyBroadcast)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 05bd730185c787f5c74b8a973d0eda92c389e48d..63f02ff17cfae607824dffbec70d525eee195559 100644
+index 131662fecfc665a867c7f225cd250b0a2810d391..4e5f8d3c7db29e148bbb7263ccd7f5107d776bde 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1239,7 +1239,7 @@ REX_EXPORT_STUB(__imp__NetDll_XnpToolSetCallbacks);
+@@ -1240,7 +1240,7 @@ REX_EXPORT_STUB(__imp__NetDll_XnpToolSetCallbacks);
  REX_EXPORT_STUB(__imp__NetDll_XnpUnregisterKeyForCallerType);
  REX_EXPORT_STUB(__imp__NetDll_XnpUpdateConfigParams);
  REX_EXPORT_STUB(__imp__NetDll_getpeername);
@@ -43,10 +43,10 @@ index 1692270ad176ba4ae5be9680b99476b7e3bf52a0..8046bf44a4d7845293530bf36d18e8f4
 +
 +REX_XAM_BODY(__imp__XNotifyBroadcast, rex::xam::XNotifyBroadcast_entry)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index ecb959d5930cef51c6b3768950506b065d2c85d7..4fce1db814e6e302aabfdd1fb6e49ee9a1cb8d77 100644
+index 593e60d84878099ad2dc697ccca89f8056c16ef9..87f97a894cf8e00db2dcc513187062514ddda720 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1211,3 +1211,32 @@ REX_TEST_CASE("content launch hands the mounted path to the existing title termi
+@@ -1225,3 +1225,32 @@ REX_TEST_CASE("content launch hands the mounted path to the existing title termi
    CHECK(rex::xam::CurrentXAM().GetLoaderState().launch_path == "XSYSLAUNCH:\\default.xex");
    CHECK(rex::xam::CurrentXAM().GetLoaderState().launch_flags == 0);
  }

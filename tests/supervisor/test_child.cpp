@@ -6,7 +6,7 @@
 //   stub-log     print lines in the format REX_STUB logs, exit 0
 //   cwd          print the working directory, exit 0
 //   read <file>  print a file named relative to the working directory
-// A leading --log_file=<path> (as passed by `x360n run --rex-log`) sends the
+// A leading --log.file_name=<path> (as passed by `x360n run --rex-log`) sends the
 // stub-log lines to that file instead of stdout, like a ReXGlue GUI app.
 #include <chrono>
 #include <cstdio>
@@ -16,6 +16,7 @@
 #include <fstream>
 #include <iostream>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <array>
 #include <csignal>
@@ -39,8 +40,9 @@ int main(int argc, char** argv) {
   setrlimit(RLIMIT_CORE, &no_core);
 #endif
   std::string log_path;
-  if (argc >= 2 && !std::strncmp(argv[1], "--log_file=", 11)) {
-    log_path = argv[1] + 11;
+  constexpr std::string_view log_prefix = "--log.file_name=";
+  if (argc >= 2 && std::string_view(argv[1]).starts_with(log_prefix)) {
+    log_path = argv[1] + log_prefix.size();
     ++argv;
     --argc;
   }

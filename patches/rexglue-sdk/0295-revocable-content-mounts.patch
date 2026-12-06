@@ -38,7 +38,7 @@ index 9b4c7f059b9f4d8ef6d385dfb677cc5d523a87bd..402a8ff55249f7fc30d0d2c7ca19ed64
  
  struct MountEntry {
 diff --git a/src/filesystem/file_system.cpp b/src/filesystem/file_system.cpp
-index 01e2b072f03b257ebed8c7d10502a4faa50ac06f..c74202ecc9fdfe0d3f14fde4ae2815cf417e23fd 100644
+index f8b8041be6f0f9d2e01d51c06efc1cae7354e063..3112b316f509b9dcdcae89d3e4079db379515537 100644
 --- a/src/filesystem/file_system.cpp
 +++ b/src/filesystem/file_system.cpp
 @@ -136,6 +136,8 @@ Result<Opened> FileSystem::OpenFrom(Node* root, std::string_view requested,
@@ -60,7 +60,7 @@ index 01e2b072f03b257ebed8c7d10502a4faa50ac06f..c74202ecc9fdfe0d3f14fde4ae2815cf
    providers_.erase(it);
    return Ok();
  }
-@@ -444,6 +449,8 @@ Result<void> FileSystem::Rename(IFile& file, std::string_view to, bool replace_e
+@@ -457,6 +462,8 @@ Result<void> FileSystem::Rename(IFile& file, std::string_view to, bool replace_e
  }
  
  Result<void> FileSystem::Move(Node& node, std::string_view to, bool replace_existing, Node* root) {
@@ -230,7 +230,7 @@ index 337f68e52248746072d2fc87d8e14efe0e0e882d..6a22a56f295f1f60a69056f579a31f2c
    REX_ASSERT(out_info != nullptr);
  
 diff --git a/src/kernel/xboxkrnl/xboxkrnl_io.cpp b/src/kernel/xboxkrnl/xboxkrnl_io.cpp
-index 5ad7dd6a259a77409413c1aa72dbb69a101fdf7a..be68c0bf4f0ad0e26333cb19be2c6f36332ca3b4 100644
+index b47c0993a37548c378ec11fb368ebddb8982a352..ea2cf2bab1e74199f61be9d8ee3446ef28fa6cad 100644
 --- a/src/kernel/xboxkrnl/xboxkrnl_io.cpp
 +++ b/src/kernel/xboxkrnl/xboxkrnl_io.cpp
 @@ -132,7 +132,7 @@ u32 NtCreateFile_entry(MappedU32 handle_out, u32 desired_access,
@@ -242,7 +242,7 @@ index 5ad7dd6a259a77409413c1aa72dbb69a101fdf7a..be68c0bf4f0ad0e26333cb19be2c6f36
        return X_STATUS_INVALID_HANDLE;
      }
    }
-@@ -475,7 +475,7 @@ u32 NtQueryFullAttributesFile_entry(GuestPtrT<X_OBJECT_ATTRIBUTES> object_attrs,
+@@ -478,7 +478,7 @@ u32 NtQueryFullAttributesFile_entry(GuestPtrT<X_OBJECT_ATTRIBUTES> object_attrs,
    // 0xFFFFFFFD is ObDosDevices.
    if (object_attrs->root_directory != 0xFFFFFFFD && object_attrs->root_directory != 0) {
      root_file = kernel::GetCurrent().GetObjectTable().Get<FileObject>(object_attrs->root_directory);
@@ -252,7 +252,7 @@ index 5ad7dd6a259a77409413c1aa72dbb69a101fdf7a..be68c0bf4f0ad0e26333cb19be2c6f36
      }
    }
 diff --git a/src/kernel/xboxkrnl/xboxkrnl_io_info.cpp b/src/kernel/xboxkrnl/xboxkrnl_io_info.cpp
-index 7932cf17ecfe7489e48256e2ac69131b96dffdca..88c685188b849c07e1b0e2c4739da76a4945437f 100644
+index ed26790671e7c69e60f95d48bb28119ef85aab55..4fe4876ec478f4c41f79419e1a439ffe08d3fccb 100644
 --- a/src/kernel/xboxkrnl/xboxkrnl_io_info.cpp
 +++ b/src/kernel/xboxkrnl/xboxkrnl_io_info.cpp
 @@ -72,6 +72,7 @@ u32 NtQueryInformationFile_entry(u32 file_handle, GuestPtrT<X_IO_STATUS_BLOCK> i
@@ -270,8 +270,8 @@ index 7932cf17ecfe7489e48256e2ac69131b96dffdca..88c685188b849c07e1b0e2c4739da76a
 +  if (!file->file->IsAccessible()) return X_STATUS_INVALID_HANDLE;
  
    X_STATUS result = X_STATUS_SUCCESS;
-   u32 out_length;
-@@ -342,6 +344,7 @@ u32 NtQueryVolumeInformationFile_entry(u32 file_handle,
+   u32 out_length = 0;
+@@ -344,6 +346,7 @@ u32 NtQueryVolumeInformationFile_entry(u32 file_handle,
    }
  
    REX_KERNEL_LOOKUP(file, FileObject, file_handle);
@@ -280,12 +280,12 @@ index 7932cf17ecfe7489e48256e2ac69131b96dffdca..88c685188b849c07e1b0e2c4739da76a
    info_ptr.Zero(info_length);
  
 diff --git a/tests/unit/filesystem/file_system_test.cpp b/tests/unit/filesystem/file_system_test.cpp
-index f30986cf81668ad74b226834b307aaecd9a44068..d9f7b790ec52dfa14d6c6d3136b0581133e841e9 100644
+index ccbcb387f93e2aa58da99b23fc2de10a380ac524..1c0bb7f7ddc2fd308039ad6b95bfa3c147aeb147 100644
 --- a/tests/unit/filesystem/file_system_test.cpp
 +++ b/tests/unit/filesystem/file_system_test.cpp
-@@ -382,3 +382,35 @@ REX_TEST_CASE("the game partition is read only", "[filesystem][mounts]") {
-   CHECK_FALSE(created);
-   CHECK_FALSE(std::filesystem::exists(fixture.GetTemp() / "game" / "new.txt"));
+@@ -421,3 +421,35 @@ REX_TEST_CASE("Standard mounts refuse a game file that is not a container",
+   CHECK(mounted.error().message.find("game_data_root") != std::string::npos);
+   CHECK(fixture.GetFileSystem().GetMounts().empty());
  }
 +
 +
@@ -320,10 +320,10 @@ index f30986cf81668ad74b226834b307aaecd9a44068..d9f7b790ec52dfa14d6c6d3136b05811
 +  CHECK(fresh.file->IsAccessible()); CHECK(ReadText(*fresh.file) == "original");
 +}
 diff --git a/tests/unit/kernel/files_test.cpp b/tests/unit/kernel/files_test.cpp
-index bcb205d68efce1208613485cdca58384ee876d66..4013a2d825937e90d43779d1cc8e865070d2ff99 100644
+index 73d62aae152b41ac01d30bf3c7ccd3601e2a44e1..fe9abb9d929a31156ce4898f95df3b58f66df560 100644
 --- a/tests/unit/kernel/files_test.cpp
 +++ b/tests/unit/kernel/files_test.cpp
-@@ -69,14 +69,14 @@ bool ObjectAlive(Caller& c, u32 address) {
+@@ -71,14 +71,14 @@ bool ObjectAlive(Caller& c, u32 address) {
    return static_cast<bool>(c.GetRuntime().GetObjectTable().GetByAddress(address));
  }
  
@@ -340,8 +340,8 @@ index bcb205d68efce1208613485cdca58384ee876d66..4013a2d825937e90d43779d1cc8e8650
                                {}}));
    REQUIRE(file_system->Link("scratch:", "\\Device\\Scratch"));
  }
-@@ -1394,3 +1394,44 @@ REX_TEST_CASE("files: GetFileAttributesExA on a missing file sets the last error
-     CHECK(CallingThread(c).GetLastError() == NtToDos(rex::kernel::X_STATUS_OBJECT_NAME_NOT_FOUND));
+@@ -1498,3 +1498,44 @@ REX_TEST_CASE("files: setting basic information keeps the attributes", "[kernel]
+     CHECK(c.Kernel("NtClose", {handle}) == 0);
    });
  }
 +

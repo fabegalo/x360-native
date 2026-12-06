@@ -1,8 +1,8 @@
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
-index d1bc335a3b1815b713d384eeb85e818cb9b8c5c8..0fa99d8c166dd2335cdce950568629f9f26a9fa1 100644
+index 036eb44144cd17287ff85297c50a8b20ba362c4d..51fe4effe3e71454a8351b4b03c1cde1e9ae0ffa 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
-@@ -116,6 +116,13 @@ ContentManager::ContentManager(const XAMTitle& title, rex::xam::UserProfile& use
+@@ -121,6 +121,13 @@ ContentManager::ContentManager(const XAMTitle& title, rex::xam::UserProfile& use
  
  ContentManager::~ContentManager() = default;
  
@@ -16,7 +16,7 @@ index d1bc335a3b1815b713d384eeb85e818cb9b8c5c8..0fa99d8c166dd2335cdce950568629f9
  u32 ContentManager::FlushContent(std::string_view root_name) {
    auto session_lock = user_profile_.LockSettings();
    std::lock_guard lock(mutex_);
-@@ -617,7 +624,7 @@ Result<u32> ContentManager::GetContentDeviceID(const std::string_view root_name)
+@@ -685,7 +692,7 @@ Result<u32> ContentManager::GetContentDeviceID(const std::string_view root_name)
  u32 ContentManager::GetTitleID() const {
    auto module =
        title_.objects.Get<kernel::ILoadedModule>(title_.modules.GetExecutable().value_or(0));
@@ -26,10 +26,10 @@ index d1bc335a3b1815b713d384eeb85e818cb9b8c5c8..0fa99d8c166dd2335cdce950568629f9
    kernel::XEXOptExecutionInfo* exec_info = 0;
    module->OptHeader(kernel::kXEXHeaderExecutionInfo, &exec_info);
 diff --git a/src/xam/content_manager.h b/src/xam/content_manager.h
-index 1304e5deba4cd784ae6d2946f58cc6008bc2830f..7347b0cdfef0762025f923114e5ddf8d8ec1b426 100644
+index ef134be87203bbf982d28f05da611e2e3c45a97f..4c3bc45aa48741a12712822bea1d5da2aec94de5 100644
 --- a/src/xam/content_manager.h
 +++ b/src/xam/content_manager.h
-@@ -89,6 +89,7 @@ class ContentManager final : public rex::xam::IContentManager {
+@@ -93,6 +93,7 @@ class ContentManager final : public rex::xam::IContentManager {
    ContentManager(const XAMTitle& title, rex::xam::UserProfile& user_profile);
    ~ContentManager() override;
    void RetireStaleSaves();
@@ -182,10 +182,10 @@ index 6779b40489d60b37e46c74efbf3fe213bd203c1f..14ecd25c2ab857c4605d9e8de32b8bd0
  }
  
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index 1035e2a81dbc01edfb7b6342724d889e8fb2f34b..e920d91dd26c86ffe580b122360faaabebf83645 100644
+index 99c26e80b05a96e25e69b5d2a2b004d813ab81d1..5b7760a632be61ce2eef5e9ab6fd85052f644182 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1571,3 +1571,40 @@ REX_TEST_CASE("content flush validates real mounted roots and publishes the orig
+@@ -1585,3 +1585,40 @@ REX_TEST_CASE("content flush validates real mounted roots and publishes the orig
      CHECK(c.XAM("XamContentFlush", {name, 0}) == rex::kernel::X_ERROR_FILE_NOT_FOUND);
    });
  }

@@ -1,62 +1,8 @@
---- a/src/xam/xam_state.h
-+++ b/src/xam/xam_state.h
-@@ -129,6 +129,12 @@
- 
-   void SetCurlFunctionTable(u32 address) { curl_function_table_.store(address, std::memory_order_release); }
-   u32 GetCurlFunctionTable() const { return curl_function_table_.load(std::memory_order_acquire); }
-+
-+  void ModifyLegacyFlags(u32 enable, u32 mask) {
-+    if (enable) legacy_flags_.fetch_or(mask);
-+    else legacy_flags_.fetch_and(~mask);
-+  }
-+  u32 GetLegacyFlags() const { return legacy_flags_.load(); }
- 
-   void IncrementShownPrompts() { ++shown_prompts_; }
- 
-@@ -210,6 +216,7 @@
-   SystemUIState system_ui_;
-   std::array<u8, 13> net_startup_params_{};
-   std::atomic<u32> curl_function_table_{0};
-+  std::atomic<u32> legacy_flags_{0};
-   std::atomic<int> shown_prompts_{0};
-   std::atomic<int> input_state_calls_{0};
-   ScopeGuard pad_watch_;
---- a/src/xam/xam_ui.cpp
-+++ b/src/xam/xam_ui.cpp
-@@ -193,6 +193,12 @@
-         pre, post);
-     return kernel::X_ERROR_IO_PENDING;
-   }
-+}
-+
-+// Neutral name: Retail 9199 ordinal 0x2AC only modifies this atomic flag word.
-+// shortcut: other original consumers are not yet identified; add them when verified.
-+void XamLegacyModifyFlags_entry(u32 enable, u32 mask) {
-+  CurrentXAM().ModifyLegacyFlags(enable, mask);
- }
- 
- u32 XamIsUIActive_entry() {
-@@ -435,6 +441,7 @@
- }  // namespace xam
- }  // namespace rex
- 
-+REX_XAM_BODY(__imp__XamLegacyModifyFlags, rex::xam::XamLegacyModifyFlags_entry)
- REX_XAM_BODY(__imp__XamIsUIActive, rex::xam::XamIsUIActive_entry)
- REX_XAM_BODY(__imp__XamShowMessageBoxUI, rex::xam::XamShowMessageBoxUI_entry)
- REX_XAM_BODY(__imp__XamShowKeyboardUI, rex::xam::XamShowKeyboardUI_entry)
---- a/src/kernel/xam/xam_forwards.cpp
-+++ b/src/kernel/xam/xam_forwards.cpp
-@@ -160,6 +160,7 @@
- REX_XAM_FORWARD(__imp__XamInputGetKeystrokeEx)
- REX_XAM_FORWARD(__imp__XamInputGetState)
- REX_XAM_FORWARD(__imp__XamInputSetState)
-+REX_XAM_FORWARD(__imp__XamLegacyModifyFlags)
- REX_XAM_FORWARD(__imp__XamIsUIActive)
- REX_XAM_FORWARD(__imp__XamLoaderGetDvdTrayState)
- REX_XAM_FORWARD(__imp__XamLoaderGetLaunchData)
+diff --git a/src/kernel/xam/export_table.inc b/src/kernel/xam/export_table.inc
+index 7fc436a4a467dadd96fa4d486da55f55f213f817..e97941eea5ec9f4a8a17e31c6773633ebd1386c3 100644
 --- a/src/kernel/xam/export_table.inc
 +++ b/src/kernel/xam/export_table.inc
-@@ -477,6 +477,7 @@
+@@ -477,6 +477,7 @@ REX_EXPORT(xam,      0x000002A8, XamUIThreadEnableFontPatching,
  REX_EXPORT(xam,      0x000002A9, XamTerminateTitleForUpdate,                                 kFunction),
  REX_EXPORT(xam,      0x000002AA, XamSystemUpdateInstallLocal,                                kFunction),
  REX_EXPORT(xam,      0x000002AB, XamUpdateChainPass3FromPass2,                               kFunction),
@@ -64,3 +10,65 @@
  REX_EXPORT(xam,      0x000002AD, XamInputGetCapabilitiesEx,                                  kFunction),
  REX_EXPORT(xam,      0x000002AE, XamUserIsUnsafeProgrammingAllowed,                          kFunction),
  REX_EXPORT(xam,      0x000002AF, XamDevAuthSetFaultEx,                                       kFunction),
+diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
+index 9dd709ba009df29a2cc094c669eb36fc45163fc7..3745886b9b7209398e1eb3d5a534a0f179183ec8 100644
+--- a/src/kernel/xam/xam_forwards.cpp
++++ b/src/kernel/xam/xam_forwards.cpp
+@@ -161,6 +161,7 @@ REX_XAM_FORWARD(__imp__XamInputGetKeystroke)
+ REX_XAM_FORWARD(__imp__XamInputGetKeystrokeEx)
+ REX_XAM_FORWARD(__imp__XamInputGetState)
+ REX_XAM_FORWARD(__imp__XamInputSetState)
++REX_XAM_FORWARD(__imp__XamLegacyModifyFlags)
+ REX_XAM_FORWARD(__imp__XamIsUIActive)
+ REX_XAM_FORWARD(__imp__XamLoaderGetDvdTrayState)
+ REX_XAM_FORWARD(__imp__XamLoaderGetLaunchData)
+diff --git a/src/xam/xam_state.h b/src/xam/xam_state.h
+index e77116622727f60ea168050d9df13409bf495a48..274d45df7a5b2181e562ad320da2fbbb6cbd62b0 100644
+--- a/src/xam/xam_state.h
++++ b/src/xam/xam_state.h
+@@ -130,6 +130,12 @@ class XAMState : public rex::NonCopyable {
+   void SetCurlFunctionTable(u32 address) { curl_function_table_.store(address, std::memory_order_release); }
+   u32 GetCurlFunctionTable() const { return curl_function_table_.load(std::memory_order_acquire); }
+ 
++  void ModifyLegacyFlags(u32 enable, u32 mask) {
++    if (enable) legacy_flags_.fetch_or(mask);
++    else legacy_flags_.fetch_and(~mask);
++  }
++  u32 GetLegacyFlags() const { return legacy_flags_.load(); }
++
+   void IncrementShownPrompts() { ++shown_prompts_; }
+ 
+   void DecrementShownPrompts() { --shown_prompts_; }
+@@ -210,6 +216,7 @@ class XAMState : public rex::NonCopyable {
+   SystemUIState system_ui_;
+   std::array<u8, 13> net_startup_params_{};
+   std::atomic<u32> curl_function_table_{0};
++  std::atomic<u32> legacy_flags_{0};
+   std::atomic<int> shown_prompts_{0};
+   std::atomic<int> input_state_calls_{0};
+   ScopeGuard pad_watch_;
+diff --git a/src/xam/xam_ui.cpp b/src/xam/xam_ui.cpp
+index ea0d9af257729dc8f07b3361dece8a23ca9e89ad..1628fa018a9c1c53e795bcab74ce0637da5eb129 100644
+--- a/src/xam/xam_ui.cpp
++++ b/src/xam/xam_ui.cpp
+@@ -195,6 +195,12 @@ kernel::X_RESULT XAMDispatchHeadless(const std::function<kernel::X_RESULT()>& ru
+   }
+ }
+ 
++// Neutral name: Retail 9199 ordinal 0x2AC only modifies this atomic flag word.
++// shortcut: other original consumers are not yet identified; add them when verified.
++void XamLegacyModifyFlags_entry(u32 enable, u32 mask) {
++  CurrentXAM().ModifyLegacyFlags(enable, mask);
++}
++
+ u32 XamIsUIActive_entry() {
+   return XAMIsUIActive() || CurrentXAM().GetSystemUI().GetSystemUiSession().visible;
+ }
+@@ -435,6 +441,7 @@ u32 XamShowCommunitySessionsUI_entry([[maybe_unused]] u32 r3, [[maybe_unused]] u
+ }  // namespace xam
+ }  // namespace rex
+ 
++REX_XAM_BODY(__imp__XamLegacyModifyFlags, rex::xam::XamLegacyModifyFlags_entry)
+ REX_XAM_BODY(__imp__XamIsUIActive, rex::xam::XamIsUIActive_entry)
+ REX_XAM_BODY(__imp__XamShowMessageBoxUI, rex::xam::XamShowMessageBoxUI_entry)
+ REX_XAM_BODY(__imp__XamShowKeyboardUI, rex::xam::XamShowKeyboardUI_entry)

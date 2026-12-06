@@ -1,18 +1,18 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 8799af11830de0f979c599974c2706794b3c857e..3021878c3fa63164059798a9e7a7656799d31b39 100644
+index 3554da1d0d25e59fc9f4ae5877bbb5d336457f5b..871dbeaa0b2fbf2b57929d4d649eee9d202836e0 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -249,3 +249,5 @@ REX_XAM_FORWARD(__imp__XamGetCountry)
+@@ -248,3 +248,5 @@ REX_XAM_FORWARD(__imp__XamGetCountry)
  REX_XAM_FORWARD(__imp__XamSetCountry)
  
  REX_XAM_FORWARD(__imp__XTLGetLanguageV2)
 +
 +REX_XAM_FORWARD(__imp__XamLookupCommonStringByIndex)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index a6151ffa25f0ae862c1a984c5995ed17d9899bd7..110a5cdd1c0541c246400a26f741540d3b99ff1a 100644
+index 82d5539c2d95e16447b731ee0db0a62c59ae6f15..7ca01156172010af703f6b7f6e437023ab9f92b1 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -541,7 +541,7 @@ REX_EXPORT_STUB(__imp__XamLoaderSetSpindleSpeed);
+@@ -542,7 +542,7 @@ REX_EXPORT_STUB(__imp__XamLoaderSetSpindleSpeed);
  REX_EXPORT_STUB(__imp__XamLoaderShouldConfirmReboot);
  REX_EXPORT_STUB(__imp__XamLocateTitle);
  REX_EXPORT_STUB(__imp__XamLogLocalizationEtx);
@@ -22,7 +22,7 @@ index a6151ffa25f0ae862c1a984c5995ed17d9899bd7..110a5cdd1c0541c246400a26f741540d
  REX_EXPORT_STUB(__imp__XamLrcGetInput);
  REX_EXPORT_STUB(__imp__XamLrcGetInputWithSeek);
 diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
-index 704d5c6b0e9ab67f1709efbe44826f8d5d9a4f76..aa2568004bd51b670286893c1859da5090039ea7 100644
+index b82b28bc70d18787fae5b850751cfcadca759ca9..8afb564ab711cebd26bfefd177744da8a6e2c95e 100644
 --- a/src/xam/xam_info.cpp
 +++ b/src/xam/xam_info.cpp
 @@ -50,6 +50,11 @@ namespace xam {
@@ -37,7 +37,7 @@ index 704d5c6b0e9ab67f1709efbe44826f8d5d9a4f76..aa2568004bd51b670286893c1859da50
  u32 XamFeatureEnabled_entry([[maybe_unused]] u32 unk) {
    return 0;
  }
-@@ -456,3 +461,5 @@ REX_XAM_BODY(__imp__XamFree, rex::xam::XamFree_entry)
+@@ -464,3 +469,5 @@ REX_XAM_BODY(__imp__XamFree, rex::xam::XamFree_entry)
  REX_XAM_BODY(__imp__XamQueryLiveHiveW, rex::xam::XamQueryLiveHiveW_entry)
  REX_XAM_BODY(__imp__XamLoaderGetDvdTrayState, rex::xam::XamLoaderGetDvdTrayState_entry)
  REX_XAM_BODY(__imp__XamSwapDisc, rex::xam::XamSwapDisc_entry)

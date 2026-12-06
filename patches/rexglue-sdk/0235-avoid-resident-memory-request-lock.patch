@@ -1,5 +1,5 @@
 diff --git a/src/gpu/xenos/shared_memory.cpp b/src/gpu/xenos/shared_memory.cpp
-index e2f7ff3f6065d95d5e8a529e78825c48f21a4a50..417b70a146d47a2bad23fca8f5395fd42303aa6f 100644
+index 32ced5268646ae3f0194a7a4d0d0d712b863832f..b5116f7ee5d909432233f365d5841818452e80f4 100644
 --- a/src/gpu/xenos/shared_memory.cpp
 +++ b/src/gpu/xenos/shared_memory.cpp
 @@ -10,6 +10,7 @@
@@ -32,7 +32,7 @@ index e2f7ff3f6065d95d5e8a529e78825c48f21a4a50..417b70a146d47a2bad23fca8f5395fd4
      cpu_validity_refresh_queued_[word] = 0;
    }
    cpu_validity_refresh_words_.clear();
-@@ -336,7 +339,8 @@ void SharedMemory::MarkRangeValid(u32 start, u32 length, bool written_by_gpu) {
+@@ -335,7 +338,8 @@ void SharedMemory::MarkRangeValid(u32 start, u32 length, bool written_by_gpu) {
        if (i == valid_block_last && (valid_page_last & 63) != 63) {
          valid_bits &= (static_cast<u64>(1) << ((valid_page_last & 63) + 1)) - 1;
        }
@@ -42,7 +42,7 @@ index e2f7ff3f6065d95d5e8a529e78825c48f21a4a50..417b70a146d47a2bad23fca8f5395fd4
        u64& gpu_written = system_page_flags_valid_and_gpu_written_[i];
        gpu_written = written_by_gpu ? (gpu_written | valid_bits) : (gpu_written & ~valid_bits);
        if (!written_by_gpu && !cpu_validity_refresh_queued_[i]) {
-@@ -433,6 +437,30 @@ bool SharedMemory::RequestRanges(const std::pair<u32, u32>* ranges, size_t count
+@@ -432,6 +436,30 @@ bool SharedMemory::RequestRanges(const std::pair<u32, u32>* ranges, size_t count
  
  bool SharedMemory::UploadMergedRanges(const std::pair<u32, u32>* merged, size_t merged_count,
                                        [[maybe_unused]] size_t request_count) {
@@ -73,7 +73,7 @@ index e2f7ff3f6065d95d5e8a529e78825c48f21a4a50..417b70a146d47a2bad23fca8f5395fd4
    upload_ranges_.clear();
    auto append_upload_range = [this](u32 page_start, u32 page_count) {
      if (!page_count) {
-@@ -457,7 +485,8 @@ bool SharedMemory::UploadMergedRanges(const std::pair<u32, u32>* merged, size_t
+@@ -456,7 +484,8 @@ bool SharedMemory::UploadMergedRanges(const std::pair<u32, u32>* merged, size_t
        u32 block_last = page_last >> 6;
        u32 range_start = UINT32_MAX;
        for (u32 i = block_first; i <= block_last; ++i) {
@@ -83,7 +83,7 @@ index e2f7ff3f6065d95d5e8a529e78825c48f21a4a50..417b70a146d47a2bad23fca8f5395fd4
          if (i == block_first) {
            u64 block_before = (static_cast<u64>(1) << (page_first & 63)) - 1;
            block_valid |= block_before;
-@@ -559,7 +588,8 @@ PhysicalRange SharedMemory::OnPhysicalWrite(PhysicalRange range, bool exact_rang
+@@ -558,7 +587,8 @@ PhysicalRange SharedMemory::OnPhysicalWrite(PhysicalRange range, bool exact_rang
      if (i == block_last && (page_last & 63) != 63) {
        invalidate_bits &= (static_cast<u64>(1) << ((page_last & 63) + 1)) - 1;
      }
@@ -94,10 +94,10 @@ index e2f7ff3f6065d95d5e8a529e78825c48f21a4a50..417b70a146d47a2bad23fca8f5395fd4
    }
  
 diff --git a/src/gpu/xenos/shared_memory.h b/src/gpu/xenos/shared_memory.h
-index cec09d23cd80e1a406616de585d025ebbbcdc57a..2e87d5ea792208575ef6a2d6305d4f4b82c2fac5 100644
+index 63563951b2adaf6058e5d98f7f30fa5ffc95f5b5..14ba412a0ee22db0d096c3d2aae615081c0fea42 100644
 --- a/src/gpu/xenos/shared_memory.h
 +++ b/src/gpu/xenos/shared_memory.h
-@@ -210,7 +210,15 @@ class REX_GPU_XENOS_API SharedMemory : public rex::NonCopyable, public IPhysical
+@@ -217,7 +217,15 @@ class REX_GPU_XENOS_API SharedMemory : public rex::NonCopyable, public IPhysical
    // Members below are guarded by the memory watch lock.
  
    /** Pages whose buffer contents are in sync with guest memory. */

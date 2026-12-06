@@ -1,30 +1,27 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index d355e7faa34e4b2ca67bc68be9f848d074999b09..1fa2ecae668d3f88a38efe73cd80add640d681ed 100644
+index 9c431c57d80395abc0546d755125d70bde870b66..38a9b43376d641d5ea74025fc61a996711169fcc 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -239,3 +239,7 @@ REX_XAM_FORWARD(rexshim_lstrcatA)
+@@ -240,3 +240,5 @@ REX_XAM_FORWARD(rexshim_lstrcatA)
  REX_XAM_FORWARD(rexshim_lstrcpyA)
  REX_XAM_FORWARD(rexshim_lstrcpynA)
  REX_XAM_FORWARD(rexshim_lstrlenA)
 +
-+REX_XAM_FORWARD(__imp__XamGetLanguage)
-+
 +REX_XAM_FORWARD(__imp__XamGetLanguageLocaleFallbackString)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 3779451cb6f6df3e619ac6ec90203d60d5827000..3a98e12630faea0b61f44fa38c59b4dc031b8854 100644
+index 7413763bf6d859146f54daeb81f02fd7e537784a..c949b2854f6de61eb64f365c8635086372c83ebd 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1120,8 +1120,6 @@ REX_EXPORT_STUB(__imp__XamFormatMessage);
+@@ -1121,7 +1121,6 @@ REX_EXPORT_STUB(__imp__XamFormatMessage);
  REX_EXPORT_STUB(__imp__XamFormatSystemDateString);
  REX_EXPORT_STUB(__imp__XamGetCountry);
  REX_EXPORT_STUB(__imp__XamGetCurrencyFormat);
--REX_EXPORT_STUB(__imp__XamGetLanguage);
 -REX_EXPORT_STUB(__imp__XamGetLanguageLocaleFallbackString);
  REX_EXPORT_STUB(__imp__XamGetLanguageTypeface);
  REX_EXPORT_STUB(__imp__XamGetLanguageTypefacePatch);
  REX_EXPORT_STUB(__imp__XamGetLocaleDateFormat);
 diff --git a/src/xam/xam_locale.cpp b/src/xam/xam_locale.cpp
-index da17f71b6304d5fc90db29605f7eb40591ab6399..813718fe8928198e1ca6c700019ce39d52f6019b 100644
+index da17f71b6304d5fc90db29605f7eb40591ab6399..e764c2074311775f82e724e495ca8cd795e8dc92 100644
 --- a/src/xam/xam_locale.cpp
 +++ b/src/xam/xam_locale.cpp
 @@ -23,6 +23,7 @@
@@ -35,15 +32,10 @@ index da17f71b6304d5fc90db29605f7eb40591ab6399..813718fe8928198e1ca6c700019ce39d
  #include "xam/xam_bodies.h"
  
  namespace rex {
-@@ -361,6 +362,15 @@ u32 XamGetCountryFromOnlineCountry_entry(u32 id) {
+@@ -361,6 +362,10 @@ u32 XamGetCountryFromOnlineCountry_entry(u32 id) {
    return XamGetCountryFromOnlineCountry(static_cast<u8>(id));
  }
  
-+u32 XamGetLanguage_entry() {
-+  const u32 language = static_cast<u32>(CurrentXAM().GetUserLanguage());
-+  return language > 0 && language < 18 ? language : 1;
-+}
-+
 +u32 XamGetLanguageLocaleFallbackString_entry(u32 language) {
 +  return CurrentXAM().GetLanguageLocaleFallback(language);
 +}
@@ -51,12 +43,11 @@ index da17f71b6304d5fc90db29605f7eb40591ab6399..813718fe8928198e1ca6c700019ce39d
  u32 XamGetLocaleEx_entry(u32 max_country_id, u32 max_locale_id) {
    return XamGetLocaleEx(static_cast<u8>(max_country_id), static_cast<u8>(max_locale_id));
  }
-@@ -383,3 +393,7 @@ REX_XAM_BODY(__imp__XamGetLanguageFromOnlineLanguage,
+@@ -383,3 +388,6 @@ REX_XAM_BODY(__imp__XamGetLanguageFromOnlineLanguage,
  REX_XAM_BODY(__imp__XamGetOnlineLanguageString, rex::xam::XamGetOnlineLanguageString_entry)
  REX_XAM_BODY(__imp__XamGetCountryFromOnlineCountry, rex::xam::XamGetCountryFromOnlineCountry_entry)
  REX_XAM_BODY(__imp__XamGetLocaleEx, rex::xam::XamGetLocaleEx_entry)
 +
-+REX_XAM_BODY(__imp__XamGetLanguage, rex::xam::XamGetLanguage_entry)
 +REX_XAM_BODY(__imp__XamGetLanguageLocaleFallbackString,
 +             rex::xam::XamGetLanguageLocaleFallbackString_entry)
 diff --git a/src/xam/xam_state.cpp b/src/xam/xam_state.cpp

@@ -1,5 +1,5 @@
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp
-index adce88c05a1ae521f52c53084bfabfc5eddf999e..0034bc79bd068fb08c51ac52d26a901677db67c5 100644
+index 27e47fc014f4c56af255f6a518e1855dca66fbe4..bd405e795175194cfb69d58f6f64e0104d28f270 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp
 @@ -850,7 +850,12 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(

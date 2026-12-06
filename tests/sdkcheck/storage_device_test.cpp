@@ -1447,8 +1447,8 @@ TEST_CASE("A session's titles share the console hard drive, not their own user r
   const auto previous=root_setting.GetText();const auto layer=root_setting.GetLayer();
   rex::ScopeGuard restore_root([&] {CHECK(root_setting.Reset());
     if(layer!=rex::SettingLayer::kDefault)CHECK(root_setting.SetText(layer,previous));});
-  REQUIRE(root_setting.Set(hard_drive.path));
-  DeviceGuest guest(title_root.path);
+  rex::test::KernelFixture guest([&](const auto&) { REQUIRE(root_setting.Set(hard_drive.path)); },
+                                {}, {}, {}, {}, title_root.path);
   auto* content = (&rex::xam::CurrentXAM().GetContentManager());
   CHECK(std::filesystem::equivalent(content->DeviceRoot(1), hard_drive.path));
   // Saves created by the title land on the hard drive; its own root stays clean.

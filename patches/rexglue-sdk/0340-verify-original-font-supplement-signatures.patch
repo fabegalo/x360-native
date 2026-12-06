@@ -1,7 +1,8 @@
 diff --git a/src/kernel/xboxkrnl/xboxkrnl_crypt.cpp b/src/kernel/xboxkrnl/xboxkrnl_crypt.cpp
+index 29fab9a923988f4ec7cd3624da39196284fa7429..bd290854795ecba1227bb53e7a888738936fc30d 100644
 --- a/src/kernel/xboxkrnl/xboxkrnl_crypt.cpp
 +++ b/src/kernel/xboxkrnl/xboxkrnl_crypt.cpp
-@@ -758,6 +758,8 @@
+@@ -758,6 +758,8 @@ constexpr const char* kOriginalSignatures[] = {
      "e3d65944c825307a3254eefb33acf44855643d563aae444957c49aa5d33e9e7e",  // XenonCLatin.xtt
      "4ad8564e1c1dc0db28833be7f550bf171d0714225e41ebe37d9cc450e5a18b48",  // XenonJKLatin.xtt
      "374ac750b323f719a79d97ba7cc888218c863e3af87b0de2e4e5e5c3ddd55d68",  // SegoeXbox-Light.xtt

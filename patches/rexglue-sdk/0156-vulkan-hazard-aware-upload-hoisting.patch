@@ -74,7 +74,7 @@ index ba7c7bf5410926512d4f1f9ee5dd54b09232d646..e4c6292086b28d33fcc4de43c4236a59
    bool convert_triangle_fans_to_lists_ = false;
    bool convert_line_loops_to_strips_ = false;
 diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
-index 0eebbfe6a678443166f87ce320a06c734f4592ee..2df59a71daf3befc3f8aec52c1b5c31ef413e1c9 100644
+index d804150a1c4972c51637abf7f1a814a728388760..a56df2e08628fe658465dff4414404861fd6f4f5 100644
 --- a/src/gpu/xenos/vulkan/command_processor.cpp
 +++ b/src/gpu/xenos/vulkan/command_processor.cpp
 @@ -816,6 +816,7 @@ bool VulkanCommandProcessor::SetupContext() {

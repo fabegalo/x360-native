@@ -1,5 +1,5 @@
 diff --git a/include/rex/kernel/object/kernel_thread.h b/include/rex/kernel/object/kernel_thread.h
-index bfc2c06abfbbd3f5e0ba3046bd1ddda45fa72407..bb0d8a3267f642fbbcf78557dc2e9c47a75d8168 100644
+index c0716b608bfc89044a7dae8e4e89d8b5c712bd4f..4ae5d84e629ba9fceb15f3f2f000c9242d3c1473 100644
 --- a/include/rex/kernel/object/kernel_thread.h
 +++ b/include/rex/kernel/object/kernel_thread.h
 @@ -144,6 +144,15 @@ class REX_KERNEL_API KernelThread : public ICallingThread, public rex::NonCopyab
@@ -18,7 +18,7 @@ index bfc2c06abfbbd3f5e0ba3046bd1ddda45fa72407..bb0d8a3267f642fbbcf78557dc2e9c47
    kernel::GuestAddressSpace* GetAddressSpace() const;
  
    /**
-@@ -402,6 +411,9 @@ class REX_KERNEL_API KernelThread : public ICallingThread, public rex::NonCopyab
+@@ -404,6 +413,9 @@ class REX_KERNEL_API KernelThread : public ICallingThread, public rex::NonCopyab
    /** Milliseconds on the steady clock when WriteKernelTime last wrote, 0 before the first. */
    u64 kernel_time_written_ms_ = 0;
    rex::MoveOnlyFunction<int()> host_fn_;
@@ -76,10 +76,10 @@ index 0000000000000000000000000000000000000000..c8e3e62c6e382e76a6cafd3e6644a5bc
 +REX_XAM_API u32 CurrentSystemTask();
 +}
 diff --git a/src/kernel/kernel_thread.cpp b/src/kernel/kernel_thread.cpp
-index 89878f2cc538562c1970a21cffff1ae47ab4cc85..d421a2528a3008bcf3694893fd3e24127597155a 100644
+index 9fa8373c8a299c76e890366d66e1180164283e49..2ea5e4ce6a586876a0853cd2cf8cb19846a3ad7a 100644
 --- a/src/kernel/kernel_thread.cpp
 +++ b/src/kernel/kernel_thread.cpp
-@@ -580,6 +580,7 @@ void KernelThread::Exit(int exit_code) {
+@@ -583,6 +583,7 @@ void KernelThread::Exit(int exit_code) {
  }
  
  void KernelThread::Finish(int exit_code) {
@@ -87,7 +87,7 @@ index 89878f2cc538562c1970a21cffff1ae47ab4cc85..d421a2528a3008bcf3694893fd3e2412
    StateOf(*runtime_).Flush();
    thread_state_->ClearStop();
    if (!host_fn_ && !StateOf(*runtime_).IsTerminatingTitle()) {
-@@ -644,6 +645,7 @@ int KernelThread::Execute() {
+@@ -647,6 +648,7 @@ int KernelThread::Execute() {
  
    DeliverAPCs();
    CallThreadNotifyRoutines(true);
@@ -140,10 +140,10 @@ index 568fedd464f8674e0f893dfafdecd650a4046f8e..b0f817b0919cb840feffe6980331886e
    [[nodiscard]] IObjectWaiter& GetObjectWaiter() override { return *this; }
    rex::platform::WaitResult WaitHostObject(rex::platform::WaitHandle* handle,
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 547da3bb8c3abcf001aa689fea8a0fa3b9bc8607..d19b58af873351f6246b96016426988d063e1681 100644
+index cd41c5529684923d77311d6c259df6b7ae18bfa4..ed6a372bbc552652deff574165df9f357ebfed4f 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -288,3 +288,27 @@ REX_XAM_FORWARD(__imp__XMemCpy)
+@@ -287,3 +287,27 @@ REX_XAM_FORWARD(__imp__XMemCpy)
  REX_XAM_FORWARD(__imp__XMemSet)
  
  REX_XAM_FORWARD(__imp__lstrcpynW)
@@ -172,10 +172,10 @@ index 547da3bb8c3abcf001aa689fea8a0fa3b9bc8607..d19b58af873351f6246b96016426988d
 +
 +REX_XAM_FORWARD(__imp__XamUserGetUserFlags)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 5ce742702fadc29c18bc9b94b48068c03eca392f..22be849c92d1624f66ad19009a6a145e1a735295 100644
+index 1fd782a69acd39ccc7209bad3ed5e84ab0acdd9d..2c4c70daa910d5b8511319d814e188efba2f7508 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -121,7 +121,7 @@ REX_EXPORT_STUB(__imp__GetModuleHandleA);
+@@ -122,7 +122,7 @@ REX_EXPORT_STUB(__imp__GetModuleHandleA);
  REX_EXPORT_STUB(__imp__GetOverlappedResult);
  REX_EXPORT_STUB(__imp__GetProcessHeap);
  REX_EXPORT_STUB(__imp__GetSystemTime);
@@ -184,7 +184,7 @@ index 5ce742702fadc29c18bc9b94b48068c03eca392f..22be849c92d1624f66ad19009a6a145e
  REX_EXPORT_STUB(__imp__GetTickCount);
  REX_EXPORT_STUB(__imp__GetTimeZoneInformation);
  REX_EXPORT_STUB(__imp__InjectConnectionServerNotification);
-@@ -293,7 +293,7 @@ REX_EXPORT_STUB(__imp__XamAppSetTestOption);
+@@ -294,7 +294,7 @@ REX_EXPORT_STUB(__imp__XamAppSetTestOption);
  REX_EXPORT_STUB(__imp__XamAppUnloadSelf);
  REX_EXPORT_STUB(__imp__XamAppUnloadStack);
  REX_EXPORT_STUB(__imp__XamAppUnrequestLoad);
@@ -193,7 +193,7 @@ index 5ce742702fadc29c18bc9b94b48068c03eca392f..22be849c92d1624f66ad19009a6a145e
  REX_EXPORT_STUB(__imp__XamAskUserForCSVDrainagePermission);
  REX_EXPORT_STUB(__imp__XamBackgroundDownloadBindItems);
  REX_EXPORT_STUB(__imp__XamBackgroundDownloadCacheLegacyMappingInfo);
-@@ -471,7 +471,7 @@ REX_EXPORT_STUB(__imp__XamGetTitleGlobalStorageValue);
+@@ -472,7 +472,7 @@ REX_EXPORT_STUB(__imp__XamGetTitleGlobalStorageValue);
  REX_EXPORT_STUB(__imp__XamGetToken);
  REX_EXPORT_STUB(__imp__XamGetUserBalance);
  REX_EXPORT_STUB(__imp__XamGetUserInMemoryWindowsLiveCreds);
@@ -202,7 +202,7 @@ index 5ce742702fadc29c18bc9b94b48068c03eca392f..22be849c92d1624f66ad19009a6a145e
  REX_EXPORT_STUB(__imp__XamGetUserPresetPresenceState);
  REX_EXPORT_STUB(__imp__XamGetUserPresetWindowsLiveCreds);
  REX_EXPORT_STUB(__imp__XamGetUserShowMessengerFriends);
-@@ -497,7 +497,7 @@ REX_EXPORT_STUB(__imp__XamIsBackgroundSceneInTransition);
+@@ -498,7 +498,7 @@ REX_EXPORT_STUB(__imp__XamIsBackgroundSceneInTransition);
  REX_EXPORT_STUB(__imp__XamIsCSVDrainageSupported);
  REX_EXPORT_STUB(__imp__XamIsChildAccountSignedIn);
  REX_EXPORT_STUB(__imp__XamIsCounterMeasureActivated);
@@ -211,7 +211,7 @@ index 5ce742702fadc29c18bc9b94b48068c03eca392f..22be849c92d1624f66ad19009a6a145e
  REX_EXPORT_STUB(__imp__XamIsCurrentTitleDatacenterClient);
  REX_EXPORT_STUB(__imp__XamIsCurrentTitleDatacenterDash);
  REX_EXPORT_STUB(__imp__XamIsCurrentTitleIptv);
-@@ -1324,19 +1324,19 @@ REX_EXPORT_STUB(__imp__XamPartySetConnectivityGraph);
+@@ -1325,19 +1325,19 @@ REX_EXPORT_STUB(__imp__XamPartySetConnectivityGraph);
  REX_EXPORT_STUB(__imp__XamPartySetJoinable);
  REX_EXPORT_STUB(__imp__XamPartySetTestDelay);
  REX_EXPORT_STUB(__imp__XamPartySetTestFlags);
@@ -238,7 +238,7 @@ index 5ce742702fadc29c18bc9b94b48068c03eca392f..22be849c92d1624f66ad19009a6a145e
  REX_EXPORT_STUB(__imp__XamIsGuideDisabled);
  REX_EXPORT_STUB(__imp__XamIsMessageBoxActive);
  REX_EXPORT_STUB(__imp__XamIsNuiUIActive);
-@@ -1477,7 +1477,7 @@ REX_EXPORT_STUB(__imp__XamUserGetOnlineXUIDFromOfflineXUID);
+@@ -1478,7 +1478,7 @@ REX_EXPORT_STUB(__imp__XamUserGetOnlineXUIDFromOfflineXUID);
  REX_EXPORT_STUB(__imp__XamUserGetReportingInfo);
  REX_EXPORT_STUB(__imp__XamUserGetRequestedUserIndexMask);
  REX_EXPORT_STUB(__imp__XamUserGetSubscriptionType);

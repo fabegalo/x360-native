@@ -1,5 +1,5 @@
 diff --git a/src/base/settings/aliases.cpp b/src/base/settings/aliases.cpp
-index 0a2c59b55b64d32ef50b90e74294b2575ab885a5..04cec9e4ea8a04f2c7c1f8399d6cff7bef2408cf 100644
+index bafe6e84cc2eb379e497a01d792dee70e5373665..2e7019f3c9bcd982b2677fd0ba1507d3a7348cd2 100644
 --- a/src/base/settings/aliases.cpp
 +++ b/src/base/settings/aliases.cpp
 @@ -59,6 +59,9 @@ constexpr std::pair<const char*, const char*> kAliases[] = {
@@ -13,10 +13,10 @@ index 0a2c59b55b64d32ef50b90e74294b2575ab885a5..04cec9e4ea8a04f2c7c1f8399d6cff7b
      {"xenos.depth_float24_convert_in_pixel_shader",
       "gpu.xenos.depth_float24_convert_in_pixel_shader"},
 diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
-index 8979ee1caef5ace8bd929107a981c301acbf2e72..e35604fd794c90e98a5d078e5df4d7c567cfb108 100644
+index f394395980651351f8ec5896f5d31f525f115d5e..b357027764cafc9359be6c36cccaefb06a49b670 100644
 --- a/src/gpu/xenos/d3d12/command_processor.cpp
 +++ b/src/gpu/xenos/d3d12/command_processor.cpp
-@@ -890,6 +890,16 @@ bool D3D12CommandProcessor::SetupContext() {
+@@ -892,6 +892,16 @@ bool D3D12CommandProcessor::SetupContext() {
                                  (draw_resolution_scale_x << 8) | (draw_resolution_scale_y << 16),
                              std::memory_order_release);
  
@@ -33,7 +33,7 @@ index 8979ee1caef5ace8bd929107a981c301acbf2e72..e35604fd794c90e98a5d078e5df4d7c5
    constant_buffer_pool_ = std::make_unique<gpu::d3d12::D3D12UploadBufferPool>(
        provider, std::max(gpu::d3d12::D3D12UploadBufferPool::kDefaultPageSize,
                           sizeof(f32) * 4 * D3D12_REQ_CONSTANT_BUFFER_ELEMENT_COUNT));
-@@ -2302,12 +2312,12 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
+@@ -2304,12 +2314,12 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
    viewport_key.pa_su_vtx_cntl = regs[std::to_underlying(xenos::Register::PA_SU_VTX_CNTL)];
    viewport_key.pa_sc_window_offset = regs[std::to_underlying(xenos::Register::PA_SC_WINDOW_OFFSET)];
    viewport_key.normalized_depth_control = normalized_depth_control.value;
@@ -50,7 +50,7 @@ index 8979ee1caef5ace8bd929107a981c301acbf2e72..e35604fd794c90e98a5d078e5df4d7c5
  
    draw_state::HostViewport viewport_info;
    if (viewport_cache_valid_ && viewport_key == previous_viewport_key_) {
-@@ -2315,8 +2325,9 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
+@@ -2317,8 +2327,9 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
    } else {
      draw_state::GetHostViewport(
          GetXenosSettings(), regs, draw_resolution_scale_x, draw_resolution_scale_y, true,
@@ -62,7 +62,7 @@ index 8979ee1caef5ace8bd929107a981c301acbf2e72..e35604fd794c90e98a5d078e5df4d7c5
      previous_viewport_key_ = viewport_key;
      previous_host_viewport_ = viewport_info;
      viewport_cache_valid_ = true;
-@@ -2329,8 +2340,20 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
+@@ -2331,8 +2342,20 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
    scissor.extent[0] *= draw_resolution_scale_x;
    scissor.extent[1] *= draw_resolution_scale_y;
  
@@ -83,7 +83,7 @@ index 8979ee1caef5ace8bd929107a981c301acbf2e72..e35604fd794c90e98a5d078e5df4d7c5
    UpdateSystemConstantValues(memexport_used, primitive_polygonal,
                               primitive_processing_result.line_loop_closing_index,
                               primitive_processing_result.host_shader_index_endian, viewport_info,
-@@ -3151,9 +3174,11 @@ bool D3D12CommandProcessor::BeginSubmission(bool is_guest_command) {
+@@ -3153,9 +3176,11 @@ bool D3D12CommandProcessor::BeginSubmission(bool is_guest_command) {
        sampler_bindful_heap_current_ = nullptr;
      }
      primitive_topology_ = D3D_PRIMITIVE_TOPOLOGY_UNDEFINED;
@@ -95,7 +95,7 @@ index 8979ee1caef5ace8bd929107a981c301acbf2e72..e35604fd794c90e98a5d078e5df4d7c5
      primitive_processor_->BeginSubmission();
  
      texture_cache_->BeginSubmission(submission_current_);
-@@ -3331,12 +3356,47 @@ void D3D12CommandProcessor::ClearCommandAllocatorCache() {
+@@ -3333,12 +3358,47 @@ void D3D12CommandProcessor::ClearCommandAllocatorCache() {
      delete command_allocator_writable_first_;
      command_allocator_writable_first_ = next;
    }
@@ -147,7 +147,7 @@ index 8979ee1caef5ace8bd929107a981c301acbf2e72..e35604fd794c90e98a5d078e5df4d7c5
    REX_PROFILE_SCOPE("gpu");
  #endif  // REXGPU_FINE_GRAINED_DRAW_SCOPES
 diff --git a/src/gpu/xenos/d3d12/command_processor.h b/src/gpu/xenos/d3d12/command_processor.h
-index e979b9d452da83ce00e18b0fe32f40270f3175f3..3254d29e748c6f23a44859c422a45d5d3982e211 100644
+index b3fff87fd1266b90bfbfcad853b88a620aa2ce83..9c34080b6eb6928c9c03cf6698d964bf7b6a97be 100644
 --- a/src/gpu/xenos/d3d12/command_processor.h
 +++ b/src/gpu/xenos/d3d12/command_processor.h
 @@ -212,9 +212,18 @@ class D3D12CommandProcessor : public CommandProcessor {
@@ -187,7 +187,7 @@ index e979b9d452da83ce00e18b0fe32f40270f3175f3..3254d29e748c6f23a44859c422a45d5d
    std::unique_ptr<D3D12SharedMemory> shared_memory_;
  
    std::unique_ptr<D3D12RenderTargetCache> render_target_cache_;
-@@ -711,8 +728,11 @@ class D3D12CommandProcessor : public CommandProcessor {
+@@ -712,8 +729,11 @@ class D3D12CommandProcessor : public CommandProcessor {
    D3D12_GPU_DESCRIPTOR_HANDLE gpu_handle_samplers_vertex_;
    D3D12_GPU_DESCRIPTOR_HANDLE gpu_handle_samplers_pixel_;
  
@@ -200,12 +200,12 @@ index e979b9d452da83ce00e18b0fe32f40270f3175f3..3254d29e748c6f23a44859c422a45d5d
  };
  
 diff --git a/src/gpu/xenos/d3d12/deferred_command_list.cpp b/src/gpu/xenos/d3d12/deferred_command_list.cpp
-index a676a10c0a1549f2b6eb85a55c905e2b965352fb..3f1289bdbb4fc86a4ca4a6f518e9e3a740a82d1f 100644
+index 8920f07bdb1077a7f8de90f2e6856f36d37b79b4..6af7a5b54d5a0040f0a6d4aa8aceda62bfc2bac6 100644
 --- a/src/gpu/xenos/d3d12/deferred_command_list.cpp
 +++ b/src/gpu/xenos/d3d12/deferred_command_list.cpp
-@@ -143,6 +143,19 @@ void DeferredCommandList::Execute(ID3D12GraphicsCommandList* command_list,
-       case Command::kD3DOMSetStencilRef: {
-         command_list->OMSetStencilRef(*reinterpret_cast<const UINT*>(stream));
+@@ -158,6 +158,19 @@ void DeferredCommandList::Execute(ID3D12GraphicsCommandList* command_list,
+           command_list->OMSetStencilRef(args[0]);
+         }
        } break;
 +      case Command::kD3DResolveSubresourceRegion: {
 +        if (command_list_1 != nullptr) {
@@ -224,11 +224,11 @@ index a676a10c0a1549f2b6eb85a55c905e2b965352fb..3f1289bdbb4fc86a4ca4a6f518e9e3a7
          static_assert(alignof(D3D12_RESOURCE_BARRIER) <= alignof(uintmax_t));
          command_list->ResourceBarrier(
 diff --git a/src/gpu/xenos/d3d12/deferred_command_list.h b/src/gpu/xenos/d3d12/deferred_command_list.h
-index fb2ed8817f418e2de5786a7aa260e52663e8cfbd..fe8aa5006f9b89e3fd8e5c88e7bb29d7588d5dea 100644
+index 48f18e8318535a7045558d6f931f508f8950a046..9fa9ee0eb3633ef256fca5d2dc12054fbe448919 100644
 --- a/src/gpu/xenos/d3d12/deferred_command_list.h
 +++ b/src/gpu/xenos/d3d12/deferred_command_list.h
-@@ -267,7 +267,34 @@ class DeferredCommandList {
-     arg = stencil_ref;
+@@ -282,7 +282,34 @@ class DeferredCommandList {
+     args[1] = back_stencil_ref;
    }
  
 -  void D3DResourceBarrier(UINT num_barriers, const D3D12_RESOURCE_BARRIER* barriers) {
@@ -263,15 +263,15 @@ index fb2ed8817f418e2de5786a7aa260e52663e8cfbd..fe8aa5006f9b89e3fd8e5c88e7bb29d7
      if (num_barriers == 0) {
        return;
      }
-@@ -471,6 +498,7 @@ class DeferredCommandList {
-     kD3DOMSetBlendFactor,
+@@ -487,6 +514,7 @@ class DeferredCommandList {
      kD3DOMSetRenderTargets,
      kD3DOMSetStencilRef,
+     kD3DOMSetFrontAndBackStencilRef,
 +    kD3DResolveSubresourceRegion,
      kD3DResourceBarrier,
      kRSSetScissorRect,
      kRSSetViewport,
-@@ -623,6 +651,19 @@ class DeferredCommandList {
+@@ -639,6 +667,19 @@ class DeferredCommandList {
      ID3D12DescriptorHeap* sampler_descriptor_heap;
    };
  
@@ -292,10 +292,10 @@ index fb2ed8817f418e2de5786a7aa260e52663e8cfbd..fe8aa5006f9b89e3fd8e5c88e7bb29d7
      UINT num_samples_per_pixel;
      UINT num_pixels;
 diff --git a/src/gpu/xenos/d3d12/pipeline_cache.cpp b/src/gpu/xenos/d3d12/pipeline_cache.cpp
-index 8e02fca673c508eabbe49c8e7a3a27771e982dea..43186d1174033b7f28ba4839de85ac10c98a2b37 100644
+index 4c7c09bcb832e4a1e24d21f1d00768cb9c27f798..a91a111eddceda744a06ed07cfeb1da933d23334 100644
 --- a/src/gpu/xenos/d3d12/pipeline_cache.cpp
 +++ b/src/gpu/xenos/d3d12/pipeline_cache.cpp
-@@ -2562,10 +2562,13 @@ ID3D12PipelineState* PipelineCache::CreateD3D12Pipeline(
+@@ -2568,10 +2568,13 @@ ID3D12PipelineState* PipelineCache::CreateD3D12Pipeline(
    state_desc.RasterizerState.SlopeScaledDepthBias =
        description.depth_bias_slope_scaled *
        static_cast<f32>(std::max(render_target_cache_.GetDrawResolutionScaleX(),
@@ -1357,7 +1357,7 @@ index b92d60ea9c5036e92684f1360f13a40e507a2167..260204947ec321328fdebbd0068f7fa4
        for (u32 j = 0; j < 2; ++j) {
          sample_depth_dxy[j] = builder_->CreateNoContractionBinOp(spv::OpFMul, type_float,
 diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
-index add401e42dadd8ae440059d5b30c70a2bbe70c8f..9cf81564f3cfa0540e7f194407b19802d2a1ee97 100644
+index af4820c2f1b4f23d90e0c219c16f689a917e52b8..4aac7fa1d8879f2583883a4e9bf2c6ca684bd967 100644
 --- a/src/gpu/xenos/vulkan/command_processor.cpp
 +++ b/src/gpu/xenos/vulkan/command_processor.cpp
 @@ -2810,11 +2810,13 @@ bool VulkanCommandProcessor::PushBufferMemoryBarrier(
@@ -1824,10 +1824,10 @@ index 23552ca612d233962f4339370b83ab8840f1764a..6f27e0a1ac564e02699192ea6213dbb3
      VkPipelineLayout layout;
      VkShaderStageFlags stage_flags;
 diff --git a/src/gpu/xenos/vulkan/pipeline_cache.cpp b/src/gpu/xenos/vulkan/pipeline_cache.cpp
-index 43aabbb2a4d4a7f1a3845d4b8db8b7f01a016bdc..3fc2ac46cf95560be40cc7f8718e61ba2667417e 100644
+index 751f8083a2a11c21987a076830342dd6399c25b1..288090b2ee37eec6cdd0a463715093132bb3af4a 100644
 --- a/src/gpu/xenos/vulkan/pipeline_cache.cpp
 +++ b/src/gpu/xenos/vulkan/pipeline_cache.cpp
-@@ -2574,8 +2574,10 @@ bool VulkanPipelineCache::TryGetPipelineCreationArgumentsForDescription(
+@@ -2580,8 +2580,10 @@ bool VulkanPipelineCache::TryGetPipelineCreationArgumentsForDescription(
    }
  
    const gpu::vulkan::VulkanDevice* const vulkan_device = command_processor_.GetVulkanDevice();
@@ -1840,7 +1840,7 @@ index 43aabbb2a4d4a7f1a3845d4b8db8b7f01a016bdc..3fc2ac46cf95560be40cc7f8718e61ba
    VkRenderPass render_pass = VK_NULL_HANDLE;
    if (!use_dynamic_rendering) {
      render_pass =
-@@ -2876,9 +2878,9 @@ bool VulkanPipelineCache::CreatePipeline(const PipelineCreationArguments& creati
+@@ -2882,9 +2884,9 @@ bool VulkanPipelineCache::CreatePipeline(const PipelineCreationArguments& creati
               !render_target_cache_.IsMSAA2xSupported(subpass_has_attachments)) {
      // 4 samples with samples 0 and 3 stand in for 2x, top left and bottom right.
      multisample_state.rasterizationSamples = VK_SAMPLE_COUNT_4_BIT;
@@ -1852,7 +1852,7 @@ index 43aabbb2a4d4a7f1a3845d4b8db8b7f01a016bdc..3fc2ac46cf95560be40cc7f8718e61ba
        multisample_state.pSampleMask = &sample_mask;
      }
    } else {
-@@ -2889,10 +2891,24 @@ bool VulkanPipelineCache::CreatePipeline(const PipelineCreationArguments& creati
+@@ -2895,10 +2897,24 @@ bool VulkanPipelineCache::CreatePipeline(const PipelineCreationArguments& creati
        multisample_state.rasterizationSamples != VK_SAMPLE_COUNT_1_BIT) {
      multisample_state.sampleShadingEnable = VK_TRUE;
      multisample_state.minSampleShading = 1.0f;
@@ -1878,7 +1878,7 @@ index 43aabbb2a4d4a7f1a3845d4b8db8b7f01a016bdc..3fc2ac46cf95560be40cc7f8718e61ba
    depth_stencil_state.pNext = nullptr;
    if (!edram_fragment_shader_interlock) {
      if (description.depth_write_enable ||
-@@ -3025,8 +3041,10 @@ bool VulkanPipelineCache::CreatePipeline(const PipelineCreationArguments& creati
+@@ -3031,8 +3047,10 @@ bool VulkanPipelineCache::CreatePipeline(const PipelineCreationArguments& creati
  
    VkPipelineRenderingCreateInfo pipeline_rendering_create_info = {};
    VkFormat color_attachment_formats[xenos::kMaxColorRenderTargets] = {};

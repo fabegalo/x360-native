@@ -1,5 +1,5 @@
 diff --git a/src/base/settings/aliases.cpp b/src/base/settings/aliases.cpp
-index 24defd67e8ef2a3fbba1c78abdcf734fed50dc2d..3501c11b64d7a658c743f9bbd3c3435f04757359 100644
+index 36bc1509194b12516c0c1893b0a931b9b8c488d9..64687504a51dfc934742dbcec3c38bfe40fa726f 100644
 --- a/src/base/settings/aliases.cpp
 +++ b/src/base/settings/aliases.cpp
 @@ -138,6 +138,8 @@ constexpr std::pair<const char*, const char*> kAliases[] = {
@@ -138,7 +138,7 @@ index d4ef9a5ece191feaa55adf38b1b1022c8b741b9d..1e8ff4fe3c0fb8194c5fb8b25432ea3d
    REX_SETTING(bool, readback_memexport, false,
                "Read data written by memory export in shaders on the CPU");
 diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
-index 4d739981e169d68cb786823423f4eb031fb9463d..fc512b99d184e1ef69fc891a43499c5ae31cb4f5 100644
+index d66ae2d2895787981c36aecdb933dc37a409f5b4..758e7ebaa9595e4d41dfd76bbb731ee355a5f3f0 100644
 --- a/src/gpu/xenos/vulkan/command_processor.cpp
 +++ b/src/gpu/xenos/vulkan/command_processor.cpp
 @@ -9,6 +9,7 @@

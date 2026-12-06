@@ -1,18 +1,18 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 4b8184337767662bc85a296f191760a07fb33d96..ffd8e438aac432d1e4b5306906c25ae7e15dd0fe 100644
+index fecff02d5a8f6e63b045f1004d535a0c5203abc0..1593647422cf1d5a55a120964931577f6de9c8f6 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -386,3 +386,5 @@ REX_XAM_FORWARD(__imp__XamNetworkStorageDeviceHasCacheFile)
+@@ -385,3 +385,5 @@ REX_XAM_FORWARD(__imp__XamNetworkStorageDeviceHasCacheFile)
  REX_XAM_FORWARD(__imp__XamShowBrandedKeyboardUI)
  
  REX_XAM_FORWARD(__imp__XamInputSetKeyboardTranslationHud)
 +
 +REX_XAM_FORWARD(__imp__XamLoaderRebootToDash)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 52d3d837df40a5c553cce4a6f88ea75fa9450951..a8fdbd6b08110031e91e67179fa95499eebb6929 100644
+index f120b5ea83e7c8459503fd7c4f4eba7597aaf5f8..32933773712e8eff2f9abaeadaba24ea99f3af5a 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -532,7 +532,7 @@ REX_EXPORT_STUB(__imp__XamLoaderIsTitleTerminatePending);
+@@ -533,7 +533,7 @@ REX_EXPORT_STUB(__imp__XamLoaderIsTitleTerminatePending);
  REX_EXPORT_STUB(__imp__XamLoaderLaunchTitleEx);
  REX_EXPORT_STUB(__imp__XamLoaderLaunchTitleForReason);
  REX_EXPORT_STUB(__imp__XamLoaderLaunchTitleOnDvd);
@@ -22,10 +22,10 @@ index 52d3d837df40a5c553cce4a6f88ea75fa9450951..a8fdbd6b08110031e91e67179fa95499
  REX_EXPORT_STUB(__imp__XamLoaderRegisterLaunchRequestCallback);
  REX_EXPORT_STUB(__imp__XamLoaderSetClearCache);
 diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
-index 3904af34d17708e1695b7f2d38ad3eb00c4d9d8c..de7516ce33550b8e6f0dee37c590945c0c9c7714 100644
+index bd14fa9048f91a8a46ae680a8fc63c1879d09175..8c82b91ecbad007e48a111e61341afbcd25c1319 100644
 --- a/src/xam/xam_info.cpp
 +++ b/src/xam/xam_info.cpp
-@@ -314,6 +314,26 @@ void XamLoaderLaunchTitle_entry(MappedString raw_name_ptr, u32 flags) {
+@@ -321,6 +321,26 @@ void XamLoaderLaunchTitle_entry(MappedString raw_name_ptr, u32 flags) {
    CurrentTitle().exit.TerminateTitle();
  }
  
@@ -52,17 +52,17 @@ index 3904af34d17708e1695b7f2d38ad3eb00c4d9d8c..de7516ce33550b8e6f0dee37c590945c
  void XamLoaderTerminateTitle_entry() {
    auto& loader_data = CurrentXAM().GetLoaderState();
    loader_data.launch_path.clear();
-@@ -590,3 +610,5 @@ REX_XAM_BODY(__imp__XamEnableSystemAppInput, rex::xam::XamEnableSystemAppInput_e
+@@ -598,3 +618,5 @@ REX_XAM_BODY(__imp__XamEnableSystemAppInput, rex::xam::XamEnableSystemAppInput_e
  
  REX_XAM_BODY(__imp__XamAppLoad, rex::xam::XamAppLoad_entry)
  REX_XAM_BODY(__imp__XamAppRequestLoad, rex::xam::XamAppRequestLoad_entry)
 +
 +REX_XAM_BODY(__imp__XamLoaderRebootToDash, rex::xam::XamLoaderRebootToDash_entry)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index dc6e36ced8102a669d662dc64809c77a603b2a4f..03711f7d289c58896412babb668b586bcac2ec43 100644
+index 541510adeedf9170cd752925d0c213bf76a1f17b..898a5571abcd61bd23967f459c79b6b17bcf2d0f 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1887,3 +1887,35 @@ REX_TEST_CASE("profile write validates the entire request and read preserves cor
+@@ -1901,3 +1901,35 @@ REX_TEST_CASE("profile write validates the entire request and read preserves cor
      CHECK(profile.GetSetting(0x10040118)->load_failed);
    });
  }

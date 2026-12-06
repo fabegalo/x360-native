@@ -1,5 +1,5 @@
 diff --git a/include/rex/app/title_app.h b/include/rex/app/title_app.h
-index 33f5871124203b6cf0d48182a5763d4c40268c49..d13ac862367482edc5702ae937b3ab38216eb033 100644
+index 1d68204502679a358ef59cbfdbaa9dcb8d05e257..a44c9c2fa71c7007f103a5184338c2c21e129ec7 100644
 --- a/include/rex/app/title_app.h
 +++ b/include/rex/app/title_app.h
 @@ -40,6 +40,7 @@ class REX_APP_API TitleApp : public App {
@@ -11,7 +11,7 @@ index 33f5871124203b6cf0d48182a5763d4c40268c49..d13ac862367482edc5702ae937b3ab38
  
    /**
 diff --git a/include/rex/kernel/title_runtime.h b/include/rex/kernel/title_runtime.h
-index b3d94dc35a2bf280fef2d4d568345e33a2fbf224..b1d128c59854135fd9270b09a57b6b00f8534fcf 100644
+index 5f8aabcefc36235c69d9fbb219e5829563876dd1..3059d70c98a9b9d0b798bc173c861174f3fbc4df 100644
 --- a/include/rex/kernel/title_runtime.h
 +++ b/include/rex/kernel/title_runtime.h
 @@ -91,6 +91,8 @@ class REX_KERNEL_API TitleRuntime final : public rex::NonCopyable {
@@ -24,10 +24,10 @@ index b3d94dc35a2bf280fef2d4d568345e33a2fbf224..b1d128c59854135fd9270b09a57b6b00
    /** Unloads the title when it is loaded. */
    ~TitleRuntime();
 diff --git a/src/app/title_app.cpp b/src/app/title_app.cpp
-index 185db323a125bf7c86ad9802fea204112d8c4ca6..142eab6417a8541d4564b40a1ffca46878b21660 100644
+index 9fea968b47d583e3aa73703880168ac788c1222c..a9357c44a88d3981ec4fd41509f9a6b285ae1051 100644
 --- a/src/app/title_app.cpp
 +++ b/src/app/title_app.cpp
-@@ -67,7 +67,7 @@ std::string ExitMessage(rex::kernel::TitleExitReason reason) {
+@@ -69,7 +69,7 @@ std::string ExitMessage(rex::kernel::TitleExitReason reason) {
  }  // namespace
  
  struct TitleApp::State {
@@ -36,7 +36,7 @@ index 185db323a125bf7c86ad9802fea204112d8c4ca6..142eab6417a8541d4564b40a1ffca468
  
    rex::kernel::TitleRuntime runtime;
    ScopeGuard exit_guard;
-@@ -77,7 +77,10 @@ struct TitleApp::State {
+@@ -79,7 +79,10 @@ struct TitleApp::State {
  };
  
  TitleApp::TitleApp(std::string_view app_name, const ppc::PPCImage& image)
@@ -49,7 +49,7 @@ index 185db323a125bf7c86ad9802fea204112d8c4ca6..142eab6417a8541d4564b40a1ffca468
  }
  
 diff --git a/src/kernel/title_runtime.cpp b/src/kernel/title_runtime.cpp
-index fab0c166b23791d139d8f841ddbd3a89424e6663..2dcde54ed452f21bd024b30ebe0dd8ddfdd51ff1 100644
+index 418e62a582fe628935d6fffaf6a758991484e845..f9d2cdc6d078ed6e8a135f8f62fced2e3c9a0018 100644
 --- a/src/kernel/title_runtime.cpp
 +++ b/src/kernel/title_runtime.cpp
 @@ -49,8 +49,10 @@ RuntimeSettings& GetRuntimeSettings() {
@@ -66,10 +66,10 @@ index fab0c166b23791d139d8f841ddbd3a89424e6663..2dcde54ed452f21bd024b30ebe0dd8dd
  TitleRuntime::~TitleRuntime() {
    state_->Unload();
 diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
-index 50e11eac9936fd22bc08f0587982e46a6d99553d..0a241a4841cfe25f80bd4c789bb30c97e1d3332b 100644
+index c90ac733483333f8c0ca93ccb15c0b82d567263c..c55b96a46fb2e57bff9fad7484e8c7bba7f6daff 100644
 --- a/src/kernel/title_state.cpp
 +++ b/src/kernel/title_state.cpp
-@@ -90,7 +90,8 @@ std::atomic<ui::IUIControl*> g_ui_control{nullptr};
+@@ -91,7 +91,8 @@ std::atomic<ui::IUIControl*> g_ui_control{nullptr};
  
  }  // namespace
  
@@ -79,7 +79,7 @@ index 50e11eac9936fd22bc08f0587982e46a6d99553d..0a241a4841cfe25f80bd4c789bb30c97
    image_ = image;
    has_image_ = true;
  }
-@@ -329,9 +330,10 @@ Result<void> TitleState::InstallImage() {
+@@ -332,9 +333,10 @@ Result<void> TitleState::InstallImage() {
      function_dispatcher_->AddRecompiledCode(image_info.recompiled_code());
    }
  

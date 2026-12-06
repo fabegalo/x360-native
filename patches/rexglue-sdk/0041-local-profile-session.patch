@@ -1,5 +1,5 @@
 diff --git a/include/rex/platform/file.h b/include/rex/platform/file.h
-index e644edf0c1049f82d70b8435df97356d4b4bf98e..27d89c943116f088baa827de5e690453c1b9eaf8 100644
+index 18f8d3a41796915a12596991d7e18b9f80c9f026..310e1ff8be425c2cc0155ee51e741111dfd2f1b0 100644
 --- a/include/rex/platform/file.h
 +++ b/include/rex/platform/file.h
 @@ -11,6 +11,7 @@
@@ -92,19 +92,19 @@ index 5ce75bfa38e2a3fcd156ea7ad060ad1e00cb2b6c..f70471a9c3a735041cd53582110d0a63
    std::unordered_map<u32, Setting*> settings_;
    IContentManager* content_ = nullptr;
 diff --git a/src/base/platform/file.cpp b/src/base/platform/file.cpp
-index 5eb488c75a981acb09c5e7e43d6705041d509710..7d981a4fcd6fc4427f61c685f064e296e58f69ab 100644
+index 069a2e4b997aa59c3dcf879533a9b2e21d3abdbd..9f44402bd1c8752f0a8e5fc3f5291fd026832bf1 100644
 --- a/src/base/platform/file.cpp
 +++ b/src/base/platform/file.cpp
-@@ -1,6 +1,8 @@
- #include <rex/platform/file.h>
+@@ -2,6 +2,8 @@
  
  #include <algorithm>
+ #include <atomic>
 +#include <cerrno>
 +#include <cstring>
  #include <format>
  #include <fstream>
  #include <ios>
-@@ -12,6 +14,19 @@
+@@ -15,6 +17,19 @@
  
  namespace rex::platform {
  
@@ -125,7 +125,7 @@ index 5eb488c75a981acb09c5e7e43d6705041d509710..7d981a4fcd6fc4427f61c685f064e296
  
  Error IOError(std::string_view what, const std::filesystem::path& path) {
 diff --git a/src/kernel/notification_broadcaster.cpp b/src/kernel/notification_broadcaster.cpp
-index 49a0069ac7a61de5d69dc46338137e263f6e2ebd..9d39569a4d0c46785c14111c4e9b32128563dd3d 100644
+index 21c8d320ed366ac9de70687b2e8e1517c3e50ab6..149eac53efc9ba16a6abf3ada6a0aa54ffda975c 100644
 --- a/src/kernel/notification_broadcaster.cpp
 +++ b/src/kernel/notification_broadcaster.cpp
 @@ -34,8 +34,7 @@ void NotificationBroadcaster::RegisterNotifyListener(u32 address, NotifyListener
@@ -139,10 +139,10 @@ index 49a0069ac7a61de5d69dc46338137e263f6e2ebd..9d39569a4d0c46785c14111c4e9b3212
      listener.Enqueue(0x00000012, 0);
      listener.Enqueue(0x00000013, 0);
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index e4a2f57144d3bcf04aae9319c3dc78f5d008c833..a878686ef8137f021961357c063eeeacf70222a4 100644
+index 7aa0084eb8bba1449f6822f4a9cfc7aa00fd91c3..91202bc5ef6bf43ea82b833a255a1fe11fe4817e 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -264,3 +264,7 @@ REX_XAM_FORWARD(__imp__XamAllocSize)
+@@ -263,3 +263,7 @@ REX_XAM_FORWARD(__imp__XamAllocSize)
  REX_XAM_FORWARD(__imp__XMemAlloc)
  
  REX_XAM_FORWARD(__imp__XMemFree)
@@ -151,10 +151,10 @@ index e4a2f57144d3bcf04aae9319c3dc78f5d008c833..a878686ef8137f021961357c063eeeac
 +
 +REX_XAM_FORWARD(__imp__XamUserLogonEx)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 7503ff5af488480ae0afc425b7906d599e2e4339..6bb20083d548d36586edd64cf2ef087db1e8f40a 100644
+index 18c871fd9ff4a880ebb2e5265a3820181aea11de..163089474cba39f200b26d5979c13030c3ffcbc9 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1491,8 +1491,8 @@ REX_EXPORT_STUB(__imp__XamUserIsPartial);
+@@ -1492,8 +1492,8 @@ REX_EXPORT_STUB(__imp__XamUserIsPartial);
  REX_EXPORT_STUB(__imp__XamUserIsPartialProfile);
  REX_EXPORT_STUB(__imp__XamUserIsUnsafeProgrammingAllowed);
  REX_EXPORT_STUB(__imp__XamUserLockLogonPreviewMode);
@@ -166,7 +166,7 @@ index 7503ff5af488480ae0afc425b7906d599e2e4339..6bb20083d548d36586edd64cf2ef087d
  REX_EXPORT_STUB(__imp__XamUserNuiBind);
  REX_EXPORT_STUB(__imp__XamUserNuiEnableBiometric);
 diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
-index 96c44548acf36fe3a951f46f7d8952da1b90b178..e898f6285b2878f8e1940dc45e66584e9ea5f884 100644
+index bb33b7802ab7bdd078cee9035c9670d6f5debdaa..1489875c6bd8a0eced37fefd3170a86802c32ca9 100644
 --- a/src/xam/user_profile.cpp
 +++ b/src/xam/user_profile.cpp
 @@ -10,6 +10,17 @@
@@ -186,8 +186,8 @@ index 96c44548acf36fe3a951f46f7d8952da1b90b178..e898f6285b2878f8e1940dc45e66584e
 +#endif
  
  #include <format>
- 
-@@ -19,11 +30,11 @@
+ #include <system_error>
+@@ -20,11 +31,11 @@
  #include <rex/xam/user_profile.h>
  
  namespace rex::xam {
@@ -202,7 +202,7 @@ index 96c44548acf36fe3a951f46f7d8952da1b90b178..e898f6285b2878f8e1940dc45e66584e
  
    // XPROFILE_GAMER_YAXIS_INVERSION
    AddSetting(std::make_unique<Int32Setting>(0x10040002, 0));
-@@ -34,7 +45,7 @@ UserProfile::UserProfile() {
+@@ -35,7 +46,7 @@ UserProfile::UserProfile() {
    // XPROFILE_GAMERCARD_REGION
    AddSetting(std::make_unique<Int32Setting>(0x10040005, 0));
    // XPROFILE_GAMERCARD_CRED
@@ -211,7 +211,7 @@ index 96c44548acf36fe3a951f46f7d8952da1b90b178..e898f6285b2878f8e1940dc45e66584e
    // XPROFILE_GAMERCARD_REP
    AddSetting(std::make_unique<FloatSetting>(0x5004000B, 0.0f));
    // XPROFILE_OPTION_VOICE_MUTED
-@@ -46,7 +57,7 @@ UserProfile::UserProfile() {
+@@ -47,7 +58,7 @@ UserProfile::UserProfile() {
    // XPROFILE_GAMERCARD_MOTTO
    AddSetting(std::make_unique<UnicodeSetting>(0x402C0011, u""));
    // XPROFILE_GAMERCARD_TITLES_PLAYED
@@ -220,7 +220,7 @@ index 96c44548acf36fe3a951f46f7d8952da1b90b178..e898f6285b2878f8e1940dc45e66584e
    // XPROFILE_GAMERCARD_ACHIEVEMENTS_EARNED
    AddSetting(std::make_unique<Int32Setting>(0x10040013, 0));
    // XPROFILE_GAMER_DIFFICULTY
-@@ -77,7 +88,9 @@ UserProfile::UserProfile() {
+@@ -78,7 +89,9 @@ UserProfile::UserProfile() {
    AddSetting(std::make_unique<Int32Setting>(0x10040039, 0));
  
    // XPROFILE_GAMERCARD_PICTURE_KEY
@@ -231,7 +231,7 @@ index 96c44548acf36fe3a951f46f7d8952da1b90b178..e898f6285b2878f8e1940dc45e66584e
  
    // XPROFILE_TITLE_SPECIFIC1
    AddSetting(std::make_unique<BinarySetting>(0x63E83FFF));
-@@ -87,6 +100,124 @@ UserProfile::UserProfile() {
+@@ -88,6 +101,124 @@ UserProfile::UserProfile() {
    AddSetting(std::make_unique<BinarySetting>(0x63E83FFD));
  }
  
@@ -564,10 +564,10 @@ index 9da1adb3e26da99313fe6deb9efd684936661c8b..ba638cc4d974ba0c6b104740c056c030
 +
 +REX_XAM_BODY(__imp__XamUserLogonEx, rex::xam::XamUserLogonEx_entry)
 diff --git a/tests/unit/base/host_file_io_test.cpp b/tests/unit/base/host_file_io_test.cpp
-index 61d3d492edd8ebe35bc903f8cfba5efafe586331..79a604230bf00c9cba7b45f469f204465678dd05 100644
+index ee766a282b0f079ca16f3f0633caa0cab588092b..22cc11ebba04f04f45d709bed0c57b6189f99d37 100644
 --- a/tests/unit/base/host_file_io_test.cpp
 +++ b/tests/unit/base/host_file_io_test.cpp
-@@ -118,3 +118,28 @@ REX_TEST_CASE_METHOD(HostFileFixture, "ResolveEntryCase prefers the exact name o
+@@ -181,3 +181,28 @@ REX_TEST_CASE_METHOD(HostFileFixture, "ResolveEntryCase prefers the exact name o
    CHECK(rex::platform::ResolveEntryCase(folder.path, "both").filename() == "both");
    CHECK(rex::platform::ResolveEntryCase(folder.path, "Both").filename() == "Both");
  }
@@ -597,20 +597,20 @@ index 61d3d492edd8ebe35bc903f8cfba5efafe586331..79a604230bf00c9cba7b45f469f20446
 +  CHECK(rex::platform::OpenFile(folder.path / "missing", "rb") == nullptr);
 +}
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index 14137941950463476fd9173e2a76b4b97f2023a0..b28f75ed7bb4866e901eb9f3927b348004c4f641 100644
+index 2e46ad2d3a1747c28a30288db5b0b5c73bd4779e..eab3e5a54220c186392e0d83c8a3dac411b55786 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -11,6 +11,9 @@
- #include "rex_test.h"
+@@ -12,6 +12,9 @@
  
+ #include <cstddef>
  #include <cstring>
 +#include <fstream>
 +#include <iterator>
 +#include <rex/kernel/types/io.h>
  
  #include <rex/kernel/types/content.h>
- #include <rex/kernel/title_runtime.h>
-@@ -34,8 +37,22 @@
+ #include <rex/kernel/types/io.h>
+@@ -36,8 +39,22 @@
  using rex::test::Caller;
  using rex::test::KernelFixture;
  
@@ -634,7 +634,7 @@ index 14137941950463476fd9173e2a76b4b97f2023a0..b28f75ed7bb4866e901eb9f3927b3480
    fixture.RunOnGuestThread([](Caller& c) {
      const u32 buffer = c.Alloc(260);
      CHECK(c.XAM("XamContentResolve", {0, c.Alloc(0x134), buffer, 260, 0, 0, 0}) ==
-@@ -44,7 +61,7 @@ REX_TEST_CASE("XAM: a content resolve reports the content as not found", "[kerne
+@@ -46,7 +63,7 @@ REX_TEST_CASE("XAM: a content resolve reports the content as not found", "[kerne
  }
  
  REX_TEST_CASE("XAM: a launch with no name ends the title", "[kernel][xam]") {
@@ -643,7 +643,7 @@ index 14137941950463476fd9173e2a76b4b97f2023a0..b28f75ed7bb4866e901eb9f3927b3480
    rex::kernel::ThreadState host_state(0, 0, 0, StateOf(fixture.GetRuntime()).GetAddressSpace(),
                                        &fixture.GetRuntime());
    rex::kernel::ThreadState* previous = rex::kernel::ThreadState::Get();
-@@ -76,7 +93,7 @@ u32 ReadProfile(Caller& c, u32 user_index, u32 xuid_count, u32 xuids, u32 settin
+@@ -78,7 +95,7 @@ u32 ReadProfile(Caller& c, u32 user_index, u32 xuid_count, u32 xuids, u32 settin
  }  // namespace
  
  REX_TEST_CASE("XAM: a profile read writes 1 entry per XUID and setting", "[kernel][xam]") {
@@ -652,7 +652,7 @@ index 14137941950463476fd9173e2a76b4b97f2023a0..b28f75ed7bb4866e901eb9f3927b3480
    fixture.RunOnGuestThread([](Caller& c) {
      const u64 own = rex::xam::CurrentXAM().GetUserProfile().GetXUID();
      const u64 other = own + 1;
-@@ -101,7 +118,7 @@ REX_TEST_CASE("XAM: a profile read writes 1 entry per XUID and setting", "[kerne
+@@ -103,7 +120,7 @@ REX_TEST_CASE("XAM: a profile read writes 1 entry per XUID and setting", "[kerne
  }
  
  REX_TEST_CASE("XAM: an unknown profile setting reads as no value", "[kernel][xam]") {
@@ -661,7 +661,7 @@ index 14137941950463476fd9173e2a76b4b97f2023a0..b28f75ed7bb4866e901eb9f3927b3480
    fixture.RunOnGuestThread([](Caller& c) {
      const u32 setting_ids = c.Alloc(8);
      c.Store32(setting_ids, kKnownSetting);
-@@ -129,7 +146,7 @@ bool HandleResolves(Caller& c, u32 handle) {
+@@ -131,7 +148,7 @@ bool HandleResolves(Caller& c, u32 handle) {
  }  // namespace
  
  REX_TEST_CASE("XAM: a session reference holds the session until its dereference", "[kernel][xam]") {
@@ -670,7 +670,7 @@ index 14137941950463476fd9173e2a76b4b97f2023a0..b28f75ed7bb4866e901eb9f3927b3480
    fixture.RunOnGuestThread([](Caller& c) {
      const u32 session = CreateSession(c);
      const u32 object_ptr = c.Alloc(4);
-@@ -145,7 +162,7 @@ REX_TEST_CASE("XAM: a session reference holds the session until its dereference"
+@@ -147,7 +164,7 @@ REX_TEST_CASE("XAM: a session reference holds the session until its dereference"
  }
  
  REX_TEST_CASE("XAM: a session dereference and close release the session", "[kernel][xam]") {
@@ -679,7 +679,7 @@ index 14137941950463476fd9173e2a76b4b97f2023a0..b28f75ed7bb4866e901eb9f3927b3480
    fixture.RunOnGuestThread([](Caller& c) {
      const u32 session = CreateSession(c);
      const u32 object_ptr = c.Alloc(4);
-@@ -158,7 +175,7 @@ REX_TEST_CASE("XAM: a session dereference and close release the session", "[kern
+@@ -160,7 +177,7 @@ REX_TEST_CASE("XAM: a session dereference and close release the session", "[kern
  }
  
  REX_TEST_CASE("XAM: a session reference refuses a handle that is not a session", "[kernel][xam]") {
@@ -688,7 +688,7 @@ index 14137941950463476fd9173e2a76b4b97f2023a0..b28f75ed7bb4866e901eb9f3927b3480
    fixture.RunOnGuestThread([](Caller& c) {
      const u32 object_ptr = c.Alloc(4);
      CHECK(c.XAM("XamSessionRefObjByHandle", {0xF8001234, object_ptr}) ==
-@@ -173,7 +190,7 @@ REX_TEST_CASE("XAM: a session reference refuses a handle that is not a session",
+@@ -175,7 +192,7 @@ REX_TEST_CASE("XAM: a session reference refuses a handle that is not a session",
  }
  
  REX_TEST_CASE("XAM: a binary profile setting of size 0 is stored with no bytes", "[kernel][xam]") {
@@ -697,7 +697,7 @@ index 14137941950463476fd9173e2a76b4b97f2023a0..b28f75ed7bb4866e901eb9f3927b3480
    fixture.RunOnGuestThread([](Caller& c) {
      constexpr u32 kBinaryType = 6;
      const u32 entry = c.Alloc(kEntrySize);
-@@ -213,7 +230,7 @@ u32 QueryVolumeDeviceType(Caller& c, const char* root, u32 result_ptr) {
+@@ -215,7 +232,7 @@ u32 QueryVolumeDeviceType(Caller& c, const char* root, u32 result_ptr) {
  
  REX_TEST_CASE("XAM: opening content reads the license from the header of the package owner",
                "[kernel][xam]") {
@@ -706,7 +706,7 @@ index 14137941950463476fd9173e2a76b4b97f2023a0..b28f75ed7bb4866e901eb9f3927b3480
    fixture.RunOnGuestThread([](Caller& c) {
      constexpr u32 kHDD = 1;
      constexpr u32 kOtherTitleId = 0x52455831;
-@@ -239,7 +256,7 @@ REX_TEST_CASE("XAM: a new title numbers its content devices from the first again
+@@ -241,7 +258,7 @@ REX_TEST_CASE("XAM: a new title numbers its content devices from the first again
                "[kernel][xam]") {
    const auto device_of_first_package = [] {
      std::string device;
@@ -715,7 +715,7 @@ index 14137941950463476fd9173e2a76b4b97f2023a0..b28f75ed7bb4866e901eb9f3927b3480
      fixture.RunOnGuestThread([&device](Caller& c) {
        constexpr u32 kHDD = 1;
        const u64 xuid = rex::xam::CurrentXAM().GetUserProfile().GetXUID();
-@@ -264,7 +281,7 @@ REX_TEST_CASE("XAM: a new title numbers its content devices from the first again
+@@ -266,7 +283,7 @@ REX_TEST_CASE("XAM: a new title numbers its content devices from the first again
  
  REX_TEST_CASE("XAM: the volume device type of a content root is the type of its device",
                "[kernel][xam]") {
@@ -724,7 +724,7 @@ index 14137941950463476fd9173e2a76b4b97f2023a0..b28f75ed7bb4866e901eb9f3927b3480
    fixture.RunOnGuestThread([](Caller& c) {
      constexpr u32 kHDD = 1;
      constexpr u32 kTitleId = 0x52455831;
-@@ -298,7 +315,7 @@ constexpr u32 kCertificateSize = 0x1A8;
+@@ -300,7 +317,7 @@ constexpr u32 kCertificateSize = 0x1A8;
  }
  
  REX_TEST_CASE("xekeys: the console sign export fills a certificate", "[kernel][crypt]") {
@@ -733,7 +733,7 @@ index 14137941950463476fd9173e2a76b4b97f2023a0..b28f75ed7bb4866e901eb9f3927b3480
    fixture.RunOnGuestThread([](Caller& c) {
      const u32 hash = c.Alloc(0x14);
      const u32 certificate = c.Alloc(kCertificateSize);
-@@ -342,7 +359,7 @@ REX_TEST_CASE("KeBugCheckEx never returns and reports a bug check", "[kernel][bu
+@@ -344,7 +361,7 @@ REX_TEST_CASE("KeBugCheckEx never returns and reports a bug check", "[kernel][bu
    static std::atomic<int> g_reported;
    g_returned = false;
    g_reported = -1;
@@ -742,7 +742,7 @@ index 14137941950463476fd9173e2a76b4b97f2023a0..b28f75ed7bb4866e901eb9f3927b3480
    auto exit_guard = fixture.GetRuntime().OnTitleExit(
        [](rex::kernel::TitleExitReason reason) { g_reported = static_cast<int>(reason); });
    fixture.RunUntilGuestThreadEnds([](Caller& c) {
-@@ -358,7 +375,7 @@ REX_TEST_CASE("KeBugCheck never returns and reports a bug check", "[kernel][bugc
+@@ -360,7 +377,7 @@ REX_TEST_CASE("KeBugCheck never returns and reports a bug check", "[kernel][bugc
    static std::atomic<int> g_reported;
    g_returned = false;
    g_reported = -1;
@@ -751,8 +751,8 @@ index 14137941950463476fd9173e2a76b4b97f2023a0..b28f75ed7bb4866e901eb9f3927b3480
    auto exit_guard = fixture.GetRuntime().OnTitleExit(
        [](rex::kernel::TitleExitReason reason) { g_reported = static_cast<int>(reason); });
    fixture.RunUntilGuestThreadEnds([](Caller& c) {
-@@ -423,3 +440,93 @@ REX_TEST_CASE("XAM: a resource locator is built from host order names", "[kernel
-     CHECK(ReadWide(c, buffer) == u"section://2A,foo#bar");
+@@ -437,3 +454,93 @@ REX_TEST_CASE("XAM: the logon title and age group return what an offline console
+     CHECK(c.Load32(age_group) == 0xFFFFFFFFu);
    });
  }
 +

@@ -15,10 +15,10 @@ index a115761679f79ce464934b86a7813ab10e6a53ac..1113ec2fe1249fd6b30add3de5c18e56
   public:
    REX_SETTING(bool, headless, false, "System dialogs answer at once without showing");
 diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
-index 0a241a4841cfe25f80bd4c789bb30c97e1d3332b..b52801b3ab4a94ebcf160bf9d6e903a265938218 100644
+index c55b96a46fb2e57bff9fad7484e8c7bba7f6daff..a0d8c3241d0d733ed27ce9142ae704525aae65eb 100644
 --- a/src/kernel/title_state.cpp
 +++ b/src/kernel/title_state.cpp
-@@ -75,7 +75,8 @@ rex::kernel::XLanguage ResolveUserLanguage(u32 value, rex::ui::IUISystem* ui) {
+@@ -76,7 +76,8 @@ rex::kernel::XLanguage ResolveUserLanguage(u32 value, rex::ui::IUISystem* ui) {
                                                  : rex::kernel::XLanguage::kEnglish;
    }
    const rex::kernel::XLanguage language = rex::kernel::ToXLanguage(value);
@@ -29,11 +29,11 @@ index 0a241a4841cfe25f80bd4c789bb30c97e1d3332b..b52801b3ab4a94ebcf160bf9d6e903a2
      return rex::kernel::XLanguage::kEnglish;
    }
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 1fa2ecae668d3f88a38efe73cd80add640d681ed..8799af11830de0f979c599974c2706794b3c857e 100644
+index 38a9b43376d641d5ea74025fc61a996711169fcc..3554da1d0d25e59fc9f4ae5877bbb5d336457f5b 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -243,3 +243,9 @@ REX_XAM_FORWARD(rexshim_lstrlenA)
- REX_XAM_FORWARD(__imp__XamGetLanguage)
+@@ -242,3 +242,9 @@ REX_XAM_FORWARD(rexshim_lstrcpynA)
+ REX_XAM_FORWARD(rexshim_lstrlenA)
  
  REX_XAM_FORWARD(__imp__XamGetLanguageLocaleFallbackString)
 +
@@ -43,10 +43,10 @@ index 1fa2ecae668d3f88a38efe73cd80add640d681ed..8799af11830de0f979c599974c270679
 +
 +REX_XAM_FORWARD(__imp__XTLGetLanguageV2)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 3a98e12630faea0b61f44fa38c59b4dc031b8854..a6151ffa25f0ae862c1a984c5995ed17d9899bd7 100644
+index c949b2854f6de61eb64f365c8635086372c83ebd..82d5539c2d95e16447b731ee0db0a62c59ae6f15 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -255,7 +255,6 @@ REX_EXPORT_STUB(__imp__XOnlinepFriendsAcceptRequest);
+@@ -256,7 +256,6 @@ REX_EXPORT_STUB(__imp__XOnlinepFriendsAcceptRequest);
  REX_EXPORT_STUB(__imp__XOnlinepFriendsRejectRequest);
  REX_EXPORT_STUB(__imp__XOnlinepFriendsRemove);
  REX_EXPORT_STUB(__imp__XOnlinepFriendsRequest);
@@ -54,7 +54,7 @@ index 3a98e12630faea0b61f44fa38c59b4dc031b8854..a6151ffa25f0ae862c1a984c5995ed17
  REX_EXPORT_STUB(__imp__XTLGetLocaleV1);
  REX_EXPORT_STUB(__imp__XTestOnlineIsConnectedToLive);
  REX_EXPORT_STUB(__imp__XUIElementPropVal_Clear);
-@@ -702,7 +701,6 @@ REX_EXPORT_STUB(__imp__XamSetActiveDashAppInfo);
+@@ -703,7 +702,6 @@ REX_EXPORT_STUB(__imp__XamSetActiveDashAppInfo);
  REX_EXPORT_STUB(__imp__XamSetAutomation);
  REX_EXPORT_STUB(__imp__XamSetClosedCaptioningState);
  REX_EXPORT_STUB(__imp__XamSetConsoleFriendlyName);
@@ -62,7 +62,7 @@ index 3a98e12630faea0b61f44fa38c59b4dc031b8854..a6151ffa25f0ae862c1a984c5995ed17
  REX_EXPORT_STUB(__imp__XamSetCurrentTitleDash);
  REX_EXPORT_STUB(__imp__XamSetDashBackstackData);
  REX_EXPORT_STUB(__imp__XamSetDashContext);
-@@ -1118,7 +1116,6 @@ REX_EXPORT_STUB(__imp__XamInputToggleKeyLocks);
+@@ -1119,7 +1117,6 @@ REX_EXPORT_STUB(__imp__XamInputToggleKeyLocks);
  REX_EXPORT_STUB(__imp__XamFormatCurrency);
  REX_EXPORT_STUB(__imp__XamFormatMessage);
  REX_EXPORT_STUB(__imp__XamFormatSystemDateString);
@@ -98,7 +98,7 @@ index 3bf72f981c8f375fae27ec4f5319edceaff62ade..cb91aa46cf419d6cf1706d6e4da863e3
 -REX_EXPORT_STUB(__imp__ExSetXConfigSetting);
 +REX_EXPORT(__imp__ExSetXConfigSetting, rex::kernel::xboxkrnl::ExSetXConfigSetting_entry)
 diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
-index d69c9d03b82df01a0438ec2d572a719a79ca0177..d18b8f207093a8a3e58441dad2323e4a8fd7bdc0 100644
+index d5bf7f7a2552b999dc4a2d6c4ffac34e453a485d..dab2bea201b610cd334b30cb112e8af28d3d647d 100644
 --- a/src/xam/xam_info.cpp
 +++ b/src/xam/xam_info.cpp
 @@ -207,9 +207,7 @@ u32 XGetGameRegion_entry() {
@@ -110,10 +110,10 @@ index d69c9d03b82df01a0438ec2d572a719a79ca0177..d18b8f207093a8a3e58441dad2323e4a
 -}
 +u32 XGetLanguage_entry();  // Console ABI subsets are implemented in xam_locale.cpp.
  
- u32 XamGetCurrentTitleId_entry() {
-   auto module = CurrentTitle().objects.Get<kernel::ILoadedModule>(
+ /**
+  * Returns the console language, the same value XGetLanguage returns.
 diff --git a/src/xam/xam_locale.cpp b/src/xam/xam_locale.cpp
-index 813718fe8928198e1ca6c700019ce39d52f6019b..89b92275d65615db25ad4ea553b69c75e698a8f6 100644
+index e764c2074311775f82e724e495ca8cd795e8dc92..6332bd332960fa21882dd653ce85ae5a843a9840 100644
 --- a/src/xam/xam_locale.cpp
 +++ b/src/xam/xam_locale.cpp
 @@ -13,6 +13,7 @@
@@ -138,14 +138,12 @@ index 813718fe8928198e1ca6c700019ce39d52f6019b..89b92275d65615db25ad4ea553b69c75
        return locale_id;
      }
    }
-@@ -364,9 +365,24 @@ u32 XamGetCountryFromOnlineCountry_entry(u32 id) {
- 
- u32 XamGetLanguage_entry() {
-   const u32 language = static_cast<u32>(CurrentXAM().GetUserLanguage());
--  return language > 0 && language < 18 ? language : 1;
-+  return language > 0 && language < 18 && language != 10 ? language : 1;
+@@ -362,6 +363,23 @@ u32 XamGetCountryFromOnlineCountry_entry(u32 id) {
+   return XamGetCountryFromOnlineCountry(static_cast<u8>(id));
  }
  
++u32 XamGetLanguage_entry();
++
 +// Xenia Canary: language ABI generations expose different subsets of console IDs.
 +u32 LanguageForAbi(u32 limit) {
 +  const u32 language = XamGetLanguage_entry();
@@ -164,8 +162,8 @@ index 813718fe8928198e1ca6c700019ce39d52f6019b..89b92275d65615db25ad4ea553b69c75
  u32 XamGetLanguageLocaleFallbackString_entry(u32 language) {
    return CurrentXAM().GetLanguageLocaleFallback(language);
  }
-@@ -397,3 +413,7 @@ REX_XAM_BODY(__imp__XamGetLocaleEx, rex::xam::XamGetLocaleEx_entry)
- REX_XAM_BODY(__imp__XamGetLanguage, rex::xam::XamGetLanguage_entry)
+@@ -391,3 +409,7 @@ REX_XAM_BODY(__imp__XamGetLocaleEx, rex::xam::XamGetLocaleEx_entry)
+ 
  REX_XAM_BODY(__imp__XamGetLanguageLocaleFallbackString,
               rex::xam::XamGetLanguageLocaleFallbackString_entry)
 +
@@ -173,10 +171,10 @@ index 813718fe8928198e1ca6c700019ce39d52f6019b..89b92275d65615db25ad4ea553b69c75
 +REX_XAM_BODY(__imp__XamSetCountry, rex::xam::XamSetCountry_entry)
 +REX_XAM_BODY(__imp__XTLGetLanguageV2, rex::xam::XTLGetLanguageV2_entry)
 diff --git a/tests/unit/kernel/title_fixture.h b/tests/unit/kernel/title_fixture.h
-index d79decb73eab4a13f583c11e84bf1d9a625a108d..eb2d0e44f6664e0afbd2cbcd1b0d26d2c56fc859 100644
+index f762dc6b5625fca1953901a9932b6e713dd65a86..4f225899efc9a878ef826f1bbf77733c626a7bf3 100644
 --- a/tests/unit/kernel/title_fixture.h
 +++ b/tests/unit/kernel/title_fixture.h
-@@ -61,6 +61,8 @@ struct TitleBoot {
+@@ -86,6 +86,8 @@ struct TitleBoot {
        WriteTitle(folder.path / "game");
        REQUIRE(kernel::GetTitlePaths().game_root.Set(folder.path / "game"));
      } else {
@@ -185,19 +183,11 @@ index d79decb73eab4a13f583c11e84bf1d9a625a108d..eb2d0e44f6664e0afbd2cbcd1b0d26d2
        REQUIRE(kernel::GetTitlePaths().entry.Set(""));
      }
      if (adjust) {
-@@ -73,6 +75,7 @@ struct TitleBoot {
-     CHECK(kernel::GetTitlePaths().game_writable.Reset());
-     CHECK(kernel::GetTitlePaths().metadata_root.Reset());
-     CHECK(kernel::GetTitlePaths().entry.Reset());
-+    CHECK(kernel::GetTitlePaths().imports.Reset());
-   }
- 
-   TempFolder folder;
 diff --git a/tests/unit/xam/language_test.cpp b/tests/unit/xam/language_test.cpp
-index e02bca54d814b2fc6ee6be76b9867fdbcfbadb55..8e73cd6b44785b02087f07b77c375dc8a32a7494 100644
+index d15ed74872eff9e41a46d61b4a7bc6dd5599d461..37d1612fa616bcd962ff44f9f1cb6b274159555b 100644
 --- a/tests/unit/xam/language_test.cpp
 +++ b/tests/unit/xam/language_test.cpp
-@@ -189,14 +189,16 @@ REX_TEST_CASE("Language: ParseLanguageCode rejects what is not a standard tag",
+@@ -244,14 +244,16 @@ REX_TEST_CASE("Language: ParseLanguageCode rejects what is not a standard tag",
  }
  
  REX_TEST_CASE_METHOD(Fixture,

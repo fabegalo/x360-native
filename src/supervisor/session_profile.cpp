@@ -131,6 +131,11 @@ SessionProfile LoadSessionProfile(const ProjectPaths& paths, const std::filesyst
     for (const auto& value : *array) {
       auto arg = text(value);
       if (arg.starts_with("--game_data_root") || arg.starts_with("--user_data_root") ||
+          arg.starts_with("--title.game_root") || arg.starts_with("--app.user_root") ||
+          arg.starts_with("--title.content_root") || arg.starts_with("--log.file_name") ||
+          arg.starts_with("--x360n.handoff") || arg.starts_with("--x360n.profile_root") ||
+          arg.starts_with("--x360n.dashboard_version") || arg.starts_with("--x360n.system_ui_") ||
+          arg.starts_with("--x360n.avatar_") ||
           arg.starts_with("--content_data_root") ||
           arg.starts_with("--x360n_handoff") || arg.starts_with("--log_file") ||
           arg.starts_with("--x360n_profile_root") ||
@@ -218,7 +223,7 @@ bool MatchesLaunch(const SessionProfile& p, const LaunchRequest& request,
 std::vector<std::string> SessionPlatformArguments(const SessionProfile& dashboard, const SessionProfile& active) {
   std::vector<std::string> args{
       "--x360n_profile_root=" + PathUtf8(dashboard.user_root),
-      "--content_data_root=" + PathUtf8(dashboard.user_root)};
+      "--title.content_root=" + PathUtf8(dashboard.user_root)};
   if (!dashboard.dashboard_version.empty())
     args.push_back("--x360n_dashboard_version=" + dashboard.dashboard_version);
   if (active.manifest != dashboard.manifest && !dashboard.system_ui_host.empty()) {

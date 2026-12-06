@@ -1,7 +1,8 @@
 diff --git a/include/rex/filesystem/file_system.h b/include/rex/filesystem/file_system.h
+index a7463f48b37e2f232db667066188e91a3142cba8..b7453a2aeea1d793d0d6d4e920ff078416168f54 100644
 --- a/include/rex/filesystem/file_system.h
 +++ b/include/rex/filesystem/file_system.h
-@@ -169,6 +169,16 @@
+@@ -172,6 +172,16 @@ class IFileSystem : public NonCopyable {
  
    /** Returns the volume of the mount that owns a path, or kNoMount. */
    [[nodiscard]] virtual Result<VolumeStat> GetVolume(std::string_view path) = 0;
@@ -19,9 +20,10 @@ diff --git a/include/rex/filesystem/file_system.h b/include/rex/filesystem/file_
  
  }  // namespace rex::filesystem
 diff --git a/include/rex/filesystem/file_system_factory.h b/include/rex/filesystem/file_system_factory.h
+index 2342c3c21ce2db0266237e69194408d1db53f82a..dcdeb1129a1f52e74a86225a12e4304f7aa15c97 100644
 --- a/include/rex/filesystem/file_system_factory.h
 +++ b/include/rex/filesystem/file_system_factory.h
-@@ -28,7 +28,7 @@
+@@ -28,7 +28,7 @@ class IContainerImage;
  struct XContentPackageHeader;
  
  /** Creates file systems and parsers. Its objects must be destroyed before the module unloads. */
@@ -31,9 +33,10 @@ diff --git a/include/rex/filesystem/file_system_factory.h b/include/rex/filesyst
   * Creates an empty mount table.
   *
 diff --git a/include/rex/filesystem/mount.h b/include/rex/filesystem/mount.h
+index 679a505be32f7e1defa2195f1009cadceb9beae4..cf1216c68b3c7f18c2e8f4cedbd2893801a9f513 100644
 --- a/include/rex/filesystem/mount.h
 +++ b/include/rex/filesystem/mount.h
-@@ -59,6 +59,13 @@
+@@ -59,6 +59,13 @@ struct MountEntry {
  
  };
  
@@ -48,10 +51,11 @@ diff --git a/include/rex/filesystem/mount.h b/include/rex/filesystem/mount.h
  
  template <>
 diff --git a/include/rex/kernel/title_paths.h b/include/rex/kernel/title_paths.h
+index 4867f844ace675cdb446c286e3a5627b03d4f70e..4209bcc31ef2aa887e6d310c45697cad99629a03 100644
 --- a/include/rex/kernel/title_paths.h
 +++ b/include/rex/kernel/title_paths.h
-@@ -24,6 +24,8 @@
-               "Game files, mounted as game:, read only unless game_writable is set", kLockedInGame);
+@@ -26,6 +26,8 @@ class REX_KERNEL_API TitlePaths final : public SettingOwner {
+               kLockedInGame);
    REX_SETTING(bool, game_writable, false, "Mount game: read write instead of read only",
                kLockedInGame);
 +  REX_SETTING(std::string, optical_discs, "",
@@ -60,6 +64,7 @@ diff --git a/include/rex/kernel/title_paths.h b/include/rex/kernel/title_paths.h
                "Console XContent hard drive, empty uses app.user_root", kLockedInGame);
    REX_SETTING(std::filesystem::path, update_root, "", "Title update files, empty for none",
 diff --git a/src/filesystem/file_system.cpp b/src/filesystem/file_system.cpp
+index 4820039d38b46c25c2b205034d1ff863cd272e4b..fd7de31836fa2c09f40b83f192fd2bc102f84b2b 100644
 --- a/src/filesystem/file_system.cpp
 +++ b/src/filesystem/file_system.cpp
 @@ -19,6 +19,10 @@
@@ -73,7 +78,7 @@ diff --git a/src/filesystem/file_system.cpp b/src/filesystem/file_system.cpp
  
  namespace rex::filesystem {
  
-@@ -28,6 +32,42 @@
+@@ -28,6 +32,42 @@ constexpr std::string_view kGamePartition = "\\Device\\Harddisk0\\Partition1";
  constexpr std::string_view kUpdatePartition = "\\Device\\Harddisk0\\PartitionUpdate";
  constexpr std::string_view kHarddisk = "\\Device\\Harddisk0";
  constexpr size_t kMaxLinkDepth = 64;
@@ -116,7 +121,7 @@ diff --git a/src/filesystem/file_system.cpp b/src/filesystem/file_system.cpp
  
  Access ExpandAccess(Access access) {
    if (HasFlags(access, Access::kReadAccess)) {
-@@ -295,6 +335,10 @@
+@@ -295,6 +335,10 @@ Result<void> FileSystem::Unmount(std::string_view path) {
    const std::unique_lock provider_lock(provider->GetMutex());
    if (HasFlags(provider->GetEntry().flags, MountFlags::kRevokeOnUnmount)) provider->Revoke();
    providers_.erase(it);
@@ -127,7 +132,7 @@ diff --git a/src/filesystem/file_system.cpp b/src/filesystem/file_system.cpp
    return Ok();
  }
  
-@@ -384,6 +428,81 @@
+@@ -397,6 +441,81 @@ void FileSystem::Clear() {
    std::lock_guard lock(mutex_);
    providers_.clear();
    links_.clear();
@@ -210,9 +215,10 @@ diff --git a/src/filesystem/file_system.cpp b/src/filesystem/file_system.cpp
  
  Result<Opened> FileSystem::Open(std::string_view path, const OpenOptions& options) {
 diff --git a/src/filesystem/file_system.h b/src/filesystem/file_system.h
+index d42ac817b8e357fa9ddb0ed2e12b94d2058c5828..8dd0e1aac35f6e4fce30890d1b266fabbb6f7721 100644
 --- a/src/filesystem/file_system.h
 +++ b/src/filesystem/file_system.h
-@@ -57,6 +57,10 @@
+@@ -57,6 +57,10 @@ class FileSystem final : public IFileSystem {
    [[nodiscard]] Result<VolumeStat> GetVolume(std::string_view path) override;
  
    [[nodiscard]] Result<std::string> ResolveLinks(std::string_view path) const override;
@@ -223,7 +229,7 @@ diff --git a/src/filesystem/file_system.h b/src/filesystem/file_system.h
  
   private:
    [[nodiscard]] Result<void> Move(Node& node, std::string_view to, bool replace_existing,
-@@ -77,6 +81,8 @@
+@@ -77,6 +81,8 @@ class FileSystem final : public IFileSystem {
    mutable std::recursive_mutex mutex_;
    std::vector<std::shared_ptr<Provider>> providers_;
    std::vector<std::pair<std::string, std::string>> links_;
@@ -233,17 +239,18 @@ diff --git a/src/filesystem/file_system.h b/src/filesystem/file_system.h
  
  }  // namespace rex::filesystem
 diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
+index cfc1418c4efbcdf210e6410122d53abf86be8afb..2727640acf95ee10000475a5ff813dfeeb15159c 100644
 --- a/src/kernel/title_state.cpp
 +++ b/src/kernel/title_state.cpp
-@@ -1,6 +1,7 @@
- #include <atomic>
+@@ -2,6 +2,7 @@
  #include <bit>
  #include <format>
+ #include <system_error>
 +#include <toml++/toml.hpp>
  
  #include <rex/chrono.h>
  #include <rex/platform/file.h>
-@@ -259,6 +260,31 @@
+@@ -262,6 +263,31 @@ Result<void> TitleState::LoadKernel() {
      }
    }
  
@@ -276,6 +283,7 @@ diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
    if (!tool_mode_) {
      auto cache_root = REX_PATHS().cache_root.Get();
 diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
+index 8c82b91ecbad007e48a111e61341afbcd25c1319..8494de12522eb9a03b9f840c731ef42738adb14a 100644
 --- a/src/xam/xam_info.cpp
 +++ b/src/xam/xam_info.cpp
 @@ -45,6 +45,9 @@
@@ -288,7 +296,7 @@ diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
  
  namespace rex {
  namespace xam {
-@@ -474,16 +477,34 @@
+@@ -481,16 +484,34 @@ u32 XamQueryLiveHiveW_entry([[maybe_unused]] MappedWString name,
    return kernel::X_STATUS_INVALID_PARAMETER_1;
  }
  

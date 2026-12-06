@@ -1,8 +1,8 @@
 diff --git a/src/kernel/xboxkrnl/xboxkrnl_memory.cpp b/src/kernel/xboxkrnl/xboxkrnl_memory.cpp
-index b58ab6460e1658864b80674a6c5c2c922e8ec245..6f7d3d405d88c3672313698dad01f416503cea7c 100644
+index 4397ee7a8196e25d4f9546a143fb9f7e8100c330..7769e37c324efa9685bb1353ab5f46abfd764dc2 100644
 --- a/src/kernel/xboxkrnl/xboxkrnl_memory.cpp
 +++ b/src/kernel/xboxkrnl/xboxkrnl_memory.cpp
-@@ -633,7 +633,7 @@ u32 KeGetImagePageTableEntry_entry(MappedVoid address) {
+@@ -638,7 +638,7 @@ u32 KeGetImagePageTableEntry_entry(MappedVoid address) {
    u32 result = address.GetGuestAddress() - heap->GetHeapBase();
    result /= heap->GetPageSize();
    if (heap->GetPageSize() < 65536) {

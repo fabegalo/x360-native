@@ -1,5 +1,5 @@
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
-index e0c1dec8653f095021bf4e6c53db459c2f99ebdd..0bb0815167ab8df592d3dae30c97299907c00696 100644
+index 359d950484f2d7d12aa689427047c3efefd06f79..4a41712b7ed0c793017f785d6e4cab96e1b9d5cd 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
 @@ -93,13 +93,16 @@ u64 SPIRVShaderTranslator::GetDefaultPixelShaderModification(
@@ -21,7 +21,7 @@ index e0c1dec8653f095021bf4e6c53db459c2f99ebdd..0bb0815167ab8df592d3dae30c972999
    TranslateAnalyzedShader(translation);
    is_depth_only_fragment_shader_ = false;
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-index c7d92d5a1aef6a021ff3616d01e1cf48d8ec5ce4..632898b5994c591eb088d77d908df90d128396e2 100644
+index 812fe17ebeaffb43d7f536cdf3ba174f3f0bb558..7daae8556af03dca6874987c0ba4185bdf298dd8 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
 @@ -77,7 +77,11 @@ class SPIRVShaderTranslator : public ShaderTranslator {
@@ -36,7 +36,7 @@ index c7d92d5a1aef6a021ff3616d01e1cf48d8ec5ce4..632898b5994c591eb088d77d908df90d
      } pixel;
      u64 value = 0;
  
-@@ -386,8 +390,13 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -393,8 +397,13 @@ class SPIRVShaderTranslator : public ShaderTranslator {
    }
  
    /** Creates a fragment shader without color outputs and resets the translator state. */
@@ -52,7 +52,7 @@ index c7d92d5a1aef6a021ff3616d01e1cf48d8ec5ce4..632898b5994c591eb088d77d908df90d
  
    /**
     * Converts a color value clamped to [0, 31.875] to 7e3 float with zeros in bits 10:31,
-@@ -854,19 +863,11 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -870,19 +879,11 @@ class SPIRVShaderTranslator : public ShaderTranslator {
      return !is_depth_only_fragment_shader_ && !GetCurrentShader().IsDepthWritten() &&
             !GetCurrentShader().GetMemExportEMWritten();
    }

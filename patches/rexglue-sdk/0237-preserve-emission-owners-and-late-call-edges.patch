@@ -1,5 +1,5 @@
 diff --git a/src/codegen/builder/context.cpp b/src/codegen/builder/context.cpp
-index befc1ea6051ac8ca02efc517fed33938bed3e2a9..3abdb0bd14838505e1777c3081b90cfefe8ae88d 100644
+index f432c9d1323f12ba329130c4d269e811a2b33c48..e8a9505bc4fddfdd76832cb056ae6eecab006510 100644
 --- a/src/codegen/builder/context.cpp
 +++ b/src/codegen/builder/context.cpp
 @@ -383,7 +383,7 @@ void BuilderContext::EmitFunctionCall(u32 address) {

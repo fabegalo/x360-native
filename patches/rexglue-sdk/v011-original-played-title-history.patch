@@ -12,10 +12,10 @@ index f424dd9f55949f10e193b5b1740520ec56e51104..f4d038acef2f610c77fee105b17c86ac
    REX_XAM_API std::vector<Identity> local_profiles() const;
    REX_XAM_API Identity FindLocal(u64 xuid) const;
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 1c71884550a41d84bfc307e0561182ee1df4c2dc..97ec0219760ecdf947db96a60c7d520e14470521 100644
+index 9647fdfd7fbd73864776a99f91034320abf7a81e..4f67f83aa8b35206654d8c1b5830c7e715aa45bc 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -414,3 +414,7 @@ REX_XAM_FORWARD(__imp__XNotifyQueueUIEx)
+@@ -413,3 +413,7 @@ REX_XAM_FORWARD(__imp__XNotifyQueueUIEx)
  REX_XAM_FORWARD(__imp__XamGetCachedTitleName)
  
  REX_XAM_FORWARD(__imp__XamGetCachedTitleNameEx)
@@ -24,18 +24,18 @@ index 1c71884550a41d84bfc307e0561182ee1df4c2dc..97ec0219760ecdf947db96a60c7d520e
 +
 +REX_XAM_FORWARD(__imp__XamUserGetCachedUserFlags)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 26b04436e4711a5af25c2648f0e09dbd79f64e72..50f58eff9c7c073284f83826e6138fc840b8f217 100644
+index 0b8cd821478fd0ce7a7918c1cdace9d973d578bc..8316ccacd5e88812044dad4ca2883ea39b2d5a4d 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1467,7 +1467,6 @@ REX_EXPORT_STUB(__imp__XamUserCreateTitlesPlayedEnumerator);
+@@ -1468,7 +1468,6 @@ REX_EXPORT_STUB(__imp__XamUserCreateTitlesPlayedEnumerator);
  
  REX_EXPORT_STUB(__imp__XamUserGetAge);
- REX_EXPORT_STUB(__imp__XamUserGetAgeGroup);
+ REX_EXPORT_STUB_RETURN(__imp__XamUserGetAgeGroup, rex::kernel::X_ERROR_FUNCTION_FAILED);
 -REX_EXPORT_STUB(__imp__XamUserGetCachedUserFlags);
  
  
  REX_EXPORT_STUB(__imp__XamUserGetMembershipTierFromXUID);
-@@ -1484,7 +1483,6 @@ REX_EXPORT_STUB(__imp__XamUserGetUserTenure);
+@@ -1485,7 +1484,6 @@ REX_EXPORT_STUB(__imp__XamUserGetUserTenure);
  REX_EXPORT_STUB(__imp__XamUserGetUsersMissingAvatars);
  REX_EXPORT_STUB(__imp__XamUserGetXUIDForTFA);
  REX_EXPORT_STUB(__imp__XamUserInvalidateProfileSetting);
@@ -44,10 +44,10 @@ index 26b04436e4711a5af25c2648f0e09dbd79f64e72..50f58eff9c7c073284f83826e6138fc8
  REX_EXPORT_STUB(__imp__XamUserIsParentalControlled);
  REX_EXPORT_STUB(__imp__XamUserIsPartial);
 diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
-index 8d4a5f356e9a7fe581dd2764c7c756937eb4d4f2..76b2d32c69f8c9c79ca3f39a346e58672deb3651 100644
+index 32991943415593499a76c413ce5b43695afeba95..06bb8eae3735c15ee32a67db77e5f712da2a5e40 100644
 --- a/src/xam/user_profile.cpp
 +++ b/src/xam/user_profile.cpp
-@@ -347,6 +347,96 @@ bool UserProfile::PersistProfiles(const std::vector<Identity>& next, const Ident
+@@ -348,6 +348,96 @@ bool UserProfile::PersistProfiles(const std::vector<Identity>& next, const Ident
    return ok;
  }
  
@@ -144,7 +144,7 @@ index 8d4a5f356e9a7fe581dd2764c7c756937eb4d4f2..76b2d32c69f8c9c79ca3f39a346e5867
  u32 UserProfile::CreateLocal(const std::string& name, u64* created_xuid) {
    std::lock_guard lock(identity_mutex_);
    if (created_xuid) *created_xuid = 0;
-@@ -542,6 +632,15 @@ UserProfile::Setting* UserProfile::GetSetting(uint32_t setting_id) {
+@@ -543,6 +633,15 @@ UserProfile::Setting* UserProfile::GetSetting(uint32_t setting_id) {
    const auto title = setting->IsTitleSpecific() && title_id_ ? title_id_() : 0;
    if (setting->loaded_xuid != GetXUID() || (setting->IsTitleSpecific() && setting->loaded_title_id != title))
      LoadSetting(setting);
@@ -184,10 +184,10 @@ index 5ec36b0f2e61f56efbbe220b9f5164e05c901d0d..aeef88c636d356167cc4bec7a7362cf6
 +
 +REX_XAM_BODY(__imp__XamUserGetCachedUserFlags, rex::xam::XamUserGetCachedUserFlags_entry)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index ff7f6724be683f3f1d086c3702eb4e65f3a42f6c..0723d68446f796022792441c9b3cb0a24c0c4a5b 100644
+index d2d3981831994a9c58ee57e0d26a77029fbb6da6..57fb7f8845019484bc6d210bf52e741b9f96bdfb 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -2144,3 +2144,68 @@ REX_TEST_CASE("profile Ex uses original flags in r9 and size pointer in r10", "[
+@@ -2158,3 +2158,68 @@ REX_TEST_CASE("profile Ex uses original flags in r9 and size pointer in r10", "[
      CHECK(c.Load32(size) == kHeaderSize + kEntrySize);
    });
  }

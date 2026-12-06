@@ -27,7 +27,7 @@ $public=[ordered]@{
  binary_provenance=$provenance
  hardware=$environment.hardware;artifacts=$environment.artifacts;collector=$environment.collector;reduction=$environment.reduction
  scenario=@{description=$environment.scenario.description;start_seconds=$environment.scenario.start_seconds;duration_seconds=$environment.scenario.duration_seconds;events=$environment.scenario.events}
- settings=@($environment.arguments | Where-Object {$_ -notmatch '^--(game_data_root|log_file|user_data_root|cache_root|perf_log_csv)='})
+ settings=@($environment.arguments | Where-Object {$_ -notmatch '^--(game_data_root|title[.]game_root|log_file|user_data_root|cache_root|perf_log_csv|log[.]file_name|app[.](user_root|cache_root)|perf[.]log_csv)='})
  seed_inventory_sha256=$seedHash;seed_files=@($environment.seed).Count
  original_xex=$environment.original_xex;cache_condition=$environment.cache_condition
  scene_review=$environment.scene_review;result=$result;evidence=$evidence

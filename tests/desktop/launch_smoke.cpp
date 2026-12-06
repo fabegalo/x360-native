@@ -101,9 +101,9 @@ int main(int argc, char** argv) {
     const auto renderer = xenos_d3d12 ? RendererSettings{} : LoadRendererSettings(paths);
     CheckSessionRenderer(title.exe, renderer);
     auto args = SessionConsoleArguments(SessionRendererArguments(SessionProfileArguments(title, false), renderer), LoadConsoleSettings(paths));
-    args.push_back("--game_data_root=" + PathUtf8(title.game_root));
-    args.push_back("--user_data_root=" + PathUtf8(user / title.user_root.filename()));
-    args.push_back("--cache_root=" + PathUtf8(user / title.user_root.filename() / "cache"));
+    args.push_back("--title.game_root=" + PathUtf8(title.game_root));
+    args.push_back("--app.user_root=" + PathUtf8(user / title.user_root.filename()));
+    args.push_back("--app.cache_root=" + PathUtf8(user / title.user_root.filename() / "cache"));
     dashboard.user_root = user / dashboard.user_root.filename();
     for (auto& arg : SessionPlatformArguments(dashboard, title)) args.push_back(std::move(arg));
     if (storage_probe) {
@@ -124,12 +124,12 @@ int main(int argc, char** argv) {
       args.push_back(guide_probe ? "--dash17559_guide_probe_seconds=5" : "--dash17559_keyboard_probe_seconds=5");
       if (branded_probe) args.push_back("--dash17559_keyboard_probe_branded=true");
     }
-    args.push_back("--log_file=" + PathUtf8(output / "rex.log"));
-    if (debug_log) args.push_back("--log_level=debug");
+    args.push_back("--log.file_name=" + PathUtf8(output / "rex.log"));
+    if (debug_log) args.push_back("--log.level=debug");
     if (selected.generic_aot)
       args.push_back("--x360n_guest_fault_context=" + PathUtf8(output / "guest-fault.txt"));
-    args.push_back("--perf_counters=true");
-    args.push_back("--perf_log_csv=" + PathUtf8(output / "startup.csv"));
+    args.push_back("--perf.counters=true");
+    args.push_back("--perf.log_csv=" + PathUtf8(output / "startup.csv"));
     if (auto error = CheckPreparedLaunch(paths, title.exe)) throw std::runtime_error(*error);
     if (auto error = CheckLaunchable(paths, title.exe)) throw std::runtime_error(*error);
     const auto title_digest = DigestFile(title.exe);

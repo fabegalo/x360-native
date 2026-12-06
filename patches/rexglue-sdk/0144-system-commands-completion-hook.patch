@@ -1,8 +1,8 @@
 diff --git a/src/gpu/xenos/command_processor.cpp b/src/gpu/xenos/command_processor.cpp
-index 4aea249a5f1f1bd4d7351b3df7d06d0a181e08b6..72693c2d99f1715e0d87227386b5dbae31470edb 100644
+index 52a517893c1f8391359cf21993f04cce478c8ecc..a0d19311622bf86ee64a97b88b7c877077b4e497 100644
 --- a/src/gpu/xenos/command_processor.cpp
 +++ b/src/gpu/xenos/command_processor.cpp
-@@ -1020,6 +1020,7 @@ bool CommandProcessor::ExecutePacketType3_XE_SYSTEM_COMMANDS(memory::RingBuffer*
+@@ -1032,6 +1032,7 @@ bool CommandProcessor::ExecutePacketType3_XE_SYSTEM_COMMANDS(memory::RingBuffer*
    active_pixel_shader_ = pixel_shader;
    bin_select_ = saved_bin_select;
    bin_mask_ = saved_bin_mask;
@@ -11,10 +11,10 @@ index 4aea249a5f1f1bd4d7351b3df7d06d0a181e08b6..72693c2d99f1715e0d87227386b5dbae
      REXGPU_ERROR("System command buffer fence failed: {}", stored.error().GetDescription());
      return false;
 diff --git a/src/gpu/xenos/command_processor.h b/src/gpu/xenos/command_processor.h
-index a2b63b6353dbeb0731a0ed6cf45168add1db7fe0..98a20b3ee22d1c33428b2f9a4bce13ebf69839cd 100644
+index 790d21254633396ce9f065cd2340e32fba5bfef4..5a3626a1fc9e8d11b660691ac299d215b3ea7912 100644
 --- a/src/gpu/xenos/command_processor.h
 +++ b/src/gpu/xenos/command_processor.h
-@@ -300,6 +300,9 @@ class REX_GPU_XENOS_API CommandProcessor : public rex::NonCopyable {
+@@ -324,6 +324,9 @@ class REX_GPU_XENOS_API CommandProcessor : public rex::NonCopyable {
  
    u32 ExecutePrimaryBuffer(u32 start_index, u32 end_index);
    virtual void OnPrimaryBufferEnd() {}

@@ -1,18 +1,18 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 3b0e3ee6a084aff50e8be40292671668df584705..66c02d05c99cf73a11ee6a54582510ff04b74dfc 100644
+index 6b48a486764d2565df3f2e4bece60882c0d1de73..3ca9d7bdd2d6a006bf0c7911d9336ec508122d2d 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -380,3 +380,5 @@ REX_XAM_FORWARD(__imp__XamAppRequestLoad)
+@@ -379,3 +379,5 @@ REX_XAM_FORWARD(__imp__XamAppRequestLoad)
  REX_XAM_FORWARD(__imp__XamUserReadUserPreference)
  
  REX_XAM_FORWARD(__imp__XamContentGetMetaDataInternal)
 +
 +REX_XAM_FORWARD(__imp__XamNetworkStorageDeviceHasCacheFile)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index d4f12c170121c5a5aa1d72a364cb3cfe22878c0e..5536249a1883080047b10dbf180884bc1ac40841 100644
+index 654095d0c6a3658bafb0dfe3366a80398fe04d9e..8a5b1e3b7dcce41287e89cafb68ceb93e7a8d603 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -571,7 +571,7 @@ REX_EXPORT_STUB(__imp__XamNetworkStorageAppLauncherLaunchIfRunning);
+@@ -572,7 +572,7 @@ REX_EXPORT_STUB(__imp__XamNetworkStorageAppLauncherLaunchIfRunning);
  REX_EXPORT_STUB(__imp__XamNetworkStorageCheckOutTitle);
  REX_EXPORT_STUB(__imp__XamNetworkStorageCreateCacheOnDevice);
  REX_EXPORT_STUB(__imp__XamNetworkStorageDeleteCacheOnDevice);
@@ -22,10 +22,10 @@ index d4f12c170121c5a5aa1d72a364cb3cfe22878c0e..5536249a1883080047b10dbf180884bc
  REX_EXPORT_STUB(__imp__XamNetworkStorageGetLastSyncTime);
  REX_EXPORT_STUB(__imp__XamNetworkStorageGetNetworkDevice);
 diff --git a/src/xam/xam_net.cpp b/src/xam/xam_net.cpp
-index ad85b1a9972a391a699589e260a6d4b076447bfc..2596f8b0cb549d32487339b55e20eef78b946dbd 100644
+index 270f716f7d9fed286600f60963229d5ce6840c28..15ddad8614675341789fa366678c3d62b53c7b69 100644
 --- a/src/xam/xam_net.cpp
 +++ b/src/xam/xam_net.cpp
-@@ -1231,6 +1231,8 @@ u32 XamNetworkStorageIsSupportedContentType_entry() { return 0; }
+@@ -1235,6 +1235,8 @@ u32 XamNetworkStorageIsSupportedContentType_entry() { return 0; }
  u32 XamNetworkStorageIsUserInSync_entry() { return 0; }
  u32 XamNetworkStorageUserHasPrivilege_entry() { return 0; }
  u32 XamNetworkStorageShouldHideFromTitle_entry() { return 1; }
@@ -34,17 +34,17 @@ index ad85b1a9972a391a699589e260a6d4b076447bfc..2596f8b0cb549d32487339b55e20eef7
  
  }  // namespace xam
  }  // namespace rex
-@@ -1293,3 +1295,5 @@ REX_XAM_BODY(__imp__XamNetworkStorageIsSupportedContentType, rex::xam::XamNetwor
+@@ -1297,3 +1299,5 @@ REX_XAM_BODY(__imp__XamNetworkStorageIsSupportedContentType, rex::xam::XamNetwor
  REX_XAM_BODY(__imp__XamNetworkStorageIsUserInSync, rex::xam::XamNetworkStorageIsUserInSync_entry)
  REX_XAM_BODY(__imp__XamNetworkStorageUserHasPrivilege, rex::xam::XamNetworkStorageUserHasPrivilege_entry)
  REX_XAM_BODY(__imp__XamNetworkStorageShouldHideFromTitle, rex::xam::XamNetworkStorageShouldHideFromTitle_entry)
 +
 +REX_XAM_BODY(__imp__XamNetworkStorageDeviceHasCacheFile, rex::xam::XamNetworkStorageDeviceHasCacheFile_entry)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index 767b8405015576335a660a7adfa0fbc5ee6ae431..dc6e36ced8102a669d662dc64809c77a603b2a4f 100644
+index fdf236e7285e31a01902ef1bf1d9e7561e98ea5c..541510adeedf9170cd752925d0c213bf76a1f17b 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1331,6 +1331,8 @@ REX_TEST_CASE("offline cloud storage capabilities never advertise a remote devic
+@@ -1345,6 +1345,8 @@ REX_TEST_CASE("offline cloud storage capabilities never advertise a remote devic
            "XamNetworkStorageIsSupportedContentType", "XamNetworkStorageIsUserInSync", "XamNetworkStorageUserHasPrivilege"})
          CHECK(c.XAM(name, {user, 0xFFFFFFFF}) == 0);
        CHECK(c.XAM("XamNetworkStorageShouldHideFromTitle", {user, 0xFFFFFFFF}) == 1);

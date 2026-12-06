@@ -1,5 +1,5 @@
 diff --git a/include/rex/filesystem/file_system.h b/include/rex/filesystem/file_system.h
-index eb433423d2b39d68e32c4a39e124133daa495f16..2f58bc4ac41acd62c0407f7cc7c79ad978bf186b 100644
+index cb4cd7c9cb3869497e166f1631d38c346a2150c8..c28a6a77f21e819f02f185c3a6a6b5fc52beaaef 100644
 --- a/include/rex/filesystem/file_system.h
 +++ b/include/rex/filesystem/file_system.h
 @@ -75,6 +75,11 @@ class IFileSystem : public NonCopyable {
@@ -28,7 +28,7 @@ index a0e98872a383359d3d48c7f6697f705ae8635cc0..9fde6d1e8f580c938153c9a1c079c95e
   * Creates an empty mount table.
   *
 diff --git a/src/filesystem/file_system.cpp b/src/filesystem/file_system.cpp
-index 5587f1693d378c623bd1aebce66fabd9206666a9..8a3109a9ab3ddca60dc6b87d19e6ab48d4ba4636 100644
+index eed5765542656b212856effe5b3647851d44b7d1..a10e54443ffe57b2a098162a5109a8453178579f 100644
 --- a/src/filesystem/file_system.cpp
 +++ b/src/filesystem/file_system.cpp
 @@ -50,8 +50,8 @@ bool StartsWithComponents(std::string_view path, std::string_view prefix) {

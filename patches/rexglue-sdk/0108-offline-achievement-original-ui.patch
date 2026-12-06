@@ -40,10 +40,10 @@ index 959c7b115761322217eb530ac791f3b8a2cb15ee..c43a64ed289ed9284ced15760f1a5ce0
    std::mutex system_apps_mutex_;
    std::unordered_map<u32, SystemApp> system_apps_;
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 99fb112f80a20b6abc06252f97e2c361369b68c4..cb5a47e1ec2614a3d672f3f4951c631142305199 100644
+index 73f6ddbb8dfb78cb9a9a760e42c67cff1e778058..ed0b4845a0f069c9eaae495625e1a931c3597712 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -406,3 +406,7 @@ REX_XAM_FORWARD(__imp__XamShowEditProfileUI)
+@@ -405,3 +405,7 @@ REX_XAM_FORWARD(__imp__XamShowEditProfileUI)
  REX_XAM_FORWARD(__imp__XamProfileRenameAccount)
  
  REX_XAM_FORWARD(__imp__XamShowAvatarMiniCreatorUI)
@@ -52,10 +52,10 @@ index 99fb112f80a20b6abc06252f97e2c361369b68c4..cb5a47e1ec2614a3d672f3f4951c6311
 +
 +REX_XAM_FORWARD(__imp__XNotifyQueueUIEx)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index fe544fc1776762561a4a8a8211132c06b052ed49..28985c0af8a33f29ed7109dfadbf199bb5dce5bd 100644
+index 6e2606ca5758f5c7fc7b79b9212a6a2e8436e85a..2b0cc76f33c67440e204c516b443157a0b7f5705 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1240,8 +1240,8 @@ REX_EXPORT_STUB(__imp__NetDll_XnpUnregisterKeyForCallerType);
+@@ -1241,8 +1241,8 @@ REX_EXPORT_STUB(__imp__NetDll_XnpUnregisterKeyForCallerType);
  REX_EXPORT_STUB(__imp__NetDll_XnpUpdateConfigParams);
  REX_EXPORT_STUB(__imp__NetDll_getpeername);
  
@@ -142,10 +142,10 @@ index 8046bf44a4d7845293530bf36d18e8f47fde90c5..a7715af5dddbde0c9005a831f16506eb
 +
 +REX_XAM_BODY(__imp__XNotifyQueueUIEx, rex::xam::XNotifyQueueUIEx_entry)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index 602ffcbc774a29fcc80a9b3cd7e4a6e56c2a9974..cab2243e6b5a0b00e0326f0c69e14fad5b35e8c2 100644
+index 0a0b34d7f67424a83297a132de59a30a4671dfc9..b77bd4feb4578c44a73f101d6493bb6b8da060b4 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -35,6 +35,7 @@
+@@ -37,6 +37,7 @@
  #include <atomic>
  #include <string>
  #include <string_view>
@@ -153,7 +153,7 @@ index 602ffcbc774a29fcc80a9b3cd7e4a6e56c2a9974..cab2243e6b5a0b00e0326f0c69e14fad
  #include <rex/kernel/title_exit.h>
  #include <rex/kernel/xboxkrnl.h>
  #include <rex/title.h>
-@@ -2078,3 +2079,53 @@ REX_TEST_CASE("avatar mini creator requests the original application and preserv
+@@ -2092,3 +2093,53 @@ REX_TEST_CASE("avatar mini creator requests the original application and preserv
      CHECK(c.XAM("XamShowAvatarMiniCreatorUI", {0, 0}) == 1627);
    });
  }

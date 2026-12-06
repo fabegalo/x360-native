@@ -1,5 +1,5 @@
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index 30cd454cd6043dad7ddcf82dfbc6bef0122f9b9f..119c461a05d094ba271475744913d55ed1375a22 100644
+index f2cf63fe4c097c27fdb21cc29e0d7114f9470a8c..078f9e8716db13f593b7e4d9a0ba763883bc9edb 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
 @@ -9,6 +9,7 @@
@@ -8,9 +8,9 @@ index 30cd454cd6043dad7ddcf82dfbc6bef0122f9b9f..119c461a05d094ba271475744913d55e
  #include "rex_test.h"
 +#include "temp_folder.h"
  
+ #include <cstddef>
  #include <cstring>
- #include <fstream>
-@@ -560,7 +561,7 @@ REX_TEST_CASE("retail profile enumeration uses real handles and preserves comple
+@@ -574,7 +575,7 @@ REX_TEST_CASE("retail profile enumeration uses real handles and preserves comple
      CHECK(caller.Load32(buffer + 16) == 0x00550073);
      CHECK(caller.Load32(buffer + 48) == 0);
      CHECK(caller.Load32(buffer + 52) == 0);
@@ -19,7 +19,7 @@ index 30cd454cd6043dad7ddcf82dfbc6bef0122f9b9f..119c461a05d094ba271475744913d55e
      for (u32 i = 392; i < 424; ++i) CHECK(caller.Load8(buffer + i) == 0xCD);
      CHECK(caller.XAM("XamProfileEnumerate", {handle, 0, buffer, 0}) == rex::kernel::X_ERROR_NO_MORE_FILES);
      REQUIRE(caller.XAM("XamProfileCreateEnumerator", {0, handle_ptr}) == 0);
-@@ -581,7 +582,8 @@ REX_TEST_CASE("retail profile enumeration uses real handles and preserves comple
+@@ -595,7 +596,8 @@ REX_TEST_CASE("retail profile enumeration uses real handles and preserves comple
      CHECK(caller.Load32(account + 8) == 0x00550073);
      CHECK(caller.XAM("XamProfileFindAccount", {static_cast<u32>(identity.xuid), account, device}) == rex::kernel::X_ERROR_NO_SUCH_USER);
      CHECK(caller.XAM("XamProfileLoadAccountInfo", {0, identity.xuid, account}) == 0);
@@ -29,7 +29,7 @@ index 30cd454cd6043dad7ddcf82dfbc6bef0122f9b9f..119c461a05d094ba271475744913d55e
      CHECK(caller.XAM("XamUserGetIndexFromXUID", {identity.xuid, 1, device}) == 0);
      CHECK(caller.Load32(device) == 0);
      caller.Store32(device, 0xAABBCCDD);
-@@ -624,9 +626,15 @@ REX_TEST_CASE("local account collection migrates without replacing the legacy so
+@@ -638,9 +640,15 @@ REX_TEST_CASE("local account collection migrates without replacing the legacy so
    const auto root = rex::xam::CurrentTitle().user_data_root;
    REQUIRE(std::filesystem::equivalent(root.parent_path(), std::filesystem::temp_directory_path()));
    REQUIRE(root.filename().string().starts_with("rexglue_kernel_fixture_"));
@@ -48,7 +48,7 @@ index 30cd454cd6043dad7ddcf82dfbc6bef0122f9b9f..119c461a05d094ba271475744913d55e
    std::ifstream source(root / "profiles" / "local-v1.dat", std::ios::binary);
    const std::string legacy(std::istreambuf_iterator<char>(source), {});
    REQUIRE(legacy.size() == 33);
-@@ -664,21 +672,31 @@ REX_TEST_CASE("local account collection migrates without replacing the legacy so
+@@ -678,21 +686,31 @@ REX_TEST_CASE("local account collection migrates without replacing the legacy so
      CHECK(caller.XAM("XamProfileEnumerate", {handle, 0, record, 0}) == rex::kernel::X_ERROR_NO_MORE_FILES);
      CHECK(caller.Kernel("NtClose", {handle}) == 0);
    });
@@ -87,7 +87,7 @@ index 30cd454cd6043dad7ddcf82dfbc6bef0122f9b9f..119c461a05d094ba271475744913d55e
  
  REX_TEST_CASE("local logon modes preserve transactional selection and reject peer or online accounts", "[kernel][xam][local-profile-session]") {
    KernelFixture fixture;
-@@ -1851,7 +1869,7 @@ REX_TEST_CASE("typed settings persist per account and failed publication keeps t
+@@ -1865,7 +1883,7 @@ REX_TEST_CASE("typed settings persist per account and failed publication keeps t
    REQUIRE(profile.AddSetting(std::make_unique<P::FloatSetting>(0x50040115, 2.5f)));
    REQUIRE(profile.AddSetting(std::make_unique<P::BinarySetting>(0x60400116, std::vector<rex::u8>{1,2,3})));
    REQUIRE(profile.AddSetting(std::make_unique<P::DateTimeSetting>(0x70080117, 1234567890)));
@@ -96,7 +96,7 @@ index 30cd454cd6043dad7ddcf82dfbc6bef0122f9b9f..119c461a05d094ba271475744913d55e
    auto bytes = rex::platform::ReadHostFile(settings / "10040111.dat");
    REQUIRE(bytes); CHECK(*bytes == std::vector<rex::u8>{0xFF, 0xFF, 0xFF, 0x85});
    auto blocked = settings / "10040111.dat.tmp";
-@@ -1907,7 +1925,7 @@ REX_TEST_CASE("profile write validates the entire request and read preserves cor
+@@ -1921,7 +1939,7 @@ REX_TEST_CASE("profile write validates the entire request and read preserves cor
      CHECK(c.Load8(output + 8 + 24) == 0xFF);
      c.Store32(setting_ids, 0x10080119);
      CHECK(ReadProfile(c, 0, 0, 0, 1, setting_ids, output) == rex::kernel::X_ERROR_INVALID_PARAMETER);
@@ -105,7 +105,7 @@ index 30cd454cd6043dad7ddcf82dfbc6bef0122f9b9f..119c461a05d094ba271475744913d55e
      std::ofstream(path, std::ios::binary).write("bad", 3);
      const auto original = profile.GetXUID(); rex::u64 other = 0;
      REQUIRE(profile.CreateLocal("Reload", &other) == 0);
-@@ -1962,8 +1980,11 @@ REX_TEST_CASE("profile removal archives committed identities and keeps original
+@@ -1976,8 +1994,11 @@ REX_TEST_CASE("profile removal archives committed identities and keeps original
    REQUIRE(profile.CreateLocal("First", &first) == 0);
    REQUIRE(profile.SetLocalSession(first) == 0);
    REQUIRE(profile.CreateLocal("Second", &second) == 0);
@@ -119,7 +119,7 @@ index 30cd454cd6043dad7ddcf82dfbc6bef0122f9b9f..119c461a05d094ba271475744913d55e
    const auto data = root / "preserved-user-data.bin";
    { std::ofstream out(data, std::ios::binary); out << "save and profile data"; }
    const auto epoch = profile.GetStorageEpoch();
-@@ -1977,13 +1998,18 @@ REX_TEST_CASE("profile removal archives committed identities and keeps original
+@@ -1991,13 +2012,18 @@ REX_TEST_CASE("profile removal archives committed identities and keeps original
    std::vector<std::filesystem::path> archives;
    for (const auto& entry : std::filesystem::directory_iterator(root / "profiles" / "deleted")) archives.push_back(entry.path());
    REQUIRE(archives.size() == 1);
@@ -141,7 +141,7 @@ index 30cd454cd6043dad7ddcf82dfbc6bef0122f9b9f..119c461a05d094ba271475744913d55e
    CHECK(std::filesystem::file_size(data) == 21);
    rex::xam::UserProfile reopened;
    REQUIRE(reopened.InitializeLocal(root));
-@@ -2008,7 +2034,7 @@ REX_TEST_CASE("failed profile removal preserves the committed identity and sign-
+@@ -2022,7 +2048,7 @@ REX_TEST_CASE("failed profile removal preserves the committed identity and sign-
    CHECK(profile.identity().xuid == xuid); CHECK(profile.GetSigninState() == 1);
    CHECK(profile.GetStorageEpoch() == epoch);
    std::filesystem::remove(recovery);
@@ -150,7 +150,7 @@ index 30cd454cd6043dad7ddcf82dfbc6bef0122f9b9f..119c461a05d094ba271475744913d55e
    CHECK(profile.RemoveLocal(xuid) == rex::kernel::X_ERROR_FUNCTION_FAILED);
    CHECK(profile.identity().xuid == xuid); CHECK(profile.GetSigninState() == 1);
    CHECK(profile.GetStorageEpoch() == epoch);
-@@ -2078,7 +2104,7 @@ REX_TEST_CASE("profile rename commits before profile notification and preserves
+@@ -2092,7 +2118,7 @@ REX_TEST_CASE("profile rename commits before profile notification and preserves
      CHECK(c.Load32(id) == 0xE); CHECK(c.Load32(data) == 1);
      REQUIRE(c.XAM("XamProfileRenameAccount", {first, put_name(u"Renamed")}) == 0);
      CHECK(c.XAM("XNotifyGetNext", {listener, 0xE, id, data}) == 0);
@@ -159,7 +159,7 @@ index 30cd454cd6043dad7ddcf82dfbc6bef0122f9b9f..119c461a05d094ba271475744913d55e
      CHECK(c.XAM("XamProfileRenameAccount", {first, put_name(u"Rejected")}) == rex::kernel::X_ERROR_FUNCTION_FAILED);
      CHECK(profile.GetName() == "Renamed"); CHECK(profile.GetStorageEpoch() == epoch);
      CHECK(c.XAM("XNotifyGetNext", {listener, 0xE, id, data}) == 0);
-@@ -2222,7 +2248,7 @@ REX_TEST_CASE("corrupt played-title histories cannot be overwritten or reported
+@@ -2236,7 +2262,7 @@ REX_TEST_CASE("corrupt played-title histories cannot be overwritten or reported
    const auto xuid = profile.identity().xuid;
    REQUIRE(profile.SetLocalSession(xuid) == 0);
    REQUIRE(profile.RecordTitlePlayed(0x12345678));

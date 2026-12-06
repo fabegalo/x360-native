@@ -1,5 +1,5 @@
 diff --git a/include/rex/platform/perf.h b/include/rex/platform/perf.h
-index b904b94ad016dd4cf786f27d45130e229c7aa338..f09b6ccb399fd442b6d3b6ce487f432586318934 100644
+index 9ded96c155c838e163f2d46cb99219750ccdc84c..c94bc536d3c7288b44f620fbd365433bb0c48d44 100644
 --- a/include/rex/platform/perf.h
 +++ b/include/rex/platform/perf.h
 @@ -13,6 +13,7 @@
@@ -21,9 +21,9 @@ index b904b94ad016dd4cf786f27d45130e229c7aa338..f09b6ccb399fd442b6d3b6ce487f4325
  REX_API void SetCounter(CounterID id, i64 value);
  
  /**
-@@ -94,6 +99,29 @@ REX_API void WriteCSVFrame();
- 
- REX_API void CloseCSV();
+@@ -101,6 +106,29 @@ enum class PlotFormat : u8 {
+   kPercent, /**< Percentages. */
+ };
  
 +/** Optional wall time summed across calls (including failures), not GPU execution time. */
 +class ScopedCounterTimer {
@@ -51,7 +51,7 @@ index b904b94ad016dd4cf786f27d45130e229c7aa338..f09b6ccb399fd442b6d3b6ce487f4325
  }  // namespace rex::platform
  
  #ifdef REXGLUE_ENABLE_PERF_COUNTERS
-@@ -107,6 +135,7 @@ REX_API void CloseCSV();
+@@ -114,6 +142,7 @@ enum class PlotFormat : u8 {
   */
  #define REX_PERF_APPLY(name, call)                                         \
    do {                                                                     \
@@ -59,7 +59,7 @@ index b904b94ad016dd4cf786f27d45130e229c7aa338..f09b6ccb399fd442b6d3b6ce487f4325
      static const auto rex_perf_found = ::rex::platform::FindCounter(name); \
      if (rex_perf_found) {                                                  \
        const ::rex::platform::CounterID rex_perf_id = *rex_perf_found;      \
-@@ -536,8 +565,10 @@ class Profiler {
+@@ -584,8 +613,10 @@ class Profiler {
      }
  #endif
  #ifdef REXGLUE_ENABLE_PERF_COUNTERS
@@ -73,10 +73,10 @@ index b904b94ad016dd4cf786f27d45130e229c7aa338..f09b6ccb399fd442b6d3b6ce487f4325
    }
  
 diff --git a/src/base/CMakeLists.txt b/src/base/CMakeLists.txt
-index 79334165569a9c4ca68566e4df5aad30250f85cd..45cfead13aa2a323dcb701ae139e155a8c1fd3fb 100644
+index 6a302e9cbde73549335c9f1ba59ab911110362a9..6ea8272b913d0fbc9d74ca3d5d77d450e83cdd56 100644
 --- a/src/base/CMakeLists.txt
 +++ b/src/base/CMakeLists.txt
-@@ -183,9 +183,8 @@ endif ()
+@@ -192,9 +192,8 @@ endif ()
  
  target_compile_definitions(rexbase PUBLIC $<$<CONFIG:Debug>:REXGLUE_LOCK_RANK_CHECKS>)
  
@@ -271,10 +271,10 @@ index 32b7f14c5bd933355c15471ddda46fe1526d9ace..1f4c341946ba1d2c3f37b7eab2208fe8
      CSVFile().close();
    }
 diff --git a/src/gpu/xenos/command_processor.cpp b/src/gpu/xenos/command_processor.cpp
-index dfacf8917e2ce527d40c2da46a13bc1e289ec9c7..97c55f4f2b17494379d04d5a96bde468f4dcdd83 100644
+index 2f8156f07cf1a1a92a3ab37e2466bbf32b166836..d0e0106710977b680d7fbc4df4047fd9a6cf728e 100644
 --- a/src/gpu/xenos/command_processor.cpp
 +++ b/src/gpu/xenos/command_processor.cpp
-@@ -970,21 +970,6 @@ bool CommandProcessor::ExecutePacketType3_XE_SWAP(memory::RingBuffer* reader,
+@@ -982,21 +982,6 @@ bool CommandProcessor::ExecutePacketType3_XE_SWAP(memory::RingBuffer* reader,
                                                    [[maybe_unused]] u32 packet, u32 count) {
    REX_PROFILE_SCOPE("gpu");
  
@@ -296,7 +296,7 @@ index dfacf8917e2ce527d40c2da46a13bc1e289ec9c7..97c55f4f2b17494379d04d5a96bde468
    u32 magic = reader->ReadAndSwap<memory::FourCCT>();
    REX_ASSERT(magic == kSwapSignature);
  
-@@ -994,6 +979,19 @@ bool CommandProcessor::ExecutePacketType3_XE_SWAP(memory::RingBuffer* reader,
+@@ -1006,6 +991,19 @@ bool CommandProcessor::ExecutePacketType3_XE_SWAP(memory::RingBuffer* reader,
    reader->AdvanceRead((count - 4) * sizeof(u32));
  
    IssueSwap(frontbuffer_ptr, frontbuffer_width, frontbuffer_height);
@@ -317,7 +317,7 @@ index dfacf8917e2ce527d40c2da46a13bc1e289ec9c7..97c55f4f2b17494379d04d5a96bde468
      graphics_system_->NotifySwap();
    }
 diff --git a/src/gpu/xenos/command_processor.h b/src/gpu/xenos/command_processor.h
-index a57e7a752bec46c926d2f4a9e528a69769149257..daa940d92d4dc6c1b54d548ca2af94d80e5a3cd6 100644
+index a83a296ef6b3cf716a5145ef51400fd244acc5b9..bae1aab79270d1bd638d6c682cff86ffb119da08 100644
 --- a/src/gpu/xenos/command_processor.h
 +++ b/src/gpu/xenos/command_processor.h
 @@ -188,6 +188,7 @@ class REX_GPU_XENOS_API CommandProcessor : public rex::NonCopyable {
@@ -329,10 +329,10 @@ index a57e7a752bec46c926d2f4a9e528a69769149257..daa940d92d4dc6c1b54d548ca2af94d8
    static constexpr u32 kQueryFinished = std::byteswap(0xFFFFFEEDu);
  
 diff --git a/src/gpu/xenos/d3d12/pipeline_cache.cpp b/src/gpu/xenos/d3d12/pipeline_cache.cpp
-index 0c46725049b4bfc7b9258e76c9ea6ca86a7a4c1d..cb4ddf40ce7f9a881d23891a014e16dde0d6e97e 100644
+index 1371a4a78b34bd52a448b1489301d16ac071f883..7098f2391c9daae3c7d8bd2211de903fd841509a 100644
 --- a/src/gpu/xenos/d3d12/pipeline_cache.cpp
 +++ b/src/gpu/xenos/d3d12/pipeline_cache.cpp
-@@ -34,6 +34,7 @@
+@@ -35,6 +35,7 @@
  #include <rex/platform/perf.h>
  #include "gpu/xenos/d3d12/command_processor.h"
  #include "gpu/xenos/d3d12/pipeline_cache.h"
@@ -340,7 +340,7 @@ index 0c46725049b4bfc7b9258e76c9ea6ca86a7a4c1d..cb4ddf40ce7f9a881d23891a014e16dd
  #include "gpu/xenos/d3d12/render_target_cache.h"
  #include "gpu/xenos/format/dxbc.h"
  #include "gpu/xenos/pipeline_priority.h"
-@@ -1039,6 +1040,9 @@ bool PipelineCache::TranslateAnalyzedShader(DXBCShaderTranslator& translator,
+@@ -1045,6 +1046,9 @@ bool PipelineCache::TranslateAnalyzedShader(DXBCShaderTranslator& translator,
                                              D3D12Shader::D3D12Translation& translation,
                                              IDxbcConverter* dxbc_converter, IDxcUtils* dxc_utils,
                                              IDxcCompiler* dxc_compiler) {
@@ -350,7 +350,7 @@ index 0c46725049b4bfc7b9258e76c9ea6ca86a7a4c1d..cb4ddf40ce7f9a881d23891a014e16dd
    D3D12Shader& shader = static_cast<D3D12Shader&>(translation.GetShader());
  
    translator.SetOptions(GetDXBCOptions());
-@@ -2425,6 +2429,9 @@ const std::vector<u32>& PipelineCache::GetGeometryShader(GeometryShaderKey key)
+@@ -2431,6 +2435,9 @@ const std::vector<u32>& PipelineCache::GetGeometryShader(GeometryShaderKey key)
  
  ID3D12PipelineState* PipelineCache::CreateD3D12Pipeline(
      const PipelineRuntimeDescription& runtime_description) {
@@ -383,10 +383,10 @@ index 1a15fc3d6323f44102784255495ea4ff1df09871..f3a14d725f4f3255c81c0e6f8dd77ebd
    for (const char* name : kNames) {
      if (auto counter = platform::RegisterCounter(name); !counter) {
 diff --git a/tests/unit/CMakeLists.txt b/tests/unit/CMakeLists.txt
-index fac23fd6e8d17e7753c313825ceee4c835a11400..b1e4a8a179cb4cb513d88b6b02ee07ab8f82bdc7 100644
+index e8208ade0b98ca24d4effbeb5543e9aedf9014b1..b7a9eb14d784768a884923ea4bd18d5044e51e83 100644
 --- a/tests/unit/CMakeLists.txt
 +++ b/tests/unit/CMakeLists.txt
-@@ -462,7 +462,7 @@ if (WIN32)
+@@ -473,7 +473,7 @@ if (WIN32)
  endif ()
  
  target_compile_options(

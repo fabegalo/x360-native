@@ -10,7 +10,7 @@ root = Path(__file__).resolve().parents[2]
 p = argparse.ArgumentParser(description=__doc__)
 p.add_argument('--sdk-root', type=Path, default=root / 'external/rexglue-sdk')
 args = p.parse_args()
-shaders = args.sdk_root / 'src/graphics/shaders'
+shaders = args.sdk_root / 'src/gpu/xenos/shaders'
 sources = shaders / 'resolve_sources'
 manifest = json.loads((sources / 'msaa_scaled_generated.json').read_text())
 sha = lambda data: hashlib.sha256(data).hexdigest()
@@ -23,7 +23,7 @@ for name, record in manifest['resources'].items():
     data = struct.pack('<' + 'I' * len(values), *values) if name.startswith('vulkan_spirv/') else bytes(values)
     assert len(data) == record['bytes'] and sha(data) == record['binary_sha256'], name
 for api in ('d3d12', 'vulkan'):
-    text = (args.sdk_root / f'src/graphics/{api}/render_target_cache.cpp').read_text()
+    text = (args.sdk_root / f'src/gpu/xenos/{api}/render_target_cache.cpp').read_text()
     assert 'UseScaledRgb565Resolve(' in text
     assert ('i == kResolveRgb565ShaderIndex && !draw_resolution_scaled' in text or
             'i >= kResolveRgb565ShaderIndex && !draw_resolution_scaled' in text)

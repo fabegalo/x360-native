@@ -105,20 +105,20 @@ index fcacf387683b41052fe18d43373675ef89a2a683..84d7de38825a49298c212e28e229cc12
  class HostFile : public NonCopyable {
    struct Key {};
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index a3a3986d0960923154087223be02395db5397f6f..4276b99a5794359d3b309baa01b48c4f863cb385 100644
+index 5e00c7d65112fe46c3199513eccc76378e6a7d98..af548e384e90beeee4f5b2c566705578c0e75c1f 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -358,3 +358,5 @@ REX_XAM_FORWARD(__imp__XamHudGetUserIndex)
+@@ -357,3 +357,5 @@ REX_XAM_FORWARD(__imp__XamHudGetUserIndex)
  REX_XAM_FORWARD(__imp__XamProfileCreate)
  
  REX_XAM_FORWARD(__imp__XamProfileGetCreationStatus)
 +
 +REX_XAM_FORWARD(__imp__XamContentGetAttributesInternal)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 37cca7c9652b3e50913d03437262ea1b1a91b1fb..8020b3469e4c30832e98173055672814240b53fd 100644
+index 8a7e259826d6e4234f29c1e3f8e349512da6449f..a79507bcce0579f906ca4a7d1358fd4b02923eef 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1058,7 +1058,7 @@ REX_EXPORT_STUB(__imp__XamContentDuplicateFileHandle);
+@@ -1059,7 +1059,7 @@ REX_EXPORT_STUB(__imp__XamContentDuplicateFileHandle);
  REX_EXPORT_STUB(__imp__XamContentExistsOnDeviceInternal);
  REX_EXPORT_STUB(__imp__XamContentFlushPackage);
  REX_EXPORT_STUB(__imp__XamContentGetAttributes);
@@ -128,10 +128,10 @@ index 37cca7c9652b3e50913d03437262ea1b1a91b1fb..8020b3469e4c30832e98173055672814
  REX_EXPORT_STUB(__imp__XamContentGetLocalizedString);
  REX_EXPORT_STUB(__imp__XamContentGetMetaDataInternal);
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
-index 88dd12d015bc11f40ec6d41f9afe091752ce3095..f4c53d21b89bd6ef3a9f867071869cb4d07c1933 100644
+index f411595669de64d10041aff6983a6b3cfade9310..c64b0b31c0a442056dd2f60d235f165652172f95 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
-@@ -264,6 +264,43 @@ std::unique_ptr<ContentPackage> ContentManager::ResolvePackage(
+@@ -288,6 +288,43 @@ std::unique_ptr<ContentPackage> ContentManager::ResolvePackage(
    return package;
  }
  
@@ -173,13 +173,13 @@ index 88dd12d015bc11f40ec6d41f9afe091752ce3095..f4c53d21b89bd6ef3a9f867071869cb4
 +}
 +
  bool ContentManager::HasContent(u64 xuid, const kernel::XCONTENT_AGGREGATE_DATA& data) {
+   WaitForInstall(ResolvePackagePath(xuid, data));
    const u32 title_id =
-       data.title_id == kernel::kRunningTitleID ? GetTitleID() : static_cast<u32>(data.title_id);
 diff --git a/src/xam/content_manager.h b/src/xam/content_manager.h
-index 54539536ce17a8465dc859325ae9a01813430e2e..2e8557bc5f75faed21df1fc3cb91a9e9e6e4627d 100644
+index e7772082689b1466382edb068e4b5798c5d6a6ff..f28ad6942110a61b27efdef57b25b60780779fd5 100644
 --- a/src/xam/content_manager.h
 +++ b/src/xam/content_manager.h
-@@ -92,6 +92,7 @@ class ContentManager final : public rex::xam::IContentManager {
+@@ -96,6 +96,7 @@ class ContentManager final : public rex::xam::IContentManager {
                                                             u32 title_id = 0xFFFFFFFF) override;
    std::vector<kernel::XCONTENT_AGGREGATE_DATA> ListContentAllTypes(
        u32 device_id, u64 xuid, u32 title_filter = 0);
@@ -221,10 +221,10 @@ index 5f7d19b5fa0ed19eb6401c2ae4e803f1b2d90232..a836245cc55a47976b667455f4f17c93
 +
 +REX_XAM_BODY(__imp__XamContentGetAttributesInternal, rex::xam::XamContentGetAttributesInternal_entry)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index 2b0e6615dc3d31cec8c08a4d7d1c2d93557f9ce2..9a35e14256dd4afb3a77d0a019725b1ba5c74209 100644
+index 4e9a5e9c7d4f5461728a8b8b00f42336802c75a8..abbd865d633fd9a5a043bb7f3615718e19bce78f 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -28,6 +28,7 @@
+@@ -30,6 +30,7 @@
  #include "kernel/title_state.h"
  #include "xam/xam_state.h"
  #include "xam/enumerator_object.h"
@@ -232,7 +232,7 @@ index 2b0e6615dc3d31cec8c08a4d7d1c2d93557f9ce2..9a35e14256dd4afb3a77d0a019725b1b
  #include <set>
  #include <atomic>
  #include <string>
-@@ -1076,3 +1077,51 @@ REX_TEST_CASE("all-type content enumeration filters canonical directories and pr
+@@ -1090,3 +1091,51 @@ REX_TEST_CASE("all-type content enumeration filters canonical directories and pr
      CHECK(query(0, 0, 2).empty());
    });
  }

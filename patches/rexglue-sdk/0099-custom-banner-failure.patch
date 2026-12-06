@@ -1,18 +1,18 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 7b1aadd7a8c12bdcadf641b6fafa24b303f515b8..0006a569a612bd66cd331f90b209b349b4722f93 100644
+index 7b3ff1a25585d34d23f7f3f41f536f38c01735a6..126733b6c64a16c4d45e67e5686d32fa1d98857e 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -253,3 +253,5 @@ REX_XAM_FORWARD(__imp__XTLGetLanguageV2)
+@@ -252,3 +252,5 @@ REX_XAM_FORWARD(__imp__XTLGetLanguageV2)
  REX_XAM_FORWARD(__imp__XamLookupCommonStringByIndex)
  
  REX_XAM_FORWARD(__imp__XamVoiceSetMicArrayIdleUsers)
 +
 +REX_XAM_FORWARD(__imp__XCustomGetBannerImage)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index b3804257753187a0431632bb8e16327e789f0897..9624d9c270d63a654aca558c8408e96316d29f9a 100644
+index aa8813fb88e83d02103f015d31102cdb831072bf..67617503169ededa8d09a009b2ca1a0c60d7d867 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -202,7 +202,7 @@ REX_EXPORT_STUB(__imp__XAutomationpInputXenonButton);
+@@ -203,7 +203,7 @@ REX_EXPORT_STUB(__imp__XAutomationpInputXenonButton);
  REX_EXPORT_STUB(__imp__XAutomationpUnbindController);
  REX_EXPORT_STUB(__imp__XCustomBroadcastActionEvent);
  REX_EXPORT_STUB(__imp__XCustomBroadcastGamercardEvent);
@@ -22,7 +22,7 @@ index b3804257753187a0431632bb8e16327e789f0897..9624d9c270d63a654aca558c8408e963
  REX_EXPORT_STUB(__imp__XCustomGetLastActionPress);
  REX_EXPORT_STUB(__imp__XCustomGetLastActionPressEx);
 diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
-index aa2568004bd51b670286893c1859da5090039ea7..699d0ca5bfcb82a1b16fd3a638bdfa1fc9b53065 100644
+index 8afb564ab711cebd26bfefd177744da8a6e2c95e..af94bf99ca50ecfe1fadb2ac5f8fb29e674d8cec 100644
 --- a/src/xam/xam_info.cpp
 +++ b/src/xam/xam_info.cpp
 @@ -55,6 +55,11 @@ u32 XamLookupCommonStringByIndex_entry([[maybe_unused]] u32 index) {
@@ -37,7 +37,7 @@ index aa2568004bd51b670286893c1859da5090039ea7..699d0ca5bfcb82a1b16fd3a638bdfa1f
  u32 XamFeatureEnabled_entry([[maybe_unused]] u32 unk) {
    return 0;
  }
-@@ -463,3 +468,5 @@ REX_XAM_BODY(__imp__XamLoaderGetDvdTrayState, rex::xam::XamLoaderGetDvdTrayState
+@@ -471,3 +476,5 @@ REX_XAM_BODY(__imp__XamLoaderGetDvdTrayState, rex::xam::XamLoaderGetDvdTrayState
  REX_XAM_BODY(__imp__XamSwapDisc, rex::xam::XamSwapDisc_entry)
  
  REX_XAM_BODY(__imp__XamLookupCommonStringByIndex, rex::xam::XamLookupCommonStringByIndex_entry)

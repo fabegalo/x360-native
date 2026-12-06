@@ -13,10 +13,10 @@ index 79d7fe8a0941903faad5a7066e691f00e17f71c0..ad30dddbb4b831d12431d8c5deb32509
    for (const auto& identity : CurrentXAM().GetUserProfile().local_profiles()) {
      auto* record = items.Append<LocalProfileRecord>();
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index 1d43502a07835eea68581f2ceb6026efe79c8610..73554ff33c866bab03a3b31b970cbd0413cd763c 100644
+index 4ca6681bef453f45b83d57eaca8a720c8476d3d0..34bdd673ff3d7143edb42a8000c6070799c49563 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -541,7 +541,7 @@ REX_TEST_CASE("retail profile enumeration uses real handles and preserves comple
+@@ -555,7 +555,7 @@ REX_TEST_CASE("retail profile enumeration uses real handles and preserves comple
      const auto handle_ptr = caller.Alloc(4), buffer = caller.Alloc(424);
      const auto account = caller.Alloc(400), device = caller.Alloc(4);
      std::memset(caller.GetBase() + buffer, 0xCD, 424);

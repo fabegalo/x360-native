@@ -1,8 +1,8 @@
 diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
-index 4777529340bca60aed57ca69949927f9d2745833..1645835cad786f59a96228c06cc424dc0c92b374 100644
+index 38967105b8f6b9f284cf3229f1905fced476e371..98f5e70b3fee6325deb5e53e975045c837d0d479 100644
 --- a/src/gpu/xenos/d3d12/command_processor.cpp
 +++ b/src/gpu/xenos/d3d12/command_processor.cpp
-@@ -2394,6 +2394,7 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
+@@ -2396,6 +2396,7 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
          continue;
        }
        xenos::VertexFetch vfetch_constant = regs.GetVertexFetch(vfetch_index);
@@ -10,21 +10,8 @@ index 4777529340bca60aed57ca69949927f9d2745833..1645835cad786f59a96228c06cc424dc
        if (vfetch_constant.type != xenos::FetchConstantType::kVertex &&
            IsVertexFetchInactive(vertex_shader->GetUcodeData(), regs, vfetch_index)) {
          // Do not mark in-sync: new float/bool constants can activate this fetch
-diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-index 309e5b0b7bc6218230db206108e5b801330a51ca..c7840da9638ee56e0596a0a7c44a441133066e3a 100644
---- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-+++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-@@ -69,7 +69,7 @@ class DXBCShaderTranslator : public ShaderTranslator {
-      * Layout version in 0xYYYYMMDD form, increased on incompatible changes to invalidate pipeline
-      * storage.
-      */
--    static constexpr u32 kVersion = 0x20261023;
-+    static constexpr u32 kVersion = 0x20261121;
- 
-     // NOLINTNEXTLINE(performance-enum-size): packed key bit field, MSVC packs per type
-     enum class DepthStencilMode : u32 {
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp
-index 65c3c15f634103c941b0c76946d78c627ae181f3..2cdc6269c4a165d2cc523031d399990b8857fcdb 100644
+index c157e9c84834f0628b2083fddb6e6753a98e1dda..c6b198e2f6bf534df6de7b6fda5c14aded55dc72 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp
 @@ -78,13 +78,18 @@ void DXBCShaderTranslator::ProcessVertexFetchInstruction(
@@ -60,10 +47,10 @@ index 65c3c15f634103c941b0c76946d78c627ae181f3..2cdc6269c4a165d2cc523031d399990b
    a_.OpUMAd(dxbc::Dest::R(bounds_temp, 0b0001), dxbc::Src::R(bounds_temp, dxbc::Src::kXXXX),
              dxbc::Src::LU(4), dxbc::Src::R(bounds_temp, dxbc::Src::kYYYY));
 diff --git a/src/gpu/xenos/pipeline/shader/interpreter.cpp b/src/gpu/xenos/pipeline/shader/interpreter.cpp
-index b34d4f8fceea1d7727bd47efe5627e3f26113746..e3482ee64585f99fcdea1d5bb3ddc5059a04521a 100644
+index 23c9369021ca76788a8a609a452ec14bc6d5a92c..9f079d195c67b2c271d969ff2eceacd9a4d23927 100644
 --- a/src/gpu/xenos/pipeline/shader/interpreter.cpp
 +++ b/src/gpu/xenos/pipeline/shader/interpreter.cpp
-@@ -915,8 +915,10 @@ void ShaderInterpreter::ExecuteVertexFetchInstruction(xenos::ucode::VertexFetchI
+@@ -943,8 +943,10 @@ void ShaderInterpreter::ExecuteVertexFetchInstruction(xenos::ucode::VertexFetchI
  
    xenos::VertexFetch fetch_constant =
        register_file_.GetVertexFetch(state_.vfetch_full_last.GetFetchConstantIndex());
@@ -74,21 +61,8 @@ index b34d4f8fceea1d7727bd47efe5627e3f26113746..e3482ee64585f99fcdea1d5bb3ddc505
      u32 vertex_index = static_cast<u32>(std::floor(
          GetTempRegister(instr.GetSrcReg(), instr.IsSrcRelative())[instr.GetSrcSwizzle()] +
          (instr.IsIndexRounded() ? 0.5f : 0.0f)));
-diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-index 632898b5994c591eb088d77d908df90d128396e2..5da7c0d4b684f5626d0772b3baee1994ae1112b0 100644
---- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
-+++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-@@ -32,7 +32,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
-  public:
-   union Modification {
-     /** Pipeline storage version, incremented when the layout changes incompatibly. */
--    static constexpr u32 kVersion = 0x19;
-+    static constexpr u32 kVersion = 0x20261121;
- 
-     // NOLINTNEXTLINE(performance-enum-size): packed key bit field, MSVC packs per type
-     enum class DepthStencilMode : u32 {
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp
-index cc14baa7b468c27b44ad6678672cfa05b5549b54..639529d345991e4e9723342c542484a91b493c91 100644
+index f8682dd995d424d4d4cb14a6b54f1531f9616e69..4d5f30b28a6774f33297d33789b9de2f9082fa14 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp
 @@ -66,8 +66,9 @@ void SPIRVShaderTranslator::ProcessVertexFetchInstruction(
@@ -122,7 +96,7 @@ index cc14baa7b468c27b44ad6678672cfa05b5549b54..639529d345991e4e9723342c542484a9
      // in bits 2:25 of the second word). Store it for the subsequent
      // vfetch_mini, which reuses this fetch constant.
 diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
-index fc512b99d184e1ef69fc891a43499c5ae31cb4f5..4b427d8cf101c55af9cf5b680b42dc515c5f2b91 100644
+index 758e7ebaa9595e4d41dfd76bbb731ee355a5f3f0..c88084ba77df3989c89b9951914741bd6373a135 100644
 --- a/src/gpu/xenos/vulkan/command_processor.cpp
 +++ b/src/gpu/xenos/vulkan/command_processor.cpp
 @@ -3786,6 +3786,7 @@ bool VulkanCommandProcessor::IssueDraw(xenos::PrimitiveType prim_type, u32 index

@@ -1,18 +1,18 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 3021878c3fa63164059798a9e7a7656799d31b39..7b1aadd7a8c12bdcadf641b6fafa24b303f515b8 100644
+index 871dbeaa0b2fbf2b57929d4d649eee9d202836e0..7b3ff1a25585d34d23f7f3f41f536f38c01735a6 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -251,3 +251,5 @@ REX_XAM_FORWARD(__imp__XamSetCountry)
+@@ -250,3 +250,5 @@ REX_XAM_FORWARD(__imp__XamSetCountry)
  REX_XAM_FORWARD(__imp__XTLGetLanguageV2)
  
  REX_XAM_FORWARD(__imp__XamLookupCommonStringByIndex)
 +
 +REX_XAM_FORWARD(__imp__XamVoiceSetMicArrayIdleUsers)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 110a5cdd1c0541c246400a26f741540d3b99ff1a..b3804257753187a0431632bb8e16327e789f0897 100644
+index 7ca01156172010af703f6b7f6e437023ab9f92b1..aa8813fb88e83d02103f015d31102cdb831072bf 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1532,5 +1532,5 @@ REX_EXPORT_STUB(__imp__XamVoiceMuteMicArray);
+@@ -1533,5 +1533,5 @@ REX_EXPORT_STUB(__imp__XamVoiceMuteMicArray);
  REX_EXPORT_STUB(__imp__XamVoiceRecordUserPrivileges);
  REX_EXPORT_STUB(__imp__XamVoiceSetAudioCaptureRoutine);
  REX_EXPORT_STUB(__imp__XamVoiceSetMicArrayBeamAngle);

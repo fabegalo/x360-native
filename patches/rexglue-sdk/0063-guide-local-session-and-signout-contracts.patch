@@ -1,8 +1,8 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 8cb1e32327141df4bd9f2b5cb725d996c42b2437..e33b973c216f92cf9170daef7331074629f77994 100644
+index cb5b1829b5eaa61a8f5e07286f1c2a5a10a73166..231274371a6deb90351442976a7cd673bcca841c 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -350,3 +350,7 @@ REX_XAM_FORWARD(__imp__XamShowCreateProfileUI)
+@@ -349,3 +349,7 @@ REX_XAM_FORWARD(__imp__XamShowCreateProfileUI)
  REX_XAM_FORWARD(__imp__XamShowCreateProfileUIEx)
  
  REX_XAM_FORWARD(__imp__XamShowGuideUI)
@@ -11,10 +11,10 @@ index 8cb1e32327141df4bd9f2b5cb725d996c42b2437..e33b973c216f92cf9170daef73310746
 +
 +REX_XAM_FORWARD(__imp__XamHudGetUserIndex)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index eb0388e40c1f6e6f1807ce7fabd8e52e626f0101..62144175de47e3df135a195a144d17333a041ee6 100644
+index edcce6b712c1ea54f2cadfec274598f879fe3d10..952c3f2b6566ff4df3da5c1950ec21de96a7b1a4 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -478,7 +478,7 @@ REX_EXPORT_STUB(__imp__XamGetUserShowMessengerFriends);
+@@ -479,7 +479,7 @@ REX_EXPORT_STUB(__imp__XamGetUserShowMessengerFriends);
  REX_EXPORT_STUB(__imp__XamGetWCNConfigFile);
  REX_EXPORT_STUB(__imp__XamGetXSTSTokenExpiryPeriodMS);
  REX_EXPORT_STUB(__imp__XamGetXTweakManager);
@@ -23,7 +23,7 @@ index eb0388e40c1f6e6f1807ce7fabd8e52e626f0101..62144175de47e3df135a195a144d1733
  REX_EXPORT_STUB(__imp__XamHudSetUserIndex);
  REX_EXPORT_STUB(__imp__XamInactivityEnablePowerDown);
  REX_EXPORT_STUB(__imp__XamInactivityGetInactivityInterruptTime);
-@@ -1445,7 +1445,7 @@ REX_EXPORT_STUB(__imp__XamShowRecentMessageUI);
+@@ -1446,7 +1446,7 @@ REX_EXPORT_STUB(__imp__XamShowRecentMessageUI);
  REX_EXPORT_STUB(__imp__XamShowRecentMessageUIEx);
  REX_EXPORT_STUB(__imp__XamShowReputationUI);
  REX_EXPORT_STUB(__imp__XamShowSigninUIEx);
@@ -85,10 +85,10 @@ index 7d00ca43b950a6962139119f36d36c5e96185480..34bddaf741a5343b913d3628f8dc5870
 +
 +REX_XAM_BODY(__imp__XamHudGetUserIndex, rex::xam::XamHudGetUserIndex_entry)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index e3a5f39c58a528eb10946c0d15d759c7fe67f808..c36172fddd787e75fa6034cc3c0694ae541bc432 100644
+index 1439a3d89490e5a70fd58033e76540192d0f8fb1..d8077396dfb625e22ba2a2cfd94bb1a0675531b5 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -896,3 +896,86 @@ REX_TEST_CASE("system UI registrations and retail requests preserve the original
+@@ -910,3 +910,86 @@ REX_TEST_CASE("system UI registrations and retail requests preserve the original
      CHECK(caller.Kernel("NtClose", {listener}) == 0);
    });
  }

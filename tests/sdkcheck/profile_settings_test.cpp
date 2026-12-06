@@ -233,8 +233,16 @@ TEST_CASE("Profile setting failures preserve committed values and validate neste
   auto value = Scalar(0x10040002, Type::kInt32); value.data.s32 = 1;
   REQUIRE(f.Write(&value, 1) == 0);
   SECTION("failed atomic write reports overlapped error and keeps cached value") {
-    auto staging = f.ValuePath(xuid, 0x10040002); staging += ".tmp";
-    std::filesystem::create_directory(staging);
+    const auto staging = f.ValuePath(xuid, 0x10040002);
+    auto committed = staging; committed += ".committed";
+    std::filesystem::rename(staging, committed);
+    REQUIRE(std::filesystem::create_directory(staging));
+    { std::ofstream(staging / "keep") << "preserve"; }
+    rex::ScopeGuard restore([&] {
+      std::filesystem::remove(staging / "keep");
+      std::filesystem::remove(staging);
+      std::filesystem::rename(committed, staging);
+    });
     value.data.s32 = 2;
     CHECK(f.Write(&value, 1) == X_ERROR_FUNCTION_FAILED);
     REQUIRE(f.Read({0x10040002}) == 0); CHECK(f.Row(0)->data.s32 == 1);
@@ -245,6 +253,7 @@ TEST_CASE("Profile setting failures preserve committed values and validate neste
     const auto* ov = reinterpret_cast<rex::kernel::XOVERLAPPED*>(f.base() + overlap);
     CHECK(ov->result == X_ERROR_FUNCTION_FAILED);
     CHECK(ov->extended_error == uint32_t(XHRESULTFromWin32(X_ERROR_FUNCTION_FAILED)));
+    restore.Reset();
     f.Open(); REQUIRE(f.Read({0x10040002}) == 0); CHECK(f.Row(0)->data.s32 == 1);
   }
   SECTION("corrupt stored scalar is an error rather than a fabricated default") {

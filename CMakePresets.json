@@ -9,7 +9,7 @@
         {
             "name": "win-amd64",
             "displayName": "Windows AMD64 (pinned LLVM + MSVC STL)",
-            "description": "Mirrors the windows-base preset of ReXGlue v0.12.0, with the compiler pinned to .local/toolchains. Run through scripts/devshell.cmd.",
+            "description": "Mirrors the windows-base preset of ReXGlue v0.13.1, with the compiler pinned to .local/toolchains. Run through scripts/devshell.cmd.",
             "generator": "Ninja Multi-Config",
             "binaryDir": "${sourceDir}/.local/build/${presetName}",
             "cacheVariables": {

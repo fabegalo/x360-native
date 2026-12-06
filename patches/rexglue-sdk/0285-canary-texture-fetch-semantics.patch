@@ -11,19 +11,10 @@ index 00fb12873ae033cb07a5545a2311adcf84c4f2f0..3ab861e0ec88ca5b4b98a13d532ea995
 +
  }  // namespace rex::xenos
 diff --git a/include/rex/xenos/texture.h b/include/rex/xenos/texture.h
-index 132e53ef575a6cd1e61c91e99a750920a615b880..26fadb0b9e132e1cc69f62c897a5f02d3697471d 100644
+index da546e326d70f595edadc35c97f0973eaa0690f7..b5ebae42a6543994388df8c36a7e61c57e0da1bf 100644
 --- a/include/rex/xenos/texture.h
 +++ b/include/rex/xenos/texture.h
-@@ -341,6 +341,8 @@ struct FormatInfo {
-   u32 block_width;
-   u32 block_height;
-   u32 bits_per_pixel;
-+  u8 component_bits[4];
-+  bool fixed;
- 
-   u32 GetBytesPerBlock() const { return block_width * block_height * bits_per_pixel / 8; }
- 
-@@ -560,4 +562,11 @@ struct UntileRegion {
+@@ -562,4 +562,11 @@ struct UntileRegion {
   */
  void Untile(u8* output_buffer, const u8* input_buffer, const UntileRegion* untile_info);
  
@@ -36,7 +27,7 @@ index 132e53ef575a6cd1e61c91e99a750920a615b880..26fadb0b9e132e1cc69f62c897a5f02d
 +
  }  // namespace rex::xenos
 diff --git a/src/base/settings/aliases.cpp b/src/base/settings/aliases.cpp
-index 9887632f434518b0bb644a0649b04ddb91e42ba5..107a79151f127f6c21230982d2faa13c52dc3cbf 100644
+index 46fec803b388685c0ed96b80761ef5d2a7dd79d6..1701ff8281e17ab9502f48dee3509225fd405581 100644
 --- a/src/base/settings/aliases.cpp
 +++ b/src/base/settings/aliases.cpp
 @@ -139,6 +139,8 @@ constexpr std::pair<const char*, const char*> kAliases[] = {
@@ -49,24 +40,24 @@ index 9887632f434518b0bb644a0649b04ddb91e42ba5..107a79151f127f6c21230982d2faa13c
      {"xenos.depth_bias_shader_offset", "gpu.xenos.depth_bias_shader_offset"},
      {"aliased_depth_read_only", "gpu.xenos.aliased_depth_read_only"},
 diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
-index 7e1f6d1dfca6662eea9f986c8114469edbe8e112..1fe2d53c838ed11b8782baa72ecaf9c880cd898c 100644
+index 907072a96c765418d58b2e600b949144f9a8395c..35baa60476e264fc6e1a6388077f420fc6834591 100644
 --- a/src/gpu/xenos/d3d12/command_processor.cpp
 +++ b/src/gpu/xenos/d3d12/command_processor.cpp
-@@ -3767,6 +3767,9 @@ void D3D12CommandProcessor::UpdateSystemConstantValues(
+@@ -3784,6 +3784,9 @@ void D3D12CommandProcessor::UpdateSystemConstantValues(
    u32 texture_index;
    while (rex::bit_scan_forward(textures_remaining, &texture_index)) {
      textures_remaining &= ~(static_cast<u32>(1) << texture_index);
-+    u32 integer_scale_bits = texture_cache_->GetActiveTextureIntegerScaleBits(texture_index);
++    u32 integer_scale_bits = texture_cache_->GetActiveIntegerScaleBits(texture_index);
 +    dirty |= system_constants_.texture_integer_scale_bits[texture_index] != integer_scale_bits;
 +    system_constants_.texture_integer_scale_bits[texture_index] = integer_scale_bits;
      u32& texture_signs_uint = system_constants_.texture_swizzled_signs[texture_index >> 2];
      u32 texture_signs_shift = (texture_index & 3) * 8;
      u8 texture_signs = texture_cache_->GetActiveTextureSwizzledSigns(texture_index);
 diff --git a/src/gpu/xenos/d3d12/pipeline_cache.cpp b/src/gpu/xenos/d3d12/pipeline_cache.cpp
-index b5ddf08a9e4af4242c7ea5e6ce9c8c1b53196334..0c46725049b4bfc7b9258e76c9ea6ca86a7a4c1d 100644
+index a7a98c8e1bf0365e4488c6ded4ed27039283be14..1371a4a78b34bd52a448b1489301d16ac071f883 100644
 --- a/src/gpu/xenos/d3d12/pipeline_cache.cpp
 +++ b/src/gpu/xenos/d3d12/pipeline_cache.cpp
-@@ -81,6 +81,7 @@ DXBCOptions PipelineCache::GetDXBCOptions() const {
+@@ -82,6 +82,7 @@ DXBCOptions PipelineCache::GetDXBCOptions() const {
    options.use_switch = settings.dxbc_switch.Get();
    options.fuzzy_alpha_epsilon = settings.use_fuzzy_alpha_epsilon.Get();
    options.scaled_texture_offsets = command_processor_.GetXenosSettings().draw_resolution_scaled_texture_offsets.Get();
@@ -112,7 +103,7 @@ index 88816a4bc7689a5bfe20d459ec925626b81cb8d6..6b2d1a1d3d917b41010c43dc4f5aef50
    REX_SETTING(bool, native_stencil_value_output_intel, false,
                "Native stencil value output for Intel");
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
-index e9b64d12da9c4a6c42fd090e689273fa76d53b9b..02d52c90d368e1026f5a8ff3d94204c4e89adb03 100644
+index 0b53d0e14cc42fbf5a49fb11ad403be93108a6e8..62bf13471ce1ae5ac38b2cbc092d2e9d2fe54310 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
 @@ -94,6 +94,7 @@ ShaderModificationKey DXBCShaderTranslator::GetDefaultVertexShaderModification(
@@ -138,9 +129,9 @@ index e9b64d12da9c4a6c42fd090e689273fa76d53b9b..02d52c90d368e1026f5a8ff3d94204c4
 +        {"xe_texture_integer_scale_bits", ShaderRDEFTypeIndex::kUint4Array8, sizeof(u32) * 32},
          {"xe_param_gen_window_offset", ShaderRDEFTypeIndex::kFloat2, sizeof(f32) * 2},
          {"xe_zpd_counter_index", ShaderRDEFTypeIndex::kUint, sizeof(u32), sizeof(u32)},
- };
+ 
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-index c6ba0874150f12500f07d8fe76c2195e8754ab59..68bd113c42d881a4b3229e2a8b0b749771489ea6 100644
+index 5d87459b12e2b6d00e1dd6d17e6016e291846e6d..c2f7274cb0c6f7f8f6d468b9a5d91545b329188c 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 @@ -51,7 +51,8 @@ struct DXBCOptions {
@@ -153,15 +144,6 @@ index c6ba0874150f12500f07d8fe76c2195e8754ab59..68bd113c42d881a4b3229e2a8b0b7497
  };
  
  class DXBCShaderTranslator : public ShaderTranslator {
-@@ -71,7 +72,7 @@ class DXBCShaderTranslator : public ShaderTranslator {
-      * Layout version in 0xYYYYMMDD form, increased on incompatible changes to invalidate pipeline
-      * storage.
-      */
--    static constexpr u32 kVersion = 0x20261129;
-+    static constexpr u32 kVersion = 0x2026112a;
- 
-     // NOLINTNEXTLINE(performance-enum-size): packed key bit field, MSVC packs per type
-     // Opt-in for backends that make every possible destination resident and
 @@ -99,6 +100,7 @@ class DXBCShaderTranslator : public ShaderTranslator {
      static constexpr ShaderModificationKey kScaledTextureOffsetsDisabled{0, u64{1} << 17};
      static constexpr ShaderModificationKey kMulscRTZ{0, u64{1} << 18};
@@ -179,7 +161,7 @@ index c6ba0874150f12500f07d8fe76c2195e8754ab59..68bd113c42d881a4b3229e2a8b0b7497
      f32 param_gen_window_offset[2];
      u32 zpd_counter_index;
      u32 param_gen_window_offset_padding;
-@@ -455,6 +459,7 @@ class DXBCShaderTranslator : public ShaderTranslator {
+@@ -462,6 +466,7 @@ class DXBCShaderTranslator : public ShaderTranslator {
        kEDRAMRTBlendFactorsOps,
  
        kEDRAMBlendConstant,
@@ -188,7 +170,7 @@ index c6ba0874150f12500f07d8fe76c2195e8754ab59..68bd113c42d881a4b3229e2a8b0b7497
        kZpdCounterIndex,
  
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp
-index 35b71a3837b0be6cc396f48af39f09e8c7b71664..9a6daabb427e2d087b5d1330cd8cb5f881dd71cb 100644
+index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f881dd71cb 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp
 @@ -550,9 +550,9 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
@@ -1242,16 +1224,16 @@ index 35b71a3837b0be6cc396f48af39f09e8c7b71664..9a6daabb427e2d087b5d1330cd8cb5f8
 +                 dxbc::Src::R(system_temp_result_));
 +        a_.OpEndIf();
 +      }
++
  
 -      a_.OpMov(dxbc::Dest::R(system_temp_result_, used_result_nonzero_components),
 -               dxbc::Src::LF(0.0f));
- 
 +      // Break result register dependencies because textures will be sampled
 +      // conditionally, including the primary signs.
 +      a_.OpMov(
 +          dxbc::Dest::R(system_temp_result_, used_result_nonzero_components),
 +          dxbc::Src::LF(0.0f));
-+
+ 
 +      // Extract whether each component is signed.
 +      // Extract whether each component is signed.
        u32 is_signed_temp = PushSystemTemp();
@@ -1584,7 +1566,7 @@ index 35b71a3837b0be6cc396f48af39f09e8c7b71664..9a6daabb427e2d087b5d1330cd8cb5f8
        for (u32 i = 0; i < 4; ++i) {
          if (!(used_result_nonzero_components & (1 << i))) {
            continue;
-@@ -1748,53 +2129,217 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1748,83 +2129,217 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
          dxbc::Dest component_dest(dxbc::Dest::R(system_temp_result_, 1 << i));
          dxbc::Src component_src(dxbc::Src::R(system_temp_result_).Select(i));
          a_.OpSwitch(dxbc::Src::R(signs_temp).Select(i));
@@ -1651,12 +1633,27 @@ index 35b71a3837b0be6cc396f48af39f09e8c7b71664..9a6daabb427e2d087b5d1330cd8cb5f8
          a_.OpBreak();
          a_.OpEndSwitch();
        }
--      if (unorm8_temp != UINT32_MAX) PopSystemTemp();
+-      // num_format is applied after signedness. A fixed-point format's host view returns
+-      // normalized values, so for an integer num_format restore the guest integer range here.
+-      // Ported from Xenia Canary d119505289 ("Texture integer scaling fetches").
+-      u32 integer_scale_bits_temp = PushSystemTemp();
 +      // Apply num_format after signs/gamma.
-+      u32 integer_scale_temp = PushSystemTemp();
-+      dxbc::Dest integer_scale_dest(
-+          dxbc::Dest::R(integer_scale_temp, used_result_nonzero_components));
-+      dxbc::Src integer_scale_src(dxbc::Src::R(integer_scale_temp));
+       u32 integer_scale_temp = PushSystemTemp();
+-      dxbc::Dest integer_scale_bits_dest(
+-          dxbc::Dest::R(integer_scale_bits_temp, used_result_nonzero_components));
+-      dxbc::Src integer_scale_bits_src(dxbc::Src::R(integer_scale_bits_temp));
+       dxbc::Dest integer_scale_dest(
+           dxbc::Dest::R(integer_scale_temp, used_result_nonzero_components));
+       dxbc::Src integer_scale_src(dxbc::Src::R(integer_scale_temp));
+-      MarkSystemConstantUsed(SystemConstants::Index::kTextureIntegerScaleBits);
+-      dxbc::Src integer_scale_bits_packed(GetSystemConstantSrc(
+-          offsetof(SystemConstants, texture_integer_scale_bits) + sizeof(u32) * tfetch_index,
+-          dxbc::Src::kXXXX));
+-      // Uniform early out: zero means leave the sample alone.
+-      a_.OpIf(true, integer_scale_bits_packed);
+-      a_.OpUBFE(integer_scale_bits_dest, dxbc::Src::LU(5), dxbc::Src::LU(0, 5, 10, 15),
+-                integer_scale_bits_packed);
+-      a_.OpAnd(integer_scale_dest, integer_scale_bits_src, dxbc::Src::LU(0xF));
 +      dxbc::Dest integer_scale_flags_dest(
 +          dxbc::Dest::R(signs_temp, used_result_nonzero_components));
 +      dxbc::Src integer_scale_flags_src(dxbc::Src::R(signs_temp));
@@ -1732,7 +1729,9 @@ index 35b71a3837b0be6cc396f48af39f09e8c7b71664..9a6daabb427e2d087b5d1330cd8cb5f8
 +      // and 2^(w - 1) - 1 for signed and unsigned-biased.
 +      a_.OpUBFE(integer_scale_dest, dxbc::Src::LU(4),
 +                dxbc::Src::LU(0, 6, 12, 18), integer_scale_bits_packed);
-+      a_.OpIAdd(integer_scale_dest, integer_scale_src, dxbc::Src::LU(1));
+       a_.OpIAdd(integer_scale_dest, integer_scale_src, dxbc::Src::LU(1));
+-      a_.OpUShR(integer_scale_bits_dest, integer_scale_bits_src, dxbc::Src::LU(4));
+-      a_.OpIAdd(integer_scale_dest, integer_scale_src, -integer_scale_bits_src);
 +      // All ones for signed (1) and biased (2), taking one off the shift.
 +      a_.OpUBFE(integer_scale_flags_dest, dxbc::Src::LU(2),
 +                dxbc::Src::LU(4, 10, 16, 22), integer_scale_bits_packed);
@@ -1741,9 +1740,11 @@ index 35b71a3837b0be6cc396f48af39f09e8c7b71664..9a6daabb427e2d087b5d1330cd8cb5f8
 +      a_.OpULT(integer_scale_flags_dest, integer_scale_flags_src,
 +               dxbc::Src::LU(2));
 +      a_.OpIAdd(integer_scale_dest, integer_scale_src, integer_scale_flags_src);
-+      a_.OpIShL(integer_scale_dest, dxbc::Src::LU(1), integer_scale_src);
-+      a_.OpIAdd(integer_scale_dest, integer_scale_src, dxbc::Src::LI(-1));
-+      a_.OpUToF(integer_scale_dest, integer_scale_src);
+       a_.OpIShL(integer_scale_dest, dxbc::Src::LU(1), integer_scale_src);
+       a_.OpIAdd(integer_scale_dest, integer_scale_src, dxbc::Src::LI(-1));
+       a_.OpUToF(integer_scale_dest, integer_scale_src);
+-      a_.OpMul(dxbc::Dest::R(system_temp_result_, used_result_nonzero_components),
+-               dxbc::Src::R(system_temp_result_), integer_scale_src);
 +      // For 1 bit unsigned-biased components, use a scale of 0.5 and
 +      // an offset of -0.5 to recover -1 and 0.
 +      a_.OpMin(integer_scale_flags_dest, integer_scale_src,
@@ -1769,7 +1770,9 @@ index 35b71a3837b0be6cc396f48af39f09e8c7b71664..9a6daabb427e2d087b5d1330cd8cb5f8
 +        a_.OpEndIf();
 +      }
 +      a_.OpEndIf();
-+      a_.OpEndIf();
+       a_.OpEndIf();
+-      PopSystemTemp(2);
+-      if (unorm8_temp != UINT32_MAX) PopSystemTemp();
 +      PopSystemTemp();
 +
 +      if (legacy_unorm8_temp != UINT32_MAX) {
@@ -1821,19 +1824,19 @@ index 35b71a3837b0be6cc396f48af39f09e8c7b71664..9a6daabb427e2d087b5d1330cd8cb5f8
    StoreResult(instr.result, dxbc::Src::R(system_temp_result_));
  }
 diff --git a/src/gpu/xenos/pipeline/shader/shader.h b/src/gpu/xenos/pipeline/shader/shader.h
-index b23e78c1bd8e72c8f604aea1c6d30407c8d95c36..b4e894c2a05155e977613e3e3d4f82304fbe2c8b 100644
+index 4f082552b924445b223a7286f88402fd8001e8ce..c6e7161a3d9a8acacba3fe5e0d68267bad823363 100644
 --- a/src/gpu/xenos/pipeline/shader/shader.h
 +++ b/src/gpu/xenos/pipeline/shader/shader.h
-@@ -35,6 +35,8 @@
- 
- namespace rex::gpu {
+@@ -42,6 +42,8 @@ namespace rex::gpu {
+  */
+ inline constexpr u32 kTranscendentalMantissaBits = 21;
  
 +constexpr f32 kTextureCoordEpsilon = 1.5f / 1024.0f;
 +
  // Portable variant identity: upstream fields and independent local extensions.
  struct ShaderModificationKey {
    u64 low;
-@@ -450,8 +452,25 @@ struct REX_GPU_XENOS_API ParsedTextureFetchInstruction {
+@@ -457,8 +459,25 @@ struct REX_GPU_XENOS_API ParsedTextureFetchInstruction {
    Attributes attributes;
  
    /** Returns which components of the result may be non zero, given the operation and filters. */
@@ -1860,7 +1863,7 @@ index b23e78c1bd8e72c8f604aea1c6d30407c8d95c36..b4e894c2a05155e977613e3e3d4f8230
  };
  
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
-index e9d397f82675f16bcbd51c93fe202af1db6526d1..e42501aeb814edbd3f10dede999aa5c9bb831c0f 100644
+index 89642c7dc6ca59b03c374aeb6c72c2b930d19129..d5de89f832bbe2dd213e94a562547d354a303745 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
 @@ -86,6 +86,7 @@ ShaderModificationKey SPIRVShaderTranslator::GetDefaultVertexShaderModification(
@@ -1879,17 +1882,7 @@ index e9d397f82675f16bcbd51c93fe202af1db6526d1..e42501aeb814edbd3f10dede999aa5c9
    return shader_modification.value;
  }
  
-@@ -271,6 +273,9 @@ void SPIRVShaderTranslator::StartTranslation() {
-   spv::Id type_uint4_array_4 =
-       builder_->makeArrayType(type_uint4, builder_->makeUintConstant(4), sizeof(u32) * 4);
-   builder_->addDecoration(type_uint4_array_4, spv::DecorationArrayStride, sizeof(u32) * 4);
-+  spv::Id type_uint4_array_8 =
-+      builder_->makeArrayType(type_uint4, builder_->makeUintConstant(8), sizeof(u32) * 4);
-+  builder_->addDecoration(type_uint4_array_8, spv::DecorationArrayStride, sizeof(u32) * 4);
-   const SystemConstant system_constants[] = {
-       {"flags", offsetof(SystemConstants, flags), type_uint},
-       {"vertex_index_load_address",
-@@ -342,6 +347,7 @@ void SPIRVShaderTranslator::StartTranslation() {
+@@ -347,6 +349,7 @@ void SPIRVShaderTranslator::StartTranslation() {
         type_float4_array_4},
        {"edram_blend_constant", offsetof(SystemConstants, edram_blend_constant),
         type_float4},
@@ -1898,18 +1891,9 @@ index e9d397f82675f16bcbd51c93fe202af1db6526d1..e42501aeb814edbd3f10dede999aa5c9
         offsetof(SystemConstants, param_gen_window_offset), type_float2},
        {"zpd_counter_index", offsetof(SystemConstants, zpd_counter_index), type_uint},
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-index b7a5745f3596dc7156c8ba54282eb4f48a3199e8..90118215bd58483e5b034361247688c62f7d00ac 100644
+index b5b0242c6fa6797a44c355d69c08ad1267176560..c7be68a4d1272784826d8b470be5b93c5626c578 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-@@ -32,7 +32,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
-  public:
-   union Modification {
-     /** Pipeline storage version, incremented when the layout changes incompatibly. */
--    static constexpr u32 kVersion = 0x2026112a;
-+    static constexpr u32 kVersion = 0x2026112b;
- 
-     // NOLINTNEXTLINE(performance-enum-size): packed key bit field, MSVC packs per type
-     // Opt-in for backends that make every possible destination resident and
 @@ -54,6 +54,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
      static constexpr ShaderModificationKey kScaledTextureOffsetsDisabled{0, u64{1} << 17};
      static constexpr ShaderModificationKey kMulscRTZ{0, u64{1} << 18};
@@ -1927,7 +1911,7 @@ index b7a5745f3596dc7156c8ba54282eb4f48a3199e8..90118215bd58483e5b034361247688c6
      f32 param_gen_window_offset[2];
      u32 zpd_counter_index;
      u32 param_gen_window_offset_padding;
-@@ -428,12 +431,13 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -435,12 +438,13 @@ class SPIRVShaderTranslator : public ShaderTranslator {
    };
  
    void SetScaledTextureOffsets(bool enabled) { scaled_texture_offsets_ = enabled; }
@@ -1942,7 +1926,7 @@ index b7a5745f3596dc7156c8ba54282eb4f48a3199e8..90118215bd58483e5b034361247688c6
        : features_(features),
          native_2x_msaa_with_attachments_(native_2x_msaa_with_attachments),
          native_2x_msaa_no_attachments_(native_2x_msaa_no_attachments),
-@@ -442,7 +446,8 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -449,7 +453,8 @@ class SPIRVShaderTranslator : public ShaderTranslator {
          draw_resolution_scale_y_(draw_resolution_scale_y ? draw_resolution_scale_y : 1),
          edram_tile_count_(edram_tile_count),
          scaled_texture_offsets_(scaled_texture_offsets),
@@ -1952,7 +1936,7 @@ index b7a5745f3596dc7156c8ba54282eb4f48a3199e8..90118215bd58483e5b034361247688c6
      REX_ASSERT(edram_tile_count == xenos::kEDRAMTileCount ||
                 edram_tile_count == xenos::kEDRAMTileCountMax);
    }
-@@ -1064,6 +1069,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -1080,6 +1085,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
    // and stencil testing with fragment shader interlock.
    bool scaled_texture_offsets_;
    const bool mulsc_round_toward_zero_;
@@ -1960,16 +1944,16 @@ index b7a5745f3596dc7156c8ba54282eb4f48a3199e8..90118215bd58483e5b034361247688c6
  
    bool is_depth_only_fragment_shader_ = false;
  
-@@ -1177,6 +1183,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -1193,6 +1199,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
      kSystemConstantEDRAMRTKeepMask,
      kSystemConstantEDRAMRTClamp,
      kSystemConstantEDRAMBlendConstant,
 +    kSystemConstantTextureIntegerScaleBits,
      kSystemConstantParamGenWindowOffset,
      kSystemConstantZpdCounterIndex,
-   };
+     kSystemConstantTextureIntegerScaleBits,
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp
-index 5d1e302bf966dd6649ed925c2ac95e482117b2b9..9a961b7abcf4487aabea28b542ff6dc8d6088067 100644
+index 1556482dadb25868b0920904f804b90132ac374c..9a961b7abcf4487aabea28b542ff6dc8d6088067 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp
 @@ -460,17 +460,20 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
@@ -4204,19 +4188,38 @@ index 5d1e302bf966dd6649ed925c2ac95e482117b2b9..9a961b7abcf4487aabea28b542ff6dc8
                sign_phi_op->addIdOperand(block_sign_unsigned_biased.getId());
                sign_phi_op->addIdOperand(sample_result_component_gamma);
                sign_phi_op->addIdOperand(block_sign_gamma_end.getId());
-@@ -1919,20 +2476,293 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1919,82 +2476,293 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
            }
          }
  
+-        // num_format is applied after signs and gamma. Fixed-point textures sample as
+-        // normalized host values, so an integer num_format scales them back to guest
+-        // integer units here. Ported from Xenia Canary d119505289.
 +        // Apply num_format after signs/gamma.
 +        id_vector_temp_.clear();
 +        id_vector_temp_.insert(id_vector_temp_.cend(), result, result + 4);
 +        spv::Id integer_scale_result =
 +            builder_->createCompositeConstruct(type_float4, id_vector_temp_);
-+        {
+         {
+-          id_vector_temp_.clear();
+-          id_vector_temp_.push_back(
+-              builder_->makeIntConstant(kSystemConstantTextureIntegerScaleBits));
+-          id_vector_temp_.push_back(
+-              builder_->makeIntConstant(static_cast<int>(fetch_constant_index >> 2)));
+-          id_vector_temp_.push_back(
+-              builder_->makeIntConstant(static_cast<int>(fetch_constant_index & 3)));
+-          spv::Id integer_scale_bits_packed = builder_->createLoad(
+-              builder_->createAccessChain(spv::StorageClassUniform, uniform_system_constants_,
+-                                          id_vector_temp_),
+-              spv::NoPrecision);
+-          // Uniform early out: zero means leave the sample alone.
 +          // Uniform early out. Zero means leave the sample alone.
 +          // Bit 26 is the coordinate snap, not a scale.
-+          spv::Id integer_scale_active = builder_->createBinOp(
+           spv::Id integer_scale_active = builder_->createBinOp(
+-              spv::OpINotEqual, type_bool, integer_scale_bits_packed, const_uint_0_);
+-          SPIRVBuilder::IfBuilder if_integer_scale(integer_scale_active,
+-                                                   spv::SelectionControlMaskNone, *builder_);
+-          spv::Id scaled_result[4] = {};
 +              spv::OpINotEqual, type_bool,
 +              builder_->createBinOp(
 +                  spv::OpBitwiseAnd, type_uint, integer_scale_bits_packed,
@@ -4225,7 +4228,7 @@ index 5d1e302bf966dd6649ed925c2ac95e482117b2b9..9a961b7abcf4487aabea28b542ff6dc8
 +          SPIRVBuilder::IfBuilder if_integer_scale(
 +              integer_scale_active, spv::SelectionControlMaskNone, *builder_);
 +          spv::Id integer_scale_result_converted;
-+          {
+           {
 +            spv::Id normalized = builder_->createBinOp(
 +                spv::OpINotEqual, type_bool,
 +                builder_->createBinOp(
@@ -4362,11 +4365,37 @@ index 5d1e302bf966dd6649ed925c2ac95e482117b2b9..9a961b7abcf4487aabea28b542ff6dc8
 +                                          type_float4)),
 +                normalized_result);
 +            if_normalized.MakeBeginElse();
-+            spv::Id const_uint_1 = builder_->makeUintConstant(1);
+             spv::Id const_uint_1 = builder_->makeUintConstant(1);
+-            u32 result_remaining_components = used_result_nonzero_components;
+-            u32 result_component_index;
+-            while (rex::bit_scan_forward(result_remaining_components, &result_component_index)) {
+-              result_remaining_components &= ~(UINT32_C(1) << result_component_index);
+-              spv::Id scale_bits = builder_->createTriOp(
+-                  spv::OpBitFieldUExtract, type_uint, integer_scale_bits_packed,
+-                  builder_->makeUintConstant(result_component_index * 5),
+-                  builder_->makeUintConstant(5));
+-              spv::Id scale_shift = builder_->createBinOp(
+-                  spv::OpIAdd, type_uint,
+-                  builder_->createBinOp(spv::OpBitwiseAnd, type_uint, scale_bits,
+-                                        builder_->makeUintConstant(0xF)),
+-                  const_uint_1);
+-              scale_shift = builder_->createBinOp(
+-                  spv::OpISub, type_uint, scale_shift,
+-                  builder_->createTriOp(spv::OpBitFieldUExtract, type_uint, scale_bits,
+-                                        builder_->makeUintConstant(4),
+-                                        builder_->makeUintConstant(1)));
+-              spv::Id scale_uint =
+-                  builder_->createBinOp(spv::OpISub, type_uint,
+-                                        builder_->createBinOp(spv::OpShiftLeftLogical, type_uint,
+-                                                              const_uint_1, scale_shift),
+-                                        const_uint_1);
+-              scaled_result[result_component_index] = builder_->CreateNoContractionBinOp(
+-                  spv::OpFMul, type_float, result[result_component_index],
+-                  builder_->createUnaryOp(spv::OpConvertUToF, type_float, scale_uint));
 +            id_vector_temp_.clear();
 +            for (u32 i = 0; i < 4; ++i) {
 +              id_vector_temp_.push_back(builder_->makeUintConstant(i * 6));
-+            }
+             }
 +            spv::Id scale_bits = builder_->createBinOp(
 +                spv::OpShiftRightLogical, type_uint4,
 +                builder_->smearScalar(spv::NoPrecision,
@@ -4457,9 +4486,16 @@ index 5d1e302bf966dd6649ed925c2ac95e482117b2b9..9a961b7abcf4487aabea28b542ff6dc8
 +            if_normalized.MakeEndIf();
 +            integer_scale_result_converted =
 +                if_normalized.CreateMergePhi(normalized_result, scaled_result);
-+          }
-+          if_integer_scale.MakeEndIf();
-+          // Keep the original result when the scale branch is skipped.
+           }
+           if_integer_scale.MakeEndIf();
+           // Keep the original result when the scale branch is skipped.
+-          u32 result_remaining_components = used_result_nonzero_components;
+-          u32 result_component_index;
+-          while (rex::bit_scan_forward(result_remaining_components, &result_component_index)) {
+-            result_remaining_components &= ~(UINT32_C(1) << result_component_index);
+-            result[result_component_index] = if_integer_scale.CreateMergePhi(
+-                scaled_result[result_component_index], result[result_component_index]);
+-          }
 +          integer_scale_result = if_integer_scale.CreateMergePhi(
 +              integer_scale_result_converted, integer_scale_result);
 +        }
@@ -4472,8 +4508,8 @@ index 5d1e302bf966dd6649ed925c2ac95e482117b2b9..9a961b7abcf4487aabea28b542ff6dc8
 +              ~(UINT32_C(1) << result_component_index);
 +          result[result_component_index] = builder_->createCompositeExtract(
 +              integer_scale_result, type_float, result_component_index);
-+        }
-+
+         }
+ 
 +                }
 +
          // Apply the exponent bias from the bits 13:18 of the fetch constant
@@ -4506,7 +4542,7 @@ index 5d1e302bf966dd6649ed925c2ac95e482117b2b9..9a961b7abcf4487aabea28b542ff6dc8
            }
          }
        }
-@@ -1944,7 +2774,8 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -2006,7 +2774,8 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
      id_vector_temp_.clear();
      u32 result_components_remaining = used_result_components;
      u32 result_component_index;
@@ -4540,21 +4576,15 @@ index a5649f30afa33f5222c044734cf07a49490e24d2..2de544d23afd510592d48a24510a3a95
    for (u32 j = 0; j < src_op.component_count; ++j, swizzle >>= 2) {
      src_op.components[j] = GetSwizzleFromComponentIndex(swizzle & 0x3);
 diff --git a/src/gpu/xenos/pipeline/texture/cache.cpp b/src/gpu/xenos/pipeline/texture/cache.cpp
-index f38a17f46f6f39ff5dc8af1610e3dccd3dd99e38..3acb457bc95b771e3b9dd7009ce970f524a6adf9 100644
+index d4fc73fd3b10dee259ebb72ca5c2c73cf2fae635..165fe88a0ddc174c7397f81ad07d3bcf97d355c8 100644
 --- a/src/gpu/xenos/pipeline/texture/cache.cpp
 +++ b/src/gpu/xenos/pipeline/texture/cache.cpp
-@@ -296,6 +296,7 @@ void TextureCache::RequestTextures(u32 used_texture_mask) {
-     TextureBinding& binding = texture_bindings_[index];
-     xenos::TextureFetch fetch = regs.GetTextureFetch(index);
-     TextureKey old_key = binding.key;
-+    u32 old_integer_scale_bits = binding.integer_scale_bits;
-     u8 old_swizzled_signs = binding.swizzled_signs;
-     GetTextureKeyFromFetchConstant(fetch, binding.key, &binding.swizzled_signs);
-     texture_bindings_in_sync_ |= index_bit;
-@@ -308,13 +309,18 @@ void TextureCache::RequestTextures(u32 used_texture_mask) {
+@@ -309,8 +309,10 @@ void TextureCache::RequestTextures(u32 used_texture_mask) {
      }
      u32 old_host_swizzle = binding.host_swizzle;
      binding.host_swizzle = GuestToHostSwizzle(fetch.swizzle, GetHostFormatSwizzle(binding.key));
+-    binding.integer_scale_bits = GetIntegerScaleBits(fetch.format, fetch.num_format,
+-                                                     binding.host_swizzle, binding.swizzled_signs);
 +    binding.integer_scale_bits = xenos::GetTextureIntegerScaleBits(fetch, binding.swizzled_signs);
 +
 +    // Check if need to load the unsigned and the signed versions of the texture
@@ -4562,16 +4592,7 @@ index f38a17f46f6f39ff5dc8af1610e3dccd3dd99e38..3acb457bc95b771e3b9dd7009ce970f5
  
      bool key_changed = binding.key != old_key;
      bool any_sign_was_not_signed = xenos::HasNonSignedComponent(old_swizzled_signs);
-     bool any_sign_was_signed = xenos::HasSignedComponent(old_swizzled_signs);
-     bool any_sign_is_not_signed = xenos::HasNonSignedComponent(binding.swizzled_signs);
-     bool any_sign_is_signed = xenos::HasSignedComponent(binding.swizzled_signs);
--    if (key_changed || binding.host_swizzle != old_host_swizzle ||
-+    if (key_changed || binding.integer_scale_bits != old_integer_scale_bits ||
-+        binding.host_swizzle != old_host_swizzle ||
-         any_sign_is_not_signed != any_sign_was_not_signed ||
-         any_sign_is_signed != any_sign_was_signed) {
-       bindings_changed |= index_bit;
-@@ -717,20 +723,26 @@ void TextureCache::GetTextureKeyFromFetchConstant(const xenos::TextureFetch& fet
+@@ -761,20 +763,26 @@ void TextureCache::GetTextureKeyFromFetchConstant(const xenos::TextureFetch& fet
  
    u32 width_minus_1, height_minus_1, depth_or_array_size_minus_1;
    u32 base_page, mip_page, mip_max_level;
@@ -4607,7 +4628,7 @@ index f38a17f46f6f39ff5dc8af1610e3dccd3dd99e38..3acb457bc95b771e3b9dd7009ce970f5
      }
      REX_ASSERT(!fetch.tiled);
      if (fetch.tiled) {
-@@ -761,7 +773,7 @@ void TextureCache::GetTextureKeyFromFetchConstant(const xenos::TextureFetch& fet
+@@ -805,7 +813,7 @@ void TextureCache::GetTextureKeyFromFetchConstant(const xenos::TextureFetch& fet
    key_out.width_minus_1 = width_minus_1;
    key_out.height_minus_1 = height_minus_1;
    key_out.depth_or_array_size_minus_1 = depth_or_array_size_minus_1;
@@ -4617,24 +4638,15 @@ index f38a17f46f6f39ff5dc8af1610e3dccd3dd99e38..3acb457bc95b771e3b9dd7009ce970f5
    key_out.tiled = fetch.tiled;
    key_out.packed_mips = fetch.packed_mips;
 diff --git a/src/gpu/xenos/pipeline/texture/cache.h b/src/gpu/xenos/pipeline/texture/cache.h
-index 9ac81a7c0f5393a008ad63b0e5e0e646315deed0..3d1ab0c206c43ed135415915d727788a1505846c 100644
+index 7ec5e6d7503303d4d2992f7f43bb9e6581e2ec30..a8e4f733910fe71ccb4d820b1b92d264c7c67c67 100644
 --- a/src/gpu/xenos/pipeline/texture/cache.h
 +++ b/src/gpu/xenos/pipeline/texture/cache.h
-@@ -116,6 +116,10 @@ class REX_GPU_XENOS_API TextureCache : public rex::NonCopyable {
-     const TextureBinding* binding = GetValidTextureBinding(fetch_constant_index);
-     return binding ? binding->swizzled_signs : kSwizzledSignsUnsigned;
-   }
-+  u32 GetActiveTextureIntegerScaleBits(u32 index) const {
-+    const TextureBinding* binding = GetValidTextureBinding(index);
-+    return binding ? binding->integer_scale_bits : 0;
-+  }
-   bool IsActiveTextureResolutionScaled(u32 fetch_constant_index) const {
-     const TextureBinding* binding = GetValidTextureBinding(fetch_constant_index);
-     if (!binding) {
-@@ -350,8 +354,11 @@ class REX_GPU_XENOS_API TextureCache : public rex::NonCopyable {
+@@ -354,10 +354,11 @@ class REX_GPU_XENOS_API TextureCache : public rex::NonCopyable {
  
    struct TextureBinding {
      TextureKey key;
+-    /** Packed integer num_format scale, 5 bits per component (see GetIntegerScaleBits). */
+-    u32 integer_scale_bits;
 +    // Destination swizzle merged with guest to host format swizzle.
      u32 host_swizzle;
 -    /** Packed TextureSign values, 2 bits per component, after the fetch constant swizzle. */
@@ -4645,24 +4657,24 @@ index 9ac81a7c0f5393a008ad63b0e5e0e646315deed0..3d1ab0c206c43ed135415915d727788a
      Texture* texture;        /**< Unsigned version, or signed if the data is identical. */
      Texture* texture_signed; /**< Signed version, when its host data differs. */
 diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
-index 0501bcba08f0846cd639542c6021d905b4563b17..c17423fcecd6fef3098cbd878fd09ef9455a44bd 100644
+index 591000104c81be0d9ae93e39f98ddc7b11d6f30d..359f92c8ec9e7a3f530d991f93325539452a889b 100644
 --- a/src/gpu/xenos/vulkan/command_processor.cpp
 +++ b/src/gpu/xenos/vulkan/command_processor.cpp
 @@ -6090,6 +6090,9 @@ void VulkanCommandProcessor::UpdateSystemConstantValues(
      u32 texture_index;
      while (rex::bit_scan_forward(textures_remaining, &texture_index)) {
        textures_remaining &= ~(UINT32_C(1) << texture_index);
-+      u32 integer_scale_bits = texture_cache_->GetActiveTextureIntegerScaleBits(texture_index);
++      u32 integer_scale_bits = texture_cache_->GetActiveIntegerScaleBits(texture_index);
 +      dirty |= system_constants_.texture_integer_scale_bits[texture_index] != integer_scale_bits;
 +      system_constants_.texture_integer_scale_bits[texture_index] = integer_scale_bits;
        u32& texture_signs_uint = system_constants_.texture_swizzled_signs[texture_index >> 2];
        u32 texture_signs_shift = 8 * (texture_index & 3);
        u8 texture_signs = texture_cache_->GetActiveTextureSwizzledSigns(texture_index);
 diff --git a/src/gpu/xenos/vulkan/pipeline_cache.cpp b/src/gpu/xenos/vulkan/pipeline_cache.cpp
-index a80ab726debc7a498f31f9a6df05b70179cdfb61..9bea9844f1969bb88fc308f2c028ca3034e43706 100644
+index b698a6b1586582cdfee27432f9b35fb0c4b794dd..bd5dc56e713b86e86880099c71bc20e1da955e6e 100644
 --- a/src/gpu/xenos/vulkan/pipeline_cache.cpp
 +++ b/src/gpu/xenos/vulkan/pipeline_cache.cpp
-@@ -118,7 +118,8 @@ bool VulkanPipelineCache::Initialize() {
+@@ -119,7 +119,8 @@ bool VulkanPipelineCache::Initialize() {
        render_target_cache_.GetDrawResolutionScaleY(),
        command_processor_.GetXenosSettings().draw_resolution_scaled_texture_offsets.Get(),
        command_processor_.GetXenosSettings().mulsc_round_toward_zero.Get(),
@@ -4672,7 +4684,7 @@ index a80ab726debc7a498f31f9a6df05b70179cdfb61..9bea9844f1969bb88fc308f2c028ca30
  
    if (edram_fragment_shader_interlock) {
      std::vector<u8> depth_only_fragment_shader_code =
-@@ -718,6 +719,7 @@ SPIRVShaderTranslator::Modification VulkanPipelineCache::GetCurrentVertexShaderM
+@@ -724,6 +725,7 @@ SPIRVShaderTranslator::Modification VulkanPipelineCache::GetCurrentVertexShaderM
      const Shader& shader, Shader::HostVertexShaderType host_vertex_shader_type,
      u32 interpolator_mask, bool ps_param_gen_used) const {
    shader_translator_->SetScaledTextureOffsets(command_processor_.GetXenosSettings().draw_resolution_scaled_texture_offsets.Get());
@@ -4680,7 +4692,7 @@ index a80ab726debc7a498f31f9a6df05b70179cdfb61..9bea9844f1969bb88fc308f2c028ca30
    REX_ASSERT(shader.GetType() == xenos::ShaderType::kVertex);
    REX_ASSERT(shader.IsUcodeAnalyzed());
    const auto& regs = register_file_;
-@@ -773,6 +775,7 @@ SPIRVShaderTranslator::Modification VulkanPipelineCache::GetCurrentPixelShaderMo
+@@ -779,6 +781,7 @@ SPIRVShaderTranslator::Modification VulkanPipelineCache::GetCurrentPixelShaderMo
      const Shader& shader, u32 interpolator_mask, u32 param_gen_pos,
      xenos::reg::RB_DEPTHCONTROL normalized_depth_control, bool depth_bias_in_pixel_shader) const {
    shader_translator_->SetScaledTextureOffsets(command_processor_.GetXenosSettings().draw_resolution_scaled_texture_offsets.Get());
@@ -4701,151 +4713,6 @@ index 130793858970e9dab56642c198cc1aeb993f5fae..d82d196a9f94cab025e6f5c7cb6e308a
    REX_SETTING(bool, depth_bias_shader_offset, false,
                "Apply decal polygon offset through host shader depth");
    REX_SETTING(bool, aliased_depth_read_only, true,
-diff --git a/src/xenos/texture_info_format.cpp b/src/xenos/texture_info_format.cpp
-index ce2f6f5872c17ec5f5292acd168f75de70c80575..ed308a0d09f5fd416ee5f2db5758c49ae9523f7e 100644
---- a/src/xenos/texture_info_format.cpp
-+++ b/src/xenos/texture_info_format.cpp
-@@ -15,74 +15,74 @@
- 
- namespace rex::xenos {
- 
--#define REX_FORMAT_INFO(texture_format, format, block_width, block_height, bits_per_pixel) \
--    {xenos::TextureFormat::texture_format, #texture_format, FormatType::format, block_width, block_height, bits_per_pixel}
-+#define REX_FORMAT_INFO(texture_format, format, block_width, block_height, bits_per_pixel, c0, c1, c2, c3, fixed) \
-+    {xenos::TextureFormat::texture_format, #texture_format, FormatType::format, block_width, block_height, bits_per_pixel, {c0, c1, c2, c3}, fixed}
- const FormatInfo* FormatInfo::Get(u32 gpu_format) {
-   static const FormatInfo kFormatInfos[64] = {
--      REX_FORMAT_INFO(k_1_REVERSE                , kUncompressed, 1, 1, 1),
--      REX_FORMAT_INFO(k_1                        , kUncompressed, 1, 1, 1),
--      REX_FORMAT_INFO(k_8                        , kResolvable,   1, 1, 8),
--      REX_FORMAT_INFO(k_1_5_5_5                  , kResolvable,   1, 1, 16),
--      REX_FORMAT_INFO(k_5_6_5                    , kResolvable,   1, 1, 16),
--      REX_FORMAT_INFO(k_6_5_5                    , kResolvable,   1, 1, 16),
--      REX_FORMAT_INFO(k_8_8_8_8                  , kResolvable,   1, 1, 32),
--      REX_FORMAT_INFO(k_2_10_10_10               , kResolvable,   1, 1, 32),
--      REX_FORMAT_INFO(k_8_A                      , kResolvable,   1, 1, 8),
--      REX_FORMAT_INFO(k_8_B                      , kResolvable,   1, 1, 8),
--      REX_FORMAT_INFO(k_8_8                      , kResolvable,   1, 1, 16),
--      REX_FORMAT_INFO(k_Cr_Y1_Cb_Y0_REP          , kCompressed,   2, 1, 16),
--      REX_FORMAT_INFO(k_Y1_Cr_Y0_Cb_REP          , kCompressed,   2, 1, 16),
--      REX_FORMAT_INFO(k_16_16_EDRAM              , kUncompressed, 1, 1, 32),
--      REX_FORMAT_INFO(k_8_8_8_8_A                , kResolvable,   1, 1, 32),
--      REX_FORMAT_INFO(k_4_4_4_4                  , kResolvable,   1, 1, 16),
--      REX_FORMAT_INFO(k_10_11_11                 , kResolvable,   1, 1, 32),
--      REX_FORMAT_INFO(k_11_11_10                 , kResolvable,   1, 1, 32),
--      REX_FORMAT_INFO(k_DXT1                     , kCompressed,   4, 4, 4),
--      REX_FORMAT_INFO(k_DXT2_3                   , kCompressed,   4, 4, 8),
--      REX_FORMAT_INFO(k_DXT4_5                   , kCompressed,   4, 4, 8),
--      REX_FORMAT_INFO(k_16_16_16_16_EDRAM        , kUncompressed, 1, 1, 64),
--      REX_FORMAT_INFO(k_24_8                     , kUncompressed, 1, 1, 32),
--      REX_FORMAT_INFO(k_24_8_FLOAT               , kUncompressed, 1, 1, 32),
--      REX_FORMAT_INFO(k_16                       , kResolvable,   1, 1, 16),
--      REX_FORMAT_INFO(k_16_16                    , kResolvable,   1, 1, 32),
--      REX_FORMAT_INFO(k_16_16_16_16              , kResolvable,   1, 1, 64),
--      REX_FORMAT_INFO(k_16_EXPAND                , kUncompressed, 1, 1, 16),
--      REX_FORMAT_INFO(k_16_16_EXPAND             , kUncompressed, 1, 1, 32),
--      REX_FORMAT_INFO(k_16_16_16_16_EXPAND       , kUncompressed, 1, 1, 64),
--      REX_FORMAT_INFO(k_16_FLOAT                 , kResolvable,   1, 1, 16),
--      REX_FORMAT_INFO(k_16_16_FLOAT              , kResolvable,   1, 1, 32),
--      REX_FORMAT_INFO(k_16_16_16_16_FLOAT        , kResolvable,   1, 1, 64),
--      REX_FORMAT_INFO(k_32                       , kUncompressed, 1, 1, 32),
--      REX_FORMAT_INFO(k_32_32                    , kUncompressed, 1, 1, 64),
--      REX_FORMAT_INFO(k_32_32_32_32              , kUncompressed, 1, 1, 128),
--      REX_FORMAT_INFO(k_32_FLOAT                 , kResolvable,   1, 1, 32),
--      REX_FORMAT_INFO(k_32_32_FLOAT              , kResolvable,   1, 1, 64),
--      REX_FORMAT_INFO(k_32_32_32_32_FLOAT        , kResolvable,   1, 1, 128),
--      REX_FORMAT_INFO(k_32_AS_8                  , kCompressed,   4, 1, 8),
--      REX_FORMAT_INFO(k_32_AS_8_8                , kCompressed,   2, 1, 16),
--      REX_FORMAT_INFO(k_16_MPEG                  , kUncompressed, 1, 1, 16),
--      REX_FORMAT_INFO(k_16_16_MPEG               , kUncompressed, 1, 1, 32),
--      REX_FORMAT_INFO(k_8_INTERLACED             , kUncompressed, 1, 1, 8),
--      REX_FORMAT_INFO(k_32_AS_8_INTERLACED       , kCompressed,   4, 1, 8),
--      REX_FORMAT_INFO(k_32_AS_8_8_INTERLACED     , kCompressed,   1, 1, 16),
--      REX_FORMAT_INFO(k_16_INTERLACED            , kUncompressed, 1, 1, 16),
--      REX_FORMAT_INFO(k_16_MPEG_INTERLACED       , kUncompressed, 1, 1, 16),
--      REX_FORMAT_INFO(k_16_16_MPEG_INTERLACED    , kUncompressed, 1, 1, 32),
--      REX_FORMAT_INFO(k_DXN                      , kCompressed,   4, 4, 8),
--      REX_FORMAT_INFO(k_8_8_8_8_AS_16_16_16_16   , kResolvable,   1, 1, 32),
--      REX_FORMAT_INFO(k_DXT1_AS_16_16_16_16      , kCompressed,   4, 4, 4),
--      REX_FORMAT_INFO(k_DXT2_3_AS_16_16_16_16    , kCompressed,   4, 4, 8),
--      REX_FORMAT_INFO(k_DXT4_5_AS_16_16_16_16    , kCompressed,   4, 4, 8),
--      REX_FORMAT_INFO(k_2_10_10_10_AS_16_16_16_16, kResolvable,   1, 1, 32),
--      REX_FORMAT_INFO(k_10_11_11_AS_16_16_16_16  , kResolvable,   1, 1, 32),
--      REX_FORMAT_INFO(k_11_11_10_AS_16_16_16_16  , kResolvable,   1, 1, 32),
--      REX_FORMAT_INFO(k_32_32_32_FLOAT           , kUncompressed, 1, 1, 96),
--      REX_FORMAT_INFO(k_DXT3A                    , kCompressed,   4, 4, 4),
--      REX_FORMAT_INFO(k_DXT5A                    , kCompressed,   4, 4, 4),
--      REX_FORMAT_INFO(k_CTX1                     , kCompressed,   4, 4, 4),
--      REX_FORMAT_INFO(k_DXT3A_AS_1_1_1_1         , kCompressed,   4, 4, 4),
--      REX_FORMAT_INFO(k_8_8_8_8_GAMMA_EDRAM      , kUncompressed, 1, 1, 32),
--      REX_FORMAT_INFO(k_2_10_10_10_FLOAT_EDRAM   , kUncompressed, 1, 1, 32),
-+      REX_FORMAT_INFO(k_1_REVERSE, kUncompressed, 1, 1, 1, 0, 0, 0, 0, false),
-+      REX_FORMAT_INFO(k_1, kUncompressed, 1, 1, 1, 0, 0, 0, 0, false),
-+      REX_FORMAT_INFO(k_8, kResolvable, 1, 1, 8, 8, 0, 0, 0, true),
-+      REX_FORMAT_INFO(k_1_5_5_5, kResolvable, 1, 1, 16, 5, 5, 5, 1, true),
-+      REX_FORMAT_INFO(k_5_6_5, kResolvable, 1, 1, 16, 5, 6, 5, 0, true),
-+      REX_FORMAT_INFO(k_6_5_5, kResolvable, 1, 1, 16, 5, 5, 6, 0, true),
-+      REX_FORMAT_INFO(k_8_8_8_8, kResolvable, 1, 1, 32, 8, 8, 8, 8, true),
-+      REX_FORMAT_INFO(k_2_10_10_10, kResolvable, 1, 1, 32, 10, 10, 10, 2, true),
-+      REX_FORMAT_INFO(k_8_A, kResolvable, 1, 1, 8, 8, 0, 0, 0, true),
-+      REX_FORMAT_INFO(k_8_B, kResolvable, 1, 1, 8, 8, 0, 0, 0, true),
-+      REX_FORMAT_INFO(k_8_8, kResolvable, 1, 1, 16, 8, 8, 0, 0, true),
-+      REX_FORMAT_INFO(k_Cr_Y1_Cb_Y0_REP, kCompressed, 2, 1, 16, 0, 0, 0, 0, false),
-+      REX_FORMAT_INFO(k_Y1_Cr_Y0_Cb_REP, kCompressed, 2, 1, 16, 0, 0, 0, 0, false),
-+      REX_FORMAT_INFO(k_16_16_EDRAM, kUncompressed, 1, 1, 32, 16, 16, 0, 0, true),
-+      REX_FORMAT_INFO(k_8_8_8_8_A, kResolvable, 1, 1, 32, 8, 8, 8, 8, true),
-+      REX_FORMAT_INFO(k_4_4_4_4, kResolvable, 1, 1, 16, 4, 4, 4, 4, true),
-+      REX_FORMAT_INFO(k_10_11_11, kResolvable, 1, 1, 32, 11, 11, 10, 0, true),
-+      REX_FORMAT_INFO(k_11_11_10, kResolvable, 1, 1, 32, 10, 11, 11, 0, true),
-+      REX_FORMAT_INFO(k_DXT1, kCompressed, 4, 4, 4, 0, 0, 0, 0, false),
-+      REX_FORMAT_INFO(k_DXT2_3, kCompressed, 4, 4, 8, 0, 0, 0, 0, false),
-+      REX_FORMAT_INFO(k_DXT4_5, kCompressed, 4, 4, 8, 0, 0, 0, 0, false),
-+      REX_FORMAT_INFO(k_16_16_16_16_EDRAM, kUncompressed, 1, 1, 64, 16, 16, 16, 16, true),
-+      REX_FORMAT_INFO(k_24_8, kUncompressed, 1, 1, 32, 0, 0, 0, 0, false),
-+      REX_FORMAT_INFO(k_24_8_FLOAT, kUncompressed, 1, 1, 32, 0, 0, 0, 0, false),
-+      REX_FORMAT_INFO(k_16, kResolvable, 1, 1, 16, 16, 0, 0, 0, true),
-+      REX_FORMAT_INFO(k_16_16, kResolvable, 1, 1, 32, 16, 16, 0, 0, true),
-+      REX_FORMAT_INFO(k_16_16_16_16, kResolvable, 1, 1, 64, 16, 16, 16, 16, true),
-+      REX_FORMAT_INFO(k_16_EXPAND, kUncompressed, 1, 1, 16, 0, 0, 0, 0, false),
-+      REX_FORMAT_INFO(k_16_16_EXPAND, kUncompressed, 1, 1, 32, 0, 0, 0, 0, false),
-+      REX_FORMAT_INFO(k_16_16_16_16_EXPAND, kUncompressed, 1, 1, 64, 0, 0, 0, 0, false),
-+      REX_FORMAT_INFO(k_16_FLOAT, kResolvable, 1, 1, 16, 0, 0, 0, 0, false),
-+      REX_FORMAT_INFO(k_16_16_FLOAT, kResolvable, 1, 1, 32, 0, 0, 0, 0, false),
-+      REX_FORMAT_INFO(k_16_16_16_16_FLOAT, kResolvable, 1, 1, 64, 0, 0, 0, 0, false),
-+      REX_FORMAT_INFO(k_32, kUncompressed, 1, 1, 32, 0, 0, 0, 0, false),
-+      REX_FORMAT_INFO(k_32_32, kUncompressed, 1, 1, 64, 0, 0, 0, 0, false),
-+      REX_FORMAT_INFO(k_32_32_32_32, kUncompressed, 1, 1, 128, 0, 0, 0, 0, false),
-+      REX_FORMAT_INFO(k_32_FLOAT, kResolvable, 1, 1, 32, 0, 0, 0, 0, false),
-+      REX_FORMAT_INFO(k_32_32_FLOAT, kResolvable, 1, 1, 64, 0, 0, 0, 0, false),
-+      REX_FORMAT_INFO(k_32_32_32_32_FLOAT, kResolvable, 1, 1, 128, 0, 0, 0, 0, false),
-+      REX_FORMAT_INFO(k_32_AS_8, kCompressed, 4, 1, 8, 0, 0, 0, 0, false),
-+      REX_FORMAT_INFO(k_32_AS_8_8, kCompressed, 2, 1, 16, 0, 0, 0, 0, false),
-+      REX_FORMAT_INFO(k_16_MPEG, kUncompressed, 1, 1, 16, 0, 0, 0, 0, false),
-+      REX_FORMAT_INFO(k_16_16_MPEG, kUncompressed, 1, 1, 32, 0, 0, 0, 0, false),
-+      REX_FORMAT_INFO(k_8_INTERLACED, kUncompressed, 1, 1, 8, 0, 0, 0, 0, false),
-+      REX_FORMAT_INFO(k_32_AS_8_INTERLACED, kCompressed, 4, 1, 8, 0, 0, 0, 0, false),
-+      REX_FORMAT_INFO(k_32_AS_8_8_INTERLACED, kCompressed, 1, 1, 16, 0, 0, 0, 0, false),
-+      REX_FORMAT_INFO(k_16_INTERLACED, kUncompressed, 1, 1, 16, 0, 0, 0, 0, false),
-+      REX_FORMAT_INFO(k_16_MPEG_INTERLACED, kUncompressed, 1, 1, 16, 0, 0, 0, 0, false),
-+      REX_FORMAT_INFO(k_16_16_MPEG_INTERLACED, kUncompressed, 1, 1, 32, 0, 0, 0, 0, false),
-+      REX_FORMAT_INFO(k_DXN, kCompressed, 4, 4, 8, 8, 8, 0, 0, true),
-+      REX_FORMAT_INFO(k_8_8_8_8_AS_16_16_16_16, kResolvable, 1, 1, 32, 8, 8, 8, 8, true),
-+      REX_FORMAT_INFO(k_DXT1_AS_16_16_16_16, kCompressed, 4, 4, 4, 0, 0, 0, 0, false),
-+      REX_FORMAT_INFO(k_DXT2_3_AS_16_16_16_16, kCompressed, 4, 4, 8, 0, 0, 0, 0, false),
-+      REX_FORMAT_INFO(k_DXT4_5_AS_16_16_16_16, kCompressed, 4, 4, 8, 0, 0, 0, 0, false),
-+      REX_FORMAT_INFO(k_2_10_10_10_AS_16_16_16_16, kResolvable, 1, 1, 32, 10, 10, 10, 2, true),
-+      REX_FORMAT_INFO(k_10_11_11_AS_16_16_16_16, kResolvable, 1, 1, 32, 11, 11, 10, 0, true),
-+      REX_FORMAT_INFO(k_11_11_10_AS_16_16_16_16, kResolvable, 1, 1, 32, 10, 11, 11, 0, true),
-+      REX_FORMAT_INFO(k_32_32_32_FLOAT, kUncompressed, 1, 1, 96, 0, 0, 0, 0, false),
-+      REX_FORMAT_INFO(k_DXT3A, kCompressed, 4, 4, 4, 8, 0, 0, 0, true),
-+      REX_FORMAT_INFO(k_DXT5A, kCompressed, 4, 4, 4, 8, 0, 0, 0, true),
-+      REX_FORMAT_INFO(k_CTX1, kCompressed, 4, 4, 4, 8, 8, 0, 0, true),
-+      REX_FORMAT_INFO(k_DXT3A_AS_1_1_1_1, kCompressed, 4, 4, 4, 0, 0, 0, 0, false),
-+      REX_FORMAT_INFO(k_8_8_8_8_GAMMA_EDRAM, kUncompressed, 1, 1, 32, 8, 8, 8, 8, true),
-+      REX_FORMAT_INFO(k_2_10_10_10_FLOAT_EDRAM, kUncompressed, 1, 1, 32, 0, 0, 0, 0, false),
-   };
-   return &kFormatInfos[gpu_format];
- }
 diff --git a/src/xenos/texture_layout.cpp b/src/xenos/texture_layout.cpp
 index 2ac9ceafcf767bc2cd695b98427f901ebd62b264..27731822c4dbddd702523f599c723d2c0cc0044d 100644
 --- a/src/xenos/texture_layout.cpp

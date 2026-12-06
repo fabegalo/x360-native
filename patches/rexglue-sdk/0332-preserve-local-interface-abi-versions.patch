@@ -1,16 +1,3 @@
-diff --git a/include/rex/ui/ui_system.h b/include/rex/ui/ui_system.h
-index dc3647c4c107d073de7af1d35ceaac3f0734aa04..2b8a930c19c1dd94784152dfc960004a8fbc5c69 100644
---- a/include/rex/ui/ui_system.h
-+++ b/include/rex/ui/ui_system.h
-@@ -151,7 +151,7 @@ class REX_UI_API UISettings final : public SettingOwner {
-  * Window, ImGui, overlay and dialog calls belong on the UI thread. Calls marked "any thread" are
-  * safe everywhere.
-  */
--REX_DECLARE_INTERFACE(IUISystem, 3)
-+REX_DECLARE_INTERFACE(IUISystem, 4)
- /** Returns the player's UI settings. */
-   virtual UISettings& GetSettings() = 0;
-   /** Original system text owns keyboard delivery before overlays. Any thread. */
 diff --git a/include/rex/xam/title_lifecycle.h b/include/rex/xam/title_lifecycle.h
 index 08dbfecaed7c5072603443b95cc58d0e6750f55d..451c729c2d644c087457d390d6af4a227377dd9d 100644
 --- a/include/rex/xam/title_lifecycle.h

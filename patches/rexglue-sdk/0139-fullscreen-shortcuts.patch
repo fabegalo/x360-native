@@ -58,7 +58,7 @@ index a31a28c9e87be7362ce174e53578d9ee30d11629..89baa3f364ec3eb85751683759e59c83
      std::lock_guard delivery(delivery_mutex);
      std::vector<rex::ui::IUIEventListener*> snapshot;
 diff --git a/tests/unit/ui/ui_harness.h b/tests/unit/ui/ui_harness.h
-index 5b8427df75b1720d28066fa6835a4fac03ef0b38..e49da3510f83ef8aad10c23ebec290a1b39acb18 100644
+index 666d1a5ef37ad04482006d47fb728ad2fbdf9f30..b2435fc01f7115739ab77f77dab7da8af5b65b60 100644
 --- a/tests/unit/ui/ui_harness.h
 +++ b/tests/unit/ui/ui_harness.h
 @@ -49,6 +49,7 @@ struct FakeUIData {
@@ -78,7 +78,7 @@ index 5b8427df75b1720d28066fa6835a4fac03ef0b38..e49da3510f83ef8aad10c23ebec290a1
      window.type = rex::NativeWindow::Type::kX11;
      window.window = reinterpret_cast<void*>(0x1234);
 diff --git a/tests/unit/ui/ui_system_test.cpp b/tests/unit/ui/ui_system_test.cpp
-index 69e3946e46e3d2b25d93459dd635dc6aaf2bf4a7..8a73990f1ccb7844bd29fccdcc1a472782cf5d74 100644
+index 8492229a7e9cf3e7dcb6734300ae941cde2dc5c4..245f9d47de93cb3d62fd62b4bb5a51fb7496168f 100644
 --- a/tests/unit/ui/ui_system_test.cpp
 +++ b/tests/unit/ui/ui_system_test.cpp
 @@ -9,6 +9,9 @@
@@ -91,7 +91,7 @@ index 69e3946e46e3d2b25d93459dd635dc6aaf2bf4a7..8a73990f1ccb7844bd29fccdcc1a4727
  
  #include <atomic>
  #include <chrono>
-@@ -752,3 +755,57 @@ REX_TEST_CASE("RunSynchronous inside a setting change function returns without r
+@@ -830,3 +833,57 @@ REX_TEST_CASE("RunSynchronous inside a setting change function returns without r
    CHECK(ui.RunSynchronous([&] { ran = true; }));
    CHECK(ran);
  }

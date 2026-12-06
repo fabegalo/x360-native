@@ -52,8 +52,8 @@ def main():
     link = lines[-1]
     sources = ["tests/sdkcheck/g3/edram_window_offsets.cpp"] + [
         "external/rexglue-sdk/" + p for p in (
-            "src/graphics/util/draw.cpp", "src/graphics/util/draw_extent_estimator.cpp",
-            "src/graphics/pipeline/render_target/cache.cpp")]
+            "src/gpu/xenos/draw.cpp", "src/gpu/xenos/draw_extent_estimator.cpp",
+            "src/gpu/xenos/pipeline/render_target/cache.cpp")]
     for rel in sources:
         command = next(c for c in lines if c.endswith("/" + rel))
         obj = command.split(" -o ")[1].split(" -c ")[0]

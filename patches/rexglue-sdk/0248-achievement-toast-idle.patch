@@ -1,5 +1,5 @@
 diff --git a/src/ui/overlay/achievement_toast.cpp b/src/ui/overlay/achievement_toast.cpp
-index 2857538c12fa19bacfc27b016db0bafb3592a6b4..a715d31b6e41a2d27eeadef0edccc8c009b9205f 100644
+index f2923be240d72adea0b24278e0b59e5dbaa8ac5c..c3012c02d5389f0f7ba2b288ef93cac8306393f0 100644
 --- a/src/ui/overlay/achievement_toast.cpp
 +++ b/src/ui/overlay/achievement_toast.cpp
 @@ -8,43 +8,66 @@
@@ -134,10 +134,10 @@ index 89baa3f364ec3eb85751683759e59c839e3d367c..15926fd32604f039be5f1230ee42f76c
      std::lock_guard callback_lock(toast_mutex);
      if (toast) {
 diff --git a/tests/unit/ui/ui_system_test.cpp b/tests/unit/ui/ui_system_test.cpp
-index 8a73990f1ccb7844bd29fccdcc1a472782cf5d74..8dbac4ae9bfe55a9b8d23c73f567c647531bfd13 100644
+index 245f9d47de93cb3d62fd62b4bb5a51fb7496168f..ff9fbd89fb345947ab630b366fe0943c57750a0e 100644
 --- a/tests/unit/ui/ui_system_test.cpp
 +++ b/tests/unit/ui/ui_system_test.cpp
-@@ -37,6 +37,9 @@
+@@ -38,6 +38,9 @@
  
  #include "base/driver_context.h"
  #include "ui_harness.h"
@@ -147,7 +147,7 @@ index 8a73990f1ccb7844bd29fccdcc1a472782cf5d74..8dbac4ae9bfe55a9b8d23c73f567c647
  
  using rex::test_ui::g_ui;
  using rex::test_ui::UIApp;
-@@ -809,3 +812,47 @@ REX_TEST_CASE("embedded fullscreen shortcuts notify the persistent host without
+@@ -887,3 +890,47 @@ REX_TEST_CASE("embedded fullscreen shortcuts notify the persistent host without
    app.Shutdown();
  }
  #endif

@@ -11,7 +11,7 @@ root = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--sdk-root', type=Path, default=root / 'external/rexglue-sdk')
 args = parser.parse_args()
-shaders = args.sdk_root / 'src/graphics/shaders'
+shaders = args.sdk_root / 'src/gpu/xenos/shaders'
 sources = shaders / 'resolve_sources'
 manifest = json.loads((sources / 'fixed16_generated.json').read_text())
 sha = lambda data: hashlib.sha256(data).hexdigest()
@@ -47,7 +47,7 @@ for name, record in manifest['resources'].items():
     assert 0x3A800100 not in words, name
     if 'ir_input_sha256' in record:
         original_path = 'src/graphics/shaders/' + name.replace('fixed16', 'full')
-        original_text = subprocess.check_output(['git', '-C', str(shaders.parents[2]),
+        original_text = subprocess.check_output(['git', '-C', str(args.sdk_root),
             'show', manifest['tools']['ir_input_commit'] + ':' + original_path], text=True)
         body = re.search(r'\[\]\s*=\s*\{(.*?)\};', original_text, re.S)[1]
         values = [int(t, 16 if t.startswith('0x') else 10)

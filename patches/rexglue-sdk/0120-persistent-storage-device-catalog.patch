@@ -91,7 +91,7 @@ index d463386d5b39205817d5077f0d85dc8c2947c77e..bbff9c5768a5ebb150fcc6853c056a4c
          return kernel::X_E_INVALIDARG;
        }
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
-index ab13fc011b8c06b49997223a46c45af7d3208e28..eb9dcbe56e74e4e185014b4b8228097df28dde81 100644
+index 5129a928e3baeb6edf6957b914b5a99cd803af00..c790d871f4fec079134553e1d1620b104db2cc35 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
 @@ -12,6 +12,10 @@
@@ -164,7 +164,7 @@ index ab13fc011b8c06b49997223a46c45af7d3208e28..eb9dcbe56e74e4e185014b4b8228097d
  ContentPackage::ContentPackage(filesystem::IFileSystem& file_system, u32 device_index,
                                 const std::string_view root_name,
                                 const kernel::XCONTENT_AGGREGATE_DATA& data,
-@@ -119,7 +175,64 @@ constexpr std::string_view kGameUserContentDirName = "profile";
+@@ -124,7 +180,64 @@ constexpr std::string_view kGameUserContentDirName = "profile";
  ContentManager::ContentManager(const XAMTitle& title, rex::xam::UserProfile& user_profile)
      : title_(title),
        root_path_(platform::HostPath(title.content_data_root.empty() ? title.user_data_root : title.content_data_root)),
@@ -230,7 +230,7 @@ index ab13fc011b8c06b49997223a46c45af7d3208e28..eb9dcbe56e74e4e185014b4b8228097d
  
  ContentManager::~ContentManager() = default;
  
-@@ -322,7 +435,7 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContentAllTypes
+@@ -338,7 +451,7 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContentAllTypes
  
  std::vector<u64> ContentManager::ListContentOwners(u32 device_id) {
    std::vector<u64> owners;
@@ -240,10 +240,10 @@ index ab13fc011b8c06b49997223a46c45af7d3208e28..eb9dcbe56e74e4e185014b4b8228097d
    std::error_code error;
    std::filesystem::directory_iterator entry(root_path_, error), end;
 diff --git a/src/xam/content_manager.h b/src/xam/content_manager.h
-index 5cd761eef719bcae020751fd0c9cb939b4c0d7b9..b99723856adde524c01995888de8b689afb3e63e 100644
+index c514424fe990b1829515c4b452b8f1a30d6e4747..c0808ca0384e8798c15fb1e5b6d4c2ce8b0983dd 100644
 --- a/src/xam/content_manager.h
 +++ b/src/xam/content_manager.h
-@@ -90,6 +90,9 @@ class ContentManager final : public rex::xam::IContentManager {
+@@ -94,6 +94,9 @@ class ContentManager final : public rex::xam::IContentManager {
     */
    ContentManager(const XAMTitle& title, rex::xam::UserProfile& user_profile);
    ~ContentManager() override;
@@ -253,7 +253,7 @@ index 5cd761eef719bcae020751fd0c9cb939b4c0d7b9..b99723856adde524c01995888de8b689
    void RetireStaleSaves();
    static bool ValidName(std::string_view name);
    u32 FlushContent(std::string_view root_name);
-@@ -188,6 +191,8 @@ class ContentManager final : public rex::xam::IContentManager {
+@@ -195,6 +198,8 @@ class ContentManager final : public rex::xam::IContentManager {
    XAMTitle title_;
    std::atomic<int> device_count_{0};
    std::filesystem::path root_path_;

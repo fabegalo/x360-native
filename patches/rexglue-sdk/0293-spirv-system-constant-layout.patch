@@ -1,16 +1,7 @@
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-index 0068004b2ee3e66ce1d1ea30cb8329070391def0..e656505a26a5f7f016e5a4759ea9c5ee0cb59267 100644
+index bd16501c601d5695d4b40581009d8f72ce3bf2da..812fe17ebeaffb43d7f536cdf3ba174f3f0bb558 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-@@ -32,7 +32,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
-  public:
-   union Modification {
-     /** Pipeline storage version, incremented when the layout changes incompatibly. */
--    static constexpr u32 kVersion = 0x17;
-+    static constexpr u32 kVersion = 0x18;
- 
-     // NOLINTNEXTLINE(performance-enum-size): packed key bit field, MSVC packs per type
-     enum class DepthStencilMode : u32 {
 @@ -192,7 +192,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
     * System constants in the std140 layout, vec2 aligned to 8 bytes and vec3 and vec4 to 16.
     * SystemConstantIndex and the BeginTranslation members must match.

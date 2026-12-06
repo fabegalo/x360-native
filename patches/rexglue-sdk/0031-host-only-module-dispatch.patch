@@ -214,10 +214,10 @@ index 078f8c737e7aa1f299f893da878f09d7637dbb3c..e5d965c0cffef114530e78d79530ef1b
    }
  
 diff --git a/src/kernel/module_registry.cpp b/src/kernel/module_registry.cpp
-index 5b8f1627a708d0a50cc72efb12719b8ba04bb2f7..1bc86c565052a90ad21244be8427503d7cb285c9 100644
+index 11efe8b927b99d7b54b9962c858682c0ccec7795..6037fb2ac17a9a9ce7f4eeb9ad8f2374a15696c3 100644
 --- a/src/kernel/module_registry.cpp
 +++ b/src/kernel/module_registry.cpp
-@@ -461,6 +461,9 @@ Result<X_HANDLE> ModuleRegistry::LoadUserModule(std::string_view raw_name, bool
+@@ -465,6 +465,9 @@ Result<X_HANDLE> ModuleRegistry::LoadUserModule(std::string_view raw_name, bool
        using GetImageInfoFn = const rex::ppc::PPCImage* (*)();
        auto get_image_info =
            reinterpret_cast<GetImageInfoFn>(library_local.GetRawSymbol("ReXGetModuleImage"));
@@ -227,7 +227,7 @@ index 5b8f1627a708d0a50cc72efb12719b8ba04bb2f7..1bc86c565052a90ad21244be8427503d
        if (!register_func) {
          REXSYS_ERROR("ReXRegisterModule not found in '{}'", recomp->shared_lib_name);
        } else if (!get_image_info) {
-@@ -482,8 +485,9 @@ Result<X_HANDLE> ModuleRegistry::LoadUserModule(std::string_view raw_name, bool
+@@ -486,8 +489,9 @@ Result<X_HANDLE> ModuleRegistry::LoadUserModule(std::string_view raw_name, bool
                xex->GetBaseAddress() + xex->GetImageSize());
          } else if (!StateOf(runtime_).GetFunctionDispatcher()->InitializeFunctionTable(
                         image_info->code_base, image_info->code_size, image_info->image_base,

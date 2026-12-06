@@ -27,20 +27,20 @@ index 1bf94288f37cbfafeb5b86165c729acf290ae84d..7bbc89827df89d58cd4af70c3507c7c0
    std::unordered_map<u32, Setting*> settings_;
    IContentManager* content_ = nullptr;
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 971acb20aee11859fe67e3454313065fcf95e1eb..78336b736780b8c12810fc2ba27a5f7ea98f785e 100644
+index 594734bff1187389c70587971399019c3cac18be..7d010f30f8c1fade4cb33896caddd8fd1db5c5e1 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -376,3 +376,5 @@ REX_XAM_FORWARD(__imp__XamShowOptionsUI)
+@@ -375,3 +375,5 @@ REX_XAM_FORWARD(__imp__XamShowOptionsUI)
  
  REX_XAM_FORWARD(__imp__XamAppLoad)
  REX_XAM_FORWARD(__imp__XamAppRequestLoad)
 +
 +REX_XAM_FORWARD(__imp__XamUserReadUserPreference)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index ddd6a7a8328a3cd36dce00a1992f9bca2f8c8c2e..4890f3cd9b557f3d0ad06b709a43d729ea072cae 100644
+index d338731e438cde67ba526f5e66b1ef1de56ef3b4..8f387c2a645f35af9a56bb6d61f4d360fafb7947 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1508,7 +1508,7 @@ REX_EXPORT_STUB(__imp__XamUserOverrideGlobalState);
+@@ -1509,7 +1509,7 @@ REX_EXPORT_STUB(__imp__XamUserOverrideGlobalState);
  REX_EXPORT_STUB(__imp__XamUserOverrideUserInfo);
  REX_EXPORT_STUB(__imp__XamUserPrefetchProfileSettings);
  REX_EXPORT_STUB(__imp__XamUserProfileSync);
@@ -96,10 +96,10 @@ index f0bed6d97bb73261721d1f07e4545dd2b1f43a83..4c2f3fbfd70b44d29cdf616672dc54bc
        REX_ASSERT(!buffer_length || buffer_length == 24);
        struct {
 diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
-index 9aa3ac7894304ebd58efa6485fc6407f0273eeda..2ac7f32591c4461a9ee06356fb83615d4ece2dce 100644
+index 65207fa76e75875fef0b0015198be14cd0349ff5..166979032c6e3de9e1636f6b27bd507b4a0b28fb 100644
 --- a/src/xam/user_profile.cpp
 +++ b/src/xam/user_profile.cpp
-@@ -275,6 +275,7 @@ u32 UserProfile::CreateLocal(const std::string& name, u64* created_xuid) {
+@@ -276,6 +276,7 @@ u32 UserProfile::CreateLocal(const std::string& name, u64* created_xuid) {
  }
  
  u32 UserProfile::SetLocalSession(u64 xuid) {
@@ -107,7 +107,7 @@ index 9aa3ac7894304ebd58efa6485fc6407f0273eeda..2ac7f32591c4461a9ee06356fb83615d
    std::lock_guard lock(identity_mutex_);
    if (!identity_.xuid) return xuid ? X_ERROR_NO_SUCH_USER : X_ERROR_SUCCESS;
    auto next = profiles_;
-@@ -306,6 +307,7 @@ u32 UserProfile::SetLocalSession(u64 xuid) {
+@@ -307,6 +308,7 @@ u32 UserProfile::SetLocalSession(u64 xuid) {
  
  
  void UserProfile::AddSetting(std::unique_ptr<Setting> setting) {
@@ -115,7 +115,7 @@ index 9aa3ac7894304ebd58efa6485fc6407f0273eeda..2ac7f32591c4461a9ee06356fb83615d
    Setting* previous_setting = setting.get();
    std::swap(settings_[setting->setting_id], previous_setting);
  
-@@ -326,6 +328,7 @@ void UserProfile::AddSetting(std::unique_ptr<Setting> setting) {
+@@ -327,6 +329,7 @@ void UserProfile::AddSetting(std::unique_ptr<Setting> setting) {
  }
  
  UserProfile::Setting* UserProfile::GetSetting(u32 setting_id) {
@@ -178,10 +178,10 @@ index 05ca81ad2db398610b39af300cb738d4efd46f19..a00c2517a3a51183d0fe31fa07b78330
 +
 +REX_XAM_BODY(__imp__XamUserReadUserPreference, rex::xam::XamUserReadUserPreference_entry)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index f2c94a4f9cf18bede911bb0e91a5f37811d192f8..551401f3e6bd034128adfe9fefb191a67f196b28 100644
+index 2db23ff578d1a7d70598ca06e49b53b0dcb6702d..4a08a276e48e859bafbf0083efa8ba53b854d370 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1463,3 +1463,43 @@ REX_TEST_CASE("original app loading preserves host routing, bounded payload and
+@@ -1477,3 +1477,43 @@ REX_TEST_CASE("original app loading preserves host routing, bounded payload and
      CHECK_FALSE(ui.GetSystemUiSession().visible);
    });
  }

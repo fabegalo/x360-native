@@ -79,10 +79,10 @@ index a00c2517a3a51183d0fe31fa07b78330f15623a0..9057964429c01b636a7750137651001a
  }
  
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index 4d79b2e5becf58ea4d36aee94ae57ed3d7aa3ee7..4701ee3e151910fb8ed15357cff607d4902f5829 100644
+index 78d2ed91a0949046cdee1e50da95940a1599961d..cf9f0abcd60a2cb9c4a5b2b15dbb9d4e2e60bc2a 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1759,3 +1759,47 @@ REX_TEST_CASE("extracted package metadata contains verified XEX facts and reject
+@@ -1773,3 +1773,47 @@ REX_TEST_CASE("extracted package metadata contains verified XEX facts and reject
      CHECK(c.XAM("XamContentGetMetaDataInternal", {input, 0x7F100000, 0}) == rex::kernel::X_ERROR_INVALID_PARAMETER);
    });
  }

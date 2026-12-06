@@ -1,5 +1,5 @@
 diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
-index 9ba20b50008c73bf3cbf04402195c7324631cd55..ad76071c8d4b80766fc70cbc113f0395a706a9c6 100644
+index ae0d077dc167fb333e1caad25aeb67b368e2da0b..78efab2b9d6e8671ecffe2b74ac4278f689edc35 100644
 --- a/src/gpu/xenos/d3d12/command_processor.cpp
 +++ b/src/gpu/xenos/d3d12/command_processor.cpp
 @@ -10,6 +10,7 @@
@@ -10,7 +10,7 @@ index 9ba20b50008c73bf3cbf04402195c7324631cd55..ad76071c8d4b80766fc70cbc113f0395
  #include <algorithm>
  #include <cstdarg>
  #include <cstring>
-@@ -4671,7 +4672,7 @@ u64 D3D12CommandProcessor::NormalizeOcclusionSamples(u64 samples) const {
+@@ -4692,7 +4693,7 @@ u64 D3D12CommandProcessor::NormalizeOcclusionSamples(u64 samples) const {
    if (scale <= 1) {
      return samples;
    }
@@ -19,7 +19,7 @@ index 9ba20b50008c73bf3cbf04402195c7324631cd55..ad76071c8d4b80766fc70cbc113f0395
  }
  
  void D3D12CommandProcessor::WriteGuestOcclusionResult(xenos::DepthSampleCounts* sample_counts,
-@@ -4679,8 +4680,7 @@ void D3D12CommandProcessor::WriteGuestOcclusionResult(xenos::DepthSampleCounts*
+@@ -4700,8 +4701,7 @@ void D3D12CommandProcessor::WriteGuestOcclusionResult(xenos::DepthSampleCounts*
    if (!sample_counts) {
      return;
    }
@@ -30,7 +30,7 @@ index 9ba20b50008c73bf3cbf04402195c7324631cd55..ad76071c8d4b80766fc70cbc113f0395
  
  void D3D12CommandProcessor::WriteGammaRampSRV(bool is_pwl,
 diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
-index c78959bef3fc596a43f85c35d527b86ae1bcf19d..6b4bbb6298d3ecb2c53251b6d5b5c567ea40495b 100644
+index b71d83fbb2aaabcb0ed10c852801ee4e18805b41..477ce6f26580f445bd2d4635fcd5187649dbcc0e 100644
 --- a/src/gpu/xenos/vulkan/command_processor.cpp
 +++ b/src/gpu/xenos/vulkan/command_processor.cpp
 @@ -10,6 +10,7 @@

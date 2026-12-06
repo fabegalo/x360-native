@@ -12,7 +12,7 @@ index f0f0e012ad71a5116e92287a553d848330e3dbd5..840f5c6ba9fba202ec0d6a7991ba3278
      system_ui_.input_enabled = enable;
      return true;
 diff --git a/tests/unit/kernel/kernel_fixture.cpp b/tests/unit/kernel/kernel_fixture.cpp
-index b4ab0c62c2038268f69c7e452e420a32c9c9cfcd..38a9a7c7f7c1562914c5f881e9860f0615018907 100644
+index fd7f124002cb8a618ad7f7fff72c3d3134b2ec7f..699bde597e148bc47a5b692615a62630043c2dfe 100644
 --- a/tests/unit/kernel/kernel_fixture.cpp
 +++ b/tests/unit/kernel/kernel_fixture.cpp
 @@ -22,6 +22,7 @@
@@ -23,7 +23,7 @@ index b4ab0c62c2038268f69c7e452e420a32c9c9cfcd..38a9a7c7f7c1562914c5f881e9860f06
  #include <rex/ui/ui_system.h>
  #include <rex/platform/timer.h>
  #include <rex/kernel/function_dispatcher.h>
-@@ -111,11 +112,11 @@ void CheckNoFailures() {
+@@ -114,11 +115,11 @@ void CheckNoFailures() {
  class FixtureApp final : public rex::test::ObjectApp<codegen::ToolApp> {
   public:
    FixtureApp(std::string_view app_name, std::filesystem::path app_root,
@@ -37,7 +37,7 @@ index b4ab0c62c2038268f69c7e452e420a32c9c9cfcd..38a9a7c7f7c1562914c5f881e9860f06
  
    bool Pump() { return RunFrame(); }
  
-@@ -136,6 +137,9 @@ class FixtureApp final : public rex::test::ObjectApp<codegen::ToolApp> {
+@@ -139,6 +140,9 @@ class FixtureApp final : public rex::test::ObjectApp<codegen::ToolApp> {
  
    Result<void> OnConfigure(SettingsRegistry& settings) override {
      REX_TRY_VOID(ToolApp::OnConfigure(settings));
@@ -47,7 +47,7 @@ index b4ab0c62c2038268f69c7e452e420a32c9c9cfcd..38a9a7c7f7c1562914c5f881e9860f06
      if (!audio_driver_.empty()) {
        REX_TRY_VOID(GetAudio().GetSettings().driver.SetText(SettingLayer::kTitle, audio_driver_));
      }
-@@ -149,6 +153,7 @@ class FixtureApp final : public rex::test::ObjectApp<codegen::ToolApp> {
+@@ -152,6 +156,7 @@ class FixtureApp final : public rex::test::ObjectApp<codegen::ToolApp> {
    std::vector<IModule*> providers_;
    std::string audio_driver_;
    std::string ui_driver_;
@@ -55,7 +55,7 @@ index b4ab0c62c2038268f69c7e452e420a32c9c9cfcd..38a9a7c7f7c1562914c5f881e9860f06
  };
  
  u32 Caller::Call(kernel::ExportModule module, std::string_view name,
-@@ -292,9 +297,9 @@ struct KernelFixture::Impl {
+@@ -295,9 +300,9 @@ struct KernelFixture::Impl {
    };
  
    Impl(const std::function<void(const std::filesystem::path&)>& populate,
@@ -67,7 +67,7 @@ index b4ab0c62c2038268f69c7e452e420a32c9c9cfcd..38a9a7c7f7c1562914c5f881e9860f06
          tool((ReleaseTestMemory(), BuildTool(app, root.path, populate))) {}
  
    ThreadDrain drain;
-@@ -306,9 +311,9 @@ struct KernelFixture::Impl {
+@@ -309,9 +314,9 @@ struct KernelFixture::Impl {
  
  KernelFixture::KernelFixture(const std::function<void(const std::filesystem::path&)>& populate,
                               std::vector<IModule*> providers, std::string audio_driver,
@@ -79,7 +79,7 @@ index b4ab0c62c2038268f69c7e452e420a32c9c9cfcd..38a9a7c7f7c1562914c5f881e9860f06
    auto* dispatcher = &kernel::GetFunctionDispatcher(GetRuntime());
    REQUIRE(dispatcher->InitializeFunctionTable(kCodeBase, kCodeSize, kCodeBase, kImageSize,
                                                /*is_entrypoint=*/true));
-@@ -321,6 +326,8 @@ rex::kernel::TitleRuntime& KernelFixture::GetRuntime() {
+@@ -324,6 +329,8 @@ rex::kernel::TitleRuntime& KernelFixture::GetRuntime() {
    return impl_->tool.GetRuntime();
  }
  

@@ -11,7 +11,7 @@ try {
    scene_verified=$true;scene_review='fixture';measurement_clock='same';hardware=@{cpu='cpu'};scenario=@{start_seconds=10;duration_seconds=30}
    artifacts=@(@{file='title.exe';sha256='a'},@{file='runtime.dll';sha256='b'});collector=@(@{file='collector';sha256='c'})
    original_xex=@(@{path='default.xex';sha256='d'});seed=@(@{path='seed';sha256='e'})
-   arguments=if($mode -eq 'on'){@('--gpu_plugin=xenos','--perf_counters=true','--perf_log_csv=unique.csv')}else{@('--gpu_plugin=xenos','--perf_counters=false')}
+   arguments=if($mode -eq 'on'){@('--gpu.driver=d3d12','--perf_counters=true','--perf_log_csv=unique.csv')}else{@('--gpu.driver=d3d12','--perf_counters=false')}
   }
   $r=@{instrumentation=$mode;scene_verified=$true;window_complete=$true;external_window_complete=$true
    external_start_seconds=10;external_measured_seconds=30;external_process_cpu_ms_per_second=if($mode -eq 'on'){1100}else{1000}
@@ -27,6 +27,12 @@ try {
   return $LASTEXITCODE
  }
  if((Invoke-FixtureComparison) -ne 0){throw 'Valid ABBA rejected'}
+ foreach($dir in $dirs) {
+  $e=Get-Content "$dir/environment.json" -Raw | ConvertFrom-Json
+  $e.arguments=@($e.arguments | ForEach-Object {$_.Replace('--perf_counters=','--perf.counters=').Replace('--perf_log_csv=','--perf.log_csv=')})
+  $e | ConvertTo-Json -Depth 10 | Set-Content "$dir/environment.json"
+ }
+ if((Invoke-FixtureComparison) -ne 0){throw 'Canonical SDK ABBA rejected'}
  $report=Get-Content "$temp/report.json" -Raw | ConvertFrom-Json
  if([Math]::Abs($report.metrics.external_process_cpu_ms_per_second.change_percent-10) -gt .0001 -or $report.cpu_difference_ci95.low -ne 100){throw 'CPU delta/paired CI failed'}
  if($null -ne $report.metrics.fps_mean.change_percent){throw 'Fabricated OFF FPS comparison'}

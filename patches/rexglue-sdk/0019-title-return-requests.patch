@@ -58,10 +58,10 @@ index 52bcaed953107ef608099f4d2b6baa77fb9bc2e8..a9ecc712a2b16152181d377ed2e5ee11
    /**
     * @return The manager, valid between AttachTitle and DetachTitle.
 diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
-index 8ab56cec560b108ec34a31790cd70eea91db8115..62b01fe384596cc66e8679b75d8533394cbc23dc 100644
+index 0b805460985e247cd93f9b8de7d6485c04f9fdec..6dee02b067373d3f39e461895ea052e1ea6fe6c6 100644
 --- a/src/xam/xam_info.cpp
 +++ b/src/xam/xam_info.cpp
-@@ -288,6 +288,7 @@ void XamLoaderLaunchTitle_entry(MappedString raw_name_ptr, u32 flags) {
+@@ -295,6 +295,7 @@ void XamLoaderLaunchTitle_entry(MappedString raw_name_ptr, u32 flags) {
    {
      auto& loader_data = CurrentXAM().GetLoaderState();
      loader_data.launch_flags = flags;
@@ -69,7 +69,7 @@ index 8ab56cec560b108ec34a31790cd70eea91db8115..62b01fe384596cc66e8679b75d853339
  
      if (raw_name_ptr) {
        std::string path(raw_name_ptr.GetValue());
-@@ -303,6 +304,8 @@ void XamLoaderLaunchTitle_entry(MappedString raw_name_ptr, u32 flags) {
+@@ -310,6 +311,8 @@ void XamLoaderLaunchTitle_entry(MappedString raw_name_ptr, u32 flags) {
          loader_data.launch_path = path;
        }
      } else {
@@ -78,7 +78,7 @@ index 8ab56cec560b108ec34a31790cd70eea91db8115..62b01fe384596cc66e8679b75d853339
        REXXAM_INFO("The title exits to the dashboard");
      }
    }
-@@ -312,6 +315,10 @@ void XamLoaderLaunchTitle_entry(MappedString raw_name_ptr, u32 flags) {
+@@ -319,6 +322,10 @@ void XamLoaderLaunchTitle_entry(MappedString raw_name_ptr, u32 flags) {
  }
  
  void XamLoaderTerminateTitle_entry() {
@@ -140,10 +140,10 @@ index 6a82b92fe6a101e70172d8e318d00e31cae40f70..03d067464c9791a7684fad204f216aa2
    [[nodiscard]] u32 GetTitleID() const override;
    [[nodiscard]] std::unique_ptr<filesystem::IXDBFTitleData> GetTitleXDBF() const override;
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index f74af5d50bbedf2709434969c0992e380cd88cd8..f3891ec11b01abb145ecd1b1de645dabfb29bd79 100644
+index 8213947dad2985204a4fc800e3b5f8055beb04cc..f6bca6ab58b11d3c91f091f6d45a0095f5233478 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1271,3 +1271,30 @@ REX_TEST_CASE("profile setting sizing precedes account lookup for both exports",
+@@ -1285,3 +1285,30 @@ REX_TEST_CASE("profile setting sizing precedes account lookup for both exports",
      }
    });
  }

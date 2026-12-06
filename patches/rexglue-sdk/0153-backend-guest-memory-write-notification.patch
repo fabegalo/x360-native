@@ -11,19 +11,6 @@ index 79ba9937634df4939f3d13db41df008833b8dbf5..9de224ffb96d924f647fb7e61bf63a16
    virtual std::span<const DriverRegistration> GetDrivers() const = 0;
  };
  
-diff --git a/include/rex/gpu/graphics_system.h b/include/rex/gpu/graphics_system.h
-index b0800707576c4c772e665bc6e609780f8d21e5b1..c65bed4f65c15545224132b8f9ddec668f241e8e 100644
---- a/include/rex/gpu/graphics_system.h
-+++ b/include/rex/gpu/graphics_system.h
-@@ -55,7 +55,7 @@ class REX_GPU_API GraphicsSettings final : public SettingOwner {
-  * Vd calls and GPU register accesses to a Xenos driver. With no driver a project that presents
-  * itself calls ReportFrame and UISystem::DrawOverlays from its own present.
-  */
--REX_DECLARE_INTERFACE(IGraphicsSystem, 3)
-+REX_DECLARE_INTERFACE(IGraphicsSystem, 4)
-   virtual GraphicsSettings& GetSettings() = 0;
- 
-   virtual bool HasDriver() const = 0;
 diff --git a/include/rex/guest.h b/include/rex/guest.h
 index 1d64bcfa83270bb9dc85e774fcc8b5020b17b275..8cd5d11cc141d414abe87f653a14f0902357282b 100644
 --- a/include/rex/guest.h
@@ -39,10 +26,10 @@ index 1d64bcfa83270bb9dc85e774fcc8b5020b17b275..8cd5d11cc141d414abe87f653a14f090
  
  class IPhysicalWriteWatch {
 diff --git a/src/gpu/xenos/command_processor.cpp b/src/gpu/xenos/command_processor.cpp
-index 6bcea4c6e76fd557b638d399f1b661ee6b1f0c62..cd4aed88d55e4bb211ac6c1248158d869dbc878c 100644
+index 46599af60c11ab853522643d1b747bb8ad944d1f..225759a707f5110acb1f62759fa4dc4d92924ee8 100644
 --- a/src/gpu/xenos/command_processor.cpp
 +++ b/src/gpu/xenos/command_processor.cpp
-@@ -1224,6 +1224,9 @@ bool CommandProcessor::ExecutePacketType3_EVENT_WRITE_EXT(memory::RingBuffer* re
+@@ -1226,6 +1226,9 @@ bool CommandProcessor::ExecutePacketType3_EVENT_WRITE_EXT(memory::RingBuffer* re
      return true;
    }
    memory::copy_and_swap_16_unaligned(extents_destination, extents, rex::CountOf(extents));
@@ -53,7 +40,7 @@ index 6bcea4c6e76fd557b638d399f1b661ee6b1f0c62..cd4aed88d55e4bb211ac6c1248158d86
  }
  
 diff --git a/src/kernel/title_context.cpp b/src/kernel/title_context.cpp
-index d0268a3322be18aa4999d7dc2c427601ba9d3790..fa5f34b45c5d302bfb6d4db656c1052c6d247664 100644
+index ca21194d00209f73ec09449a0dea025ab44cd750..278a29f74537aa25e78deddaea2d9fd1411365b8 100644
 --- a/src/kernel/title_context.cpp
 +++ b/src/kernel/title_context.cpp
 @@ -1,5 +1,6 @@

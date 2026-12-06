@@ -1,8 +1,8 @@
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-index 1216487add889a19bbbed5619b8c7e9137d8c371..bca9ae0d44638fc6ee16f13199548aabb8aacda5 100644
+index 183d01c704bd01944d5cf6641410429df898f9e5..c1ed78dcfcc31e454e24170d9b33c329e111daed 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-@@ -737,17 +737,12 @@ class DXBCShaderTranslator : public ShaderTranslator {
+@@ -746,17 +746,12 @@ class DXBCShaderTranslator : public ShaderTranslator {
     * when the coverage is empty for all pixels of the 2x2 quad and no kill, alpha test or alpha to
     * coverage is pending.
     */

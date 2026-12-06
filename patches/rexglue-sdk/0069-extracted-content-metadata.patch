@@ -1,18 +1,18 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 78336b736780b8c12810fc2ba27a5f7ea98f785e..3b0e3ee6a084aff50e8be40292671668df584705 100644
+index 7d010f30f8c1fade4cb33896caddd8fd1db5c5e1..6b48a486764d2565df3f2e4bece60882c0d1de73 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -378,3 +378,5 @@ REX_XAM_FORWARD(__imp__XamAppLoad)
+@@ -377,3 +377,5 @@ REX_XAM_FORWARD(__imp__XamAppLoad)
  REX_XAM_FORWARD(__imp__XamAppRequestLoad)
  
  REX_XAM_FORWARD(__imp__XamUserReadUserPreference)
 +
 +REX_XAM_FORWARD(__imp__XamContentGetMetaDataInternal)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 4890f3cd9b557f3d0ad06b709a43d729ea072cae..d4f12c170121c5a5aa1d72a364cb3cfe22878c0e 100644
+index 8f387c2a645f35af9a56bb6d61f4d360fafb7947..654095d0c6a3658bafb0dfe3366a80398fe04d9e 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1061,7 +1061,7 @@ REX_EXPORT_STUB(__imp__XamContentGetAttributes);
+@@ -1062,7 +1062,7 @@ REX_EXPORT_STUB(__imp__XamContentGetAttributes);
  
  REX_EXPORT_STUB(__imp__XamContentGetHeaderInternal);
  REX_EXPORT_STUB(__imp__XamContentGetLocalizedString);
@@ -22,7 +22,7 @@ index 4890f3cd9b557f3d0ad06b709a43d729ea072cae..d4f12c170121c5a5aa1d72a364cb3cfe
  REX_EXPORT_STUB(__imp__XamContentGetOnlineCreator);
  REX_EXPORT_STUB(__imp__XamContentInstall);
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
-index 5b79b7548f881c57e4e77f9ec21116e9bda00ae4..021bc4ba9ae50ce875e5585a5f2d9510e2fc15e0 100644
+index dfd5a1de4d7e1631ac8c85a67a99dadc01ab01c4..7fa6cd26eef2c30a84dced7f62777561ccec632f 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
 @@ -43,6 +43,7 @@
@@ -33,7 +33,7 @@ index 5b79b7548f881c57e4e77f9ec21116e9bda00ae4..021bc4ba9ae50ce875e5585a5f2d9510
  
  namespace rex::xam {
  
-@@ -378,6 +379,49 @@ u32 ContentManager::GetContentAttributes(const kernel::XCONTENT_AGGREGATE_DATA&
+@@ -403,6 +404,49 @@ u32 ContentManager::GetContentAttributes(const kernel::XCONTENT_AGGREGATE_DATA&
    return kernel::X_ERROR_ACCESS_DENIED;
  }
  
@@ -81,13 +81,13 @@ index 5b79b7548f881c57e4e77f9ec21116e9bda00ae4..021bc4ba9ae50ce875e5585a5f2d9510
 +} catch (const std::filesystem::filesystem_error&) { return kernel::X_ERROR_ACCESS_DENIED; }
 +
  bool ContentManager::HasContent(u64 xuid, const kernel::XCONTENT_AGGREGATE_DATA& data) {
+   WaitForInstall(ResolvePackagePath(xuid, data));
    const u32 title_id =
-       data.title_id == kernel::kRunningTitleID ? GetTitleID() : static_cast<u32>(data.title_id);
 diff --git a/src/xam/content_manager.h b/src/xam/content_manager.h
-index e10412722426b7b9ada11bc7c0f07ac6475c2355..e8aca98c82d34774ec6feff88705d6aa1baaabdb 100644
+index 9c5fdcd95ec6fe8ac8ee56552ae86587abc0d70f..fb438076d973ed2c3068db64d355b616f4b86ff2 100644
 --- a/src/xam/content_manager.h
 +++ b/src/xam/content_manager.h
-@@ -100,6 +100,7 @@ class ContentManager final : public rex::xam::IContentManager {
+@@ -104,6 +104,7 @@ class ContentManager final : public rex::xam::IContentManager {
    std::vector<kernel::XCONTENT_AGGREGATE_DATA> ListContentAllTypes(
        u32 device_id, u64 xuid, u32 title_filter = 0);
    u32 GetContentAttributes(const kernel::XCONTENT_AGGREGATE_DATA& data, u8* output);
@@ -139,11 +139,11 @@ index 188c7e424bd26520a426eba6714cd51541400c22..683f3d685d76185c81e2b847514fb9bd
 +
 +REX_XAM_BODY(__imp__XamContentGetMetaDataInternal, rex::xam::XamContentGetMetaDataInternal_entry)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index ba1117e1efa90956feea98dfe687d8e518a29b46..72eacbfeaafa54b652e1a0cac065e90ab549acb4 100644
+index c233b80ad5f95d51e1b9335d05ae9ee8b7f7c70b..4338312de4432a41fb239835f1fdbfe5e12affca 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -12,6 +12,8 @@
- 
+@@ -13,6 +13,8 @@
+ #include <cstddef>
  #include <cstring>
  #include <fstream>
 +#include <rex/platform/file.h>
@@ -151,7 +151,7 @@ index ba1117e1efa90956feea98dfe687d8e518a29b46..72eacbfeaafa54b652e1a0cac065e90a
  #include <iterator>
  #include <rex/kernel/types/io.h>
  
-@@ -1700,3 +1702,39 @@ REX_TEST_CASE("storage path validation preserves official UTF8 package names wit
+@@ -1714,3 +1716,39 @@ REX_TEST_CASE("storage path validation preserves official UTF8 package names wit
    CHECK(manager.HasContent(data.xuid, data));
    REQUIRE(manager.CloseContent("UNICODE"));
  }

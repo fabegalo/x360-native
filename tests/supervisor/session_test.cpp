@@ -32,16 +32,16 @@ TEST_CASE("direct diagnostics and title transitions use the selected console sto
   game.system_ui_host = "another-version/ui.dll";
   const auto args = SessionPlatformArguments(console, game);
   CHECK(args == std::vector<std::string>{
-      "--x360n_profile_root=isolated/console", "--content_data_root=isolated/console",
+      "--x360n_profile_root=isolated/console", "--title.content_root=isolated/console",
       "--x360n_dashboard_version=2.0.17559.0", "--x360n_system_ui_host=build/console/ui.dll",
       "--x360n_system_ui_root=originals/console"});
   CHECK(SessionPlatformArguments(console, console) == std::vector<std::string>{
-      "--x360n_profile_root=isolated/console", "--content_data_root=isolated/console",
+      "--x360n_profile_root=isolated/console", "--title.content_root=isolated/console",
       "--x360n_dashboard_version=2.0.17559.0"});
   console.dashboard_version = "2.0.6717.0";
   console.system_ui_host.clear();
   CHECK(SessionPlatformArguments(console, game) == std::vector<std::string>{
-      "--x360n_profile_root=isolated/console", "--content_data_root=isolated/console",
+      "--x360n_profile_root=isolated/console", "--title.content_root=isolated/console",
       "--x360n_dashboard_version=2.0.6717.0"});
 }
 TEST_CASE("session watchdog resets after sustained execution without a lifetime limit", "[session]") {
@@ -156,6 +156,13 @@ TEST_CASE("session UI host belongs to its dashboard build and receipt", "[sessio
   CHECK_THROWS(LoadSessionProfile(ProjectPaths{dir}, manifest, false));
   write("system_ui.dll", "args=['--ui.sdl.parent_window=1']\n");
   CHECK_THROWS(LoadSessionProfile(ProjectPaths{dir}, manifest, false));
+  for (const auto* argument : {"--title.game_root=other", "--app.user_root=other",
+       "--title.content_root=other", "--log.file_name=other", "--x360n.profile_root=other",
+       "--x360n.handoff_in=other", "--x360n.system_ui_root=other",
+       "--x360n.dashboard_version=1888", "--x360n.avatar_service=false"}) {
+    write("system_ui.dll", "args=['" + std::string(argument) + "']\n");
+    CHECK_THROWS(LoadSessionProfile(ProjectPaths{dir}, manifest, false));
+  }
   fs::remove_all(dir);
 }
 

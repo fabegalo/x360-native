@@ -1,8 +1,8 @@
 diff --git a/src/gpu/xenos/d3d12/pipeline_cache.cpp b/src/gpu/xenos/d3d12/pipeline_cache.cpp
-index ab29d4fa23cf828fbc34cc34ef8f3b3af3c32997..ac2285f73bed68e9eef48d72f551f7420ac7c53c 100644
+index 72409a85684809fa66b302de648541e9bcf88f1c..ef6ad5acd646c6eb08dfa4dd0f2b010ca00b2f63 100644
 --- a/src/gpu/xenos/d3d12/pipeline_cache.cpp
 +++ b/src/gpu/xenos/d3d12/pipeline_cache.cpp
-@@ -842,6 +842,32 @@ DXBCShaderTranslator::Modification PipelineCache::GetCurrentPixelShaderModificat
+@@ -848,6 +848,32 @@ DXBCShaderTranslator::Modification PipelineCache::GetCurrentPixelShaderModificat
          modification.pixel.depth_stencil_mode = DepthStencilMode::kNoModifiers;
        }
      }
@@ -36,7 +36,7 @@ index ab29d4fa23cf828fbc34cc34ef8f3b3af3c32997..ac2285f73bed68e9eef48d72f551f742
  
    return modification;
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
-index 8ec398fcd5fe76f8421bd2a85b176739af8e890b..cf221be00db1782c275451d02f10be2c9f2a6e2e 100644
+index fcbb025cded948f8bbac6a6674c39f45c0acda05..32b7f1720df67f3cfaca09c41873be3126383e7c 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
 @@ -99,6 +99,8 @@ ShaderModificationKey DXBCShaderTranslator::GetDefaultPixelShaderModification(
@@ -49,18 +49,9 @@ index 8ec398fcd5fe76f8421bd2a85b176739af8e890b..cf221be00db1782c275451d02f10be2c
  }
  
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-index da4dba331f1ee672bbabdfca89358754118a68e2..7cd57255de63532f4939e64863e086d1cbbcb3a3 100644
+index 8420a969001739cae55d9562569cb74627506cf1..423ab0b27c1e6017c57fb90fc632f761b6df55b3 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-@@ -70,7 +70,7 @@ class DXBCShaderTranslator : public ShaderTranslator {
-      * Layout version in 0xYYYYMMDD form, increased on incompatible changes to invalidate pipeline
-      * storage.
-      */
--    static constexpr u32 kVersion = 0x20261123;
-+    static constexpr u32 kVersion = 0x20261124;
- 
-     // NOLINTNEXTLINE(performance-enum-size): packed key bit field, MSVC packs per type
-     // Opt-in for backends that make every possible destination resident and
 @@ -128,13 +128,22 @@ class DXBCShaderTranslator : public ShaderTranslator {
        u32 user_clip_plane_cull : 1;
        u32 vertex_kill_and : 1;
@@ -547,7 +538,7 @@ index 705f169a2ab826a2511f1175b86e373e1a13f316..102ae56639129e8543d8116410143e7f
              a_.OpEndIf();
            }
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
-index e9df970926c9bf5436376130d66196940552dd18..2f4970669248717d5f85b8320b2fb771af35cfb9 100644
+index 75bb0f863f0a8d2ee0d285e1132da6dc334c4bc7..0bda2432658ab97ed9b9d9c82c0593f02e06d9d8 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
 @@ -91,6 +91,8 @@ ShaderModificationKey SPIRVShaderTranslator::GetDefaultPixelShaderModification(
@@ -560,18 +551,9 @@ index e9df970926c9bf5436376130d66196940552dd18..2f4970669248717d5f85b8320b2fb771
  }
  
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-index 1f74a72040ea638d4506f41baa8054efff8027a6..57fe532b692cedf6c96990a4128045837a49a9c3 100644
+index 44d3a3d9bbe73601f9fb7e029888717c4623d2b4..3338ffff43f4969ab3fe5ab471869241158a5a96 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-@@ -32,7 +32,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
-  public:
-   union Modification {
-     /** Pipeline storage version, incremented when the layout changes incompatibly. */
--    static constexpr u32 kVersion = 0x20261124;
-+    static constexpr u32 kVersion = 0x20261125;
- 
-     // NOLINTNEXTLINE(performance-enum-size): packed key bit field, MSVC packs per type
-     // Opt-in for backends that make every possible destination resident and
 @@ -75,18 +75,33 @@ class SPIRVShaderTranslator : public ShaderTranslator {
         * host vertex shader types.
         */
@@ -1060,10 +1042,10 @@ index cb05adcb0f1308ef04322b420d077917d304b426..c38b850d8651b1c3463364316b1b4848
  
  }  // namespace rex::gpu
 diff --git a/src/gpu/xenos/vulkan/pipeline_cache.cpp b/src/gpu/xenos/vulkan/pipeline_cache.cpp
-index 1a0c2da8026065fc29001b616d651e6aa9374728..eefbb183db7056702d575aac9ad88a4229946219 100644
+index dfc9375fe1c5d7ce038d24f8515b935a44c17e75..3254384f6889b31c7c10fe8db3c6d14f43c4f56a 100644
 --- a/src/gpu/xenos/vulkan/pipeline_cache.cpp
 +++ b/src/gpu/xenos/vulkan/pipeline_cache.cpp
-@@ -816,6 +816,32 @@ SPIRVShaderTranslator::Modification VulkanPipelineCache::GetCurrentPixelShaderMo
+@@ -822,6 +822,32 @@ SPIRVShaderTranslator::Modification VulkanPipelineCache::GetCurrentPixelShaderMo
          modification.pixel.depth_stencil_mode = DepthStencilMode::kNoModifiers;
        }
      }

@@ -1,5 +1,5 @@
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp
-index ddcf47398fd11fdd8da33139310667b7dac1fb38..65c3c15f634103c941b0c76946d78c627ae181f3 100644
+index 34c194194c322d164855f33201905e97ee6698ae..c157e9c84834f0628b2083fddb6e6753a98e1dda 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp
 @@ -107,6 +107,40 @@ void DXBCShaderTranslator::ProcessVertexFetchInstruction(
@@ -55,10 +55,10 @@ index ddcf47398fd11fdd8da33139310667b7dac1fb38..65c3c15f634103c941b0c76946d78c62
  
    {
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
-index a2cd826242d4f0a09eb0c5586df0892a730bfcd5..28e9def212eb1eda01d583c3dca843855f63ddb0 100644
+index 8ae852d063b87c807b1570b02c36c9960f59ed8a..04a682939de455988b145bc202ee03687c1c340a 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
-@@ -474,8 +474,12 @@ void SPIRVShaderTranslator::StartTranslation() {
+@@ -481,8 +481,12 @@ void SPIRVShaderTranslator::StartTranslation() {
      var_main_vfetch_address_ =
          builder_->createVariable(spv::NoPrecision, spv::StorageClassFunction, type_int,
                                   "xe_var_vfetch_address", const_int_0_);
@@ -73,7 +73,7 @@ index a2cd826242d4f0a09eb0c5586df0892a730bfcd5..28e9def212eb1eda01d583c3dca84385
      var_main_tfetch_gradients_h_ =
          builder_->createVariable(spv::NoPrecision, spv::StorageClassFunction, type_float3,
                                   "xe_var_tfetch_gradients_h", const_float3_0);
-@@ -720,6 +724,7 @@ std::vector<u8> SPIRVShaderTranslator::CompleteTranslation() {
+@@ -727,6 +731,7 @@ std::vector<u8> SPIRVShaderTranslator::CompleteTranslation() {
          builder_->createStore(const_int4_0_, var_main_loop_address_);
          builder_->createStore(const_float_0, var_main_previous_scalar_);
          builder_->createStore(const_int_0_, var_main_vfetch_address_);
@@ -82,19 +82,10 @@ index a2cd826242d4f0a09eb0c5586df0892a730bfcd5..28e9def212eb1eda01d583c3dca84385
          builder_->createStore(const_float3_0, var_main_tfetch_gradients_h_);
          builder_->createStore(const_float3_0, var_main_tfetch_gradients_v_);
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-index c5c269df6d93b2240459794336a68cf69f9d8d64..039d25b82eafc19c1f9eb99abcc34a9465863f01 100644
+index 2016691b5853f68f30e47e227ba5d81934744811..c5ad66c79ec7d3f2993f3299edfbab9a27db31cd 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-@@ -32,7 +32,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
-  public:
-   union Modification {
-     /** Pipeline storage version, incremented when the layout changes incompatibly. */
--    static constexpr u32 kVersion = 0x13;
-+    static constexpr u32 kVersion = 0x14;
- 
-     // NOLINTNEXTLINE(performance-enum-size): packed key bit field, MSVC packs per type
-     enum class DepthStencilMode : u32 {
-@@ -1159,8 +1159,15 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -1176,8 +1176,15 @@ class SPIRVShaderTranslator : public ShaderTranslator {
    spv::Id var_main_address_register_;
    spv::Id var_main_previous_scalar_;
    /** int, `base + index * stride` in dwords from the last vfetch_full, needed by vfetch_mini. */
@@ -111,7 +102,7 @@ index c5c269df6d93b2240459794336a68cf69f9d8d64..039d25b82eafc19c1f9eb99abcc34a94
    spv::Id var_main_tfetch_gradients_v_;
    spv::Id var_main_registers_;
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp
-index 9b4789300bc873e48edfa59a4e927754e766239c..80abd9ee1405fa673740a8a6d695f2bf6f049815 100644
+index a78c22d2f4cb248192205f965ba5d5e90cecc361..02220f979fb945d6e91451e0d0ec43ee44df8c75 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp
 @@ -39,11 +39,34 @@ void SPIRVShaderTranslator::ProcessVertexFetchInstruction(

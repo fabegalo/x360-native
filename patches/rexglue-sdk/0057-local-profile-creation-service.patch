@@ -1,8 +1,8 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index e33b973c216f92cf9170daef7331074629f77994..a3a3986d0960923154087223be02395db5397f6f 100644
+index 231274371a6deb90351442976a7cd673bcca841c..5e00c7d65112fe46c3199513eccc76378e6a7d98 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -354,3 +354,7 @@ REX_XAM_FORWARD(__imp__XamShowGuideUI)
+@@ -353,3 +353,7 @@ REX_XAM_FORWARD(__imp__XamShowGuideUI)
  REX_XAM_FORWARD(__imp__XamShowSigninUIp)
  
  REX_XAM_FORWARD(__imp__XamHudGetUserIndex)
@@ -11,10 +11,10 @@ index e33b973c216f92cf9170daef7331074629f77994..a3a3986d0960923154087223be02395d
 +
 +REX_XAM_FORWARD(__imp__XamProfileGetCreationStatus)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 62144175de47e3df135a195a144d17333a041ee6..37cca7c9652b3e50913d03437262ea1b1a91b1fb 100644
+index 952c3f2b6566ff4df3da5c1950ec21de96a7b1a4..8a7e259826d6e4234f29c1e3f8e349512da6449f 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -644,13 +644,13 @@ REX_EXPORT_STUB(__imp__XamPngEncodeEx);
+@@ -645,13 +645,13 @@ REX_EXPORT_STUB(__imp__XamPngEncodeEx);
  REX_EXPORT_STUB(__imp__XamPrepareGamerTiles);
  REX_EXPORT_STUB(__imp__XamProfileClose);
  REX_EXPORT_STUB(__imp__XamProfileControlPec);
@@ -104,10 +104,10 @@ index ad30dddbb4b831d12431d8c5deb3250910759906..db6114c6af31da40d2c24cc44c36ca30
 +
 +REX_XAM_BODY(__imp__XamProfileGetCreationStatus, rex::xam::XamProfileGetCreationStatus_entry)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index c36172fddd787e75fa6034cc3c0694ae541bc432..f13b3ff93ccc8e0402b84852d5e5eda177930fac 100644
+index d8077396dfb625e22ba2a2cfd94bb1a0675531b5..08f7a3f77a3dd8337e41aeb17635fed67cbdc1fb 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -979,3 +979,54 @@ REX_TEST_CASE("original local selectors resume their owner and Guide signout can
+@@ -993,3 +993,54 @@ REX_TEST_CASE("original local selectors resume their owner and Guide signout can
      CHECK(caller.XAM("XamHudGetUserIndex") == 255);
    });
  }

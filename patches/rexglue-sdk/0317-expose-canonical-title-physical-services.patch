@@ -1,5 +1,5 @@
 diff --git a/include/rex/kernel/title_runtime.h b/include/rex/kernel/title_runtime.h
-index 93742d54d7ed9c3ab80aa9c76f12cf747edb1d0d..da6542716e925ec9fd71ac47d30ddf9d8bf330c0 100644
+index 983b404571d116b1e7739435435d3df93a30bc2e..331694bae61e56324801b6bb29712c0628769731 100644
 --- a/include/rex/kernel/title_runtime.h
 +++ b/include/rex/kernel/title_runtime.h
 @@ -21,6 +21,7 @@
@@ -25,7 +25,7 @@ index 93742d54d7ed9c3ab80aa9c76f12cf747edb1d0d..da6542716e925ec9fd71ac47d30ddf9d
    kernel::ITitleWorkspace& GetGuestWorkspace();
  
 diff --git a/src/kernel/title_runtime.cpp b/src/kernel/title_runtime.cpp
-index bb813d38fb7af3166f82c323cfea848facec874d..11143860715d3e625b25cf2b43558da2e4cb055b 100644
+index 1abbde18c3c02f16bd899ff9c8c7e8078e7506c2..28233c24dea4b30b0bc854c2344509e03dc8f182 100644
 --- a/src/kernel/title_runtime.cpp
 +++ b/src/kernel/title_runtime.cpp
 @@ -146,6 +146,10 @@ kernel::ITitleWorkspace& TitleRuntime::GetGuestWorkspace() {
@@ -40,10 +40,10 @@ index bb813d38fb7af3166f82c323cfea848facec874d..11143860715d3e625b25cf2b43558da2
  rex::memory::GuestMembase TitleRuntime::GetMembase() {
    return state_->GetAddressSpace()->GetMembase();
 diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
-index 140f6a9bf8e292b6ce180f405f1c8230696e7b8f..cdf2b31e8e4b760a0092a3aab2e97019f8fd83bb 100644
+index 6932d83918898953b9982b461955c53b1c022ee0..ebbf7b5caa543b36c60c3bbb4a9bbe23b0b9ff06 100644
 --- a/src/kernel/title_state.cpp
 +++ b/src/kernel/title_state.cpp
-@@ -186,6 +186,19 @@ std::optional<std::filesystem::path> TitleState::FindMetadataPath(
+@@ -189,6 +189,19 @@ std::optional<std::filesystem::path> TitleState::FindMetadataPath(
    return std::nullopt;
  }
  
@@ -63,7 +63,7 @@ index 140f6a9bf8e292b6ce180f405f1c8230696e7b8f..cdf2b31e8e4b760a0092a3aab2e97019
  Result<void> TitleState::LoadKernel() {
    if (GetActive() != nullptr) {
      return Err(SetupError(X_STATUS_UNSUCCESSFUL, "another runtime is active"));
-@@ -262,6 +275,7 @@ Result<void> TitleState::LoadKernel() {
+@@ -265,6 +278,7 @@ Result<void> TitleState::LoadKernel() {
        return fail(X_STATUS_UNSUCCESSFUL, linked.error().message);
    }
  
@@ -71,7 +71,7 @@ index 140f6a9bf8e292b6ce180f405f1c8230696e7b8f..cdf2b31e8e4b760a0092a3aab2e97019
    setup_complete_ = true;
    g_active.store(&owner_, std::memory_order_release);
    if (tool_mode_) {
-@@ -301,7 +315,6 @@ Result<void> TitleState::AttachSystems(gpu::IGraphicsControl* graphics, rex::ui:
+@@ -304,7 +318,6 @@ Result<void> TitleState::AttachSystems(gpu::IGraphicsControl* graphics, rex::ui:
      apu_.reset();
    }
  

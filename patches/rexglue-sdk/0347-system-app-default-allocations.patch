@@ -1,7 +1,8 @@
 diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
+index 8494de12522eb9a03b9f840c731ef42738adb14a..622c82254f4e198f2aa20b8d27065778b6bf361c 100644
 --- a/src/xam/xam_info.cpp
 +++ b/src/xam/xam_info.cpp
-@@ -395,6 +395,17 @@
+@@ -402,6 +402,17 @@ u32 AllocHeapBlock(u32 flags, u32 size, MappedU32 out_ptr) {
  
  }  // namespace
  
@@ -19,12 +20,10 @@ diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
  u32 XamAlloc_entry(u32 flags, u32 size, MappedU32 out_ptr) {
    return AllocHeapBlock(flags, size, out_ptr);
  }
-@@ -430,6 +441,16 @@
-   }
-   *out_ptr = address;
+@@ -439,6 +450,16 @@ u32 XamAllocEx_entry(u32 attributes, u32 flags, u32 size, MappedU32 out_ptr) {
    return kernel::X_E_SUCCESS;
-+}
-+
+ }
+ 
 +static void XamAllocRaw(PPCContext& ctx, u8* base) {
 +  ctx.r3.u64 = DefaultAllocationFlags(ctx, base, ctx.r3.u32);
 +  rex::ppc::GuestToHostThunk<XamAlloc_entry>(ctx, base);
@@ -33,10 +32,12 @@ diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
 +static void XamAllocExRaw(PPCContext& ctx, u8* base) {
 +  ctx.r4.u64 = DefaultAllocationFlags(ctx, base, ctx.r4.u32);
 +  rex::ppc::GuestToHostThunk<XamAllocEx_entry>(ctx, base);
- }
- 
++}
++
  u32 XamAllocSize_entry(u32 address) {
-@@ -594,8 +615,8 @@
+   if (!address) return 0;
+   const auto size = CurrentTitle().workspace.QueryAllocationSize(address);
+@@ -602,8 +623,8 @@ REX_XAM_BODY(__imp__XamLoaderGetLaunchDataSize, rex::xam::XamLoaderGetLaunchData
  REX_XAM_BODY(__imp__XamLoaderGetLaunchData, rex::xam::XamLoaderGetLaunchData_entry)
  REX_XAM_BODY(__imp__XamLoaderLaunchTitle, rex::xam::XamLoaderLaunchTitle_entry)
  REX_XAM_BODY(__imp__XamLoaderTerminateTitle, rex::xam::XamLoaderTerminateTitle_entry)

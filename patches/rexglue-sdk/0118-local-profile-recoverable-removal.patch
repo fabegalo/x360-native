@@ -12,20 +12,20 @@ index 2207d2c2bb6c8c6b95baa4a59e8dbc7d2a70589e..f1dd3904958fa44d087310162881c8cd
  
  
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index ffd8e438aac432d1e4b5306906c25ae7e15dd0fe..30ffeeda78df666e5832ec9e6ecbd38aa982509e 100644
+index 1593647422cf1d5a55a120964931577f6de9c8f6..bc9dfde95adeb95078c79883a83dad3cf16ff22c 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -388,3 +388,5 @@ REX_XAM_FORWARD(__imp__XamShowBrandedKeyboardUI)
+@@ -387,3 +387,5 @@ REX_XAM_FORWARD(__imp__XamShowBrandedKeyboardUI)
  REX_XAM_FORWARD(__imp__XamInputSetKeyboardTranslationHud)
  
  REX_XAM_FORWARD(__imp__XamLoaderRebootToDash)
 +
 +REX_XAM_FORWARD(__imp__XamProfileDelete)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index a8fdbd6b08110031e91e67179fa95499eebb6929..81756a73463916359963aea175147999ae6007ca 100644
+index 32933773712e8eff2f9abaeadaba24ea99f3af5a..33d1332abe5baff2c3bc5eeda3e59ddd11ef60cd 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -646,7 +646,7 @@ REX_EXPORT_STUB(__imp__XamProfileClose);
+@@ -647,7 +647,7 @@ REX_EXPORT_STUB(__imp__XamProfileClose);
  REX_EXPORT_STUB(__imp__XamProfileControlPec);
  
  
@@ -35,7 +35,7 @@ index a8fdbd6b08110031e91e67179fa95499eebb6929..81756a73463916359963aea175147999
  
  REX_EXPORT_STUB(__imp__XamProfileGetCachedWindowsLiveEmail);
 diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
-index 9307f17bc3c5e2f0aaee7e9e2c27269f07285a99..e7af79c7fd3c1885718726d35c2ab01d0d2fce77 100644
+index c8280d4aea340be5ddfc5431632c5421155e4f2e..ebe6ab186b80e930e0134b5b3ba6c9a9bee5551c 100644
 --- a/src/xam/user_profile.cpp
 +++ b/src/xam/user_profile.cpp
 @@ -16,6 +16,7 @@
@@ -46,7 +46,7 @@ index 9307f17bc3c5e2f0aaee7e9e2c27269f07285a99..e7af79c7fd3c1885718726d35c2ab01d
  #include <rex/platform.h>
  #if REX_PLATFORM_WIN32
  #include <windows.h>
-@@ -261,9 +262,14 @@ bool UserProfile::InitializeLocal(const std::filesystem::path& root) {
+@@ -262,9 +263,14 @@ bool UserProfile::InitializeLocal(const std::filesystem::path& root) {
      if (size < 20 || std::memcmp(record.data(), "X360LP02", 8)) return false;
      count = (static_cast<u32>(record[8]) << 24) | (static_cast<u32>(record[9]) << 16) |
              (static_cast<u32>(record[10]) << 8) | record[11];
@@ -62,7 +62,7 @@ index 9307f17bc3c5e2f0aaee7e9e2c27269f07285a99..e7af79c7fd3c1885718726d35c2ab01d
    } else if (size != 33 || std::memcmp(record.data(), "X360LP01", 8)) return false;
    std::vector<Identity> loaded;
    unsigned signed_in = 0;
-@@ -295,7 +301,7 @@ bool UserProfile::PersistProfiles(const std::vector<Identity>& next, const Ident
+@@ -296,7 +302,7 @@ bool UserProfile::PersistProfiles(const std::vector<Identity>& next, const Ident
    std::error_code error;
    std::filesystem::create_directories(profile_path_.parent_path(), error);
    if (error) { REXSYS_ERROR("Local profile directory: {}", error.message()); return false; }
@@ -71,7 +71,7 @@ index 9307f17bc3c5e2f0aaee7e9e2c27269f07285a99..e7af79c7fd3c1885718726d35c2ab01d
    const auto destination = profile_path_.parent_path() / (version2 ? "local-v2.dat" : "local-v1.dat");
    std::vector<u8> record(version2 ? 20 + next.size() * 25 : 33, 0);
    std::memcpy(record.data(), version2 ? "X360LP02" : "X360LP01", 8);
-@@ -373,6 +379,59 @@ u32 UserProfile::CreateLocal(const std::string& name, u64* created_xuid) {
+@@ -374,6 +380,59 @@ u32 UserProfile::CreateLocal(const std::string& name, u64* created_xuid) {
    return X_ERROR_SUCCESS;
  }
  
@@ -155,10 +155,10 @@ index 923810fb733666c94005e324815e6dcdc1d6442e..79768fc6e85b0807e28e550769993ccc
 +
 +REX_XAM_BODY(__imp__XamProfileDelete, rex::xam::XamProfileDelete_entry)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index 03711f7d289c58896412babb668b586bcac2ec43..52810568af95cf0ce726a5d822d6fb0ac54d9a56 100644
+index 898a5571abcd61bd23967f459c79b6b17bcf2d0f..564bda7c34ef81d5016b7bf8889eb3e58d947da1 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1919,3 +1919,67 @@ REX_TEST_CASE("Guide dashboard return preserves the complete original context an
+@@ -1933,3 +1933,67 @@ REX_TEST_CASE("Guide dashboard return preserves the complete original context an
      CHECK(loader.launch_data == expected);
    }
  }

@@ -1,8 +1,8 @@
 diff --git a/src/gpu/xenos/command_processor.cpp b/src/gpu/xenos/command_processor.cpp
-index 15664078fa9877c1d148f38bb49fa515ee02ba81..8d71d9cf5800ca337c61b3b42d7bb8f043cf48e7 100644
+index cb72de1b880a32bc2a181052c4d94b83a328b4ae..4e44c00a72983942afd298650702a81320a840e7 100644
 --- a/src/gpu/xenos/command_processor.cpp
 +++ b/src/gpu/xenos/command_processor.cpp
-@@ -43,6 +43,11 @@ namespace rex::gpu {
+@@ -44,6 +44,11 @@ namespace rex::gpu {
  
  using namespace rex::xenos;
  
@@ -14,7 +14,7 @@ index 15664078fa9877c1d148f38bb49fa515ee02ba81..8d71d9cf5800ca337c61b3b42d7bb8f0
  namespace {
  
  ReadbackResolveMode ParseReadbackResolveMode(std::string_view value) {
-@@ -647,6 +652,9 @@ void CommandProcessor::ExecutePacket(u32 ptr, u32 count) {
+@@ -660,6 +665,9 @@ void CommandProcessor::ExecutePacket(u32 ptr, u32 count) {
  
  bool CommandProcessor::ExecutePacket(memory::RingBuffer* reader) {
    const u32 packet = reader->ReadAndSwap<u32>();

@@ -20,7 +20,7 @@ index 50bc0f2949f577e51480413f92572f83b1720ec0..200920fa63fe9e1e4b25132eb946101e
   * Defines a shim function and the body its rexshim_ symbol forwards to. The name must be in the
   * shim registry.
 diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
-index d18b8f207093a8a3e58441dad2323e4a8fd7bdc0..704d5c6b0e9ab67f1709efbe44826f8d5d9a4f76 100644
+index dab2bea201b610cd334b30cb112e8af28d3d647d..b82b28bc70d18787fae5b850751cfcadca759ca9 100644
 --- a/src/xam/xam_info.cpp
 +++ b/src/xam/xam_info.cpp
 @@ -118,24 +118,29 @@ static LocalDateTime ToLocalDateTime(u64 filetime) {
@@ -68,7 +68,7 @@ index d18b8f207093a8a3e58441dad2323e4a8fd7bdc0..704d5c6b0e9ab67f1709efbe44826f8d
  
  std::u16string HostText(const MappedWString& text) {
    return rex::memory::load_and_swap<std::u16string>(text.GetValue().data());
-@@ -423,8 +428,8 @@ u32 XamSwapDisc_entry(u32 disc_number) {
+@@ -430,8 +435,8 @@ u32 XamSwapDisc_entry(u32 disc_number) {
  
  REX_XAM_BODY(__imp__XamFeatureEnabled, rex::xam::XamFeatureEnabled_entry)
  REX_XAM_BODY(__imp__XamGetOnlineSchema, rex::xam::XamGetOnlineSchema_entry)

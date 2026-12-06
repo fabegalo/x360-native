@@ -2,7 +2,7 @@
 
 [project]
 name = "dash_17559"
-sdk_version = "0.12.0"
+sdk_version = "0.13.1"
 game_root = "../../.local/inputs/dashboards/17559/runtime"
 
 # Per-target system assets, extracted from Microsoft's SystemUpdate_17559_USB.zip.
@@ -59,7 +59,7 @@ includes = ["analysis/xam_ui_17559.toml"]
 xex_sha256 = "3ad8f38d070eaf63cadac0697e3e8802c565cbfd0825a485347c5d718014f927"
 native_exe = "../../.local/build/titles/dash_17559/dash_17559.exe"
 user_data_root = "../../.local/user/dash17559"
-args = ["--gpu_plugin=xenos", "--mnk_mode=true", "--dash17559_boot_intro=true"]
+args = ["--gpu_plugin=xenos", "--hid.mnk_mode=true", "--dash17559_boot_intro=true"]
 skip_boot_intro_args = ["--dash17559_boot_intro=false"]
 launch_library = true
 launch_targets = ["../avatar_editor_17559/avatar_editor_17559_manifest.toml"]

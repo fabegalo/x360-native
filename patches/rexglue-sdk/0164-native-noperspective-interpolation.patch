@@ -1,8 +1,8 @@
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
-index 15187d8ed133da8bdc7d6cef39475a6e4dbd02ef..a35cd169bbd460c077ac15913079a2281b74519b 100644
+index fefd5e7b4378370ad303ab9ec3df032572450c99..e703c21ec44e2dc5b8827144273de1085c258614 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
-@@ -2874,9 +2874,13 @@ void DXBCShaderTranslator::WriteShaderCode() {
+@@ -2876,9 +2876,13 @@ void DXBCShaderTranslator::WriteShaderCode() {
          break;
        }
        ao_.OpDclInputPS(
@@ -20,7 +20,7 @@ index 15187d8ed133da8bdc7d6cef39475a6e4dbd02ef..a35cd169bbd460c077ac15913079a228
        ++interpolator_register_index;
      }
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-index ef79393ba8ef1359a7e2fe3c83cb253cd85a8e8a..bbc3f617bb6c4ae37442ad4771b47cbf1628d694 100644
+index e532d0ffdcd9f472a9040bd520056ed6667578cf..78502d809b72b63b78befdf2a55629c7ff26e68a 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 @@ -76,6 +76,8 @@ class DXBCShaderTranslator : public ShaderTranslator {
@@ -33,10 +33,10 @@ index ef79393ba8ef1359a7e2fe3c83cb253cd85a8e8a..bbc3f617bb6c4ae37442ad4771b47cbf
      enum class DepthStencilMode : u32 {
        kNoModifiers,
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
-index 1ca5f9d6872b5a2f69af4408487c45ac56aedfd4..34932d5f224853276f06217e4f435b19d1fd0912 100644
+index bab2626bf279ce47f0cf590b3a7f5cf5b71202ca..7c7f8592a8b7fe1336aa0454e1f2f9d94d6b2e65 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
-@@ -2680,6 +2680,9 @@ void SPIRVShaderTranslator::StartFragmentShaderBeforeMain() {
+@@ -2687,6 +2687,9 @@ void SPIRVShaderTranslator::StartFragmentShaderBeforeMain() {
          spv::Id interpolator = builder_->createVariable(
              spv::NoPrecision, spv::StorageClassInput, type_float4,
              std::format("xe_in_interpolator_{}", interpolator_index).c_str());
@@ -47,7 +47,7 @@ index 1ca5f9d6872b5a2f69af4408487c45ac56aedfd4..34932d5f224853276f06217e4f435b19
          builder_->addDecoration(interpolator, spv::DecorationLocation,
                                  static_cast<int>(input_location));
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-index f505dac51e506bdc8e1aa98bcb77a5b355cc0be8..6a942f963fc1e5a9d632d9a598fa7dca7d0c8350 100644
+index fff20cf0c4d56144857299af091c7bae82fb000a..c007a918e80269006b38e3a178884547636873bd 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
 @@ -39,6 +39,8 @@ class SPIRVShaderTranslator : public ShaderTranslator {
