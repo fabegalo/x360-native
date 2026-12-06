@@ -2,6 +2,8 @@
 
 #include <rex/app/title_app.h>
 #include <rex/ui/ui_system.h>
+#include <rex/path_settings.h>
+#include <rex/string/text.h>
 #include "guest_capture.h"
 #include "guest_fault_context.h"
 #include "launch_handoff.h"
@@ -28,6 +30,10 @@ class SessionTitleApp : public rex::app::TitleApp, private rex::ui::IUIEventList
   }
   rex::Result<void> OnSettingsLoaded(rex::SettingsRegistry& settings) override {
     REX_TRY_VOID(TitleApp::OnSettingsLoaded(settings));
+    auto& paths = REX_PATHS();
+    if (paths.cache_root.Get().empty() && paths.cache_root.GetLayer() == rex::SettingLayer::kDefault)
+      REX_TRY_VOID(paths.cache_root.SetText(rex::SettingLayer::kRuntime,
+          rex::string::PathToUTF8(paths.user_root.Get() / "cache")));
     return ConfigureSessionUi(settings);
   }
   rex::Result<void> OnInit() override {

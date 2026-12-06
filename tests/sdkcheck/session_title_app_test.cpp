@@ -35,7 +35,7 @@ class SessionFixtureApp final : public rex::test::ObjectApp<x360n::SessionTitleA
   bool fail_init = false;
   bool reject_settings = false, derive_cache = false, settings_loaded = false;
   std::filesystem::path settled_cache;
-  bool dashboard = false;
+  bool dashboard = false, default_cache = false;
   unsigned session_unloads = 0;
   rex::u32 resident_address = 0;
 
@@ -66,6 +66,7 @@ class SessionFixtureApp final : public rex::test::ObjectApp<x360n::SessionTitleA
       REX_TRY_VOID(settings.Reset(name));
       REX_TRY_VOID(settings.SetText(rex::SettingLayer::kTitle, name, path.string()));
     }
+    if (default_cache) REX_TRY_VOID(settings.Reset("app.cache_root"));
     for (const auto* name : {"ui.driver", "hid.drivers", "apu.driver", "gpu.driver"})
       REX_TRY_VOID(settings.SetText(rex::SettingLayer::kTitle, name, "count"));
     return rex::Ok();
@@ -149,6 +150,21 @@ TEST_CASE("Settled host settings precede driver startup and startup freeze",
     CHECK(rex::test::g_counts.input_shutdown == 0);
     CHECK_FALSE(REX_SETTINGS().Find("x360n.handoff_out"));
   }
+}
+
+TEST_CASE("Shared title host enables persistent shader storage unless explicitly disabled",
+          "[sdk][session-host][session-cache]") {
+  SessionFixtureApp app(rex::test::MakeTitleImage(rex::test::kReturningEntry));
+  app.default_cache = true;
+  std::vector<std::string> arguments;
+  SECTION("default cache follows the settled user root") {}
+  SECTION("explicit empty cache disables persistent storage") {
+    arguments.push_back("--app.cache_root=");
+  }
+  REQUIRE(app.Init(rex::CLIArgList::Parse(arguments)));
+  CHECK(app.settled_cache == (arguments.empty() ? app.folder.path / "user" / "cache"
+                                               : std::filesystem::path{}));
+  CHECK(app.Shutdown() == 0);
 }
 
 TEST_CASE("Dashboard settled paths validate originals and isolate each revision",
