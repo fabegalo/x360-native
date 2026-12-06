@@ -3250,3 +3250,68 @@ Original file headers from ReXGlue v0.11.0 a3e1d82678ca20d68d4837a8e9ee4652ff073
  * @license     BSD 3-Clause License
  *              See LICENSE file in the project root for full license text.
  */
+
+Additional desktop inputs from ReXGlue v0.13.1 0834472ee354e10b90555019c89a921dc14369f0.
+
+--- include/rex/platform/locale.h ---
+/**
+ * @file        platform/locale.h
+ * @brief       Preferred locales of the host
+ *
+ * @copyright   Copyright (c) 2026 Tom Clay <tomc@tctechstuff.com>
+ *              All rights reserved.
+ *
+ * @license     BSD 3-Clause License
+ *              See LICENSE file in the project root for full license text.
+ */
+
+--- src/base/message_box.cpp ---
+No separate file header in the pinned source. Repository BSD-3-Clause terms and copyright are retained in rexglue-sdk.txt.
+
+--- src/base/message_box.h ---
+/**
+ * @file        base/message_box.h
+ * @brief       The native message box behind rex::ShowMessageBox
+ *
+ * @copyright   Copyright (c) 2026 Tom Clay <tomc@tctechstuff.com>
+ *              All rights reserved.
+ *
+ * @license     BSD 3-Clause License
+ *              See LICENSE file in the project root for full license text.
+ */
+
+--- src/base/platform/host_file_sync.h ---
+/**
+ * @file        base/platform/host_file_sync.h
+ * @brief       Host calls WriteHostFile needs to write a file safely, and its flushing form
+ *
+ * @copyright   Copyright (c) 2026 Tom Clay <tomc@tctechstuff.com>
+ *              All rights reserved.
+ *
+ * @license     BSD 3-Clause License
+ *              See LICENSE file in the project root for full license text.
+ */
+
+--- src/base/platform/locale_mac.cpp ---
+No separate file header in the pinned source. Repository BSD-3-Clause terms and copyright are retained in rexglue-sdk.txt.
+
+--- src/base/platform/locale_parse.cpp ---
+No separate file header in the pinned source. Repository BSD-3-Clause terms and copyright are retained in rexglue-sdk.txt.
+
+--- src/base/platform/locale_parse.h ---
+/**
+ * @file        base/platform/locale_parse.h
+ * @brief       Parsing of locale tags and the POSIX locale environment
+ *
+ * @copyright   Copyright (c) 2026 Tom Clay <tomc@tctechstuff.com>
+ *              All rights reserved.
+ *
+ * @license     BSD 3-Clause License
+ *              See LICENSE file in the project root for full license text.
+ */
+
+--- src/base/platform/locale_posix.cpp ---
+No separate file header in the pinned source. Repository BSD-3-Clause terms and copyright are retained in rexglue-sdk.txt.
+
+--- src/base/platform/locale_win.cpp ---
+No separate file header in the pinned source. Repository BSD-3-Clause terms and copyright are retained in rexglue-sdk.txt.
