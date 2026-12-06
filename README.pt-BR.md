@@ -15,7 +15,7 @@
   [English](README.md) · [Português (Brasil)](README.pt-BR.md) · [Documentação](docs/README.md) · [Como contribuir](CONTRIBUTING.md)
 </div>
 
-> **Software experimental.** Windows x64 é a única plataforma com evidências de ponta a ponta, os resultados dependem da versão exata da dashboard e do jogo, e nenhum jogo está certificado como plenamente funcional. A versão 1.45.8 é a atual do canal estável; estável designa o canal de distribuição, não uma afirmação de compatibilidade.
+> **Software experimental.** Windows x64 é a única plataforma com evidências de ponta a ponta, os resultados dependem da versão exata da dashboard e do jogo, e nenhum jogo está certificado como plenamente funcional. A versão 1.52.6 é a atual do canal estável; estável designa o canal de distribuição, não uma afirmação de compatibilidade.
 
 ## Veja funcionando
 
@@ -71,16 +71,16 @@ Configuração principal: **Windows x64 com o backend Xenos D3D12.** A versão 1
 
 ## Download
 
-**[Baixe o x360-native 1.45.8](https://github.com/fabegalo/x360-native/releases/tag/v1.45.8)** · [notas da versão](docs/releases/1.45.8.md)
+**[Baixe o x360-native 1.52.6](https://github.com/fabegalo/x360-native/releases/tag/v1.52.6)** · [notas da versão](docs/releases/1.52.6.md)
 
 | Sistema | Arquitetura | Pacote |
 |---|---|---|
-| Windows | x64 | `x360-native-1.45.8-windows-x64.zip` |
-| Windows | ARM64 | `x360-native-1.45.8-windows-arm64.zip` |
-| Linux / Steam Deck | x64 | `x360-native-1.45.8-linux-x64.tar.gz` |
-| Linux | ARM64 | `x360-native-1.45.8-linux-arm64.tar.gz` |
-| macOS | Apple Silicon / ARM64 | `x360-native-1.45.8-macos-arm64.zip` |
-| macOS | Intel / x64 | `x360-native-1.45.8-macos-x64.zip` |
+| Windows | x64 | `x360-native-1.52.6-windows-x64.zip` |
+| Windows | ARM64 | `x360-native-1.52.6-windows-arm64.zip` |
+| Linux / Steam Deck | x64 | `x360-native-1.52.6-linux-x64.tar.gz` |
+| Linux | ARM64 | `x360-native-1.52.6-linux-arm64.tar.gz` |
+| macOS | Apple Silicon / ARM64 | `x360-native-1.52.6-macos-arm64.zip` |
+| macOS | Intel / x64 | `x360-native-1.52.6-macos-x64.zip` |
 
 1. Baixe o pacote do seu sistema na página da Release (não o arquivo "Source code" do GitHub). Confira o SHA-256 com o hash exibido pelo GitHub para esse arquivo.
 2. Extraia o pacote inteiro numa pasta vazia e abra o aplicativo: `x360-native.exe` no Windows, `./x360-native` no Linux (X11 ou Wayland) e no macOS (pelo Terminal; o pacote não é notarizado). Mantenha a pasta `data/` ao lado dele: ela guarda biblioteca, preparações e configurações.
@@ -94,9 +94,9 @@ O pacote não contém conteúdo do Xbox. Importado ou preparado não significa q
 
 **Atualização:** o aplicativo consulta a lista pública do GitHub Releases e oferece versões estáveis mais novas, preservando perfis, saves e conteúdo importado. Para atualizar manualmente, faça backup da pasta `data/` e extraia numa pasta nova, não sobre uma instalação em uso. Títulos preparados podem precisar de nova preparação quando o SDK ou o runtime mudam.
 
-**Armazenamento (builds de desenvolvimento):** a aba **Armazenamento** do launcher mede o tamanho dos arquivos em GB por categoria, incluindo caches externos de build e as pastas de usuário configuradas. Oferece exclusão com confirmação de logs, da preparação de um conteúdo ou dos seus dados completos de usuário; use a Biblioteca para remover jogos importados. Os originais de origem e o SDK compartilhado são protegidos.
+**Armazenamento:** a aba **Armazenamento** do launcher mede o tamanho dos arquivos em GB por categoria, incluindo caches externos de build e as pastas de usuário configuradas. Oferece exclusão com confirmação de logs, da preparação de um conteúdo ou dos seus dados completos de usuário; use a Biblioteca para remover jogos importados. Os originais de origem e o SDK compartilhado são protegidos.
 
-**Backup de usuário (builds de desenvolvimento):** **Fazer backup** cria uma nova pasta, verifica cada arquivo por SHA-256 e registra os dados em `backup.json`. As pastas completas incluem perfis, avatares, saves, caches e cópias de conteúdo; originais e builds separados ficam de fora. Em outro PC, use **Importar backup**, selecione a pasta do backup e um conjunto de dados, depois **Restaurar pasta**. São usados os caminhos de armazenamento do PC atual. A substituição exige confirmação e preserva os dados anteriores numa pasta `before-restore` ao lado. Encerre as sessões do console antes de backup, restauração ou limpeza.
+**Backup de usuário:** **Fazer backup** cria uma nova pasta, verifica cada arquivo por SHA-256 e registra os dados em `backup.json`. As pastas completas incluem perfis, avatares, saves, caches e cópias de conteúdo; originais e builds separados ficam de fora. Em outro PC, use **Importar backup**, selecione a pasta do backup e um conjunto de dados, depois **Restaurar pasta**. São usados os caminhos de armazenamento do PC atual. A substituição exige confirmação e preserva os dados anteriores numa pasta `before-restore` ao lado. Encerre as sessões do console antes de backup, restauração ou limpeza.
 
 ## Como funciona
 

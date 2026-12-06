@@ -15,7 +15,7 @@
   [English](README.md) · [Português (Brasil)](README.pt-BR.md) · [Documentation](docs/README.md) · [Contributing](CONTRIBUTING.md)
 </div>
 
-> **Experimental software.** Windows x64 is the only platform with end-to-end evidence, results depend on the exact dashboard and game version, and no game is certified as fully functional. Version 1.45.8 is the current release on the stable channel; stable names the release channel, not a compatibility claim.
+> **Experimental software.** Windows x64 is the only platform with end-to-end evidence, results depend on the exact dashboard and game version, and no game is certified as fully functional. Version 1.52.6 is the current release on the stable channel; stable names the release channel, not a compatibility claim.
 
 ## See it running
 
@@ -71,16 +71,16 @@ Primary configuration: **Windows x64 with the Xenos D3D12 backend.** Release 1.4
 
 ## Download
 
-**[Download x360-native 1.45.8](https://github.com/fabegalo/x360-native/releases/tag/v1.45.8)** · [release notes](docs/releases/1.45.8.md)
+**[Download x360-native 1.52.6](https://github.com/fabegalo/x360-native/releases/tag/v1.52.6)** · [release notes](docs/releases/1.52.6.md)
 
 | System | Architecture | Package |
 |---|---|---|
-| Windows | x64 | `x360-native-1.45.8-windows-x64.zip` |
-| Windows | ARM64 | `x360-native-1.45.8-windows-arm64.zip` |
-| Linux / Steam Deck | x64 | `x360-native-1.45.8-linux-x64.tar.gz` |
-| Linux | ARM64 | `x360-native-1.45.8-linux-arm64.tar.gz` |
-| macOS | Apple Silicon / ARM64 | `x360-native-1.45.8-macos-arm64.zip` |
-| macOS | Intel / x64 | `x360-native-1.45.8-macos-x64.zip` |
+| Windows | x64 | `x360-native-1.52.6-windows-x64.zip` |
+| Windows | ARM64 | `x360-native-1.52.6-windows-arm64.zip` |
+| Linux / Steam Deck | x64 | `x360-native-1.52.6-linux-x64.tar.gz` |
+| Linux | ARM64 | `x360-native-1.52.6-linux-arm64.tar.gz` |
+| macOS | Apple Silicon / ARM64 | `x360-native-1.52.6-macos-arm64.zip` |
+| macOS | Intel / x64 | `x360-native-1.52.6-macos-x64.zip` |
 
 1. Download the archive for your system from the Release page (not GitHub's "Source code" archive). Check its SHA-256 against the digest shown by GitHub for that asset.
 2. Extract the whole archive into an empty folder and start the launcher: `x360-native.exe` on Windows, `./x360-native` on Linux (X11 or Wayland) and on macOS (from Terminal; the package is not notarized). Keep the `data/` folder next to it: it holds your library, preparations and settings.
@@ -94,9 +94,9 @@ The package contains no Xbox content. Imported or prepared does not mean a game 
 
 **Updating:** the launcher checks the public GitHub Releases list and offers newer stable versions, keeping profiles, saves and imported content. To update by hand, back up `data/` and extract into a new folder rather than over an active installation. Prepared titles may need to be prepared again when the SDK or runtime changes.
 
-**Storage (development builds):** the launcher's **Storage** page measures file sizes in GB by category, including external build caches and configured user folders. It offers confirmed deletion of logs, one content's preparation, or its complete user data; use the Library to remove imported games. Original sources and the shared SDK are protected.
+**Storage:** the launcher's **Storage** page measures file sizes in GB by category, including external build caches and configured user folders. It offers confirmed deletion of logs, one content's preparation, or its complete user data; use the Library to remove imported games. Original sources and the shared SDK are protected.
 
-**User backups (development builds):** **Back up user data** creates a new folder, verifies every file with SHA-256 and records the stores in `backup.json`. Complete user folders include their profiles, avatars, saves, caches and content copies; separate originals and builds are excluded. On another PC, use **Import backup**, select the backup folder and a store, then **Restore folder**. The current PC's storage paths are used. Replacing a store requires confirmation and preserves its previous data in a sibling `before-restore` folder. Close console sessions before backup, restore or cleanup.
+**User backups:** **Back up user data** creates a new folder, verifies every file with SHA-256 and records the stores in `backup.json`. Complete user folders include their profiles, avatars, saves, caches and content copies; separate originals and builds are excluded. On another PC, use **Import backup**, select the backup folder and a store, then **Restore folder**. The current PC's storage paths are used. Replacing a store requires confirmation and preserves its previous data in a sibling `before-restore` folder. Close console sessions before backup, restore or cleanup.
 
 ## How it works
 
