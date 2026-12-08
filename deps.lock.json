@@ -203,7 +203,7 @@
         },
         "files": {
           "include/rex/kernel/heap.h": "9af87a22a263a6ae095b9b7a6060a479d53dddc97c6375f98527ddaae1978669",
-          "src/kernel/memory.cpp": "04f9fbc3c211c77de12d24e0ed73eba660105f4efea4e91c4313552d5d2e4eee"
+          "src/kernel/memory.cpp": "bbf18bb3edd7c39feefcebb3ef1479efb59dd202e845796ec838af53ac2efe17"
         },
         "test": "tests/sdkcheck/function_table_test.cpp",
         "original_patches": {
@@ -251,7 +251,7 @@
           "src/kernel/memory.cpp": "eb48fb75b988aba97e4e5ea8ae22a75816649003c95a29509ae78ef4f5d7b258"
         },
         "files": {
-          "src/kernel/memory.cpp": "04f9fbc3c211c77de12d24e0ed73eba660105f4efea4e91c4313552d5d2e4eee"
+          "src/kernel/memory.cpp": "bbf18bb3edd7c39feefcebb3ef1479efb59dd202e845796ec838af53ac2efe17"
         },
         "test": "tests/sdkcheck/physical_heap_transaction_test.cpp",
         "original_patches": {
@@ -277,7 +277,7 @@
         },
         "files": {
           "include/rex/kernel/heap.h": "9af87a22a263a6ae095b9b7a6060a479d53dddc97c6375f98527ddaae1978669",
-          "src/kernel/memory.cpp": "04f9fbc3c211c77de12d24e0ed73eba660105f4efea4e91c4313552d5d2e4eee"
+          "src/kernel/memory.cpp": "bbf18bb3edd7c39feefcebb3ef1479efb59dd202e845796ec838af53ac2efe17"
         },
         "test": "tests/sdkcheck/system_heap_layout_test.cpp",
         "original_patches": {
@@ -301,7 +301,7 @@
           "src/kernel/memory.cpp": "aeed66feb7e877179047edd710b30929d7e6a1c08fbd02a96050d645b948aeb5"
         },
         "files": {
-          "src/kernel/memory.cpp": "04f9fbc3c211c77de12d24e0ed73eba660105f4efea4e91c4313552d5d2e4eee"
+          "src/kernel/memory.cpp": "bbf18bb3edd7c39feefcebb3ef1479efb59dd202e845796ec838af53ac2efe17"
         },
         "test": "tests/sdkcheck/system_heap_layout_test.cpp",
         "original_patches": {
@@ -1033,7 +1033,7 @@
         "files": {
           "include/rex/kernel/guest_allocator.h": "3480045637ac04daaad0e0dea7c8c0e2fcb4ac0b7db6009e3f0243ae14c2889d",
           "include/rex/kernel/heap.h": "9af87a22a263a6ae095b9b7a6060a479d53dddc97c6375f98527ddaae1978669",
-          "src/kernel/memory.cpp": "04f9fbc3c211c77de12d24e0ed73eba660105f4efea4e91c4313552d5d2e4eee",
+          "src/kernel/memory.cpp": "bbf18bb3edd7c39feefcebb3ef1479efb59dd202e845796ec838af53ac2efe17",
           "src/kernel/workspace_heap.cpp": "b7bee9141903299898291f84da27f265711f9c0593a40f4ef6b8e7c501b6a29b",
           "src/kernel/xam/xam_forwards.cpp": "114fa9cb7a367ae178dce66980fd1ea3db376548ac6411a4dcaa39b880bae556",
           "src/kernel/xam/xam_stub.cpp": "36af642c0c13b4e89a93a206972d2c015c71ff744109f21eb3996e98f7c1b14a",
@@ -8623,7 +8623,7 @@
         "files": {
           "include/rex/guest.h": "645f136e2572ed9993f2cc8a5aff2e089fbbef9d3886d3a0ef0b6927b22bb327",
           "include/rex/kernel/heap.h": "9af87a22a263a6ae095b9b7a6060a479d53dddc97c6375f98527ddaae1978669",
-          "src/kernel/memory.cpp": "04f9fbc3c211c77de12d24e0ed73eba660105f4efea4e91c4313552d5d2e4eee",
+          "src/kernel/memory.cpp": "bbf18bb3edd7c39feefcebb3ef1479efb59dd202e845796ec838af53ac2efe17",
           "src/kernel/title_context.cpp": "631264aec23bba9849abb0b6a9159ee7445ac7d0c74a4637c041e9d477734b31",
           "src/kernel/title_context.h": "c6f50d348dfe4969d4566723a20489e4c2875a40147b260831a0d8f7092a6a57",
           "tests/unit/gpu/fake_title_context.h": "047ca062ab2ab535bc9456bb565506165cc8cd672c51b7400f7ac557b5d4712d",
@@ -9723,6 +9723,18 @@
         },
         "test": "tests/unit/kernel/title_interfaces_test.cpp [sdk-migration]; real app factory rejects v0.12.0 extension ABIs",
         "note": "Keep combined local/upstream audio and object interfaces distinct from both old extension ABIs and the official v0.13.1 ABI. All title/driver modules must be rebuilt; no v0.12.0 module may satisfy these versions."
+      },
+      {
+        "file": "patches/rexglue-sdk/0349-coalesce-physical-watch-scans.patch",
+        "sha256": "05dcbe0b973991710b46ac208581f96252a3ed2e47e51f634396b255867a44ec",
+        "base_files": {
+          "src/kernel/memory.cpp": "04f9fbc3c211c77de12d24e0ed73eba660105f4efea4e91c4313552d5d2e4eee"
+        },
+        "files": {
+          "src/kernel/memory.cpp": "bbf18bb3edd7c39feefcebb3ef1479efb59dd202e845796ec838af53ac2efe17"
+        },
+        "test": "tests/sdkcheck/physical_heap_transaction_test.cpp [physical-watch]",
+        "note": "Bound repeated physical write-watch scans to a fully armed bitmap word or an inaccessible or read-only guest page under the existing watch mutex."
       }
     ],
     "upstream_equivalents": [

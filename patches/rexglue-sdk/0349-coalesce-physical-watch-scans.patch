@@ -1,0 +1,21 @@
+diff --git a/src/kernel/memory.cpp b/src/kernel/memory.cpp
+index 2ba6650e95949627b062fcda20472249644282fa..380e8528bbadb9de2e0c6981a04cbd4aeab0770b 100644
+--- a/src/kernel/memory.cpp
++++ b/src/kernel/memory.cpp
+@@ -2244,6 +2244,16 @@
+             static_cast<size_t>(i - protect_system_page_first) * system_page_size_, protect_access);
+         protect_system_page_first = UINT32_MAX;
+       }
++      // These host pages need no new protection. End any preceding Protect
++      // run above before advancing past them.
++      if (page_flags_block.notify_on_invalidation == UINT64_MAX) {
++        i = std::min(system_page_last, i | 63u);
++      } else if (page_size_ > system_page_size_ &&
++                 (current_page_access == rex::memory::PageAccess::kNoAccess ||
++                  current_page_access == rex::memory::PageAccess::kReadOnly)) {
++        const u64 guest_end = (u64{guest_page_number} + 1) * page_size_ + GetHostAddressOffset();
++        i = std::min(system_page_last, static_cast<u32>((guest_end - 1) / system_page_size_));
++      }
+     }
+   }
+   if (protect_system_page_first != UINT32_MAX) {
