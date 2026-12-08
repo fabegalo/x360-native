@@ -17,9 +17,12 @@ plugin/runtime it was built with; two DIRs compare two builds, one DIR with
 different cvars compares settings (e.g. native_eager_submit=0 vs 64), and
 the same DIR and cvars twice measures the noise (A/A).
 
-Per arm and capture, from the warm passes (pass 0 is cold) of every run:
+Per arm and capture, separately for the first pass in each process and later warm passes:
 mean/P50/P95/P99 of frame time, renderer time, renderer CPU time not waiting
 on fences, fence waits, GPU busy and idle time, submissions and draws.
+Replay FPS is 1000 divided by mean frame time. The 1% low uses the mean of
+the slowest 1% of frames, rounded up to a whole frame. A fresh process may
+reuse the host's driver and filesystem caches.
 Per non-reference arm: paired ratio of each round's mean frame time to the
 reference's, with a bootstrap 95% interval of the median ratio; the verdict
 is "faster" or "slower" only when the interval excludes 1 over at least 5
@@ -52,13 +55,11 @@ def number(text):
     return float(text) if text not in (None, '') else None
 
 
-def warm_frames(path: Path) -> list:
-    """Per-frame metrics of the warm passes in a replay frames.csv."""
-    frames = []
+def replay_frames(path: Path) -> tuple:
+    """Separate process-cold and warm frame timings, preserving capture order."""
+    cold, warm = [], []
     with path.open(newline='') as handle:
         for row in csv.DictReader(handle):
-            if int(row['pass']) == 0:
-                continue
             frame = {'frame_ms': number(row['frame_ms']), 'renderer_ms': number(row['backend_ms']),
                      'fence_wait_ms': number(row['fence_wait_ms']), 'gpu_busy_ms': number(row['gpu_busy_ms']),
                      'draw_ms': number(row['draw_ms']), 'resolve_ms': number(row['resolve_ms']),
@@ -69,11 +70,11 @@ def warm_frames(path: Path) -> list:
                 frame['renderer_cpu_ms'] = max(0.0, frame['renderer_ms'] - frame['fence_wait_ms'])
             if frame['gpu_busy_ms'] is not None:
                 frame['gpu_idle_ms'] = max(0.0, frame['frame_ms'] - frame['gpu_busy_ms'])
-            frames.append(frame)
-    return frames
+            (cold if int(row['pass']) == 0 else warm).append(frame)
+    return cold, warm
 
 
-def replay(directory: Path, capture: Path, args, cvars: list) -> list:
+def replay(directory: Path, capture: Path, args, cvars: list) -> tuple:
     executable = directory / ('x360n_native_replay.exe' if os.name == 'nt' else 'x360n_native_replay')
     with tempfile.TemporaryDirectory(prefix='x360n-replay-') as output:
         command = [str(executable), str(capture), output, '--repeat', str(args.repeat), '--stats']
@@ -97,10 +98,10 @@ def replay(directory: Path, capture: Path, args, cvars: list) -> list:
                                 f'equivalent={report["equivalent"]} repeatable={report["repeatable"]} '
                                 f'visual={report.get("visual_checked")} output_checks={report["output_checks"]}/'
                                 f'{report["frames"]}')
-        frames = warm_frames(Path(output) / 'frames.csv')
-    if not frames:
-        raise RuntimeError(f'{capture.name}: no warm frames (use --repeat 2 or more)')
-    return frames
+        cold, warm = replay_frames(Path(output) / 'frames.csv')
+    if not cold or not warm or len(cold) + len(warm) != report['frames']:
+        raise RuntimeError(f'{capture.name}: incomplete cold or warm frame timings')
+    return cold, warm
 
 
 def percentile(values: list, q: float) -> float:
@@ -116,6 +117,12 @@ def describe(frames: list) -> dict:
         if values:
             summary[metric] = {'mean': round(statistics.fmean(values), 4), 'p50': round(percentile(values, 0.5), 4),
                                'p95': round(percentile(values, 0.95), 4), 'p99': round(percentile(values, 0.99), 4)}
+    times = sorted((f['frame_ms'] for f in frames), reverse=True)
+    if times and times[-1] > 0:
+        summary['replay_fps'] = {
+            'mean': round(1000 / statistics.fmean(times), 4),
+            'one_percent_low': round(1000 / statistics.fmean(times[:math.ceil(len(times) / 100)]), 4),
+        }
     return summary
 
 
@@ -162,16 +169,20 @@ def main() -> int:
     regression = False
     for capture in args.capture:
         runs = {name: [] for name, _, _ in arms}
+        cold_frames = {name: [] for name, _, _ in arms}
         for round_index in range(args.rounds):
             # Rotate the order each round so no arm always runs first or last.
             order = arms[round_index % len(arms):] + arms[:round_index % len(arms)]
             for name, directory, cvars in order:
-                runs[name].append(replay(directory, capture, args, cvars))
+                cold, warm = replay(directory, capture, args, cvars)
+                cold_frames[name].extend(cold)
+                runs[name].append(warm)
         reference = arms[0][0]
         result = {}
         for name, _, _ in arms:
             frames = [frame for run in runs[name] for frame in run]
-            result[name] = {'warm_frames': len(frames), 'metrics': describe(frames)}
+            result[name] = {'warm_frames': len(frames), 'metrics': describe(frames),
+                            'cold_frames': len(cold_frames[name]), 'cold_metrics': describe(cold_frames[name])}
             if name == reference:
                 continue
             ratios = [statistics.fmean(f['frame_ms'] for f in candidate) / statistics.fmean(f['frame_ms'] for f in base)
@@ -184,8 +195,9 @@ def main() -> int:
             result[name]['paired_frame_ratio'] = {'median': round(statistics.median(ratios), 4),
                                                   'ci95': [round(low, 4), round(high, 4)],
                                                   'rounds': [round(r, 4) for r in ratios], 'verdict': verdict}
-        report['captures'][capture.name] = result
-        print(f'{capture.name} ({args.rounds} rounds x {args.repeat - 1} warm passes, all runs equivalent)')
+        key = str(capture) if sum(p.name == capture.name for p in args.capture) > 1 else capture.name
+        report['captures'][key] = result
+        print(f'{key} ({args.rounds} rounds x {args.repeat - 1} warm passes, all runs equivalent)')
         header = f'  {"arm":14} {"frame p50/p95/p99 ms":28} {"renderer cpu":>12} {"fence":>8} {"gpu busy":>9} ' \
                  f'{"gpu idle":>9} {"subm":>6}  ratio [95% CI]'
         print(header)
