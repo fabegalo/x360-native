@@ -36,7 +36,7 @@ void ValidatePacketForBackend(uint32_t header, const rex::memory::RingBuffer& pa
     case PM4_SET_BIN_MASK_LO: case PM4_SET_BIN_MASK_HI:
     case PM4_SET_BIN_SELECT_LO: case PM4_SET_BIN_SELECT_HI:
     case PM4_EVENT_WRITE: case PM4_EVENT_WRITE_ZPD: case PM4_VIZ_QUERY: required = 1; break;
-    case PM4_REG_RMW: case PM4_EVENT_WRITE_SHD: required = 3; break;
+    case PM4_REG_RMW: case PM4_EVENT_WRITE_SHD: case PM4_EVENT_WRITE_CFL: required = 3; break;
     // Shared handler reports maximal screen extents: a superset of any draw's
     // coverage, so tile predication may run more draws but never drops pixels.
     case PM4_EVENT_WRITE_EXT: required = 2; break;
@@ -72,7 +72,7 @@ void ValidatePacketForBackend(uint32_t header, const rex::memory::RingBuffer& pa
     if (uint64_t(address & ~3u) + bytes > 0x20000000)
       x360n::native::Unsupported("PM4 write outside guest physical memory");
   };
-  if (opcode == PM4_MEM_WRITE || opcode == PM4_REG_TO_MEM || opcode == PM4_EVENT_WRITE_SHD || opcode == PM4_COND_WRITE) {
+  if (opcode == PM4_MEM_WRITE || opcode == PM4_REG_TO_MEM || opcode == PM4_EVENT_WRITE_SHD || opcode == PM4_EVENT_WRITE_CFL || opcode == PM4_COND_WRITE) {
     auto write = payload;
     auto next = [&]() { return write.ReadAndSwap<uint32_t>(); };
     if (opcode == PM4_MEM_WRITE) physical_write(next(), uint64_t(count - 1) * 4);
@@ -152,7 +152,8 @@ void ValidatePacketForBackend(uint32_t header, const rex::memory::RingBuffer& pa
     // nothing the guest can observe, so it does not wait for the GPU.
     // Every guest input of earlier commands was captured when recorded and
     // guest-memory outputs are resolves and shader MEMEXPORT stores.
-    case PM4_EVENT_WRITE_SHD:
+    // CFL (cache flush done) has the SHD layout and fence write (Canary 28c265e).
+    case PM4_EVENT_WRITE_SHD: case PM4_EVENT_WRITE_CFL:
       x360n::native::CompleteGuestWritesBeforePacket(x360n::native::kGuestSyncEvent, opcode);
       after_guest_sync = true;
       break;

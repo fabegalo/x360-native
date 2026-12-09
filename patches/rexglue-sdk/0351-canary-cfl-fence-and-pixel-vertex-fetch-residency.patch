@@ -1,0 +1,74 @@
+diff --git a/src/gpu/xenos/command_processor.cpp b/src/gpu/xenos/command_processor.cpp
+index 4df21d7..cf155b8 100644
+--- a/src/gpu/xenos/command_processor.cpp
++++ b/src/gpu/xenos/command_processor.cpp
+@@ -827,6 +827,9 @@ bool CommandProcessor::ExecutePacketType3(memory::RingBuffer* reader, u32 packet
+       result = ExecutePacketType3_EVENT_WRITE(reader, packet, count);
+       break;
+     case PM4_EVENT_WRITE_SHD:
++    // Cache flush done event: same initiator/address/value layout and fence
++    // write as SHD (Canary 28c265e).
++    case PM4_EVENT_WRITE_CFL:
+       result = ExecutePacketType3_EVENT_WRITE_SHD(reader, packet, count);
+       break;
+     case PM4_EVENT_WRITE_EXT:
+diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
+index b94b032..50be14c 100644
+--- a/src/gpu/xenos/d3d12/command_processor.cpp
++++ b/src/gpu/xenos/d3d12/command_processor.cpp
+@@ -2548,10 +2548,13 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
+     InvalidateAllVertexBufferResidency();
+     vertex_buffer_memory_generation_ = memory_generation;
+   }
+-  // Ensure vertex buffers are resident.
++  // Ensure vertex buffers are resident. Pixel shaders can vfetch too, so their
++  // buffers must be resident as well (Canary fc87e02).
+   const Shader::ConstantRegisterMap& constant_map_vertex = vertex_shader->GetConstantRegisterMap();
+   for (u32 i = 0; i < rex::CountOf(constant_map_vertex.vertex_fetch_bitmap); ++i) {
+-    u32 vfetch_bits_remaining = constant_map_vertex.vertex_fetch_bitmap[i];
++    const u32 pixel_fetch_bits =
++        pixel_shader ? pixel_shader->GetConstantRegisterMap().vertex_fetch_bitmap[i] : 0;
++    u32 vfetch_bits_remaining = constant_map_vertex.vertex_fetch_bitmap[i] | pixel_fetch_bits;
+     u32 j;
+     while (rex::bit_scan_forward(vfetch_bits_remaining, &j)) {
+       vfetch_bits_remaining &= ~(static_cast<u32>(1) << j);
+@@ -2562,7 +2565,9 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
+       }
+       xenos::VertexFetch vfetch_constant = regs.GetVertexFetch(vfetch_index);
+       vfetch_constant.address &= 0x07FFFFFF;
++      // The inactivity proof reads vertex shader constants only.
+       if (vfetch_constant.type != xenos::FetchConstantType::kVertex &&
++          !(pixel_fetch_bits & (static_cast<u32>(1) << j)) &&
+           IsVertexFetchInactive(vertex_shader->GetUcodeData(), regs, vfetch_index)) {
+         // Do not mark in-sync: new float/bool constants can activate this fetch
+         // without a descriptor write. The GPU keeps the original predication.
+diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
+index 7b7127d..1d5eb40 100644
+--- a/src/gpu/xenos/vulkan/command_processor.cpp
++++ b/src/gpu/xenos/vulkan/command_processor.cpp
+@@ -4208,10 +4208,13 @@ bool VulkanCommandProcessor::IssueDraw(xenos::PrimitiveType prim_type, u32 index
+     InvalidateAllVertexBufferResidency();
+     vertex_buffer_memory_generation_ = memory_generation;
+   }
+-  // Ensure vertex buffers are resident.
++  // Ensure vertex buffers are resident. Pixel shaders can vfetch too, so their
++  // buffers must be resident as well (Canary fc87e02).
+   const Shader::ConstantRegisterMap& constant_map_vertex = vertex_shader->GetConstantRegisterMap();
+   for (u32 i = 0; i < rex::CountOf(constant_map_vertex.vertex_fetch_bitmap); ++i) {
+-    u32 vfetch_bits_remaining = constant_map_vertex.vertex_fetch_bitmap[i];
++    const u32 pixel_fetch_bits =
++        pixel_shader ? pixel_shader->GetConstantRegisterMap().vertex_fetch_bitmap[i] : 0;
++    u32 vfetch_bits_remaining = constant_map_vertex.vertex_fetch_bitmap[i] | pixel_fetch_bits;
+     u32 j;
+     while (rex::bit_scan_forward(vfetch_bits_remaining, &j)) {
+       vfetch_bits_remaining &= ~(static_cast<u32>(1) << j);
+@@ -4222,7 +4225,9 @@ bool VulkanCommandProcessor::IssueDraw(xenos::PrimitiveType prim_type, u32 index
+       }
+       xenos::VertexFetch vfetch_constant = regs.GetVertexFetch(vfetch_index);
+       vfetch_constant.address &= 0x07FFFFFF;
++      // The inactivity proof reads vertex shader constants only.
+       if (vfetch_constant.type != xenos::FetchConstantType::kVertex &&
++          !(pixel_fetch_bits & (static_cast<u32>(1) << j)) &&
+           IsVertexFetchInactive(
+               vertex_shader->GetUcodeData(), regs, vfetch_index,
+               GetVulkanDevice()->GetProperties().shaderDenormFlushToZeroFloat32)) {

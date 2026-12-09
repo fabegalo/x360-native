@@ -110,6 +110,10 @@ TEST_CASE("Native publishes incomplete resolves before guest memory packets", "[
   CHECK(drains == 8);
   Validate(PM4_EVENT_WRITE_EXT, {0x0A, 0x1000 | 1});
   CHECK(drains == 9);
+  Validate(PM4_SET_CONSTANT, {1u << 16, 0});
+  CHECK(drains == 10);
+  Validate(PM4_EVENT_WRITE_CFL, {0x14, 0x1000 | 2, 7});
+  CHECK(drains == 11);
 }
 TEST_CASE("Native register polls do not publish guest memory", "[native-packet]") {
   auto& drains = x360n::native::guest_write_drains;
