@@ -1,0 +1,533 @@
+diff --git a/src/gpu/xenos/command_processor.cpp b/src/gpu/xenos/command_processor.cpp
+index cf155b8..b28a649 100644
+--- a/src/gpu/xenos/command_processor.cpp
++++ b/src/gpu/xenos/command_processor.cpp
+@@ -331,6 +331,7 @@ void CommandProcessor::WorkerThreadMain() {
+     read_ptr_index_ = ExecutePrimaryBuffer(read_ptr_index_, write_ptr_index);
+ 
+     if (read_ptr_writeback_ptr_) {
++      FlushReadbackIfPending();
+       StoreReleaseHost(physical_memory_, read_ptr_writeback_ptr_, read_ptr_index_);
+     }
+   }
+@@ -418,6 +419,7 @@ void CommandProcessor::WriteRegister(u32 index, u32 value) {
+     if ((1 << scratch_reg) & regs.values[std::to_underlying(xenos::Register::SCRATCH_UMSK)]) {
+       u32 scratch_addr = regs.values[std::to_underlying(xenos::Register::SCRATCH_ADDR)];
+       u32 mem_addr = scratch_addr + (scratch_reg * 4);
++      FlushReadbackIfPending();
+       StoreReleaseHost(physical_memory_, mem_addr, value);
+     }
+   } else {
+@@ -636,6 +638,8 @@ void CommandProcessor::SyncCoherency() {
+ }
+ 
+ void CommandProcessor::PrepareForWait(bool /*is_memory*/, u32 /*address*/, u32 /*attempt*/) {
++  // An idle or polling guest can only observe GPU results that are published.
++  FlushReadbackIfPending();
+   if (zpd_mode_ == ZPDMode::kStrict && zpd_awaited_report_count_) PrepareZPDForWait();
+   if (viz_pending_resolves_) PollCompletedSubmission();
+ }
+@@ -956,6 +960,7 @@ bool CommandProcessor::ExecutePacketType3_NOP(memory::RingBuffer* reader,
+ bool CommandProcessor::ExecutePacketType3_INTERRUPT(memory::RingBuffer* reader,
+                                                     [[maybe_unused]] u32 packet,
+                                                     [[maybe_unused]] u32 count) {
++  FlushReadbackIfPending();
+   REX_PROFILE_SCOPE("gpu");
+ 
+   u32 cpu_mask = reader->ReadAndSwap<u32>();
+@@ -993,6 +998,7 @@ bool CommandProcessor::PresentSystemFrame(const uint32_t* fetch, const uint16_t*
+ 
+ bool CommandProcessor::ExecutePacketType3_XE_SWAP(memory::RingBuffer* reader,
+                                                   [[maybe_unused]] u32 packet, u32 count) {
++  FlushReadbackIfPending();
+   REX_PROFILE_SCOPE("gpu");
+ 
+   u32 magic = reader->ReadAndSwap<memory::FourCCT>();
+@@ -1101,6 +1107,7 @@ bool CommandProcessor::ExecutePacketType3_WAIT_REG_MEM(memory::RingBuffer* reade
+   u32 wait = reader->ReadAndSwap<u32>();
+ 
+   bool is_memory = (wait_info & 0x10) != 0;
++  if (is_memory) FlushReadbackIfPending();
+ 
+   bool matched = false;
+   u32 attempts = 0;
+@@ -1198,6 +1205,7 @@ bool CommandProcessor::ExecutePacketType3_REG_RMW(memory::RingBuffer* reader,
+ bool CommandProcessor::ExecutePacketType3_REG_TO_MEM(memory::RingBuffer* reader,
+                                                      [[maybe_unused]] u32 packet,
+                                                      [[maybe_unused]] u32 count) {
++  FlushReadbackIfPending();
+   u32 reg_addr = reader->ReadAndSwap<u32>();
+   u32 mem_addr = reader->ReadAndSwap<u32>();
+ 
+@@ -1213,6 +1221,7 @@ bool CommandProcessor::ExecutePacketType3_REG_TO_MEM(memory::RingBuffer* reader,
+ 
+ bool CommandProcessor::ExecutePacketType3_MEM_WRITE(memory::RingBuffer* reader,
+                                                     [[maybe_unused]] u32 packet, u32 count) {
++  FlushReadbackIfPending();
+   u32 write_addr = reader->ReadAndSwap<u32>();
+   for (u32 i = 0; i < count - 1; i++) {
+     u32 write_data = reader->ReadAndSwap<u32>();
+@@ -1230,6 +1239,7 @@ bool CommandProcessor::ExecutePacketType3_MEM_WRITE(memory::RingBuffer* reader,
+ bool CommandProcessor::ExecutePacketType3_COND_WRITE(memory::RingBuffer* reader,
+                                                      [[maybe_unused]] u32 packet,
+                                                      [[maybe_unused]] u32 count) {
++  FlushReadbackIfPending();
+   u32 wait_info = reader->ReadAndSwap<u32>();
+   u32 poll_reg_addr = reader->ReadAndSwap<u32>();
+   u32 ref = reader->ReadAndSwap<u32>();
+@@ -1304,6 +1314,7 @@ bool CommandProcessor::ExecutePacketType3_EVENT_WRITE(memory::RingBuffer* reader
+ bool CommandProcessor::ExecutePacketType3_EVENT_WRITE_SHD(memory::RingBuffer* reader,
+                                                           [[maybe_unused]] u32 packet,
+                                                           [[maybe_unused]] u32 count) {
++  FlushReadbackIfPending();
+   u32 initiator = reader->ReadAndSwap<u32>();
+   u32 address = reader->ReadAndSwap<u32>();
+   u32 value = reader->ReadAndSwap<u32>();
+@@ -1325,6 +1336,7 @@ bool CommandProcessor::ExecutePacketType3_EVENT_WRITE_SHD(memory::RingBuffer* re
+ bool CommandProcessor::ExecutePacketType3_EVENT_WRITE_EXT(memory::RingBuffer* reader,
+                                                           [[maybe_unused]] u32 packet,
+                                                           [[maybe_unused]] u32 count) {
++  FlushReadbackIfPending();
+   u32 initiator = reader->ReadAndSwap<u32>();
+   u32 address = reader->ReadAndSwap<u32>();
+   WriteRegister(std::to_underlying(xenos::Register::VGT_EVENT_INITIATOR), initiator & 0x3F);
+@@ -1364,6 +1376,7 @@ void CommandProcessor::WriteSampleCounts(xenos::DepthSampleCounts& counts, u32 s
+ 
+ bool CommandProcessor::ExecutePacketType3_EVENT_WRITE_ZPD(memory::RingBuffer* reader,
+                                                           [[maybe_unused]] u32 packet, u32 count) {
++  FlushReadbackIfPending();
+   REX_ASSERT(count == 1);
+   u32 initiator = reader->ReadAndSwap<u32>();
+   // Writeback initiator.
+diff --git a/src/gpu/xenos/command_processor.h b/src/gpu/xenos/command_processor.h
+index 2a8fd2d..f0336a7 100644
+--- a/src/gpu/xenos/command_processor.h
++++ b/src/gpu/xenos/command_processor.h
+@@ -297,6 +297,15 @@ class REX_GPU_XENOS_API CommandProcessor : public rex::NonCopyable {
+    * from the WAIT_REG_MEM loop.
+    */
+   virtual void SyncCoherency();
++  // Precise MEMEXPORT readback is published at the guest's next sync point (a fence,
++  // interrupt, swap, memory write or poll, read pointer writeback or idle wait),
++  // so one GPU wait covers every export before it (Canary 57c6578).
++  virtual void FlushReadback() {}
++  void FlushReadbackIfPending() {
++    if (readback_pending_) FlushReadback();
++  }
++  bool readback_pending_ = false;
++
+   /**
+    * Called whenever the command processor is about to wait for work to arrive, and for every
+    * WAIT_REG_MEM poll that did not match, before the back-off.
+diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
+index 50be14c..80180c5 100644
+--- a/src/gpu/xenos/d3d12/command_processor.cpp
++++ b/src/gpu/xenos/d3d12/command_processor.cpp
+@@ -1549,6 +1549,9 @@ void D3D12CommandProcessor::ShutdownContext() {
+     }
+   }
+   memexport_readback_buffers_.clear();
++  memexport_pending_.clear();
++  memexport_pending_size_ = 0;
++  readback_pending_ = false;
+ 
+   gpu::d3d12::objects::ReleaseAndNull(scratch_buffer_);
+   scratch_buffer_size_ = 0;
+@@ -2323,7 +2326,10 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
+       memexport_fast = GetXenosSettings().readback_memexport_fast.Get();
+       // Retire/allocate slots before setting up this draw. Waiting after bindings
+       // are recorded would close the submission and invalidate those bindings.
+-      if (!PrepareMemexportReadback(memexport_total_size, memexport_fast)) return false;
++      if (memexport_fast ? !PrepareMemexportReadback(memexport_total_size, true)
++                         : !QueueMemexportReadback(memexport_total_size, index_buffer_info)) {
++        return false;
++      }
+     }
+   }
+ 
+@@ -2618,7 +2624,13 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
+     }
+   }
+ 
+-  if (memexport_total_size) BeginMemexportReadback(memexport_total_size, memexport_fast);
++  if (memexport_total_size) {
++    if (memexport_fast) {
++      BeginMemexportReadback(memexport_total_size, true);
++    } else {
++      SnapshotMemexportReadback();
++    }
++  }
+ 
+   D3D_PRIMITIVE_TOPOLOGY primitive_topology;
+   if (primitive_processing_result.IsTessellated()) {
+@@ -2790,7 +2802,7 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
+       // be unknown. Keep invalidation conservative in this case.
+       shared_memory_->RangeWrittenByGPU(0, SharedMemory::kBufferSize);
+     }
+-    if (memexport_total_size && !EndMemexportReadback(memexport_total_size, memexport_fast)) {
++    if (memexport_total_size && memexport_fast && !EndMemexportReadback(memexport_total_size, true)) {
+       return false;
+     }
+   }
+@@ -2933,10 +2945,113 @@ bool D3D12CommandProcessor::EndMemexportReadback(u32 total_size, bool fast) {
+   return true;
+ }
+ 
++bool D3D12CommandProcessor::QueueMemexportReadback(u32 total_size,
++                                                   const IndexBuffer* index_buffer) {
++  FlushStaleMemexportReadback(index_buffer);
++  ReadbackBuffer& readback = memexport_readback_buffers_[UINT64_MAX];
++  readback.last_used_frame = frame_current_;
++  if (readback.buffers[0] && readback.mapped_data[0] &&
++      memexport_pending_size_ <= readback.sizes[0] / 2 &&
++      total_size <= readback.sizes[0] / 2 - memexport_pending_size_) {
++    return true;
++  }
++  // Growing the slot replaces the buffer holding the pending snapshots.
++  FlushReadbackIfPending();
++  readback.current_index = 0;
++  return PrepareMemexportReadback(std::max(total_size, static_cast<u32>(1) << 20), false);
++}
++
++void D3D12CommandProcessor::SnapshotMemexportReadback() {
++  ReadbackBuffer& readback = memexport_readback_buffers_[UINT64_MAX];
++  bool barriers_submitted = false;
++  for (const auto& range : memexport_ranges_) {
++    const u32 address = range.base_address_dwords << 2;
++    const u32 size = range.size_bytes;
++    // A pending snapshot containing this range predates this draw, so its
++    // diff covers these exports too.
++    bool covered = false;
++    for (const PendingMemexport& pending : memexport_pending_) {
++      if (address >= pending.address && size <= pending.size &&
++          address - pending.address <= pending.size - size) {
++        covered = true;
++        break;
++      }
++    }
++    if (covered || !size) continue;
++    if (!barriers_submitted) {
++      shared_memory_->UseAsCopySource();
++      SubmitBarriers();
++      barriers_submitted = true;
++    }
++    deferred_command_list_.D3DCopyBufferRegion(readback.buffers[0], memexport_pending_size_,
++                                               shared_memory_->GetBuffer(), address, size);
++    memexport_pending_.push_back({address, size, memexport_pending_size_});
++    memexport_pending_size_ += size;
++  }
++  readback.submission_written[0] = submission_current_;
++  readback_pending_ = !memexport_pending_.empty();
++}
++
++void D3D12CommandProcessor::FlushStaleMemexportReadback(const IndexBuffer* index_buffer) {
++  if (memexport_pending_.empty()) return;
++  const u32 index_address = index_buffer ? index_buffer->guest_base : 0;
++  const u64 index_length = index_buffer ? index_buffer->length : 0;
++  bool stale = false;
++  {
++    auto lock = shared_memory_->AcquireLock();
++    for (const PendingMemexport& pending : memexport_pending_) {
++      if (!shared_memory_->IsRangeValid(lock, pending.address, pending.size) ||
++          (index_length && index_address < u64(pending.address) + pending.size &&
++           pending.address < index_address + index_length)) {
++        stale = true;
++        break;
++      }
++    }
++  }
++  if (stale) FlushReadback();
++}
++
++void D3D12CommandProcessor::FlushReadback() {
++  readback_pending_ = false;
++  if (memexport_pending_.empty()) return;
++  ReadbackBuffer& readback = memexport_readback_buffers_[UINT64_MAX];
++  const u32 half_size = readback.sizes[0] / 2;
++  bool copied = false;
++  if (readback.buffers[0] && readback.mapped_data[0] && BeginSubmission(false)) {
++    shared_memory_->UseAsCopySource();
++    SubmitBarriers();
++    for (const PendingMemexport& pending : memexport_pending_) {
++      deferred_command_list_.D3DCopyBufferRegion(readback.buffers[0], half_size + pending.offset,
++                                                 shared_memory_->GetBuffer(), pending.address,
++                                                 pending.size);
++    }
++    readback.submission_written[0] = submission_current_;
++    copied = true;
++  }
++  if (copied && AwaitAllQueueOperationsCompletion()) {
++    const auto* data = static_cast<const u8*>(readback.mapped_data[0]);
++    for (const PendingMemexport& pending : memexport_pending_) {
++      u8* destination = GetPhysicalForWrite(physical_memory_, pending.address, pending.size);
++      if (!destination) continue;
++      PublishMemexportChanges(destination, data + pending.offset,
++                              data + half_size + pending.offset, pending.size);
++      if (auto published = physical_memory_.NotifyPhysicalWrite({pending.address, pending.size});
++          !published) {
++        REXGPU_ERROR("Failed to publish MEMEXPORT memory: {}", published.error().GetDescription());
++      }
++    }
++  } else {
++    REXGPU_ERROR("Failed to read back pending MEMEXPORT data");
++  }
++  memexport_pending_.clear();
++  memexport_pending_size_ = 0;
++}
++
+ bool D3D12CommandProcessor::IssueCopy() {
+ #if REXGPU_FINE_GRAINED_DRAW_SCOPES
+   REX_PROFILE_SCOPE("gpu");
+ #endif  // REXGPU_FINE_GRAINED_DRAW_SCOPES
++  FlushStaleMemexportReadback(nullptr);
+   if (!BeginSubmission(true)) {
+     return false;
+   }
+diff --git a/src/gpu/xenos/d3d12/command_processor.h b/src/gpu/xenos/d3d12/command_processor.h
+index fd4a096..f8095e1 100644
+--- a/src/gpu/xenos/d3d12/command_processor.h
++++ b/src/gpu/xenos/d3d12/command_processor.h
+@@ -418,6 +418,14 @@ class D3D12CommandProcessor : public CommandProcessor {
+   bool PrepareMemexportReadback(u32 total_size, bool fast);
+   void BeginMemexportReadback(u32 total_size, bool fast);
+   bool EndMemexportReadback(u32 total_size, bool fast);
++  // Precise readback: the before-snapshot is copied at the draw, the after-copy
++  // and the GPU wait at the guest's next sync point (FlushReadback).
++  bool QueueMemexportReadback(u32 total_size, const IndexBuffer* index_buffer);
++  void SnapshotMemexportReadback();
++  // CPU writes to a pending range would be uploaded over the GPU results, and
++  // indices read from one must be current.
++  void FlushStaleMemexportReadback(const IndexBuffer* index_buffer);
++  void FlushReadback() override;
+ 
+   // Returns a buffer for reading GPU data back to the CPU. Assuming
+   // synchronizing immediately after use. Always in COPY_DEST state.
+@@ -715,6 +723,13 @@ class D3D12CommandProcessor : public CommandProcessor {
+   u32 readback_buffer_size_ = 0;
+   std::unordered_map<ReadbackResolveKey, ReadbackBuffer, ReadbackResolveKeyHash> readback_buffers_;
+   std::unordered_map<u64, ReadbackBuffer> memexport_readback_buffers_;
++  // Precise snapshots in memexport_readback_buffers_[UINT64_MAX] slot 0: before
++  // at offset, after at half the slot plus offset.
++  struct PendingMemexport {
++    u32 address, size, offset;
++  };
++  std::vector<PendingMemexport> memexport_pending_;
++  u32 memexport_pending_size_ = 0;
+ 
+   struct PendingQueryResolve {
+     u64 submission = 0;
+diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
+index 1d5eb40..0500bb4 100644
+--- a/src/gpu/xenos/vulkan/command_processor.cpp
++++ b/src/gpu/xenos/vulkan/command_processor.cpp
+@@ -1971,6 +1971,9 @@ void VulkanCommandProcessor::ShutdownContext() {
+     }
+   }
+   memexport_readback_buffers_.clear();
++  memexport_pending_.clear();
++  memexport_pending_size_ = 0;
++  readback_pending_ = false;
+ 
+   resolve_downscale_buffer_size_ = 0;
+   gpu::vulkan::objects::DestroyAndNullHandle(dfn.vkDestroyBuffer, device,
+@@ -3928,7 +3931,10 @@ bool VulkanCommandProcessor::IssueDraw(xenos::PrimitiveType prim_type, u32 index
+       memexport_fast = GetXenosSettings().readback_memexport_fast.Get();
+       // Retire/allocate slots before setting up this draw. Waiting after bindings
+       // are recorded would close the submission and invalidate those bindings.
+-      if (!PrepareMemexportReadback(memexport_total_size, memexport_fast)) return false;
++      if (memexport_fast ? !PrepareMemexportReadback(memexport_total_size, true)
++                         : !QueueMemexportReadback(memexport_total_size, index_buffer_info)) {
++        return false;
++      }
+     }
+   }
+ 
+@@ -4286,7 +4292,13 @@ bool VulkanCommandProcessor::IssueDraw(xenos::PrimitiveType prim_type, u32 index
+     }
+   }
+ 
+-  if (memexport_total_size) BeginMemexportReadback(memexport_total_size, memexport_fast);
++  if (memexport_total_size) {
++    if (memexport_fast) {
++      BeginMemexportReadback(memexport_total_size, true);
++    } else {
++      SnapshotMemexportReadback();
++    }
++  }
+ 
+   ScratchBufferAcquisition guest_dma_index_scratch_buffer;
+   if (primitive_processing_result.index_buffer_type ==
+@@ -4443,7 +4455,7 @@ bool VulkanCommandProcessor::IssueDraw(xenos::PrimitiveType prim_type, u32 index
+     shared_memory_->RangeWrittenByGPU(0, SharedMemory::kBufferSize);
+   }
+ 
+-  if (memexport_total_size && !EndMemexportReadback(memexport_total_size, memexport_fast)) {
++  if (memexport_total_size && memexport_fast && !EndMemexportReadback(memexport_total_size, true)) {
+     return false;
+   }
+ 
+@@ -4616,10 +4628,131 @@ bool VulkanCommandProcessor::EndMemexportReadback(u32 total_size, bool fast) {
+   return true;
+ }
+ 
++bool VulkanCommandProcessor::QueueMemexportReadback(u32 total_size,
++                                                    const IndexBuffer* index_buffer) {
++  FlushStaleMemexportReadback(index_buffer);
++  ReadbackBuffer& readback = memexport_readback_buffers_[UINT64_MAX];
++  readback.last_used_frame = frame_current_;
++  if (readback.buffers[0] != VK_NULL_HANDLE && readback.mapped_data[0] &&
++      memexport_pending_size_ <= readback.sizes[0] / 2 &&
++      total_size <= readback.sizes[0] / 2 - memexport_pending_size_) {
++    return true;
++  }
++  // Growing the slot replaces the buffer holding the pending snapshots.
++  FlushReadbackIfPending();
++  readback.current_index = 0;
++  return PrepareMemexportReadback(std::max(total_size, static_cast<u32>(1) << 20), false);
++}
++
++void VulkanCommandProcessor::SnapshotMemexportReadback() {
++  ReadbackBuffer& readback = memexport_readback_buffers_[UINT64_MAX];
++  bool barriers_submitted = false;
++  for (const auto& range : memexport_ranges_) {
++    const u32 address = range.base_address_dwords << 2;
++    const u32 size = range.size_bytes;
++    // A pending snapshot containing this range predates this draw, so its
++    // diff covers these exports too.
++    bool covered = false;
++    for (const PendingMemexport& pending : memexport_pending_) {
++      if (address >= pending.address && size <= pending.size &&
++          address - pending.address <= pending.size - size) {
++        covered = true;
++        break;
++      }
++    }
++    if (covered || !size) continue;
++    if (!barriers_submitted) {
++      shared_memory_->Use(VulkanSharedMemory::Usage::kRead);
++      SubmitBarriers(true);
++      barriers_submitted = true;
++    }
++    VkBufferCopy region{};
++    region.srcOffset = address;
++    region.dstOffset = memexport_pending_size_;
++    region.size = size;
++    deferred_command_buffer_.CmdVkCopyBuffer(shared_memory_->GetBuffer(), readback.buffers[0], 1,
++                                             &region);
++    memexport_pending_.push_back({address, size, memexport_pending_size_});
++    memexport_pending_size_ += size;
++  }
++  readback.submission_written[0] = GetCurrentSubmission();
++  readback_pending_ = !memexport_pending_.empty();
++}
++
++void VulkanCommandProcessor::FlushStaleMemexportReadback(const IndexBuffer* index_buffer) {
++  if (memexport_pending_.empty()) return;
++  const u32 index_address = index_buffer ? index_buffer->guest_base : 0;
++  const u64 index_length = index_buffer ? index_buffer->length : 0;
++  bool stale = false;
++  {
++    auto lock = shared_memory_->AcquireLock();
++    for (const PendingMemexport& pending : memexport_pending_) {
++      if (!shared_memory_->IsRangeValid(lock, pending.address, pending.size) ||
++          (index_length && index_address < u64(pending.address) + pending.size &&
++           pending.address < index_address + index_length)) {
++        stale = true;
++        break;
++      }
++    }
++  }
++  if (stale) FlushReadback();
++}
++
++void VulkanCommandProcessor::FlushReadback() {
++  readback_pending_ = false;
++  if (memexport_pending_.empty()) return;
++  const gpu::vulkan::VulkanDevice* const vulkan_device = GetVulkanDevice();
++  const auto& dfn = vulkan_device->GetFunctions();
++  const VkDevice device = vulkan_device->GetDevice();
++  ReadbackBuffer& readback = memexport_readback_buffers_[UINT64_MAX];
++  const u32 half_size = readback.sizes[0] / 2;
++  bool copied = false;
++  if (readback.buffers[0] != VK_NULL_HANDLE && readback.mapped_data[0] && BeginSubmission(false)) {
++    shared_memory_->Use(VulkanSharedMemory::Usage::kRead);
++    SubmitBarriers(true);
++    for (const PendingMemexport& pending : memexport_pending_) {
++      VkBufferCopy region{};
++      region.srcOffset = pending.address;
++      region.dstOffset = half_size + pending.offset;
++      region.size = pending.size;
++      deferred_command_buffer_.CmdVkCopyBuffer(shared_memory_->GetBuffer(), readback.buffers[0], 1,
++                                               &region);
++    }
++    PushBufferMemoryBarrier(readback.buffers[0], 0, readback.sizes[0],
++                            VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT,
++                            VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_HOST_READ_BIT);
++    readback.submission_written[0] = GetCurrentSubmission();
++    copied = true;
++  }
++  VkMappedMemoryRange mapped_range{};
++  mapped_range.sType = VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE;
++  mapped_range.memory = readback.memories[0];
++  mapped_range.size = VK_WHOLE_SIZE;
++  if (copied && AwaitAllQueueOperationsCompletion() &&
++      dfn.vkInvalidateMappedMemoryRanges(device, 1, &mapped_range) == VK_SUCCESS) {
++    const auto* data = static_cast<const u8*>(readback.mapped_data[0]);
++    for (const PendingMemexport& pending : memexport_pending_) {
++      u8* destination = GetPhysicalForWrite(physical_memory_, pending.address, pending.size);
++      if (!destination) continue;
++      PublishMemexportChanges(destination, data + pending.offset,
++                              data + half_size + pending.offset, pending.size);
++      if (auto published = physical_memory_.NotifyPhysicalWrite({pending.address, pending.size});
++          !published) {
++        REXGPU_ERROR("Failed to publish MEMEXPORT memory: {}", published.error().GetDescription());
++      }
++    }
++  } else {
++    REXGPU_ERROR("Failed to read back pending MEMEXPORT data");
++  }
++  memexport_pending_.clear();
++  memexport_pending_size_ = 0;
++}
++
+ bool VulkanCommandProcessor::IssueCopy() {
+ #if REXGPU_FINE_GRAINED_DRAW_SCOPES
+   REX_PROFILE_SCOPE("gpu");
+ #endif  // REXGPU_FINE_GRAINED_DRAW_SCOPES
++  FlushStaleMemexportReadback(nullptr);
+ 
+   if (!BeginSubmission(true)) {
+     return false;
+diff --git a/src/gpu/xenos/vulkan/command_processor.h b/src/gpu/xenos/vulkan/command_processor.h
+index 1f3dfab..51d244a 100644
+--- a/src/gpu/xenos/vulkan/command_processor.h
++++ b/src/gpu/xenos/vulkan/command_processor.h
+@@ -548,6 +548,14 @@ class VulkanCommandProcessor : public CommandProcessor {
+   bool PrepareMemexportReadback(u32 total_size, bool fast);
+   void BeginMemexportReadback(u32 total_size, bool fast);
+   bool EndMemexportReadback(u32 total_size, bool fast);
++  // Precise readback: the before-snapshot is copied at the draw, the after-copy
++  // and the GPU wait at the guest's next sync point (FlushReadback).
++  bool QueueMemexportReadback(u32 total_size, const IndexBuffer* index_buffer);
++  void SnapshotMemexportReadback();
++  // CPU writes to a pending range would be uploaded over the GPU results, and
++  // indices read from one must be current.
++  void FlushStaleMemexportReadback(const IndexBuffer* index_buffer);
++  void FlushReadback() override;
+ 
+   void SplitPendingBarrier();
+ 
+@@ -860,6 +868,13 @@ class VulkanCommandProcessor : public CommandProcessor {
+   std::vector<PendingVIZCopy> viz_pending_copies_;
+   std::unordered_map<ReadbackResolveKey, ReadbackBuffer, ReadbackResolveKeyHash> readback_buffers_;
+   std::unordered_map<u64, ReadbackBuffer> memexport_readback_buffers_;
++  // Precise snapshots in memexport_readback_buffers_[UINT64_MAX] slot 0: before
++  // at offset, after at half the slot plus offset.
++  struct PendingMemexport {
++    u32 address, size, offset;
++  };
++  std::vector<PendingMemexport> memexport_pending_;
++  u32 memexport_pending_size_ = 0;
+ 
+   /** Binding any pipeline with static state invalidates the dynamic state, even unused values. */
+   VkViewport dynamic_viewport_;
