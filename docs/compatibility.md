@@ -124,7 +124,11 @@ descarta esses vértices, então o poll espera um export que nunca acontece.
 Pesquisa de 09/12: nenhuma fonte pública (Xenia/Canary, documentação AMD
 R6xx acessível, Mesa) descreve o comportamento do console. A regra do Native
 (`8c5b37d`) também não cita evidência. O Xenos fica como está até um teste em
-hardware real decidir.
+hardware real decidir. Slides da ATI (Doggett, 2005), a palestra Microsoft
+"Next-Generation Graphics Programming on Xbox 360", o artigo Beyond3D e as
+referências de registradores AMD R6xx/Evergreen/SI também não tratam do caso.
+Nas capturas Native de Forza, Skate, Dashboard, FH2 e Minecraft, nenhum dos
+16.656 draws tem primitiva incompleta.
 
 ## Native D3D12/Vulkan
 
