@@ -95,6 +95,31 @@ desligada. O porte deriva de `cde5d85` (bomabomabomaboma), incluído na referên
 `4f04bc7`; não altera os caminhos ROV/FSI nem certifica efeitos ou desempenho em
 jogos.
 
+## Paridade Xenos com o Canary
+
+Revisão de 09/12 dos 24 commits gráficos do Canary depois de `4f04bc7` até
+`fc87e02`, a referência auditada anterior. Commits mais antigos não foram
+auditados de novo.
+
+| Canary | Classificação |
+|---|---|
+| `28c265e` CFL como fence SHD | Incorporado (0351), também no guarda Native |
+| `fc87e02` vfetch no pixel shader residente | Incorporado (0351) e no Native; a prova de fetch inativo continua só para o VS |
+| `57c6578` MEMEXPORT nos pontos de sincronização | Incorporado (0352); localmente, `WAIT_REG_MEM`/`COND_WRITE` em memória também publicam |
+| `f9431eb` esperar pipelines assíncronos em alvos pequenos | Local superior: D3D12/Vulkan sempre esperam (0158/0350), sem pular draws |
+| `a671574` barreiras antes do readback Vulkan | Já implementado |
+| `cfd00b4` corrida no cache de pipelines Vulkan | Equivalente: versão em data e cache de driver com vida do cache, threads unidas antes |
+| `f60fa20` patches por canto na tesselação Vulkan | Já implementado (3/4 pontos para CP-indexed) |
+| `7247cf8` depth bias em shader para unorm24 sobre float32 | Pendente; só altera GPUs sem D24 (AMD) |
+| `6aba857` resolve `full` nos pontos de sincronização | Pendente; `readback_resolve=none` é o padrão |
+| `47c5fe5` resolve `full` no primeiro acesso da CPU | Pendente; exige vigilância de leitura que o SDK ainda não tem |
+| `43b0957`, `d6dbd93` encerramento e volta ao dashboard | Desnecessário: título em processo próprio no supervisor; reset do anel já é seguro |
+| `e6b1dbd`, `9197b02`, `4c5f250` FPS e diálogo de perda do dispositivo | Desnecessário: contadores e erros próprios do runtime |
+| `0f9f29d`, `f52e711`, `38a13aa`, `5330a03`, `84c5231`, `8db8b2e`, `4df1b7d`, `b85977e`, `9993c68` | Estilo/infra do Canary, sem efeito gráfico |
+
+O probe MEMEXPORT padrão do Native (alias VS-only e polls) ainda falha com
+`--xenos` em D3D12 e Vulkan desde antes destas mudanças. É uma lacuna aberta.
+
 ## Native D3D12/Vulkan
 
 Backend experimental separado, retomado na G3 de 22–23/10. Retail 17559 em
