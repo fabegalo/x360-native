@@ -117,8 +117,11 @@ auditados de novo.
 | `e6b1dbd`, `9197b02`, `4c5f250` FPS e diálogo de perda do dispositivo | Desnecessário: contadores e erros próprios do runtime |
 | `0f9f29d`, `f52e711`, `38a13aa`, `5330a03`, `84c5231`, `8db8b2e`, `4df1b7d`, `b85977e`, `9993c68` | Estilo/infra do Canary, sem efeito gráfico |
 
-O probe MEMEXPORT padrão do Native (alias VS-only e polls) ainda falha com
-`--xenos` em D3D12 e Vulkan desde antes destas mudanças. É uma lacuna aberta.
+O probe MEMEXPORT padrão do Native ainda falha com `--xenos` em D3D12 e Vulkan,
+também com a DLL anterior ao 0350. O Native desenha os draws VS-only como
+pontos e executa o VS até nos vértices de triângulos incompletos. O Xenos
+descarta esses vértices, então o poll espera um export que nunca acontece.
+Igualar exige confirmar o comportamento do console; a lacuna segue aberta.
 
 ## Native D3D12/Vulkan
 
