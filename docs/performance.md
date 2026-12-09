@@ -499,19 +499,42 @@ O efeito no frametime dessas capturas continua inconclusivo.
 No replay quente do candidato, a sincronização com o guest ocupou 1,15 dos
 2,52 ms médios do backend. Os timestamps da GPU registraram 1,37 ms ocupados.
 
-No FH2 com Xenos D3D12, os dois lados executaram o mesmo AOT, sem entrada, com
-perfis descartáveis iniciados vazios. A janela de 12 a 24 s da abertura
-registrou 59,92 e 60,00 swaps/s e 48,62 e 55,87 de 1% low. Os dois lados fizeram
-54 draws por swap e tiveram zero falhas de swap. Nos primeiros dez segundos do
-runtime, ambos traduziram oito shaders e criaram sete pipelines. Na janela de
-medição, todos os acessos a pipelines acertaram o cache.
-Os JSONs em `.local/tmp/readback-perf-20261208/` guardam a série, os controles
-e os resultados frios e quentes do replay.
+No Xenos D3D12, cada par executou o mesmo AOT e diferiu apenas em `rexkernel.dll`.
+No Ryzen 7 5700X3D com RTX 4070, cada janela da abertura durou 12 s, a partir
+do segundo 12 do processo, sem entrada. Os dois testes com cache pré-carregado
+usaram cópias de estado com hashes idênticos dentro de cada par. As setas
+indicam a referência e o candidato. Cada linha contém um único par.
+
+| Abertura e cache local | Apresentações/s | 1% low | P50/P95/P99 (ms) |
+| --- | ---: | ---: | --- |
+| FH2, vazio | 59,92 → 60,00 | 48,62 → 55,87 | 16,73/17,40/17,72 → 16,72/17,38/17,71 |
+| FH2, pré-carregado | 60,00 → 60,00 | 56,22 → 56,32 | 16,71/17,37/17,67 → 16,71/17,39/17,58 |
+| Minecraft, vazio | 59,16 → 59,92 | 25,07 → 50,26 | 16,58/17,56/17,88 → 16,51/17,49/17,78 |
+| Minecraft, pré-carregado | 60,00 → 59,92 | 56,29 → 50,28 | 16,47/17,40/17,67 → 16,49/17,43/17,82 |
+
+O FH2 manteve 54 draws por apresentação em todas as janelas e zero falhas de
+swap. Mesmo com o cache local pré-carregado, as duas execuções do FH2
+traduziram oito shaders e criaram sete pipelines nos dez primeiros segundos.
+Na janela medida todos os acessos a pipelines acertaram o cache. No Minecraft,
+o par frio percorreu 15,86 e 18,55 draws por apresentação. O par quente fez
+18,65 e 18,62 e a variação do 1% low mudou de sentido. A carga variou
+entre as execuções e impede atribuir a diferença no 1% low ao patch.
+As janelas cobrem a abertura dos jogos. A comparação de corrida e mundo jogável
+continua pendente.
+
+O replay Native D3D12 do mesmo quadro de Minecraft passou a comparação de pixels
+e memória nas cinco rodadas. O P50/P95/P99 quente foi 7,26/14,62/17,18 ms na
+referência e 7,43/14,90/17,32 ms no candidato. A razão pareada foi 1,0119
+(IC 95% de 0,7043 a 1,4930). Em `.local/tmp/readback-perf-20261208/`,
+`real-title-metrics.json` contém CPU, RAM, contadores e as amostras WDDM
+disponíveis. `minecraft-replay-ab.json` separa os passes frios e quentes.
 
 O preparo oficial do FH2 após a troca do lock levou 878 s para renovar o SDK,
 recompilar o título e publicar o recibo. O primeiro preparo do Minecraft
 0.0.0.1 levou 246 s com a mesma geração do SDK já verificada. São durações de
 operações diferentes, observadas durante a atividade de compilação do host.
+Com o recibo e os módulos já verificados, a repetição do comando de preparo
+levou 54,53 s no FH2 e 40,89 s no Minecraft, incluindo o ambiente de compilação.
 Com os módulos publicados pelo preparador, o Native D3D12 capturou um quadro
 após 120 apresentações em cada jogo. Dois passes por captura reproduziram os
 pixels do apresentador e as escritas de GPU (quatro verificações no FH2 e duas
