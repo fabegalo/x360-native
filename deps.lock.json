@@ -175,7 +175,7 @@
           "src/gpu/xenos/zpd_report.h": ""
         },
         "files": {
-          "src/gpu/xenos/d3d12/command_processor.cpp": "663aebd08fb7445d2f760605091cbb15efa3bc02ac47067bc7136d8eb12a018f",
+          "src/gpu/xenos/d3d12/command_processor.cpp": "bce7b798ef40401cb9ca5eb319f5ca82ccf0ef07b2ae5902c1ab49aa76a2b089",
           "src/gpu/xenos/vulkan/command_processor.cpp": "948fb1212d94218bc80327058d00450980ea3c9ef4c4588d54b6631a013f301d",
           "src/gpu/xenos/zpd_report.h": "5bbcf5fd585fefe8f273c01eea999c004dd57780e54d5e57bc6fab03bba7ce37"
         },
@@ -1434,7 +1434,7 @@
           "src/gpu/xenos/draw_state.h": "c2326c70dd606dc95541e3edf8d8f4e9cc02f23f5454eb14c65e05faba5f1baa"
         },
         "files": {
-          "src/gpu/xenos/d3d12/command_processor.cpp": "663aebd08fb7445d2f760605091cbb15efa3bc02ac47067bc7136d8eb12a018f",
+          "src/gpu/xenos/d3d12/command_processor.cpp": "bce7b798ef40401cb9ca5eb319f5ca82ccf0ef07b2ae5902c1ab49aa76a2b089",
           "src/gpu/xenos/d3d12/render_target_cache.cpp": "b953663ce5d048c2b3859f8289ff4f67a11eed010190e31be414d534d529456a",
           "src/gpu/xenos/draw_state.cpp": "43aa8643a5620943b16c0f5be5401953ba50afec0b268a8b18409c63fb26d93f",
           "src/gpu/xenos/draw_state.h": "00cdbae679a95100461cd5ced4bca2f7e3307e4ade0cbc0e80cb4ffe0ae3bdfb"
@@ -1691,7 +1691,7 @@
           "src/gpu/xenos/vulkan/command_processor.cpp": "ad8f23d57f45288f58970e8f0978376a45fe935b430c2c420d39e0b7d4e848ed"
         },
         "files": {
-          "src/gpu/xenos/d3d12/command_processor.cpp": "663aebd08fb7445d2f760605091cbb15efa3bc02ac47067bc7136d8eb12a018f",
+          "src/gpu/xenos/d3d12/command_processor.cpp": "bce7b798ef40401cb9ca5eb319f5ca82ccf0ef07b2ae5902c1ab49aa76a2b089",
           "src/gpu/xenos/pipeline/render_target/cache.cpp": "f9f2fe0336544c4663071e8615bbb3a4c868a2cd12ed443ace7e37a5ae447d96",
           "src/gpu/xenos/pipeline/render_target/cache.h": "f3fa3ebb8cd7c5d2663a76d5d16868fc9376c38264e5b790db7a7516f940abed",
           "src/gpu/xenos/vulkan/command_processor.cpp": "948fb1212d94218bc80327058d00450980ea3c9ef4c4588d54b6631a013f301d"
@@ -2127,12 +2127,12 @@
         },
         "files": {
           "src/base/settings/aliases.cpp": "6e708411c3d0c0aabfb89651e267c6d7d6ae0f34ce939cd9223a31c0d8a23db9",
-          "src/gpu/xenos/d3d12/command_processor.cpp": "663aebd08fb7445d2f760605091cbb15efa3bc02ac47067bc7136d8eb12a018f",
-          "src/gpu/xenos/d3d12/command_processor.h": "444e10aa33d0b92dd2a18f80ce5287b0b792c7e7a14089e639ffa3b680bd97b1",
+          "src/gpu/xenos/d3d12/command_processor.cpp": "bce7b798ef40401cb9ca5eb319f5ca82ccf0ef07b2ae5902c1ab49aa76a2b089",
+          "src/gpu/xenos/d3d12/command_processor.h": "61ce42e41477aa0628a4ff908eae4ab1640c673ac12b3b4c8c6bde952a10aba2",
           "src/gpu/xenos/d3d12/deferred_command_list.cpp": "a4f2602394ee3ccbac9e9876095e7d8b3eaa88fe8e75a5b7bd8fc7cb1e61ddf7",
           "src/gpu/xenos/d3d12/deferred_command_list.h": "cdc124a5446327c577368d5f15430b4a7b79f8d31010a78889728b50af3d0fb2",
-          "src/gpu/xenos/d3d12/pipeline_cache.cpp": "95e36469267b27f140a9f3d050f1107a238991ed8647171c0ceade3ee9871de3",
-          "src/gpu/xenos/d3d12/pipeline_cache.h": "de7c0eade3fc09569a4d97e98ea512ab77207cc441c41f63522fecdda3b89d55",
+          "src/gpu/xenos/d3d12/pipeline_cache.cpp": "2561fa786be3821b18bf5a379dff8854712aec50c4bead6bd3913013810b2552",
+          "src/gpu/xenos/d3d12/pipeline_cache.h": "cf6e1636807e3fc34bbffc3eba58a88bbda42e2cd026682c381c5e8734f7a860",
           "src/gpu/xenos/d3d12/render_target_cache.cpp": "b953663ce5d048c2b3859f8289ff4f67a11eed010190e31be414d534d529456a",
           "src/gpu/xenos/d3d12/render_target_cache.h": "68916d68563f75a1feee8abb8e06d63315ca7716e2a475cc3f90d3f78a7e9d0e",
           "src/gpu/xenos/draw_state.cpp": "43aa8643a5620943b16c0f5be5401953ba50afec0b268a8b18409c63fb26d93f",
@@ -2193,8 +2193,8 @@
         },
         "files": {
           "src/base/settings/aliases.cpp": "6e708411c3d0c0aabfb89651e267c6d7d6ae0f34ce939cd9223a31c0d8a23db9",
-          "src/gpu/xenos/d3d12/command_processor.cpp": "663aebd08fb7445d2f760605091cbb15efa3bc02ac47067bc7136d8eb12a018f",
-          "src/gpu/xenos/d3d12/command_processor.h": "444e10aa33d0b92dd2a18f80ce5287b0b792c7e7a14089e639ffa3b680bd97b1",
+          "src/gpu/xenos/d3d12/command_processor.cpp": "bce7b798ef40401cb9ca5eb319f5ca82ccf0ef07b2ae5902c1ab49aa76a2b089",
+          "src/gpu/xenos/d3d12/command_processor.h": "61ce42e41477aa0628a4ff908eae4ab1640c673ac12b3b4c8c6bde952a10aba2",
           "src/gpu/xenos/d3d12/render_target_cache.cpp": "b953663ce5d048c2b3859f8289ff4f67a11eed010190e31be414d534d529456a",
           "src/gpu/xenos/d3d12/render_target_cache.h": "68916d68563f75a1feee8abb8e06d63315ca7716e2a475cc3f90d3f78a7e9d0e",
           "src/gpu/xenos/draw_extent_estimator.cpp": "a0cf87913c3f4adcc05e3b6dd3e97dedf68fc128ff9fe5fa88fa67a1c649ac4e",
@@ -2389,7 +2389,7 @@
           "src/gpu/xenos/d3d12/inactive_vertex_fetch.h": ""
         },
         "files": {
-          "src/gpu/xenos/d3d12/command_processor.cpp": "663aebd08fb7445d2f760605091cbb15efa3bc02ac47067bc7136d8eb12a018f",
+          "src/gpu/xenos/d3d12/command_processor.cpp": "bce7b798ef40401cb9ca5eb319f5ca82ccf0ef07b2ae5902c1ab49aa76a2b089",
           "src/gpu/xenos/d3d12/inactive_vertex_fetch.h": "8dc63058726fc2da1da2b5398e03b2411cb501344cec25b3739cfb24948ad257"
         },
         "test": "tests/sdkcheck/tiled_address_test.cpp",
@@ -2626,7 +2626,7 @@
           "src/gpu/xenos/vulkan/command_processor.cpp": "fd4732a13611d0a58fedff7ce87fde00cf783123642d09d6fe038c10f99f1d8e"
         },
         "files": {
-          "src/gpu/xenos/d3d12/command_processor.cpp": "663aebd08fb7445d2f760605091cbb15efa3bc02ac47067bc7136d8eb12a018f",
+          "src/gpu/xenos/d3d12/command_processor.cpp": "bce7b798ef40401cb9ca5eb319f5ca82ccf0ef07b2ae5902c1ab49aa76a2b089",
           "src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp": "be942fb8ece9ed8199d2a2b042d45c9d162b145bcc627ae8915bec03a38142c2",
           "src/gpu/xenos/pipeline/shader/interpreter.cpp": "9b427f189a1fdea447129f6a387bac1468de0540446a00fe301a00abacec5743",
           "src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp": "650e48938fdc5695a21af7ebe2ee00a8eecb1944db8edab6e043ee58f99f63de",
@@ -2762,8 +2762,8 @@
         },
         "files": {
           "include/rex/xenos/register.h": "207863d4b56bf07bcd3ceaacf6da8a407821f7d2c2851caf1dd81868ce95f278",
-          "src/gpu/xenos/d3d12/command_processor.cpp": "663aebd08fb7445d2f760605091cbb15efa3bc02ac47067bc7136d8eb12a018f",
-          "src/gpu/xenos/d3d12/command_processor.h": "444e10aa33d0b92dd2a18f80ce5287b0b792c7e7a14089e639ffa3b680bd97b1",
+          "src/gpu/xenos/d3d12/command_processor.cpp": "bce7b798ef40401cb9ca5eb319f5ca82ccf0ef07b2ae5902c1ab49aa76a2b089",
+          "src/gpu/xenos/d3d12/command_processor.h": "61ce42e41477aa0628a4ff908eae4ab1640c673ac12b3b4c8c6bde952a10aba2",
           "src/gpu/xenos/shared_memory.cpp": "de47ba57767b823fc92f13611f1dc2faa8fe2620e340ab9c9356e1f9c8968140",
           "src/gpu/xenos/shared_memory.h": "5c15d19fc09caf469cb06b03713bb762a21da382df8df97a644b47e6116a93e6",
           "src/gpu/xenos/vulkan/command_processor.cpp": "948fb1212d94218bc80327058d00450980ea3c9ef4c4588d54b6631a013f301d",
@@ -2796,8 +2796,8 @@
           "src/gpu/xenos/vulkan/command_processor.h": "f9723aabef7d3eae2237bbbd389c50ad3023fdddb4cb1e7fc59206f8c8012fb3"
         },
         "files": {
-          "src/gpu/xenos/d3d12/command_processor.cpp": "663aebd08fb7445d2f760605091cbb15efa3bc02ac47067bc7136d8eb12a018f",
-          "src/gpu/xenos/d3d12/command_processor.h": "444e10aa33d0b92dd2a18f80ce5287b0b792c7e7a14089e639ffa3b680bd97b1",
+          "src/gpu/xenos/d3d12/command_processor.cpp": "bce7b798ef40401cb9ca5eb319f5ca82ccf0ef07b2ae5902c1ab49aa76a2b089",
+          "src/gpu/xenos/d3d12/command_processor.h": "61ce42e41477aa0628a4ff908eae4ab1640c673ac12b3b4c8c6bde952a10aba2",
           "src/gpu/xenos/readback_resolve_key.h": "fa36e14aa55f1a15d2fcaa75cdd6ab14e6b9aa85fc7aca42ce3eec45f586a4dc",
           "src/gpu/xenos/vulkan/command_processor.cpp": "948fb1212d94218bc80327058d00450980ea3c9ef4c4588d54b6631a013f301d",
           "src/gpu/xenos/vulkan/command_processor.h": "6a5dfdfb25ab528d892d85d5de9ef1ce7041f5a726fb78b2ed3ef9e5fedf4bef"
@@ -2915,9 +2915,9 @@
           "src/gpu/xenos/vulkan/pipeline_cache.h": "031b3d0532284df5264dd32f737c5b304895433a8332773167ba9d1374035274"
         },
         "files": {
-          "src/gpu/xenos/d3d12/command_processor.cpp": "663aebd08fb7445d2f760605091cbb15efa3bc02ac47067bc7136d8eb12a018f",
-          "src/gpu/xenos/d3d12/pipeline_cache.cpp": "95e36469267b27f140a9f3d050f1107a238991ed8647171c0ceade3ee9871de3",
-          "src/gpu/xenos/d3d12/pipeline_cache.h": "de7c0eade3fc09569a4d97e98ea512ab77207cc441c41f63522fecdda3b89d55",
+          "src/gpu/xenos/d3d12/command_processor.cpp": "bce7b798ef40401cb9ca5eb319f5ca82ccf0ef07b2ae5902c1ab49aa76a2b089",
+          "src/gpu/xenos/d3d12/pipeline_cache.cpp": "2561fa786be3821b18bf5a379dff8854712aec50c4bead6bd3913013810b2552",
+          "src/gpu/xenos/d3d12/pipeline_cache.h": "cf6e1636807e3fc34bbffc3eba58a88bbda42e2cd026682c381c5e8734f7a860",
           "src/gpu/xenos/vulkan/command_processor.cpp": "948fb1212d94218bc80327058d00450980ea3c9ef4c4588d54b6631a013f301d",
           "src/gpu/xenos/vulkan/pipeline_cache.cpp": "fd7b32d20e58f85aa6a10c2ddb02f3af51366a5cc792e0afdb92013b1cd8c52d",
           "src/gpu/xenos/vulkan/pipeline_cache.h": "1e998d43520e9722a0f7801f214aa33712e26cc6f0acae2465d85bb5a643e609"
@@ -3208,7 +3208,7 @@
         },
         "files": {
           "src/base/settings/aliases.cpp": "6e708411c3d0c0aabfb89651e267c6d7d6ae0f34ce939cd9223a31c0d8a23db9",
-          "src/gpu/xenos/d3d12/pipeline_cache.cpp": "95e36469267b27f140a9f3d050f1107a238991ed8647171c0ceade3ee9871de3",
+          "src/gpu/xenos/d3d12/pipeline_cache.cpp": "2561fa786be3821b18bf5a379dff8854712aec50c4bead6bd3913013810b2552",
           "src/gpu/xenos/host/d3d12/d3d12_settings.h": "6f17230d21775ff16d790c6e1c4b88d37511d8ca451d3112f4792ca969fae1e8",
           "src/gpu/xenos/pipeline/shader/spirv_translator.h": "ac033771c10ee7af401d16e0d79076c230b9fcd336c4d651db9111bb3f2d277b",
           "src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp": "650e48938fdc5695a21af7ebe2ee00a8eecb1944db8edab6e043ee58f99f63de",
@@ -3303,7 +3303,7 @@
         },
         "files": {
           "src/base/settings/aliases.cpp": "6e708411c3d0c0aabfb89651e267c6d7d6ae0f34ce939cd9223a31c0d8a23db9",
-          "src/gpu/xenos/d3d12/pipeline_cache.cpp": "95e36469267b27f140a9f3d050f1107a238991ed8647171c0ceade3ee9871de3",
+          "src/gpu/xenos/d3d12/pipeline_cache.cpp": "2561fa786be3821b18bf5a379dff8854712aec50c4bead6bd3913013810b2552",
           "src/gpu/xenos/host/d3d12/d3d12_settings.h": "6f17230d21775ff16d790c6e1c4b88d37511d8ca451d3112f4792ca969fae1e8",
           "src/gpu/xenos/pipeline/shader/dxbc_translator.cpp": "8ac6ad6393af0bc7024361f79a9e1cb70674342991591b29f93a70ae271a85cd",
           "src/gpu/xenos/pipeline/shader/dxbc_translator.h": "87e52495a70d934a5bac9fd950ac8335b5732e8c9c92dc5cb6fff900f712896c",
@@ -3420,12 +3420,12 @@
           "src/gpu/xenos/CMakeLists.txt": "ff54fcf46d7c61117da17d26584f96be042e2989d9b39f842c7b30f1f065bc0b",
           "src/gpu/xenos/command_processor.cpp": "28f3bd97035b98a4ce5e97b1d7fd12fc96458ec98817c1c608cc0536c4d44770",
           "src/gpu/xenos/command_processor.h": "5dce4c3233517a3efb82517a530553aee5743833b43e242768529b1a857b630c",
-          "src/gpu/xenos/d3d12/command_processor.cpp": "663aebd08fb7445d2f760605091cbb15efa3bc02ac47067bc7136d8eb12a018f",
-          "src/gpu/xenos/d3d12/command_processor.h": "444e10aa33d0b92dd2a18f80ce5287b0b792c7e7a14089e639ffa3b680bd97b1",
+          "src/gpu/xenos/d3d12/command_processor.cpp": "bce7b798ef40401cb9ca5eb319f5ca82ccf0ef07b2ae5902c1ab49aa76a2b089",
+          "src/gpu/xenos/d3d12/command_processor.h": "61ce42e41477aa0628a4ff908eae4ab1640c673ac12b3b4c8c6bde952a10aba2",
           "src/gpu/xenos/d3d12/deferred_command_list.cpp": "a4f2602394ee3ccbac9e9876095e7d8b3eaa88fe8e75a5b7bd8fc7cb1e61ddf7",
           "src/gpu/xenos/d3d12/deferred_command_list.h": "cdc124a5446327c577368d5f15430b4a7b79f8d31010a78889728b50af3d0fb2",
-          "src/gpu/xenos/d3d12/pipeline_cache.cpp": "95e36469267b27f140a9f3d050f1107a238991ed8647171c0ceade3ee9871de3",
-          "src/gpu/xenos/d3d12/pipeline_cache.h": "de7c0eade3fc09569a4d97e98ea512ab77207cc441c41f63522fecdda3b89d55",
+          "src/gpu/xenos/d3d12/pipeline_cache.cpp": "2561fa786be3821b18bf5a379dff8854712aec50c4bead6bd3913013810b2552",
+          "src/gpu/xenos/d3d12/pipeline_cache.h": "cf6e1636807e3fc34bbffc3eba58a88bbda42e2cd026682c381c5e8734f7a860",
           "src/gpu/xenos/d3d12/query_pool.cpp": "816c35dff937ab3eeb843935e97569a06be4513ebe6f0d08172b1386d570cf34",
           "src/gpu/xenos/d3d12/query_pool.h": "e862fd77801bb9914570607b1d98b87fe7fb5edcb129dee38674d38e0b3f20e1",
           "src/gpu/xenos/d3d12/shader.cpp": "66fc9a510b32ad6bf0dc9b0693c8607c9b3baac55ecb3ffb582962337b744f28",
@@ -3535,7 +3535,7 @@
         "files": {
           "src/gpu/xenos/command_processor.cpp": "28f3bd97035b98a4ce5e97b1d7fd12fc96458ec98817c1c608cc0536c4d44770",
           "src/gpu/xenos/command_processor.h": "5dce4c3233517a3efb82517a530553aee5743833b43e242768529b1a857b630c",
-          "src/gpu/xenos/d3d12/command_processor.cpp": "663aebd08fb7445d2f760605091cbb15efa3bc02ac47067bc7136d8eb12a018f",
+          "src/gpu/xenos/d3d12/command_processor.cpp": "bce7b798ef40401cb9ca5eb319f5ca82ccf0ef07b2ae5902c1ab49aa76a2b089",
           "src/gpu/xenos/vulkan/command_processor.cpp": "948fb1212d94218bc80327058d00450980ea3c9ef4c4588d54b6631a013f301d",
           "src/gpu/xenos/xenos_settings.h": "695c1d05deaeee5e2001314464bf54fca6d8bc1f3ab351ab009036c73a4d3136"
         },
@@ -3606,7 +3606,7 @@
           "src/gpu/xenos/vulkan/pipeline_cache.cpp": "79295c91a61069b9acd52a0f6046c8a1d2cdc72eb6aa0568fc7836c8b446ce6c"
         },
         "files": {
-          "src/gpu/xenos/d3d12/pipeline_cache.cpp": "95e36469267b27f140a9f3d050f1107a238991ed8647171c0ceade3ee9871de3",
+          "src/gpu/xenos/d3d12/pipeline_cache.cpp": "2561fa786be3821b18bf5a379dff8854712aec50c4bead6bd3913013810b2552",
           "src/gpu/xenos/pipeline/shader/dxbc_translator.cpp": "8ac6ad6393af0bc7024361f79a9e1cb70674342991591b29f93a70ae271a85cd",
           "src/gpu/xenos/pipeline/shader/dxbc_translator.h": "87e52495a70d934a5bac9fd950ac8335b5732e8c9c92dc5cb6fff900f712896c",
           "src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp": "7291e2f9c7170a92d88b01f5cb5a1ae395056d99c2bb978c2382d9e54ba7590f",
@@ -4020,8 +4020,8 @@
           "include/rex/xenos/register.h": "207863d4b56bf07bcd3ceaacf6da8a407821f7d2c2851caf1dd81868ce95f278",
           "include/rex/xenos/state.h": "035b8a808601bbddd4afda2523dbb80ba36f19a8f41f290f3428f1326308d3c4",
           "src/base/settings/aliases.cpp": "6e708411c3d0c0aabfb89651e267c6d7d6ae0f34ce939cd9223a31c0d8a23db9",
-          "src/gpu/xenos/d3d12/command_processor.cpp": "663aebd08fb7445d2f760605091cbb15efa3bc02ac47067bc7136d8eb12a018f",
-          "src/gpu/xenos/d3d12/pipeline_cache.cpp": "95e36469267b27f140a9f3d050f1107a238991ed8647171c0ceade3ee9871de3",
+          "src/gpu/xenos/d3d12/command_processor.cpp": "bce7b798ef40401cb9ca5eb319f5ca82ccf0ef07b2ae5902c1ab49aa76a2b089",
+          "src/gpu/xenos/d3d12/pipeline_cache.cpp": "2561fa786be3821b18bf5a379dff8854712aec50c4bead6bd3913013810b2552",
           "src/gpu/xenos/d3d12/render_target_cache.cpp": "b953663ce5d048c2b3859f8289ff4f67a11eed010190e31be414d534d529456a",
           "src/gpu/xenos/d3d12/render_target_cache.h": "68916d68563f75a1feee8abb8e06d63315ca7716e2a475cc3f90d3f78a7e9d0e",
           "src/gpu/xenos/draw_state.cpp": "43aa8643a5620943b16c0f5be5401953ba50afec0b268a8b18409c63fb26d93f",
@@ -4063,7 +4063,7 @@
           "src/gpu/xenos/d3d12/pipeline_cache.cpp": "1250d82920df959d95ce1e46c4d309c0548067a585e8c1f7947f43c425f46f79"
         },
         "files": {
-          "src/gpu/xenos/d3d12/pipeline_cache.cpp": "95e36469267b27f140a9f3d050f1107a238991ed8647171c0ceade3ee9871de3"
+          "src/gpu/xenos/d3d12/pipeline_cache.cpp": "2561fa786be3821b18bf5a379dff8854712aec50c4bead6bd3913013810b2552"
         },
         "test": "tests/sdkcheck/tiled_address_test.cpp",
         "original_patches": {
@@ -4362,10 +4362,10 @@
         },
         "files": {
           "src/base/settings/aliases.cpp": "6e708411c3d0c0aabfb89651e267c6d7d6ae0f34ce939cd9223a31c0d8a23db9",
-          "src/gpu/xenos/d3d12/command_processor.cpp": "663aebd08fb7445d2f760605091cbb15efa3bc02ac47067bc7136d8eb12a018f",
-          "src/gpu/xenos/d3d12/command_processor.h": "444e10aa33d0b92dd2a18f80ce5287b0b792c7e7a14089e639ffa3b680bd97b1",
-          "src/gpu/xenos/d3d12/pipeline_cache.cpp": "95e36469267b27f140a9f3d050f1107a238991ed8647171c0ceade3ee9871de3",
-          "src/gpu/xenos/d3d12/pipeline_cache.h": "de7c0eade3fc09569a4d97e98ea512ab77207cc441c41f63522fecdda3b89d55",
+          "src/gpu/xenos/d3d12/command_processor.cpp": "bce7b798ef40401cb9ca5eb319f5ca82ccf0ef07b2ae5902c1ab49aa76a2b089",
+          "src/gpu/xenos/d3d12/command_processor.h": "61ce42e41477aa0628a4ff908eae4ab1640c673ac12b3b4c8c6bde952a10aba2",
+          "src/gpu/xenos/d3d12/pipeline_cache.cpp": "2561fa786be3821b18bf5a379dff8854712aec50c4bead6bd3913013810b2552",
+          "src/gpu/xenos/d3d12/pipeline_cache.h": "cf6e1636807e3fc34bbffc3eba58a88bbda42e2cd026682c381c5e8734f7a860",
           "src/gpu/xenos/draw_state.cpp": "43aa8643a5620943b16c0f5be5401953ba50afec0b268a8b18409c63fb26d93f",
           "src/gpu/xenos/draw_state.h": "00cdbae679a95100461cd5ced4bca2f7e3307e4ade0cbc0e80cb4ffe0ae3bdfb",
           "src/gpu/xenos/pipeline/shader/dxbc_translator.cpp": "8ac6ad6393af0bc7024361f79a9e1cb70674342991591b29f93a70ae271a85cd",
@@ -4426,8 +4426,8 @@
           "include/rex/xenos/state.h": "035b8a808601bbddd4afda2523dbb80ba36f19a8f41f290f3428f1326308d3c4",
           "include/rex/xenos/texture.h": "6608b465d49c0b37995f4e3e1e74ce8d2cac7410e64cf834db6cf1834f717144",
           "src/base/settings/aliases.cpp": "6e708411c3d0c0aabfb89651e267c6d7d6ae0f34ce939cd9223a31c0d8a23db9",
-          "src/gpu/xenos/d3d12/command_processor.cpp": "663aebd08fb7445d2f760605091cbb15efa3bc02ac47067bc7136d8eb12a018f",
-          "src/gpu/xenos/d3d12/pipeline_cache.cpp": "95e36469267b27f140a9f3d050f1107a238991ed8647171c0ceade3ee9871de3",
+          "src/gpu/xenos/d3d12/command_processor.cpp": "bce7b798ef40401cb9ca5eb319f5ca82ccf0ef07b2ae5902c1ab49aa76a2b089",
+          "src/gpu/xenos/d3d12/pipeline_cache.cpp": "2561fa786be3821b18bf5a379dff8854712aec50c4bead6bd3913013810b2552",
           "src/gpu/xenos/format/dxbc.h": "3eb3f2656457ed19d4607c5cf9d6294cfc927794c699432f79e0f8c297c0beca",
           "src/gpu/xenos/host/d3d12/d3d12_settings.h": "6f17230d21775ff16d790c6e1c4b88d37511d8ca451d3112f4792ca969fae1e8",
           "src/gpu/xenos/pipeline/shader/dxbc_translator.cpp": "8ac6ad6393af0bc7024361f79a9e1cb70674342991591b29f93a70ae271a85cd",
@@ -4626,8 +4626,8 @@
           "src/gpu/xenos/vulkan/command_processor.h": "c01df45beeab2b7a1709fe3d238ebd5bc0edf74c4f589e8d84957ca48c491b9c"
         },
         "files": {
-          "src/gpu/xenos/d3d12/command_processor.cpp": "663aebd08fb7445d2f760605091cbb15efa3bc02ac47067bc7136d8eb12a018f",
-          "src/gpu/xenos/d3d12/command_processor.h": "444e10aa33d0b92dd2a18f80ce5287b0b792c7e7a14089e639ffa3b680bd97b1",
+          "src/gpu/xenos/d3d12/command_processor.cpp": "bce7b798ef40401cb9ca5eb319f5ca82ccf0ef07b2ae5902c1ab49aa76a2b089",
+          "src/gpu/xenos/d3d12/command_processor.h": "61ce42e41477aa0628a4ff908eae4ab1640c673ac12b3b4c8c6bde952a10aba2",
           "src/gpu/xenos/memexport_readback.h": "668e3be8265dd9c9bd8128859eff7793113e9a31130f954a8ee8ce925d8c9d86",
           "src/gpu/xenos/vulkan/command_processor.cpp": "948fb1212d94218bc80327058d00450980ea3c9ef4c4588d54b6631a013f301d",
           "src/gpu/xenos/vulkan/command_processor.h": "6a5dfdfb25ab528d892d85d5de9ef1ce7041f5a726fb78b2ed3ef9e5fedf4bef"
@@ -4754,8 +4754,8 @@
         "files": {
           "include/rex/xenos/display_overlay.h": "612bc5b69e9f337d8d0f4f8be6c4b0fafe3b7460eaa1114fdba7731a1dd048a1",
           "src/gpu/xenos/command_processor.cpp": "28f3bd97035b98a4ce5e97b1d7fd12fc96458ec98817c1c608cc0536c4d44770",
-          "src/gpu/xenos/d3d12/command_processor.cpp": "663aebd08fb7445d2f760605091cbb15efa3bc02ac47067bc7136d8eb12a018f",
-          "src/gpu/xenos/d3d12/command_processor.h": "444e10aa33d0b92dd2a18f80ce5287b0b792c7e7a14089e639ffa3b680bd97b1",
+          "src/gpu/xenos/d3d12/command_processor.cpp": "bce7b798ef40401cb9ca5eb319f5ca82ccf0ef07b2ae5902c1ab49aa76a2b089",
+          "src/gpu/xenos/d3d12/command_processor.h": "61ce42e41477aa0628a4ff908eae4ab1640c673ac12b3b4c8c6bde952a10aba2",
           "src/gpu/xenos/d3d12/texture_cache.cpp": "0a410560909b9de872af8022ddf88474eec5ed83c8bcb2cfaaf7e2fe0c380ff9",
           "src/gpu/xenos/d3d12/texture_cache.h": "98ba23bbe59c343a78fb1f29ab34037ad216d159c91104d4c0d8d27214c80c89",
           "src/kernel/title_state.h": "19dd2206212d46df9b920ddb90fa2dd047fad8ece89ff79473b258e51c41cd22",
@@ -7816,7 +7816,7 @@
           "src/gpu/graphics_system.h": "e84116e66667edb379ae910f9e3c7bcaa3fe827978dbd57adeb023f08846a4c4",
           "src/gpu/xenos/command_processor.cpp": "28f3bd97035b98a4ce5e97b1d7fd12fc96458ec98817c1c608cc0536c4d44770",
           "src/gpu/xenos/command_processor.h": "5dce4c3233517a3efb82517a530553aee5743833b43e242768529b1a857b630c",
-          "src/gpu/xenos/d3d12/command_processor.cpp": "663aebd08fb7445d2f760605091cbb15efa3bc02ac47067bc7136d8eb12a018f",
+          "src/gpu/xenos/d3d12/command_processor.cpp": "bce7b798ef40401cb9ca5eb319f5ca82ccf0ef07b2ae5902c1ab49aa76a2b089",
           "src/gpu/xenos/vulkan/command_processor.cpp": "948fb1212d94218bc80327058d00450980ea3c9ef4c4588d54b6631a013f301d",
           "src/gpu/xenos/xenos_graphics_driver_base.cpp": "fb761f352c307bc2aaa6104d69b320bdad11422839262376b16e1331f968c861",
           "src/gpu/xenos/xenos_graphics_driver_base.h": "93fbcedde38171cc3b620489237d26c7ba774c9f2ce39ce4597aa0e2501892b0",
@@ -7867,7 +7867,7 @@
           "src/base/perf/counter.cpp": "cefb2e2dc01cec823d558445380fefc8a4460dff16388f2f6e4c1dfc25666266",
           "src/gpu/xenos/command_processor.cpp": "28f3bd97035b98a4ce5e97b1d7fd12fc96458ec98817c1c608cc0536c4d44770",
           "src/gpu/xenos/command_processor.h": "5dce4c3233517a3efb82517a530553aee5743833b43e242768529b1a857b630c",
-          "src/gpu/xenos/d3d12/pipeline_cache.cpp": "95e36469267b27f140a9f3d050f1107a238991ed8647171c0ceade3ee9871de3",
+          "src/gpu/xenos/d3d12/pipeline_cache.cpp": "2561fa786be3821b18bf5a379dff8854712aec50c4bead6bd3913013810b2552",
           "src/gpu/xenos/xenos_counters.h": "877665934265f97fbb736521ed9ffac2e5a18806311a1ef15da99b01623bd5ad",
           "tests/unit/CMakeLists.txt": "eab7bcf6baeb75dea7b83c5d148408c6b37d4206c33c724360f9e4d7b7ee3b12",
           "tests/unit/base/counter_test.cpp": "bde2e21008e08f964bf1ef2baf8fac6457d8869375f94b32c8146a96a3d23ec5"
@@ -9698,7 +9698,7 @@
         "files": {
           "include/rex/apu/audio_system.h": "d8abef4ab75c810dd5be06c0075f0ec0a819d8dee718763719d4aa7e09eca278",
           "include/rex/kernel/object/object_table.h": "6850fc4752aed5a7c4668627cdd956cab2b4deb9902d03648b2309808912adb3",
-          "src/gpu/xenos/d3d12/command_processor.cpp": "663aebd08fb7445d2f760605091cbb15efa3bc02ac47067bc7136d8eb12a018f",
+          "src/gpu/xenos/d3d12/command_processor.cpp": "bce7b798ef40401cb9ca5eb319f5ca82ccf0ef07b2ae5902c1ab49aa76a2b089",
           "src/gpu/xenos/pipeline/shader/dxbc_translator.cpp": "8ac6ad6393af0bc7024361f79a9e1cb70674342991591b29f93a70ae271a85cd",
           "src/gpu/xenos/pipeline/shader/dxbc_translator.h": "87e52495a70d934a5bac9fd950ac8335b5732e8c9c92dc5cb6fff900f712896c",
           "src/gpu/xenos/pipeline/shader/interpreter.h": "ec3306bd465f8827c5d128ed14ed3c9129d5fffc98836bf990c131e676224f95",
@@ -9735,6 +9735,24 @@
         },
         "test": "tests/sdkcheck/physical_heap_transaction_test.cpp [physical-watch]",
         "note": "Bound repeated physical write-watch scans to a fully armed bitmap word or an inaccessible or read-only guest page under the existing watch mutex."
+      },
+      {
+        "file": "patches/rexglue-sdk/0350-parallel-pipeline-creation-at-submission.patch",
+        "sha256": "e66ee0dce1be095029068d142adc3e40236012f360bb9b638e9dc9fc8b5b83d9",
+        "base_files": {
+          "src/gpu/xenos/d3d12/command_processor.cpp": "663aebd08fb7445d2f760605091cbb15efa3bc02ac47067bc7136d8eb12a018f",
+          "src/gpu/xenos/d3d12/command_processor.h": "444e10aa33d0b92dd2a18f80ce5287b0b792c7e7a14089e639ffa3b680bd97b1",
+          "src/gpu/xenos/d3d12/pipeline_cache.cpp": "95e36469267b27f140a9f3d050f1107a238991ed8647171c0ceade3ee9871de3",
+          "src/gpu/xenos/d3d12/pipeline_cache.h": "de7c0eade3fc09569a4d97e98ea512ab77207cc441c41f63522fecdda3b89d55"
+        },
+        "files": {
+          "src/gpu/xenos/d3d12/command_processor.cpp": "bce7b798ef40401cb9ca5eb319f5ca82ccf0ef07b2ae5902c1ab49aa76a2b089",
+          "src/gpu/xenos/d3d12/command_processor.h": "61ce42e41477aa0628a4ff908eae4ab1640c673ac12b3b4c8c6bde952a10aba2",
+          "src/gpu/xenos/d3d12/pipeline_cache.cpp": "2561fa786be3821b18bf5a379dff8854712aec50c4bead6bd3913013810b2552",
+          "src/gpu/xenos/d3d12/pipeline_cache.h": "cf6e1636807e3fc34bbffc3eba58a88bbda42e2cd026682c381c5e8734f7a860"
+        },
+        "test": "tests/native/pipeline_cache.cmake [native.pipeline-cache-d3d12]; real FH2/Minecraft Xenos sessions with new pipelines",
+        "note": "Xenos D3D12 translates shaders on the processor thread and queues only driver pipeline creation; the deferred command list awaits each pipeline at submission, so pipelines of one submission are created in parallel without skipping draws, and the first draw binds the translated root signature."
       }
     ],
     "upstream_equivalents": [

@@ -540,6 +540,33 @@ após 120 apresentações em cada jogo. Dois passes por captura reproduziram os
 pixels do apresentador e as escritas de GPU (quatro verificações no FH2 e duas
 no Minecraft). A verificação de equivalência ocorreu sem coleta de desempenho.
 
+### Gameplay Xenos e Canary em 09/12
+
+Gameplay manual, Xenos D3D12, Ryzen 7 5700X3D/RTX 4070, armazenamento real do
+console, janela a partir de 20 s. FH2 0.0.0.12 (limite original de 30):
+29,85 FPS, 1% low 18,74, P50/P95/P99 33,33/34,59/35,21 ms, 2,37 núcleos. O
+pior quadro, 467 ms, criou 2 pipelines em 437 ms. Minecraft (limite de 60):
+59,87 FPS, 1% low 42,92, 16,66/18,25/19,07 ms, 1,94 núcleos, ~900 MB de
+working set e ~260 MB de VRAM; o pior quadro, 132 ms, criou 3 pipelines.
+
+O patch 0350 do SDK traduz shaders na thread do processador. Só a criação do
+pipeline no driver vai para as threads, e a lista adiada espera cada pipeline
+na submissão, sem pular draws. Numa sessão de 366 s em áreas novas, um quadro
+com 12 pipelines levou 199 ms contra 349 ms de criação somada. Pipelines
+isolados ainda custam de 100 a 330 ms no driver. A sessão fez 29,53 FPS e 1% low
+11,37, mas a rota foi outra, então os números não formam um par. **Sem ganho de
+FPS comprovado**. O jogador não viu defeitos de imagem, e oito testes Xenos
+focados passaram.
+
+Xenia Canary oficial `02d2cb5` (zip SHA-256 `1adbb2c1…0796`), FH2, 237 s:
+2,89 núcleos; máximos de 1,69 GB de working set, 3,35 GB privados e 1,35 GB de
+VRAM. O x360n com 0350 teve máximos de 1,48/2,89/1,32 GB. O FPS não foi
+comparado: o título da janela do Canary não mostra quadros, e não há
+PresentMon. O Canary pulou 6.035 draws de 291 pipelines ainda não prontos, ou
+seja, esconde os travamentos omitindo geometria. O x360n espera o pipeline
+(0158) por fidelidade. Na impressão do jogador, o Canary rodou pior. Evidência
+em `.local/evidence/benchmarks/gameplay-20261209/`.
+
 ## Roadmap priorizado
 
 1. Base implementada: referências, coleta opcional e patch 0072 contra false
