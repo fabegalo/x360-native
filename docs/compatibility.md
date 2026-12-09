@@ -121,7 +121,10 @@ O probe MEMEXPORT padrão do Native ainda falha com `--xenos` em D3D12 e Vulkan,
 também com a DLL anterior ao 0350. O Native desenha os draws VS-only como
 pontos e executa o VS até nos vértices de triângulos incompletos. O Xenos
 descarta esses vértices, então o poll espera um export que nunca acontece.
-Igualar exige confirmar o comportamento do console; a lacuna segue aberta.
+Pesquisa de 09/12: nenhuma fonte pública (Xenia/Canary, documentação AMD
+R6xx acessível, Mesa) descreve o comportamento do console. A regra do Native
+(`8c5b37d`) também não cita evidência. O Xenos fica como está até um teste em
+hardware real decidir.
 
 ## Native D3D12/Vulkan
 
