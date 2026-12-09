@@ -6,7 +6,7 @@
 // that result is unpublished, and XE_SWAP presents the resolve offscreen.
 //   x360n_native_frame_probe OUTPUT d3d12|vulkan FRAMES [--draws N --resolves K]
 //       [--no-sample-counts] [cvar=value...]
-// --xenos before other options selects Xenos; use readback_resolve=full for
+// --xenos before other options selects Xenos. Use gpu.xenos.readback_resolve=full for
 // CPU-visible pixels at the same boundary as Native. --edram-base N selects
 // the guest render target base, including high and wrapping 40 MiB addresses.
 // --clear-after-resolve with --no-sample-counts checks a cleared, undrawn pixel

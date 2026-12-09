@@ -478,6 +478,45 @@ Usar repetições alternadas A/B, mesmos AOT, perfis, configuração, hardware e
 externa; registrar dispersão e não apenas o melhor resultado. Não executar jogos
 de benchmark durante builds ou outros jogos. Testar apenas regressões pertinentes.
 
+### Vigilância de escritas físicas em 1.52.6 com ReXGlue 0.13.1
+
+No patch 0349, o runtime deixa de percorrer cada página do host quando os
+64 bits de vigilância do bloco já estão armados ou a proteção da página guest
+inteira impede escrita. O mesmo mutex protege a decisão nos três aliases físicos.
+Na RTX 4070 com Windows x64, nove pares alternados de `[.native-watch-cost]`
+mediram a publicação repetida de regiões já residentes. Para 4.096 notificações
+de 3.768.320 bytes, a mediana caiu de **49,26 para 5,15 ms**. A razão pareada
+foi 0,1045 (IC 95% de 0,0916 a 0,1643). Para 32.768 notificações de 16 bytes
+e de 32 KiB, os intervalos incluíram 1.
+
+No Native D3D12, sete pares reproduziram os pixels e a memória da abertura do
+FH2 0.0.0.12 e da dashboard 17559. O P99 do FH2 subiu de 18,86 para 69,83 ms
+na primeira série. Em seis novas rodadas com controle A/A, o P50/P95/P99 foi
+9,66/12,66/16,99 ms na referência, 8,83/12,59/17,60 ms no candidato e
+9,38/12,38/17,63 ms no controle. A razão pareada do candidato foi 0,9440
+(IC 95% de 0,6882 a 1,3497).
+O efeito no frametime dessas capturas continua inconclusivo.
+No replay quente do candidato, a sincronização com o guest ocupou 1,15 dos
+2,52 ms médios do backend. Os timestamps da GPU registraram 1,37 ms ocupados.
+
+No FH2 com Xenos D3D12, os dois lados executaram o mesmo AOT, sem entrada, com
+perfis descartáveis iniciados vazios. A janela de 12 a 24 s da abertura
+registrou 59,92 e 60,00 swaps/s e 48,62 e 55,87 de 1% low. Os dois lados fizeram
+54 draws por swap e tiveram zero falhas de swap. Nos primeiros dez segundos do
+runtime, ambos traduziram oito shaders e criaram sete pipelines. Na janela de
+medição, todos os acessos a pipelines acertaram o cache.
+Os JSONs em `.local/tmp/readback-perf-20261208/` guardam a série, os controles
+e os resultados frios e quentes do replay.
+
+O preparo oficial do FH2 após a troca do lock levou 878 s para renovar o SDK,
+recompilar o título e publicar o recibo. O primeiro preparo do Minecraft
+0.0.0.1 levou 246 s com a mesma geração do SDK já verificada. São durações de
+operações diferentes, observadas durante a atividade de compilação do host.
+Com os módulos publicados pelo preparador, o Native D3D12 capturou um quadro
+após 120 apresentações em cada jogo. Dois passes por captura reproduziram os
+pixels do apresentador e as escritas de GPU (quatro verificações no FH2 e duas
+no Minecraft). A verificação de equivalência ocorreu sem coleta de desempenho.
+
 ## Roadmap priorizado
 
 1. Base implementada: referências, coleta opcional e patch 0072 contra false
