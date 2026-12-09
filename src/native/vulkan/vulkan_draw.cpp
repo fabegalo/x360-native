@@ -384,7 +384,9 @@ void VulkanRender::Draw(const RegisterFile& regs, rex::IPhysicalMemory& memory, 
   if (gpu_indices) mirror.RequestRange(indices->guest_base, count * index_bytes);
   for (const auto& range : exports) mirror.RequestRange(range.address, range.length);
   for (uint32_t fetch_constant = 0; fetch_constant < 96; ++fetch_constant) {
-    if (!(vs.GetConstantRegisterMap().vertex_fetch_bitmap[fetch_constant / 32] &
+    // Pixel shaders can vfetch too (Canary fc87e02).
+    if (!((vs.GetConstantRegisterMap().vertex_fetch_bitmap[fetch_constant / 32] |
+          (ps ? ps->GetConstantRegisterMap().vertex_fetch_bitmap[fetch_constant / 32] : 0u)) &
           (uint32_t(1) << (fetch_constant % 32)))) continue;
     auto fetch = regs.GetVertexFetch(fetch_constant);
     fetch.address &= 0x07FFFFFF;

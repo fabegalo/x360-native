@@ -131,7 +131,8 @@ void D3D12Render::Draw(const RegisterFile& r, rex::IPhysicalMemory& memory, Shad
     };
     if (indices) range(indices->guest_base, indices->length);
     for (uint32_t fetch_constant = 0; fetch_constant < 96; ++fetch_constant) {
-    if (!(vs.GetConstantRegisterMap().vertex_fetch_bitmap[fetch_constant / 32] &
+    if (!((vs.GetConstantRegisterMap().vertex_fetch_bitmap[fetch_constant / 32] |
+          (ps ? ps->GetConstantRegisterMap().vertex_fetch_bitmap[fetch_constant / 32] : 0u)) &
           (uint32_t(1) << (fetch_constant % 32)))) continue;
       auto f = r.GetVertexFetch(fetch_constant);
       f.address &= 0x07FFFFFF;
@@ -368,8 +369,10 @@ void D3D12Render::Draw(const RegisterFile& r, rex::IPhysicalMemory& memory, Shad
   auto& mirror = Mirror(memory);
   if (gpu_indices) mirror.RequestRange(indices->guest_base, count * index_bytes);
   for (const auto& range : memexport_ranges) mirror.RequestRange(range.address, range.length);
+  // Pixel shaders can vfetch too (Canary fc87e02).
   for (uint32_t fetch_constant = 0; fetch_constant < 96; ++fetch_constant) {
-    if (!(vs.GetConstantRegisterMap().vertex_fetch_bitmap[fetch_constant / 32] &
+    if (!((vs.GetConstantRegisterMap().vertex_fetch_bitmap[fetch_constant / 32] |
+          (ps ? ps->GetConstantRegisterMap().vertex_fetch_bitmap[fetch_constant / 32] : 0u)) &
           (uint32_t(1) << (fetch_constant % 32)))) continue;
     auto f = r.GetVertexFetch(fetch_constant);
     f.address &= 0x07FFFFFF;

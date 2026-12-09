@@ -220,8 +220,10 @@ void CaptureBackend::EmitDrawInputs(const RegisterFile& regs, Shader* vs, Shader
                                     DrawPurpose purpose) {
   std::vector<std::pair<uint32_t, uint32_t>> ranges;
   if (indices) ranges.emplace_back(indices->guest_base, indices->length);
-  if (vs) for (uint32_t fetch_constant = 0; fetch_constant < 96; ++fetch_constant) {
-    if (!(vs->GetConstantRegisterMap().vertex_fetch_bitmap[fetch_constant / 32] &
+  // Pixel shaders can vfetch too.
+  for (uint32_t fetch_constant = 0; fetch_constant < 96; ++fetch_constant) {
+    if (!(((vs ? vs->GetConstantRegisterMap().vertex_fetch_bitmap[fetch_constant / 32] : 0u) |
+           (ps ? ps->GetConstantRegisterMap().vertex_fetch_bitmap[fetch_constant / 32] : 0u)) &
           (uint32_t(1) << (fetch_constant % 32)))) continue;
     auto fetch = regs.GetVertexFetch(fetch_constant);
     fetch.address &= 0x07FFFFFF;
