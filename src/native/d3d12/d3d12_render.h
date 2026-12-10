@@ -273,7 +273,7 @@ class D3D12Render {
       rex::gpu::ShaderModificationKey vm, rex::gpu::ShaderModificationKey pm, uint32_t primitive, uint32_t msaa, unsigned planes, uint32_t mask, size_t id);
   void ReplayCommands();
   // Early submission: work recorded since the last submission and the
-  // threshold (draws; a resolve counts as the whole threshold).
+  // threshold (draws and resolves, one each).
   // Hardware default measured with scene replay; Microsoft software adapters stay off.
   const uint32_t eager_threshold_ = NativeEagerSubmitWork(
       provider_.GetAdapterVendorID() == rex::gpu::GraphicsProvider::GPUVendorID::kMicrosoft ? 0 : 128);

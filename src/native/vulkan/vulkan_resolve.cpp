@@ -37,7 +37,7 @@ namespace kernels {
 }
 void VulkanRender::Resolve(const RegisterFile& regs, rex::IPhysicalMemory& memory) {
   SubmitEarly();
-  recorded_work_ += eager_threshold_;
+  ++recorded_work_;
   auto& mirror = Mirror(memory);
   auto fetch = regs.GetVertexFetch(0);
   fetch.address &= 0x07FFFFFF;

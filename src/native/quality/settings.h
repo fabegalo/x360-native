@@ -19,7 +19,7 @@ class NativeSettings final : public rex::SettingOwner {
   REX_SETTING(bool, d3d12_striped_sample_counts, true, "Distributed GPU sample counters with exact reduction at guest read/snapshot boundaries (false selects scalar counters)");
   REX_SETTING(std::string, draw_dump, "", "diagnostic draw snapshot directory");
   REX_SETTING(std::string, draw_dump_ps, "", "diagnostic pixel shader hash to snapshot");
-  REX_SETTING(rex::i64, eager_submit, -1, "Early submission threshold in draws (a resolve counts as many): -1 selects the backend default, 0 waits for the next guest sync, positive values override the threshold", rex::Range{-1, UINT32_MAX});
+  REX_SETTING(rex::i64, eager_submit, -1, "Early submission threshold in draws and resolves: -1 selects the backend default, 0 waits for the next guest sync, positive values override the threshold", rex::Range{-1, UINT32_MAX});
   REX_SETTING(rex::u32, eager_submit_depth, 0, "Early submission (native_eager_submit) also while this many submissions are still executing: 0 only when the GPU queue is idle, 1 keeps the next batch queued (higher values are clamped to 1: three recording arenas)");
   REX_SETTING(std::string, frame_profile, "", "Per-frame renderer profile CSV (draws, resolves, syncs, time inside/outside the renderer, submissions, fences, GPU); empty disables it");
   REX_SETTING(rex::u32, gpu_timeout_ms, 5000, "Limit of one Native GPU fence wait before reporting a timeout (minimum 1000; software adapters may need more)");
@@ -44,7 +44,7 @@ struct NativeQualitySettings {
 NativeQualitySettings GetNativeQualitySettings();
 // Pipeline creation workers (native_pipeline_threads); 0 is synchronous.
 unsigned NativePipelineThreads();
-// Recorded draws (a resolve counts as this many) after which the open command
+// Recorded draws and resolves (one each) after which the open command
 // list is submitted early when the GPU queue is idle. -1 selects the backend's
 // measured automatic threshold; explicit 0 always disables early submission.
 unsigned NativeEagerSubmitWork(unsigned automatic_work = 0);

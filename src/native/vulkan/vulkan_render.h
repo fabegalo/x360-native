@@ -193,7 +193,7 @@ class VulkanRender {
   std::array<VkShaderModule, 3> depth_only_{};
   bool counting_samples_ = false;
   // Early submission: work recorded since the last submission and the
-  // threshold (draws; a resolve counts as the whole threshold).
+  // threshold (draws and resolves, one each).
   const uint32_t eager_threshold_ = NativeEagerSubmitWork();
   const uint32_t eager_depth_ = NativeEagerSubmitDepth();
   uint32_t recorded_work_ = 0;

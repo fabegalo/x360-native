@@ -581,6 +581,19 @@ em `.local/evidence/benchmarks/gameplay-20261209/`.
 5. Avaliar LTO/PGO/inlining e qualidade do código nativo em builds isolados,
    preservando strict FP, aliasing e testes semânticos PPC.
 6. Marcadores semânticos de carregamento/transição; caches persistentes somente
+Native D3D12 no mesmo FH2 e na mesma máquina: 21,10 FPS, 1% low 1,91, P50
+48,64 ms; o perfil mostrou o backend acima de 33 ms em quadros com mais de
+1.500 draws. No replay de 30 quadros dessa sessão, um resolve contava como o
+limite inteiro da submissão antecipada (128), então quase todo resolve
+submetia (~80 submissões por quadro) e girava a arena, descartando descritores,
+uploads e caches. Agora um resolve conta como um draw; a ordem e o conteúdo do
+trabalho na GPU não mudam, e limites de 96 a 192 empataram. Três pares
+alternados, medianas: quadro 43,09 → 37,41 ms, renderer 38,76 → 33,19 ms, 77
+→ 23 submissões; espera de fence 7,0 → 9,6 ms. Todos equivalentes e
+repetíveis; dashboard e Minecraft sem mudança. Memo de tabelas de textura e
+manter a arena entre submissões antecipadas não ganharam nada depois disso e
+foram descartados. **Ganho só em replay; falta confirmar em gameplay.**
+
    com identidade/versionamento/invalidação comprovados.
 
 Resultados: [2026-10-14](reports/performance/performance-results-2026-10-14.md).

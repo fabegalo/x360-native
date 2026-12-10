@@ -71,7 +71,7 @@ D3D12Render::PendingPipeline D3D12Render::ComputePSO(ID3D12RootSignature* root, 
 void D3D12Render::Resolve(const RegisterFile& r, rex::IPhysicalMemory& memory) {
   EndHybridColor();
   SubmitEarly();
-  recorded_work_ += eager_threshold_;
+  ++recorded_work_;
   Timer timer(stats_enabled_, resolve_ns_);
   guest_memory_ = &memory;
   auto fetch = r.GetVertexFetch(0);
