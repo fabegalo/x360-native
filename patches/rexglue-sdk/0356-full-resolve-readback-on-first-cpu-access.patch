@@ -1,0 +1,609 @@
+diff --git a/src/gpu/xenos/xenos_settings.h b/src/gpu/xenos/xenos_settings.h
+index 311b6eb..c2802af 100644
+--- a/src/gpu/xenos/xenos_settings.h
++++ b/src/gpu/xenos/xenos_settings.h
+@@ -46,6 +46,11 @@ class XenosSettings : public SettingOwner {
+   REX_SETTING(std::string, readback_resolve, "none",
+               "Controls CPU readback of render to texture resolve results",
+               Allowed("none", "fast", "some", "full"));
++  REX_SETTING(i32, readback_resolve_watch_fallback, 64,
++              "Full resolve readback: after the CPU reads a resolve, this many resolves of its "
++              "destination are copied at the guest's sync point before it is watched again. 0 "
++              "always watches",
++              Range{0, 1 << 20});
+   REX_SETTING(bool, readback_memexport, true,
+               "Enable CPU readback of shader memexport writes. Keeps guest memory coherent and "
+               "adds GPU and CPU sync cost");
+diff --git a/src/gpu/xenos/command_processor.h b/src/gpu/xenos/command_processor.h
+index f0336a7..9ab798a 100644
+--- a/src/gpu/xenos/command_processor.h
++++ b/src/gpu/xenos/command_processor.h
+@@ -41,6 +41,7 @@
+ #include <rex/utility.h>
+ #include <rex/platform/sync.h>
+ #include "gpu/xenos/host/presenter.h"
++#include "gpu/xenos/readback_resolve_key.h"
+ #include "gpu/xenos/xenos_export.h"
+ 
+ namespace rex::gpu {
+@@ -106,7 +107,9 @@ enum class GammaRampType : u8 {
+   kPWL,
+ };
+ 
+-class REX_GPU_XENOS_API CommandProcessor : public rex::NonCopyable {
++class REX_GPU_XENOS_API CommandProcessor : public rex::NonCopyable,
++                                           private IPhysicalReadListener,
++                                           private IPhysicalWriteListener {
+  public:
+   enum class SwapPostEffect : u8 {
+     kNone,
+@@ -305,6 +308,41 @@ class REX_GPU_XENOS_API CommandProcessor : public rex::NonCopyable {
+     if (readback_pending_) FlushReadback();
+   }
+   bool readback_pending_ = false;
++  // readback_resolve=full (Canary 47c5fe5): a resolve of a key the CPU has not read recently stays
++  // in its readback buffer past the guest's sync point, with its pages read watched. The first CPU
++  // access in any view, or this thread before it reads or writes them through a span, waits for
++  // its submission and copies it, oldest first. Guarded by the write watch lock, which listeners
++  // run under; a readback buffer a watched resolve uses only changes under it.
++  struct WatchedResolve {
++    ReadbackResolveKey key;
++    u32 buffer_index;
++    u64 submission;
++    u64 frame;  // Copied after the readback eviction age, bounding the buffers as for other keys.
++  };
++  std::vector<WatchedResolve> resolve_watched_;
++  // Its size, read without the lock by this thread, the only one adding entries.
++  std::atomic<size_t> resolve_watched_size_{0};
++  // Resolves of a key the CPU read that are copied at the sync point before it is watched again.
++  std::unordered_map<ReadbackResolveKey, u32, ReadbackResolveKeyHash> resolve_watch_skips_;
++  bool resolve_listeners_added_ = false;
++  ScopeGuard resolve_read_listener_, resolve_write_listener_;
++  // Whether a full resolve of the key is watched rather than copied at the sync point.
++  bool TakeResolveWatchLocked(const ReadbackResolveKey& key);
++  // Adds resolves of a submitted submission, replacing earlier ones of their keys; without the lock.
++  void WatchResolves(const std::vector<WatchedResolve>& resolves);
++  // Copies the watched resolves on the pages of the range, then on the pages those cover, oldest
++  // first; returns those pages. accessed: the CPU touched them.
++  PhysicalRange DeliverWatchedResolvesLocked(PhysicalRange range, bool accessed = false);
++  void DeliverWatchedResolves(PhysicalRange range) {
++    if (!resolve_watched_size_.load(std::memory_order_relaxed)) return;
++    auto lock = write_watch_.LockWriteWatches();
++    DeliverWatchedResolvesLocked(range);
++  }
++  // Called under the lock from any thread, never needing this one: waits for the submission and
++  // copies the readback buffer to guest memory.
++  virtual void CopyWatchedResolve(const WatchedResolve&) {}
++  // Copies every watched resolve and removes the listeners, before the readback buffers go.
++  void ShutdownResolveWatches();
+ 
+   /**
+    * Called whenever the command processor is about to wait for work to arrive, and for every
+@@ -736,6 +774,8 @@ class REX_GPU_XENOS_API CommandProcessor : public rex::NonCopyable {
+   u32 viz_pending_resolves_ = 0;
+ 
+  private:
++  PhysicalRange OnPhysicalRead(PhysicalRange range) override;
++  PhysicalRange OnPhysicalWrite(PhysicalRange range, bool exact) override;
+   xenos::reg::DC_LUT_30_COLOR gamma_ramp_256_entry_table_[256] = {};
+   xenos::reg::DC_LUT_PWL_DATA gamma_ramp_pwl_rgb_[128][3] = {};
+   u32 gamma_ramp_rw_component_ = 0;
+diff --git a/src/gpu/xenos/command_processor.cpp b/src/gpu/xenos/command_processor.cpp
+index b28a649..d7bb1b4 100644
+--- a/src/gpu/xenos/command_processor.cpp
++++ b/src/gpu/xenos/command_processor.cpp
+@@ -39,6 +39,7 @@
+ #include <rex/math.h>
+ #include <rex/memory.h>
+ #include <rex/memory/stream.h>
++#include <rex/memory/virtual_memory.h>
+ #include <rex/utility.h>
+ #include <rex/platform/sync.h>
+ 
+@@ -131,6 +132,99 @@ CommandProcessor::CommandProcessor(XenosGraphicsDriverBase* graphics_system, con
+ 
+ CommandProcessor::~CommandProcessor() = default;
+ 
++bool CommandProcessor::TakeResolveWatchLocked(const ReadbackResolveKey& key) {
++  auto skip = resolve_watch_skips_.find(key);
++  if (skip == resolve_watch_skips_.end()) return true;
++  if (!--skip->second) resolve_watch_skips_.erase(skip);
++  return false;
++}
++
++void CommandProcessor::WatchResolves(const std::vector<WatchedResolve>& resolves) {
++  if (resolves.empty()) return;
++  if (!resolve_listeners_added_) {
++    resolve_listeners_added_ = true;
++    resolve_read_listener_ = write_watch_.AddReadListener(*this);
++    resolve_write_listener_ = write_watch_.AddWriteListener(*this);
++  }
++  {
++    auto lock = write_watch_.LockWriteWatches();
++    for (const WatchedResolve& resolve : resolves) {
++      std::erase_if(resolve_watched_,
++                    [&](const WatchedResolve& watched) { return watched.key == resolve.key; });
++      resolve_watched_.push_back(resolve);
++    }
++    resolve_watched_size_.store(resolve_watched_.size(), std::memory_order_relaxed);
++  }
++  // The guest observes the sync point only after this returns: the pages are watched by then.
++  for (const WatchedResolve& resolve : resolves) {
++    write_watch_.WatchPhysicalReads({resolve.key.address, resolve.key.length});
++  }
++}
++
++PhysicalRange CommandProcessor::DeliverWatchedResolvesLocked(PhysicalRange range, bool accessed) {
++  if (resolve_watched_.empty() || !range.length) return {};
++  const u64 page = rex::memory::GetPageSize();
++  u64 first = range.address / page * page;
++  u64 end = (u64(range.address) + range.length + page - 1) / page * page;
++  std::vector<bool> selected(resolve_watched_.size());
++  bool any = false;
++  // Pages a delivered resolve touches lose their watch, so every resolve on them goes too.
++  for (bool grew = true; grew;) {
++    grew = false;
++    for (size_t i = 0; i < resolve_watched_.size(); ++i) {
++      const ReadbackResolveKey& key = resolve_watched_[i].key;
++      if (selected[i] || key.address >= end || u64(key.address) + key.length <= first) continue;
++      selected[i] = any = grew = true;
++      first = std::min(first, key.address / page * page);
++      end = std::max(end, (u64(key.address) + key.length + page - 1) / page * page);
++    }
++  }
++  if (!any) return {};
++  const i32 fallback = GetXenosSettings().readback_resolve_watch_fallback.Get();
++  size_t kept = 0;
++  for (size_t i = 0; i < resolve_watched_.size(); ++i) {
++    if (!selected[i]) {
++      resolve_watched_[kept++] = resolve_watched_[i];
++      continue;
++    }
++    CopyWatchedResolve(resolve_watched_[i]);
++    if (accessed && fallback > 0) {
++      if (resolve_watch_skips_.size() >= 1024) resolve_watch_skips_.clear();
++      resolve_watch_skips_[resolve_watched_[i].key] = u32(fallback);
++    }
++  }
++  resolve_watched_.resize(kept);
++  resolve_watched_size_.store(kept, std::memory_order_relaxed);
++  return {u32(first), u32(end - first)};
++}
++
++PhysicalRange CommandProcessor::OnPhysicalRead(PhysicalRange range) {
++  return DeliverWatchedResolvesLocked(range, true);
++}
++
++PhysicalRange CommandProcessor::OnPhysicalWrite(PhysicalRange range, bool) {
++  // A write that did not let them land first (span write, decommit, release) supersedes the
++  // resolves on its pages. shortcut: their bytes outside the write keep the old data; only a
++  // foreign span write or a partial release does that, as this thread delivers before its own.
++  std::erase_if(resolve_watched_, [&](const WatchedResolve& watched) {
++    return watched.key.address < u64(range.address) + range.length &&
++           range.address < u64(watched.key.address) + watched.key.length;
++  });
++  resolve_watched_size_.store(resolve_watched_.size(), std::memory_order_relaxed);
++  return PhysicalRange{0, UINT32_MAX};
++}
++
++void CommandProcessor::ShutdownResolveWatches() {
++  {
++    auto lock = write_watch_.LockWriteWatches();
++    DeliverWatchedResolvesLocked({0, kPhysicalAddressMask + 1});
++    resolve_watch_skips_.clear();
++  }
++  resolve_read_listener_.Reset();
++  resolve_write_listener_.Reset();
++  resolve_listeners_added_ = false;
++}
++
+ bool CommandProcessor::Initialize() {
+   for (u32 i = 0; i < 256; ++i) {
+     u32 value = i * 0x3FF / 0xFF;
+@@ -1352,6 +1446,8 @@ bool CommandProcessor::ExecutePacketType3_EVENT_WRITE_EXT(memory::RingBuffer* re
+       1,                                         // max z
+   };
+   REX_ASSERT(endianness == xenos::Endian::k8in16);
++  // A span write does not deliver: watched resolve results land before it.
++  DeliverWatchedResolves({address & kPhysicalAddressMask, sizeof(extents)});
+   u8* extents_destination = GetPhysicalForWrite(physical_memory_, address, sizeof(extents));
+   if (!extents_destination) {
+     return true;
+@@ -1497,6 +1593,11 @@ bool CommandProcessor::ExecutePacketType3Draw(memory::RingBuffer* reader,
+       // TODO(Triang3l || JoelLinn): Handle this properly in the render
+       bool major_mode_explicit =
+           xenos::IsMajorModeExplicit(vgt_draw_initiator.major_mode, vgt_draw_initiator.prim_type);
++      // Index conversion and extent estimation read the indices through a span.
++      if (is_indexed) {
++        DeliverWatchedResolves({index_buffer_info.guest_base & kPhysicalAddressMask,
++                                static_cast<u32>(index_buffer_info.length)});
++      }
+       draw_succeeded = IssueDraw(vgt_draw_initiator.prim_type, vgt_draw_initiator.num_indices,
+                                  is_indexed ? &index_buffer_info : nullptr, major_mode_explicit);
+       if (!draw_succeeded) {
+@@ -1874,6 +1975,7 @@ void CommandProcessor::WriteZPDReport(u32 address, const XenosZPDReport& value)
+     FailQuery("unaligned ZPD report address");
+     return;
+   }
++  DeliverWatchedResolves({address, sizeof(xenos::DepthSampleCounts)});
+   auto writable = physical_memory_.GetWritablePhysicalSpan({address, sizeof(xenos::DepthSampleCounts)});
+   if (!writable) {
+     FailQuery("ZPD report outside physical memory");
+diff --git a/src/gpu/xenos/d3d12/command_processor.h b/src/gpu/xenos/d3d12/command_processor.h
+index 847ff22..66a1f16 100644
+--- a/src/gpu/xenos/d3d12/command_processor.h
++++ b/src/gpu/xenos/d3d12/command_processor.h
+@@ -426,6 +426,7 @@ class D3D12CommandProcessor : public CommandProcessor {
+   // indices read from one must be current.
+   void FlushStaleMemexportReadback(const IndexBuffer* index_buffer);
+   void FlushReadback() override;
++  void CopyWatchedResolve(const WatchedResolve& resolve) override;
+ 
+   // Returns a buffer for reading GPU data back to the CPU. Assuming
+   // synchronizing immediately after use. Always in COPY_DEST state.
+@@ -735,6 +736,7 @@ class D3D12CommandProcessor : public CommandProcessor {
+   struct PendingResolve {
+     ReadbackResolveKey key;
+     u32 buffer_index;
++    bool watch;  // Full: watched until the CPU touches it, unless the CPU read its key recently.
+   };
+   std::vector<PendingResolve> resolve_pending_;
+ 
+diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
+index 66d94bb..6223552 100644
+--- a/src/gpu/xenos/d3d12/command_processor.cpp
++++ b/src/gpu/xenos/d3d12/command_processor.cpp
+@@ -1508,6 +1508,7 @@ bool D3D12CommandProcessor::SetupContext() {
+ void D3D12CommandProcessor::ShutdownContext() {
+   window_title_state_.store(0, std::memory_order_release);
+   AwaitAllQueueOperationsCompletion();
++  ShutdownResolveWatches();
+   InvalidateAllVertexBufferResidency();
+   ShutdownQueryResources();
+   ShutdownVIZQueryResources();
+@@ -2930,6 +2931,8 @@ bool D3D12CommandProcessor::EndMemexportReadback(u32 total_size, bool fast) {
+   const auto* before = static_cast<const u8*>(readback.mapped_data[read_index]);
+   const auto* after = before + total_size;
+   for (const auto& range : readback.memexport_ranges_[read_index]) {
++    // Watched resolve results land first, as exports land over them per changed byte.
++    DeliverWatchedResolves({(range.base_address_dwords << 2) & kPhysicalAddressMask, range.size_bytes});
+     auto* destination = GetPhysicalForWrite(physical_memory_, range.base_address_dwords << 2, range.size_bytes);
+     if (!destination) return false;
+     PublishMemexportChanges(destination, before, after, range.size_bytes);
+@@ -3015,9 +3018,33 @@ void D3D12CommandProcessor::FlushStaleMemexportReadback(const IndexBuffer* index
+   if (stale) FlushReadback();
+ }
+ 
++void D3D12CommandProcessor::CopyWatchedResolve(const WatchedResolve& resolve) {
++  // The fence is free-threaded; the completion state belongs to the command processor thread.
++  if (submission_fence_->GetCompletedValue() < resolve.submission &&
++      FAILED(submission_fence_->SetEventOnCompletion(resolve.submission, nullptr))) {
++    return;
++  }
++  auto it = readback_buffers_.find(resolve.key);
++  const void* source =
++      it != readback_buffers_.end() ? it->second.mapped_data[resolve.buffer_index] : nullptr;
++  u8* destination = GetPhysicalForWrite(physical_memory_, resolve.key.address, resolve.key.length);
++  if (source && destination) std::memcpy(destination, source, resolve.key.length);
++}
++
+ void D3D12CommandProcessor::FlushReadback() {
+   readback_pending_ = false;
+   if (memexport_pending_.empty() && resolve_pending_.empty()) return;
++  if (memexport_pending_.empty() && std::ranges::all_of(resolve_pending_, &PendingResolve::watch) &&
++      (!submission_open_ || EndSubmission(false))) {
++    // Submitted without waiting: the first CPU access copies them (Canary 47c5fe5).
++    std::vector<WatchedResolve> watched;
++    for (const PendingResolve& pending : resolve_pending_) {
++      watched.push_back({pending.key, pending.buffer_index, submission_current_ - 1, frame_current_});
++    }
++    resolve_pending_.clear();
++    WatchResolves(watched);
++    return;
++  }
+   ReadbackBuffer& readback = memexport_readback_buffers_[UINT64_MAX];
+   const u32 half_size = readback.sizes[0] / 2;
+   bool copied = memexport_pending_.empty();
+@@ -3033,6 +3060,16 @@ void D3D12CommandProcessor::FlushReadback() {
+     copied = true;
+   }
+   if (copied && AwaitAllQueueOperationsCompletion()) {
++    if (resolve_watched_size_.load(std::memory_order_relaxed)) {
++      // Earlier watched resolves land first, never over these.
++      auto lock = write_watch_.LockWriteWatches();
++      for (const PendingResolve& pending : resolve_pending_) {
++        DeliverWatchedResolvesLocked({pending.key.address, pending.key.length});
++      }
++      for (const PendingMemexport& pending : memexport_pending_) {
++        DeliverWatchedResolvesLocked({pending.address, pending.size});
++      }
++    }
+     // Resolves first, as in Canary: exports land over them per changed byte.
+     for (const PendingResolve& pending : resolve_pending_) {
+       auto it = readback_buffers_.find(pending.key);
+@@ -3095,10 +3132,22 @@ bool D3D12CommandProcessor::IssueCopyReadbackResolvePath() {
+ 
+   bool is_scaled = texture_cache_->IsDrawResolutionScaled();
+   const auto resolve_key = MakeReadbackResolveKey(*register_file_, written_address, written_length);
++  ReadbackResolveMode readback_mode =
++      GetReadbackResolveMode(GetD3D12Settings().readback_resolve.Get());
++  // Faulting threads look up watched resolves' buffers, never the buffer written here.
++  auto watch_lock = write_watch_.LockWriteWatches();
+   ReadbackBuffer& rb = readback_buffers_[resolve_key];
+   rb.last_used_frame = frame_current_;
+ 
+   u32 write_index = rb.current_index;
++  if (std::ranges::any_of(resolve_watched_, [&](const WatchedResolve& watched) {
++        return watched.key == resolve_key && watched.buffer_index == write_index;
++      })) {
++    write_index = 1 - write_index;
++  }
++  const bool watch =
++      readback_mode == ReadbackResolveMode::kFull && TakeResolveWatchLocked(resolve_key);
++  watch_lock.Reset();
+   u32 size = AlignReadbackBufferSize(written_length);
+ 
+   if (size > rb.sizes[write_index]) {
+@@ -3263,8 +3312,6 @@ bool D3D12CommandProcessor::IssueCopyReadbackResolvePath() {
+                                                written_address, written_length);
+   }
+ 
+-  ReadbackResolveMode readback_mode =
+-      GetReadbackResolveMode(GetD3D12Settings().readback_resolve.Get());
+   bool use_delayed_sync =
+       readback_mode == ReadbackResolveMode::kFast || readback_mode == ReadbackResolveMode::kSome;
+   const u32 read_index = 1 - write_index;
+@@ -3275,7 +3322,7 @@ bool D3D12CommandProcessor::IssueCopyReadbackResolvePath() {
+   if (!use_delayed_sync || pending != resolve_pending_.end() || !rb.buffers[read_index] ||
+       written_length > rb.sizes[read_index] || !rb.mapped_data[read_index]) {
+     if (pending != resolve_pending_.end()) resolve_pending_.erase(pending);
+-    resolve_pending_.push_back({resolve_key, write_index});
++    resolve_pending_.push_back({resolve_key, write_index, watch});
+     readback_pending_ = true;
+     return true;
+   }
+@@ -3529,7 +3576,20 @@ bool D3D12CommandProcessor::BeginSubmission(bool is_guest_command) {
+       view_bindful_heap_pool_->Reclaim(frame_completed_);
+       sampler_bindful_heap_pool_->Reclaim(frame_completed_);
+     }
+-    EvictOldReadbackBuffers(readback_buffers_);
++    {
++      // Faulting threads look up watched resolves' buffers, which stay until they are copied.
++      auto lock = write_watch_.LockWriteWatches();
++      std::vector<PhysicalRange> aged;
++      for (const WatchedResolve& watched : resolve_watched_) {
++        if (watched.frame + kReadbackBufferEvictionAgeFrames < frame_current_) {
++          aged.push_back({watched.key.address, watched.key.length});
++        } else {
++          readback_buffers_[watched.key].last_used_frame = frame_current_;
++        }
++      }
++      for (const PhysicalRange& range : aged) DeliverWatchedResolvesLocked(range);
++      EvictOldReadbackBuffers(readback_buffers_);
++    }
+     EvictOldReadbackBuffers(memexport_readback_buffers_);
+ 
+     primitive_processor_->BeginFrame();
+diff --git a/src/gpu/xenos/vulkan/command_processor.h b/src/gpu/xenos/vulkan/command_processor.h
+index 10d0c5d..28f443b 100644
+--- a/src/gpu/xenos/vulkan/command_processor.h
++++ b/src/gpu/xenos/vulkan/command_processor.h
+@@ -556,6 +556,13 @@ class VulkanCommandProcessor : public CommandProcessor {
+   // indices read from one must be current.
+   void FlushStaleMemexportReadback(const IndexBuffer* index_buffer);
+   void FlushReadback() override;
++  void CopyWatchedResolve(const WatchedResolve& resolve) override;
++  // Faulting threads wait for a watched resolve on a fence queued after its submission, as the
++  // submission fences belong to this thread. The list changes under the write watch lock; the
++  // free fences belong to this thread.
++  bool AddResolveWatchFence(u64 submission);
++  std::vector<std::pair<u64, VkFence>> resolve_watch_fences_;
++  std::vector<VkFence> resolve_watch_free_fences_;
+ 
+   void SplitPendingBarrier();
+ 
+@@ -880,6 +887,7 @@ class VulkanCommandProcessor : public CommandProcessor {
+   struct PendingResolve {
+     ReadbackResolveKey key;
+     u32 buffer_index;
++    bool watch;  // Full: watched until the CPU touches it, unless the CPU read its key recently.
+   };
+   std::vector<PendingResolve> resolve_pending_;
+ 
+diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
+index 490014d..b8303a7 100644
+--- a/src/gpu/xenos/vulkan/command_processor.cpp
++++ b/src/gpu/xenos/vulkan/command_processor.cpp
+@@ -1928,6 +1928,21 @@ void VulkanCommandProcessor::ShutdownSubmissionThread() {
+ 
+ void VulkanCommandProcessor::ShutdownContext() {
+   AwaitAllQueueOperationsCompletion();
++  ShutdownResolveWatches();
++  {
++    const gpu::vulkan::VulkanDevice* const vulkan_device = GetVulkanDevice();
++    const auto& dfn = vulkan_device->GetFunctions();
++    const VkDevice device = vulkan_device->GetDevice();
++    for (const auto& [submission, fence] : resolve_watch_fences_) {
++      dfn.vkWaitForFences(device, 1, &fence, VK_TRUE, UINT64_MAX);
++      dfn.vkDestroyFence(device, fence, nullptr);
++    }
++    for (VkFence fence : resolve_watch_free_fences_) {
++      dfn.vkDestroyFence(device, fence, nullptr);
++    }
++    resolve_watch_fences_.clear();
++    resolve_watch_free_fences_.clear();
++  }
+   ShutdownSubmissionThread();
+   DestroyDisplayOverlay();
+   InvalidateAllVertexBufferResidency();
+@@ -4618,6 +4633,8 @@ bool VulkanCommandProcessor::EndMemexportReadback(u32 total_size, bool fast) {
+   const auto* before = static_cast<const u8*>(readback.mapped_data[read_index]);
+   const auto* after = before + total_size;
+   for (const auto& range : readback.memexport_ranges_[read_index]) {
++    // Watched resolve results land first, as exports land over them per changed byte.
++    DeliverWatchedResolves({(range.base_address_dwords << 2) & kPhysicalAddressMask, range.size_bytes});
+     auto* destination = GetPhysicalForWrite(physical_memory_, range.base_address_dwords << 2, range.size_bytes);
+     if (!destination) return false;
+     PublishMemexportChanges(destination, before, after, range.size_bytes);
+@@ -4707,9 +4724,93 @@ void VulkanCommandProcessor::FlushStaleMemexportReadback(const IndexBuffer* inde
+   if (stale) FlushReadback();
+ }
+ 
++void VulkanCommandProcessor::CopyWatchedResolve(const WatchedResolve& resolve) {
++  const gpu::vulkan::VulkanDevice* const vulkan_device = GetVulkanDevice();
++  const auto& dfn = vulkan_device->GetFunctions();
++  const VkDevice device = vulkan_device->GetDevice();
++  auto fence =
++      std::ranges::find(resolve_watch_fences_, resolve.submission, &std::pair<u64, VkFence>::first);
++  if (fence == resolve_watch_fences_.end() ||
++      dfn.vkWaitForFences(device, 1, &fence->second, VK_TRUE, UINT64_MAX) != VK_SUCCESS) {
++    return;
++  }
++  auto it = readback_buffers_.find(resolve.key);
++  if (it == readback_buffers_.end() || !it->second.mapped_data[resolve.buffer_index]) return;
++  VkMappedMemoryRange mapped_range{};
++  mapped_range.sType = VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE;
++  mapped_range.memory = it->second.memories[resolve.buffer_index];
++  mapped_range.size = VK_WHOLE_SIZE;
++  u8* destination = GetPhysicalForWrite(physical_memory_, resolve.key.address, resolve.key.length);
++  if (destination && dfn.vkInvalidateMappedMemoryRanges(device, 1, &mapped_range) == VK_SUCCESS) {
++    std::memcpy(destination, it->second.mapped_data[resolve.buffer_index], resolve.key.length);
++  }
++}
++
++bool VulkanCommandProcessor::AddResolveWatchFence(u64 submission) {
++  const gpu::vulkan::VulkanDevice* const vulkan_device = GetVulkanDevice();
++  const auto& dfn = vulkan_device->GetFunctions();
++  const VkDevice device = vulkan_device->GetDevice();
++  // Queued after the submission, which the submission thread may still hold.
++  AwaitSubmissionThread(submission);
++  {
++    // Signaled fences no watched resolve waits for go back to the pool.
++    auto lock = write_watch_.LockWriteWatches();
++    std::erase_if(resolve_watch_fences_, [&](const std::pair<u64, VkFence>& watch_fence) {
++      if (std::ranges::any_of(resolve_watched_,
++                              [&](const WatchedResolve& watched) {
++                                return watched.submission == watch_fence.first;
++                              }) ||
++          dfn.vkGetFenceStatus(device, watch_fence.second) != VK_SUCCESS ||
++          dfn.vkResetFences(device, 1, &watch_fence.second) != VK_SUCCESS) {
++        return false;
++      }
++      resolve_watch_free_fences_.push_back(watch_fence.second);
++      return true;
++    });
++  }
++  VkFence fence;
++  if (!resolve_watch_free_fences_.empty()) {
++    fence = resolve_watch_free_fences_.back();
++    resolve_watch_free_fences_.pop_back();
++  } else {
++    VkFenceCreateInfo fence_create_info{};
++    fence_create_info.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
++    if (dfn.vkCreateFence(device, &fence_create_info, nullptr, &fence) != VK_SUCCESS) {
++      return false;
++    }
++  }
++  VkResult result;
++  {
++    gpu::vulkan::VulkanDevice::Queue::Acquisition queue_acquisition =
++        vulkan_device->AcquireQueue(vulkan_device->GetQueueFamilyGraphicsCompute(), 0);
++    result = dfn.vkQueueSubmit(queue_acquisition.GetQueue(), 0, nullptr, fence);
++  }
++  if (result != VK_SUCCESS) {
++    resolve_watch_free_fences_.push_back(fence);
++    return false;
++  }
++  auto lock = write_watch_.LockWriteWatches();
++  resolve_watch_fences_.emplace_back(submission, fence);
++  return true;
++}
++
+ void VulkanCommandProcessor::FlushReadback() {
+   readback_pending_ = false;
+   if (memexport_pending_.empty() && resolve_pending_.empty()) return;
++  if (memexport_pending_.empty() && std::ranges::all_of(resolve_pending_, &PendingResolve::watch) &&
++      (!submission_open_ || EndSubmission(false))) {
++    // Submitted without waiting: the first CPU access copies them (Canary 47c5fe5).
++    const u64 submission = GetCurrentSubmission() - 1;
++    if (AddResolveWatchFence(submission)) {
++      std::vector<WatchedResolve> watched;
++      for (const PendingResolve& pending : resolve_pending_) {
++        watched.push_back({pending.key, pending.buffer_index, submission, frame_current_});
++      }
++      resolve_pending_.clear();
++      WatchResolves(watched);
++      return;
++    }
++  }
+   const gpu::vulkan::VulkanDevice* const vulkan_device = GetVulkanDevice();
+   const auto& dfn = vulkan_device->GetFunctions();
+   const VkDevice device = vulkan_device->GetDevice();
+@@ -4743,6 +4844,16 @@ void VulkanCommandProcessor::FlushReadback() {
+   };
+   if (copied && AwaitAllQueueOperationsCompletion() &&
+       (memexport_pending_.empty() || invalidate(readback.memories[0]))) {
++    if (resolve_watched_size_.load(std::memory_order_relaxed)) {
++      // Earlier watched resolves land first, never over these.
++      auto lock = write_watch_.LockWriteWatches();
++      for (const PendingResolve& pending : resolve_pending_) {
++        DeliverWatchedResolvesLocked({pending.key.address, pending.key.length});
++      }
++      for (const PendingMemexport& pending : memexport_pending_) {
++        DeliverWatchedResolvesLocked({pending.address, pending.size});
++      }
++    }
+     // Resolves first, as in Canary: exports land over them per changed byte.
+     for (const PendingResolve& pending : resolve_pending_) {
+       auto it = readback_buffers_.find(pending.key);
+@@ -4869,9 +4980,19 @@ bool VulkanCommandProcessor::IssueCopyReadbackResolvePath() {
+ 
+   bool is_scaled = texture_cache_->IsDrawResolutionScaled();
+   const auto resolve_key = MakeReadbackResolveKey(*register_file_, written_address, written_length);
++  // Faulting threads look up watched resolves' buffers, never the buffer written here.
++  auto watch_lock = write_watch_.LockWriteWatches();
+   ReadbackBuffer& readback = readback_buffers_[resolve_key];
+   readback.last_used_frame = frame_current_;
+   u32 write_index = readback.current_index;
++  if (std::ranges::any_of(resolve_watched_, [&](const WatchedResolve& watched) {
++        return watched.key == resolve_key && watched.buffer_index == write_index;
++      })) {
++    write_index = 1 - write_index;
++  }
++  const bool watch =
++      readback_mode == ReadbackResolveMode::kFull && TakeResolveWatchLocked(resolve_key);
++  watch_lock.Reset();
+   u32 readback_size = AlignReadbackBufferSize(written_length);
+   if (!acquire_readback_slot(readback, write_index, readback_size)) {
+     return true;
+@@ -5056,7 +5177,7 @@ bool VulkanCommandProcessor::IssueCopyReadbackResolvePath() {
+       readback.buffers[read_index] == VK_NULL_HANDLE ||
+       written_length > readback.sizes[read_index] || readback.mapped_data[read_index] == nullptr) {
+     if (pending != resolve_pending_.end()) resolve_pending_.erase(pending);
+-    resolve_pending_.push_back({resolve_key, write_index});
++    resolve_pending_.push_back({resolve_key, write_index, watch});
+     readback_pending_ = true;
+     return true;
+   }
+@@ -5419,7 +5540,20 @@ bool VulkanCommandProcessor::BeginSubmission(bool is_guest_command) {
+       texture_transient_descriptor_sets_used_.pop_front();
+     }
+ 
+-    EvictOldReadbackBuffers(readback_buffers_);
++    {
++      // Faulting threads look up watched resolves' buffers, which stay until they are copied.
++      auto lock = write_watch_.LockWriteWatches();
++      std::vector<PhysicalRange> aged;
++      for (const WatchedResolve& watched : resolve_watched_) {
++        if (watched.frame + kReadbackBufferEvictionAgeFrames < frame_current_) {
++          aged.push_back({watched.key.address, watched.key.length});
++        } else {
++          readback_buffers_[watched.key].last_used_frame = frame_current_;
++        }
++      }
++      for (const PhysicalRange& range : aged) DeliverWatchedResolvesLocked(range);
++      EvictOldReadbackBuffers(readback_buffers_);
++    }
+     EvictOldReadbackBuffers(memexport_readback_buffers_);
+ 
+     primitive_processor_->BeginFrame();
