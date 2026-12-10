@@ -98,8 +98,8 @@ jogos.
 ## Paridade Xenos com o Canary
 
 Revisão de 09/12 dos 24 commits gráficos do Canary depois de `4f04bc7` até
-`fc87e02`, a referência auditada anterior. Commits mais antigos não foram
-auditados de novo.
+`47c5fe5`, topo do `canary_experimental` em 10/12. Commits mais antigos não
+foram auditados de novo.
 
 | Canary | Classificação |
 |---|---|
@@ -110,12 +110,13 @@ auditados de novo.
 | `a671574` barreiras antes do readback Vulkan | Já implementado |
 | `cfd00b4` corrida no cache de pipelines Vulkan | Equivalente: versão em data e cache de driver com vida do cache, threads unidas antes |
 | `f60fa20` patches por canto na tesselação Vulkan | Já implementado (3/4 pontos para CP-indexed) |
-| `7247cf8` depth bias em shader para unorm24 sobre float32 | Pendente; só altera GPUs sem D24 (AMD) |
-| `6aba857` resolve `full` nos pontos de sincronização | Pendente; `readback_resolve=none` é o padrão |
-| `47c5fe5` resolve `full` no primeiro acesso da CPU | Pendente; exige vigilância de leitura que o SDK ainda não tem |
+| `7247cf8` depth bias em shader para unorm24 sobre float32 | Incorporado (0354); só altera GPUs sem D24 (AMD) |
+| `6aba857` resolve `full` nos pontos de sincronização | Incorporado (0355); `readback_resolve=none` continua o padrão |
+| `47c5fe5` resolve `full` no primeiro acesso da CPU | Incorporado (0353/0356) por página; localmente, leituras de índices, escritas da CP por span e MEMEXPORT também entregam, e chaves sem resolve há 60 quadros são copiadas |
 | `43b0957`, `d6dbd93` encerramento e volta ao dashboard | Desnecessário: título em processo próprio no supervisor; reset do anel já é seguro |
 | `e6b1dbd`, `9197b02`, `4c5f250` FPS e diálogo de perda do dispositivo | Desnecessário: contadores e erros próprios do runtime |
 | `0f9f29d`, `f52e711`, `38a13aa`, `5330a03`, `84c5231`, `8db8b2e`, `4df1b7d`, `b85977e`, `9993c68` | Estilo/infra do Canary, sem efeito gráfico |
+| `886f7ec` fim de loop XMA no cabeçalho, `5168adc` pacote de conteúdo no HDD | Fora do gráfico: o XMA já é equivalente; `XamContentResolve` ainda é stub no SDK |
 
 O probe MEMEXPORT padrão do Native ainda falha com `--xenos` em D3D12 e Vulkan,
 também com a DLL anterior ao 0350. O Native desenha os draws VS-only como
