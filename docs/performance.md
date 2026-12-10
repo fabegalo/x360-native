@@ -567,20 +567,6 @@ seja, esconde os travamentos omitindo geometria. O x360n espera o pipeline
 (0158) por fidelidade. Na impressão do jogador, o Canary rodou pior. Evidência
 em `.local/evidence/benchmarks/gameplay-20261209/`.
 
-## Roadmap priorizado
-
-1. Base implementada: referências, coleta opcional e patch 0072 contra false
-   sharing dos contadores. Manter A/B de overhead e capturas de referência para
-   cada mudança relevante; investigar caudas de frame antes de alegar ganho.
-2. GPU timestamps D3D12 e memória DXGI, leitura atrasada sem introduzir esperas;
-   distinguir GPU busy, pacing, fila e tempo CPU.
-3. Medir fast path do pipeline, uploads/cópias, waits e PSOs; separar cache hit,
-   tradução, criação no driver e startup.
-4. Tracy focado nos hitches comprovados: locks, fibers, scheduling, alocações e
-   chamadas runtime/AOT. Não remover sincronizações por especulação.
-5. Avaliar LTO/PGO/inlining e qualidade do código nativo em builds isolados,
-   preservando strict FP, aliasing e testes semânticos PPC.
-6. Marcadores semânticos de carregamento/transição; caches persistentes somente
 Native D3D12 no mesmo FH2 e na mesma máquina: 21,10 FPS, 1% low 1,91, P50
 48,64 ms; o perfil mostrou o backend acima de 33 ms em quadros com mais de
 1.500 draws. No replay de 30 quadros dessa sessão, um resolve contava como o
@@ -598,6 +584,20 @@ livre (não é par exato): 27,93 FPS, 1% low 5,76, P50/P95/P99
 115 s para 571 em 223 s. **Native melhorou mas segue abaixo do Xenos** (29,85,
 1% low 18,74, 3 quadros acima de 50 ms): os picos são o próximo alvo.
 
+## Roadmap priorizado
+
+1. Base implementada: referências, coleta opcional e patch 0072 contra false
+   sharing dos contadores. Manter A/B de overhead e capturas de referência para
+   cada mudança relevante; investigar caudas de frame antes de alegar ganho.
+2. GPU timestamps D3D12 e memória DXGI, leitura atrasada sem introduzir esperas;
+   distinguir GPU busy, pacing, fila e tempo CPU.
+3. Medir fast path do pipeline, uploads/cópias, waits e PSOs; separar cache hit,
+   tradução, criação no driver e startup.
+4. Tracy focado nos hitches comprovados: locks, fibers, scheduling, alocações e
+   chamadas runtime/AOT. Não remover sincronizações por especulação.
+5. Avaliar LTO/PGO/inlining e qualidade do código nativo em builds isolados,
+   preservando strict FP, aliasing e testes semânticos PPC.
+6. Marcadores semânticos de carregamento/transição; caches persistentes somente
    com identidade/versionamento/invalidação comprovados.
 
 Resultados: [2026-10-14](reports/performance/performance-results-2026-10-14.md).
