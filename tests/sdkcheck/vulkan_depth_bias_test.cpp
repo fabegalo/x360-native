@@ -146,3 +146,30 @@ TEST_CASE("Canary shader depth bias is limited to eligible decal redraws", "[sdk
   REQUIRE(offset.back_offset == 0);
   REQUIRE(settings.depth_bias_shader_offset.Set(false));
 }
+
+TEST_CASE("Inexact host constant depth bias always goes to the shader", "[sdk][gpu][shader-fetch][depth-bias]") {
+  // Canary 7247cf8: guest unorm24 on host float32 depth, whose constant bias unit differs.
+  struct TestSettings : XenosSettings {} settings;
+  REQUIRE(settings.depth_bias_shader_offset.Set(false));
+  auto regs = Registers(xenos::DepthRenderTargetFormat::kD24S8, 1.0f / 4096, 8);
+  reg::RB_COLORCONTROL color{};
+  color.alpha_to_mask_enable = 1;
+  regs[color.kRegisterIndex] = color.value;
+  reg::RB_DEPTHCONTROL depth{};
+  depth.z_enable = 1;
+  depth.zfunc = xenos::CompareFunction::kLess;
+  depth.stencil_enable = 1;
+  draw_util::HostDepthPolygonOffset offset;
+  REQUIRE_FALSE(draw_util::GetHostDepthPolygonOffsetIfNeeded(settings, regs, true, depth, 15, offset));
+  REQUIRE(draw_util::GetHostDepthPolygonOffsetIfNeeded(settings, regs, true, depth, 0, offset, true));
+  REQUIRE(offset.front_offset == 1.0f / 4096);
+  REQUIRE(offset.front_scale == 8 * xenos::kPolygonOffsetScaleSubpixelUnit);
+  REQUIRE_FALSE(draw_util::GetHostDepthPolygonOffsetIfNeeded(settings, regs, false, depth, 15, offset, true));
+  depth.z_enable = 0;
+  REQUIRE_FALSE(draw_util::GetHostDepthPolygonOffsetIfNeeded(settings, regs, true, depth, 15, offset, true));
+  depth.z_enable = 1;
+  // Slope-only bias is exact in fixed function.
+  regs[std::to_underlying(xenos::Register::PA_SU_POLY_OFFSET_FRONT_OFFSET)] = 0;
+  REQUIRE_FALSE(draw_util::GetHostDepthPolygonOffsetIfNeeded(settings, regs, true, depth, 15, offset, true));
+  REQUIRE(offset.front_scale == 0);
+}

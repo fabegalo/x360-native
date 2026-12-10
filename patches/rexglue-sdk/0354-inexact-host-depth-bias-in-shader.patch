@@ -1,0 +1,159 @@
+diff --git a/src/gpu/xenos/draw_state.h b/src/gpu/xenos/draw_state.h
+index 811146e..06a111c 100644
+--- a/src/gpu/xenos/draw_state.h
++++ b/src/gpu/xenos/draw_state.h
+@@ -660,8 +660,11 @@ struct HostDepthPolygonOffset {
+   f32 back_scale = 0.0f;
+   f32 back_offset = 0.0f;
+ };
++// host_constant_offset_inexact: the host constant bias unit differs from the guest one (float32
++// depth emulating unorm24), so any constant offset goes to the shader (Canary 7247cf8).
+ bool GetHostDepthPolygonOffsetIfNeeded(const XenosSettings& settings, const xenos::RegisterFile& regs, bool primitive_polygonal,
+                                        xenos::reg::RB_DEPTHCONTROL normalized_depth_control,
+                                        u32 normalized_color_mask,
+-                                       HostDepthPolygonOffset& polygon_offset_out);
++                                       HostDepthPolygonOffset& polygon_offset_out,
++                                       bool host_constant_offset_inexact = false);
+ }  // namespace rex::gpu::draw_util  // namespace rex::gpu::draw_state
+diff --git a/src/gpu/xenos/draw_state.cpp b/src/gpu/xenos/draw_state.cpp
+index 0d8b506..ec77309 100644
+--- a/src/gpu/xenos/draw_state.cpp
++++ b/src/gpu/xenos/draw_state.cpp
+@@ -1146,22 +1146,28 @@ namespace rex::gpu::draw_state {
+ bool GetHostDepthPolygonOffsetIfNeeded(const XenosSettings& settings, const xenos::RegisterFile& regs, bool primitive_polygonal,
+                                        xenos::reg::RB_DEPTHCONTROL normalized_depth_control,
+                                        u32 normalized_color_mask,
+-                                       HostDepthPolygonOffset& polygon_offset_out) {
++                                       HostDepthPolygonOffset& polygon_offset_out,
++                                       bool host_constant_offset_inexact) {
+   polygon_offset_out = {};
+-  if (!settings.depth_bias_shader_offset.Get()) {
++  if (!primitive_polygonal || !normalized_depth_control.z_enable) {
+     return false;
+   }
+ 
+-  const xenos::CompareFunction zfunc = normalized_depth_control.zfunc;
+-  // Keep this on the decal-style redraws that need it. Larger use of shader
+-  // depth changes early-Z and coverage behavior in places like hair, foliage,
+-  // and stencil masked effects.
+-  if (!primitive_polygonal || !normalized_depth_control.z_enable ||
+-      !(zfunc == xenos::CompareFunction::kLessEqual ||
+-        zfunc == xenos::CompareFunction::kGreaterEqual) ||
+-      !normalized_color_mask || normalized_depth_control.stencil_enable ||
+-      regs.Get<xenos::reg::RB_COLORCONTROL>().alpha_to_mask_enable) {
+-    return false;
++  if (!host_constant_offset_inexact) {
++    if (!settings.depth_bias_shader_offset.Get()) {
++      return false;
++    }
++
++    const xenos::CompareFunction zfunc = normalized_depth_control.zfunc;
++    // Keep this on the decal-style redraws that need it. Larger use of shader
++    // depth changes early-Z and coverage behavior in places like hair, foliage,
++    // and stencil masked effects.
++    if (!(zfunc == xenos::CompareFunction::kLessEqual ||
++          zfunc == xenos::CompareFunction::kGreaterEqual) ||
++        !normalized_color_mask || normalized_depth_control.stencil_enable ||
++        regs.Get<xenos::reg::RB_COLORCONTROL>().alpha_to_mask_enable) {
++      return false;
++    }
+   }
+ 
+   auto pa_su_sc_mode_cntl = regs.Get<xenos::reg::PA_SU_SC_MODE_CNTL>();
+@@ -1174,8 +1180,14 @@ bool GetHostDepthPolygonOffsetIfNeeded(const XenosSettings& settings, const xeno
+     polygon_offset_out.back_offset = regs.Get<f32>(xenos::Register::PA_SU_POLY_OFFSET_BACK_OFFSET);
+   }
+ 
+-  if (!polygon_offset_out.front_scale && !polygon_offset_out.front_offset &&
+-      !polygon_offset_out.back_scale && !polygon_offset_out.back_offset) {
++  if (host_constant_offset_inexact) {
++    // Slope-only bias is exact in fixed function.
++    if (!polygon_offset_out.front_offset && !polygon_offset_out.back_offset) {
++      polygon_offset_out = {};
++      return false;
++    }
++  } else if (!polygon_offset_out.front_scale && !polygon_offset_out.front_offset &&
++             !polygon_offset_out.back_scale && !polygon_offset_out.back_offset) {
+     return false;
+   }
+ 
+diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
+index 0500bb4..ec9ee73 100644
+--- a/src/gpu/xenos/vulkan/command_processor.cpp
++++ b/src/gpu/xenos/vulkan/command_processor.cpp
+@@ -3900,9 +3900,14 @@ bool VulkanCommandProcessor::IssueDraw(xenos::PrimitiveType prim_type, u32 index
+   const bool depth_bias_in_pixel_shader =
+       render_target_cache_->GetPath() == RenderTargetCache::Path::kHostRenderTargets &&
+       pixel_shader && !pixel_shader->IsDepthWritten() &&
+-      draw_state::GetHostDepthPolygonOffsetIfNeeded(GetXenosSettings(), regs, primitive_polygonal,
+-                                                   normalized_depth_control, normalized_color_mask,
+-                                                   host_depth_polygon_offset);
++      draw_state::GetHostDepthPolygonOffsetIfNeeded(
++          GetXenosSettings(), regs, primitive_polygonal, normalized_depth_control,
++          normalized_color_mask, host_depth_polygon_offset,
++          regs.Get<xenos::reg::RB_DEPTH_INFO>().depth_format ==
++                  xenos::DepthRenderTargetFormat::kD24S8 &&
++              !render_target_cache_->IsDepthUnorm24VulkanFormatSupported() &&
++              !IsHostDepthBiasForceUnorm(device_properties,
++                                         GetVulkanSettings().depth_bias_force_unorm.Get()));
+ 
+   u32 ps_param_gen_pos = UINT32_MAX;
+   u32 interpolator_mask = pixel_shader
+diff --git a/src/gpu/xenos/vulkan/depth_bias.h b/src/gpu/xenos/vulkan/depth_bias.h
+index a60da95..347ff83 100644
+--- a/src/gpu/xenos/vulkan/depth_bias.h
++++ b/src/gpu/xenos/vulkan/depth_bias.h
+@@ -22,14 +22,19 @@ struct HostDepthBias {
+   bool force_unorm = false;
+ };
+ 
++// Constant units are forced to unorm24 only with every optional feature.
++inline bool IsHostDepthBiasForceUnorm(const gpu::vulkan::VulkanDevice::Properties& properties,
++                                      bool force_unorm_requested) {
++  return force_unorm_requested && properties.depthBiasControl &&
++         properties.leastRepresentableValueForceUnormRepresentation && properties.depthBiasExact;
++}
++
+ inline HostDepthBias GetHostDepthBias(const xenos::RegisterFile& regs, bool primitive_polygonal,
+                                     u32 scale_x, u32 scale_y,
+                                     const gpu::vulkan::VulkanDevice::Properties& properties,
+                                     bool force_unorm_requested) {
+   HostDepthBias bias;
+-  bias.force_unorm = force_unorm_requested && properties.depthBiasControl &&
+-                    properties.leastRepresentableValueForceUnormRepresentation &&
+-                    properties.depthBiasExact;
++  bias.force_unorm = IsHostDepthBiasForceUnorm(properties, force_unorm_requested);
+   draw_state::GetPreferredFacePolygonOffset(regs, primitive_polygonal,
+                                           bias.slope_factor, bias.constant_factor);
+   const bool float24 = regs.Get<xenos::reg::RB_DEPTH_INFO>().depth_format ==
+diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
+index e9aa105..3d8ec0b 100644
+--- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
++++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
+@@ -667,9 +667,11 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+            depth_stencil_mode == Modification::DepthStencilMode::kFloat24TruncatingPolygonOffset ||
+            depth_stencil_mode == Modification::DepthStencilMode::kFloat24RoundingPolygonOffset;
+   }
++  // Depth from the rasterizer (float24 conversion or polygon offset) is per sample.
+   bool IsSampleRate() const {
+     REX_ASSERT(IsPixelShader());
+-    return IsWritingFloat24Depth() && !GetCurrentShader().IsDepthWritten();
++    return (IsWritingFloat24Depth() || DSV_IsApplyingPolygonOffset()) &&
++           !GetCurrentShader().IsDepthWritten();
+   }
+ 
+   u32 GetModificationInterpolatorMask() const {
+diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
+index 996f950..adf1410 100644
+--- a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
++++ b/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
+@@ -1667,6 +1667,9 @@ void SPIRVShaderTranslator::CompleteFragmentShader_DSV_DepthTo24Bit() {
+ 
+   if (!is_float24) {
+     if (!shader_writes_depth) {
++      depth_value = builder_->CreateTriBuiltinCall(type_float, ext_inst_glsl_std_450_,
++                                                   GLSLstd450NClamp, depth_value, const_float_0,
++                                                   const_float_1);
+       builder_->createStore(depth_value, output_fragment_depth_);
+       return;
+     }
