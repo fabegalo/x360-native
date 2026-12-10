@@ -143,16 +143,20 @@ void GuestMemoryMirror::RangeWrittenByGpu(uint32_t start, uint32_t length, std::
 }
 void GuestMemoryMirror::CopyReadbackToGuest(uint32_t start, const uint8_t* source, uint32_t length,
     std::span<const uint64_t> cpu_generations) {
+  // Under the region: a guest write faulting on a still-valid page waits,
+  // invalidates it and then lands after these bytes, so it wins as well.
+  auto lock = Lock();
+  CopyReadbackToGuestLocked(start, source, length, cpu_generations);
+}
+void GuestMemoryMirror::CopyReadbackToGuestLocked(uint32_t start, const uint8_t* source, uint32_t length,
+    std::span<const uint64_t> cpu_generations) {
   if (!length || start >= kSize) return;
   length = std::min(length, kSize - start);
   const uint32_t page_size = 1u << page_log2_;
   const uint32_t first_page = start >> page_log2_;
   if (!cpu_generations.empty() && cpu_generations.size() != ((start + length - 1) >> page_log2_) - first_page + 1)
     throw std::runtime_error("Native readback: invalid CPU epoch extent");
-  // Under the region: a guest write faulting on a still-valid page waits,
-  // invalidates it and then lands after these bytes, so it wins as well.
   // The physical view written here carries no write watch.
-  auto lock = Lock();
   for (uint32_t offset = 0; offset < length;) {
     const uint32_t address = start + offset;
     const uint32_t chunk = std::min(length - offset, page_size - (address & (page_size - 1)));

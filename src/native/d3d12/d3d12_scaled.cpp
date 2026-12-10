@@ -109,7 +109,14 @@ void D3D12Render::ReplicateScaled(uint32_t start, uint32_t length, unsigned pixe
   }
 }
 D3D12_GPU_VIRTUAL_ADDRESS D3D12Render::PrepareScanout(const ScanoutTexture& input, ScanoutTexture& output) {
-  if (!mirror_ || !scaled_.Overlaps(input.address, input.bytes)) return 0;
+  if (!mirror_) return 0;
+  if (!scaled_.Overlaps(input.address, input.bytes)) {
+    if (!lazy_) return 0;
+    // The mirror holds the front buffer's GPU results; only bytes the CPU wrote are uploaded.
+    mirror_->RequestRange(input.address, input.bytes);
+    Transition(memory_.Get(), memory_state_, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+    return memory_->GetGPUVirtualAddress() + input.address;
+  }
   const uint64_t width = uint64_t(input.width) * scale_x_, height = uint64_t(input.height) * scale_y_;
   const uint64_t pitch = (width + 31) & ~uint64_t(31), size = pitch * height * 4;
   if (!width || !height || size > UINT32_MAX || width > 16384 || height > 16384 || (input.address & 15))

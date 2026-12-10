@@ -90,6 +90,8 @@ ReplayResult ReplayCapture(capture::Reader& reader, ScanoutBackend& backend, rex
           EnsurePhysicalAllocated(memory, heap, record.address, record.length);
           ++result.memory_records;
           const bool tamper = memory_index++ == options.tamper_memory_record;
+          // A captured CPU write lands over earlier GPU results, as on the faulting CPU.
+          backend.DeliverGuestWrites(record.address, record.length);
           for (uint32_t offset = 0; offset < record.length;) {
             const uint32_t end = std::min<uint32_t>(record.length, ((record.address + offset) | 4095u) + 1 - record.address);
             const uint8_t* target = Physical(memory, record.address + offset, end - offset);
@@ -195,6 +197,7 @@ ReplayResult ReplayCapture(capture::Reader& reader, ScanoutBackend& backend, rex
           // own work (hashes, presenter readback) and are not frame time.
           const auto frame_end = Clock::now();
           const auto latest = backend.Counters();
+          backend.DeliverGuestWrites(texture.address, texture.bytes);
           const auto frontbuffer = capture::HashBytes(Physical(memory, texture.address, texture.bytes), texture.bytes);
           XXH3_128bits_update(digest, frontbuffer.data(), sizeof(frontbuffer));
           if (capture::Recorded(record.frontbuffer)) {
@@ -207,6 +210,7 @@ ReplayResult ReplayCapture(capture::Reader& reader, ScanoutBackend& backend, rex
           for (const auto& range : record.written) {
             ++result.written_checks;
             EnsurePhysicalAllocated(memory, heap, range.address, range.length);
+            backend.DeliverGuestWrites(range.address, range.length);
             const auto hash = capture::HashBytes(Physical(memory, range.address, range.length), range.length);
             XXH3_128bits_update(digest, hash.data(), sizeof(hash));
             if (hash != range.hash) {

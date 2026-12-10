@@ -344,7 +344,7 @@ void D3D12Render::Draw(const RegisterFile& r, rex::IPhysicalMemory& memory, Shad
   // later flush would orphan state). Vertices and GPU-loaded textures read
   // the resident mirror, where resolve results already are.
   finish_phase(draw_prepare_ns_);
-  if (!writeback_.empty() || pending_readback_batches_) {
+  if (!writeback_.empty() || pending_readback_batches_ || lazy_) {
     if (indices && !gpu_indices) SyncGuestRead(indices->guest_base, indices->length, kReadIndices);
     for (auto* shader : {&vs, ps}) if (shader)
       for (const auto& t : shader->GetTextureBindingsAfterTranslation()) {

@@ -45,6 +45,10 @@ class GuestMemoryMirror final : private rex::IPhysicalWriteListener {
   // the GPU write made them valid (the newer CPU bytes win).
   void CopyReadbackToGuest(uint32_t start, const uint8_t* source, uint32_t length,
                            std::span<const uint64_t> cpu_generations = {});
+  // Same, under a Lock() the caller already holds (a read watch delivering pending results).
+  void CopyReadbackToGuestLocked(uint32_t start, const uint8_t* source, uint32_t length,
+                                 std::span<const uint64_t> cpu_generations = {});
+  uint32_t page_size() const { return 1u << page_log2_; }
   // Same predicate as canonical publication, also used by auxiliary scaled
   // resolve snapshots. Epochs originate inside RangeWrittenByGpu's lock.
   bool ReadbackCurrent(uint32_t address, uint32_t snapshot_start,

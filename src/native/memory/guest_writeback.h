@@ -25,6 +25,14 @@ class GuestWriteback {
     for (const auto& w : writes_) copy(w);
     writes_.clear();
   }
+  const std::vector<Write>& writes() const { return writes_; }
+  // Visits the writes in submission order and removes those take() accepts.
+  template<class Take> void TakeIf(Take take) {
+    size_t kept = 0;
+    for (size_t i = 0; i < writes_.size(); ++i)
+      if (!take(writes_[i])) { if (kept != i) writes_[kept] = std::move(writes_[i]); ++kept; }
+    writes_.erase(writes_.begin() + kept, writes_.end());
+  }
  private:
   std::vector<Write> writes_;
 };

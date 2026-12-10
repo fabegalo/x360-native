@@ -168,6 +168,7 @@ void D3D12Scanout::Present(rex::gpu::Presenter& presenter, const ScanoutTexture&
   Check(slot.upload->Map(0, &read_range, &mapped), "map upload");
   if (!scaled) std::memcpy(mapped, input_pixels, t.bytes);
   std::memcpy(static_cast<uint8_t*>(mapped) + lut_offset, lut, lut_bytes);
+  if (overlay && render_) render_->DeliverGuestWrites(overlay->surface.address, overlay->surface.bytes);
   if (overlay) std::memcpy(static_cast<uint8_t*>(mapped) + overlay_offset, overlay_pixels, overlay->surface.bytes);
   slot.upload->Unmap(0, nullptr);
   if (!presenter.RefreshGuestOutput(t.width, t.height, aspect_x, aspect_y,

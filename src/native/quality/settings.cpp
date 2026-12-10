@@ -28,6 +28,7 @@ void AddNativeSettingAliases(rex::ISettingsRegistry& registry) {
   registry.AddAlias("native_eager_submit_depth", "gpu.native.eager_submit_depth");
   registry.AddAlias("native_frame_profile", "gpu.native.frame_profile");
   registry.AddAlias("native_gpu_timeout_ms", "gpu.native.gpu_timeout_ms");
+  registry.AddAlias("native_lazy_resolve", "gpu.native.lazy_resolve");
   registry.AddAlias("native_pipeline_threads", "gpu.native.pipeline_threads");
   registry.AddAlias("native_pso_dump", "gpu.native.pso_dump");
   registry.AddAlias("native_redundant_state_filter", "gpu.native.redundant_state_filter");

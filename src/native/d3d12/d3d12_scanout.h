@@ -18,6 +18,7 @@ class D3D12Scanout final : public ScanoutBackend {
   void InitializeShaderStorage(const std::filesystem::path&, uint32_t title_id) override;
   void CompleteGuestWrites(GuestSync source, uint32_t opcode) override { if (render_) render_->CompleteGuestWrites(source, opcode); }
   void SyncGuestRead(uint32_t address, uint32_t length, uint32_t opcode) override { if (render_) render_->SyncPacketRead(address, length, opcode); }
+  void DeliverGuestWrites(uint32_t address, uint32_t length) override { if (render_) render_->DeliverGuestWrites(address, length); }
   rex::gpu::Shader* LoadShader(rex::xenos::ShaderType type, const uint32_t* data, uint32_t count) override;
   void Draw(const rex::xenos::RegisterFile& regs, rex::IPhysicalMemory& memory, rex::gpu::Shader* vs, rex::gpu::Shader* ps,
       rex::xenos::PrimitiveType primitive, uint32_t count, const DrawIndices* indices, DrawPurpose = DrawPurpose::kGuest) override;

@@ -17,6 +17,7 @@
 #include <gpu/xenos/host/d3d12/d3d12_provider.h>
 #include <wrl/client.h>
 #include <xxhash.h>
+#include <deque>
 #include <map>
 #include <unordered_map>
 #include <unordered_set>
@@ -27,7 +28,7 @@
 #include <future>
 namespace x360n::native {
 class D3D12HybridColor;
-class D3D12Render {
+class D3D12Render : private rex::IPhysicalReadListener {
   friend class D3D12HybridColor;
   const rex::gpu::XenosSettings& settings_;
   rex::IPhysicalWriteWatch& watch_;
@@ -45,7 +46,8 @@ class D3D12Render {
       uint32_t count, const DrawIndices*, DrawPurpose = DrawPurpose::kGuest);
   // With resolution scale, a front buffer holding scaled resolve data is
   // recorded as a linear scaled surface (output describes it) and its GPU
-  // address is returned; otherwise 0 and the 1x guest bytes are presented.
+  // address is returned; with native_lazy_resolve, the mirror address of the 1x guest bytes;
+  // otherwise 0 and the 1x guest bytes are presented.
   // Call before the presenting submission (Flush).
   D3D12_GPU_VIRTUAL_ADDRESS PrepareScanout(const ScanoutTexture& input, ScanoutTexture& output);
   void Resolve(const rex::xenos::RegisterFile&, rex::IPhysicalMemory&);
@@ -68,7 +70,7 @@ class D3D12Render {
   };
   Performance performance() {
     if (stats_enabled_) CollectGpuTimestamps();
-    return {serial_, fence_waits_, flush_wait_ns_, gpu_busy_ticks_, timestamp_frequency_, gpu_timed_,
+    return {serial_, fence_waits_ + lazy_waits_, flush_wait_ns_ + lazy_wait_ns_, gpu_busy_ticks_, timestamp_frequency_, gpu_timed_,
         texture_views_, texture_view_reuses_, gpu_index_draws_, gpu_index_bytes_, normalized_indices_,
         constant_uploads_, constant_reuses_, constant_bytes_};
   }
@@ -93,6 +95,9 @@ class D3D12Render {
     if (stats_enabled_) ++sync_opcodes_[opcode & 0xFF];
     SyncGuestRead(address, length, kReadPacket);
   }
+  // native_lazy_resolve: copies results still left on the GPU for the range to guest memory now,
+  // as a CPU access would (Native's own reads of guest memory, replay checks).
+  void DeliverGuestWrites(uint32_t address, uint32_t length);
  private:
   template<class T> using Ptr = Microsoft::WRL::ComPtr<T>;
   using PendingPipeline = std::shared_future<Ptr<ID3D12PipelineState>>;
@@ -240,6 +245,27 @@ class D3D12Render {
   };
   std::array<RetiredBatch, 3> batches_;
   unsigned batch_index_ = 0;
+  // Experimental native_lazy_resolve, never while capturing: a submitted batch's resolve/MEMEXPORT
+  // results stay in its readback buffer, and guest syncs do not wait for them. The first CPU access
+  // to their pages (read watches, any view), a Native read or teardown copies them to guest memory.
+  // shortcut: command buffers a GPU write produced are read without delivery; no title is known to do it.
+  const bool lazy_ = GetNativeSettings().lazy_resolve.Get() && GetNativeSettings().capture.Get().empty();
+  struct LazyBatch { uint64_t serial; Ptr<ID3D12Resource> readback; uint64_t size; GuestWriteback writeback; };
+  // Guarded by the mirror lock, which the SDK holds while a read watch fires.
+  std::deque<LazyBatch> lazy_batches_;
+  std::vector<std::pair<Ptr<ID3D12Resource>, uint64_t>> free_readbacks_;
+  uint64_t lazy_bytes_ = 0, lazy_dropped_ = 0;
+  // Mirror pages holding pending lazy writes: set under the lock, read without it.
+  std::unique_ptr<std::atomic<uint64_t>[]> lazy_pages_;
+  std::atomic<uint64_t> lazy_waits_{0}, lazy_wait_ns_{0}, lazy_deliveries_{0}, lazy_delivered_bytes_{0};
+  void AddLazy();
+  bool LazyPagesOverlap(uint32_t address, uint32_t length) const;
+  // Delivers every pending write on the pages of the range, then every write on the pages those
+  // cover, oldest first; returns the delivered pages (nothing pending remains on them).
+  rex::PhysicalRange DeliverLazyLocked(uint32_t address, uint32_t length);
+  rex::PhysicalRange OnPhysicalRead(rex::PhysicalRange) override;
+  // Declared after what the listener uses, so it is removed before them.
+  rex::ScopeGuard lazy_listener_;
   uint64_t fence_waits_ = 0, async_submissions_ = 0;
   // native_stats only: two timestamps bracket each submission of an arena and
   // are read once its fence has completed, never with an added wait.
