@@ -202,8 +202,8 @@
           "src/kernel/memory.cpp": "a8a6d28ac4bd8ce23a69f31b24c220e06154bccc1e77fd20f7dd858da6f63bd0"
         },
         "files": {
-          "include/rex/kernel/heap.h": "9af87a22a263a6ae095b9b7a6060a479d53dddc97c6375f98527ddaae1978669",
-          "src/kernel/memory.cpp": "bbf18bb3edd7c39feefcebb3ef1479efb59dd202e845796ec838af53ac2efe17"
+          "include/rex/kernel/heap.h": "f53cf212aca68ce5db986c2504918b97916e257794021043dadcf4edfee74ffd",
+          "src/kernel/memory.cpp": "06a9af04392ea5d735576723179d6158daaca2e11c32f2ee7f753900367fd330"
         },
         "test": "tests/sdkcheck/function_table_test.cpp",
         "original_patches": {
@@ -251,7 +251,7 @@
           "src/kernel/memory.cpp": "eb48fb75b988aba97e4e5ea8ae22a75816649003c95a29509ae78ef4f5d7b258"
         },
         "files": {
-          "src/kernel/memory.cpp": "bbf18bb3edd7c39feefcebb3ef1479efb59dd202e845796ec838af53ac2efe17"
+          "src/kernel/memory.cpp": "06a9af04392ea5d735576723179d6158daaca2e11c32f2ee7f753900367fd330"
         },
         "test": "tests/sdkcheck/physical_heap_transaction_test.cpp",
         "original_patches": {
@@ -276,8 +276,8 @@
           "src/kernel/memory.cpp": "041ec1cc3e275e89134af14c0c3bff21886ea5cfb65bace90745609e927fa5b8"
         },
         "files": {
-          "include/rex/kernel/heap.h": "9af87a22a263a6ae095b9b7a6060a479d53dddc97c6375f98527ddaae1978669",
-          "src/kernel/memory.cpp": "bbf18bb3edd7c39feefcebb3ef1479efb59dd202e845796ec838af53ac2efe17"
+          "include/rex/kernel/heap.h": "f53cf212aca68ce5db986c2504918b97916e257794021043dadcf4edfee74ffd",
+          "src/kernel/memory.cpp": "06a9af04392ea5d735576723179d6158daaca2e11c32f2ee7f753900367fd330"
         },
         "test": "tests/sdkcheck/system_heap_layout_test.cpp",
         "original_patches": {
@@ -301,7 +301,7 @@
           "src/kernel/memory.cpp": "aeed66feb7e877179047edd710b30929d7e6a1c08fbd02a96050d645b948aeb5"
         },
         "files": {
-          "src/kernel/memory.cpp": "bbf18bb3edd7c39feefcebb3ef1479efb59dd202e845796ec838af53ac2efe17"
+          "src/kernel/memory.cpp": "06a9af04392ea5d735576723179d6158daaca2e11c32f2ee7f753900367fd330"
         },
         "test": "tests/sdkcheck/system_heap_layout_test.cpp",
         "original_patches": {
@@ -1032,8 +1032,8 @@
         },
         "files": {
           "include/rex/kernel/guest_allocator.h": "3480045637ac04daaad0e0dea7c8c0e2fcb4ac0b7db6009e3f0243ae14c2889d",
-          "include/rex/kernel/heap.h": "9af87a22a263a6ae095b9b7a6060a479d53dddc97c6375f98527ddaae1978669",
-          "src/kernel/memory.cpp": "bbf18bb3edd7c39feefcebb3ef1479efb59dd202e845796ec838af53ac2efe17",
+          "include/rex/kernel/heap.h": "f53cf212aca68ce5db986c2504918b97916e257794021043dadcf4edfee74ffd",
+          "src/kernel/memory.cpp": "06a9af04392ea5d735576723179d6158daaca2e11c32f2ee7f753900367fd330",
           "src/kernel/workspace_heap.cpp": "b7bee9141903299898291f84da27f265711f9c0593a40f4ef6b8e7c501b6a29b",
           "src/kernel/xam/xam_forwards.cpp": "114fa9cb7a367ae178dce66980fd1ea3db376548ac6411a4dcaa39b880bae556",
           "src/kernel/xam/xam_stub.cpp": "36af642c0c13b4e89a93a206972d2c015c71ff744109f21eb3996e98f7c1b14a",
@@ -3338,11 +3338,11 @@
         },
         "files": {
           "include/rex/driver_module.h": "ffea41170e602610a500b0f4e87b1b3ca497b2c77e9a053e9b5d586ed0de45a7",
-          "include/rex/guest.h": "645f136e2572ed9993f2cc8a5aff2e089fbbef9d3886d3a0ef0b6927b22bb327",
+          "include/rex/guest.h": "0eee5313e9e024fc6fbdbba73cff8a489c54157470e6c8e9169765853f4b652f",
           "src/gpu/xenos/command_processor.cpp": "1bb71cce78be2649b963ae915021ac73c4f535656402b753da13fab3a50cac3c",
-          "src/kernel/title_context.cpp": "631264aec23bba9849abb0b6a9159ee7445ac7d0c74a4637c041e9d477734b31",
-          "src/kernel/title_context.h": "c6f50d348dfe4969d4566723a20489e4c2875a40147b260831a0d8f7092a6a57",
-          "tests/unit/gpu/fake_title_context.h": "047ca062ab2ab535bc9456bb565506165cc8cd672c51b7400f7ac557b5d4712d"
+          "src/kernel/title_context.cpp": "276c7d5b0c2012f9a80c7f57bf4d01f7b1d8f9dd66af55676c0cc72b65be7328",
+          "src/kernel/title_context.h": "2112057b98cde1d6c536f5888c2716965a45fa390a970ff647c986fec82446b4",
+          "tests/unit/gpu/fake_title_context.h": "e9471dc6497bbf7f8ad6dc852a6777f0644df8a1b9678d381c315c2f5bb294c1"
         },
         "test": "tests/sdkcheck/physical_publication_test.cpp",
         "original_patches": {
@@ -6253,7 +6253,7 @@
           "tests/unit/kernel/xam_test.cpp": "b2925d11f7f4dc113bb1d0af8f859aa8cf8a77eadd8cea0e48635b14ebe9870e"
         },
         "files": {
-          "include/rex/kernel/heap.h": "9af87a22a263a6ae095b9b7a6060a479d53dddc97c6375f98527ddaae1978669",
+          "include/rex/kernel/heap.h": "f53cf212aca68ce5db986c2504918b97916e257794021043dadcf4edfee74ffd",
           "include/rex/xam/system_ui.h": "0334a8f1c298e5a07efd193badb2fbb2768fcd615d853be54835dcac3ff8bb8c",
           "src/kernel/xam/xam_forwards.cpp": "114fa9cb7a367ae178dce66980fd1ea3db376548ac6411a4dcaa39b880bae556",
           "src/kernel/xam/xam_stub.cpp": "36af642c0c13b4e89a93a206972d2c015c71ff744109f21eb3996e98f7c1b14a",
@@ -6342,7 +6342,7 @@
           "src/filesystem/node_file.cpp": "10b2b8d80fae0273b9138a7efede7620831fd1a3e04a7c76f665242c65023006",
           "src/filesystem/node_file.h": "7818d0d547275fe63958968dbe997f27e36df6c6cf003ad8d48dd84b2063d61b",
           "src/filesystem/provider.h": "5d5282b8521e5d1eaeb2f14d7d16f3326c9bf2131a9715e303afd8767f584f11",
-          "src/kernel/object/file_object.cpp": "371305909092345ad4498a77c755911be8292bb3550dece5116bf9f9153d94f7",
+          "src/kernel/object/file_object.cpp": "c59f07bb118a5e79cffa55ea50e8c66cbff92f594ce177da48273434088ed3b5",
           "src/kernel/xboxkrnl/xboxkrnl_io.cpp": "74f672ec4a59d8544af25803840fcae9f425ce2d24c7cd6e5240e248d107317e",
           "src/kernel/xboxkrnl/xboxkrnl_io_info.cpp": "b427e88319a35f6dc672fa76e577734017246a1d7246b635733ac8879b6715f7",
           "tests/unit/filesystem/file_system_test.cpp": "1c3542669ed88fbd712e3dbe9a2c3d7524613daa9c4d9ebde62ea9e7edd99ec0",
@@ -6409,7 +6409,7 @@
         },
         "files": {
           "include/rex/kernel/object/file_object.h": "5e9d47d92cd7a1fd97f7360216aedf3e12260f745d638d411b0f72bcb3a6c55c",
-          "src/kernel/object/file_object.cpp": "371305909092345ad4498a77c755911be8292bb3550dece5116bf9f9153d94f7",
+          "src/kernel/object/file_object.cpp": "c59f07bb118a5e79cffa55ea50e8c66cbff92f594ce177da48273434088ed3b5",
           "src/kernel/xboxkrnl/xboxkrnl_io.cpp": "74f672ec4a59d8544af25803840fcae9f425ce2d24c7cd6e5240e248d107317e",
           "src/xam/content_manager.cpp": "5c95e6135eb312ed7fb71e8d853a7491a45647309b625bb02132e12a754dba20",
           "src/xam/content_manager.h": "ca12e673cdc102ec95a12231086490c9c0c1d1817a9c934f1cb276123468a4a3",
@@ -8621,12 +8621,12 @@
         "test": "tests/unit/kernel/title_context_test.cpp [physical-range-query]",
         "file": "patches/rexglue-sdk/0302-shared-physical-allocation-query.patch",
         "files": {
-          "include/rex/guest.h": "645f136e2572ed9993f2cc8a5aff2e089fbbef9d3886d3a0ef0b6927b22bb327",
-          "include/rex/kernel/heap.h": "9af87a22a263a6ae095b9b7a6060a479d53dddc97c6375f98527ddaae1978669",
-          "src/kernel/memory.cpp": "bbf18bb3edd7c39feefcebb3ef1479efb59dd202e845796ec838af53ac2efe17",
-          "src/kernel/title_context.cpp": "631264aec23bba9849abb0b6a9159ee7445ac7d0c74a4637c041e9d477734b31",
-          "src/kernel/title_context.h": "c6f50d348dfe4969d4566723a20489e4c2875a40147b260831a0d8f7092a6a57",
-          "tests/unit/gpu/fake_title_context.h": "047ca062ab2ab535bc9456bb565506165cc8cd672c51b7400f7ac557b5d4712d",
+          "include/rex/guest.h": "0eee5313e9e024fc6fbdbba73cff8a489c54157470e6c8e9169765853f4b652f",
+          "include/rex/kernel/heap.h": "f53cf212aca68ce5db986c2504918b97916e257794021043dadcf4edfee74ffd",
+          "src/kernel/memory.cpp": "06a9af04392ea5d735576723179d6158daaca2e11c32f2ee7f753900367fd330",
+          "src/kernel/title_context.cpp": "276c7d5b0c2012f9a80c7f57bf4d01f7b1d8f9dd66af55676c0cc72b65be7328",
+          "src/kernel/title_context.h": "2112057b98cde1d6c536f5888c2716965a45fa390a970ff647c986fec82446b4",
+          "tests/unit/gpu/fake_title_context.h": "e9471dc6497bbf7f8ad6dc852a6777f0644df8a1b9678d381c315c2f5bb294c1",
           "tests/unit/kernel/title_context_test.cpp": "0e5ef4fcee7a23a2bb6979a26df1493f3cedb71d2e0029206ca30f2a19aa4c0e"
         },
         "original_patches": {},
@@ -9731,7 +9731,7 @@
           "src/kernel/memory.cpp": "04f9fbc3c211c77de12d24e0ed73eba660105f4efea4e91c4313552d5d2e4eee"
         },
         "files": {
-          "src/kernel/memory.cpp": "bbf18bb3edd7c39feefcebb3ef1479efb59dd202e845796ec838af53ac2efe17"
+          "src/kernel/memory.cpp": "06a9af04392ea5d735576723179d6158daaca2e11c32f2ee7f753900367fd330"
         },
         "test": "tests/sdkcheck/physical_heap_transaction_test.cpp [physical-watch]",
         "note": "Bound repeated physical write-watch scans to a fully armed bitmap word or an inaccessible or read-only guest page under the existing watch mutex."
@@ -9791,6 +9791,30 @@
         },
         "test": "tests/native memexport probe --xenos (precision, textures, scaled-3d) on D3D12 and Vulkan; sdkcheck.memexport-readback-contract",
         "note": "Ports Canary 57c6578: precise MEMEXPORT readback copies the before-snapshot at the draw and publishes the after-copy diff in one GPU wait at the guest's next sync point (fence, interrupt, swap, memory write or poll, scratch or read pointer writeback, idle wait), instead of awaiting the GPU after every export draw. Pending ranges flush before a draw or resolve when the CPU wrote them or a draw reads its indices from them. Fast mode is unchanged. Locally memory polls (WAIT_REG_MEM, COND_WRITE) also publish first, as Native does."
+      },
+      {
+        "file": "patches/rexglue-sdk/0353-physical-read-watches.patch",
+        "sha256": "f78bad9d87b412b46689aac9990d9c6222384578244efbb6015804eb5c680490",
+        "base_files": {
+          "include/rex/kernel/heap.h": "9af87a22a263a6ae095b9b7a6060a479d53dddc97c6375f98527ddaae1978669",
+          "src/kernel/memory.cpp": "bbf18bb3edd7c39feefcebb3ef1479efb59dd202e845796ec838af53ac2efe17",
+          "include/rex/guest.h": "645f136e2572ed9993f2cc8a5aff2e089fbbef9d3886d3a0ef0b6927b22bb327",
+          "src/kernel/title_context.cpp": "631264aec23bba9849abb0b6a9159ee7445ac7d0c74a4637c041e9d477734b31",
+          "src/kernel/title_context.h": "c6f50d348dfe4969d4566723a20489e4c2875a40147b260831a0d8f7092a6a57",
+          "src/kernel/object/file_object.cpp": "371305909092345ad4498a77c755911be8292bb3550dece5116bf9f9153d94f7",
+          "tests/unit/gpu/fake_title_context.h": "047ca062ab2ab535bc9456bb565506165cc8cd672c51b7400f7ac557b5d4712d"
+        },
+        "files": {
+          "include/rex/kernel/heap.h": "f53cf212aca68ce5db986c2504918b97916e257794021043dadcf4edfee74ffd",
+          "src/kernel/memory.cpp": "06a9af04392ea5d735576723179d6158daaca2e11c32f2ee7f753900367fd330",
+          "include/rex/guest.h": "0eee5313e9e024fc6fbdbba73cff8a489c54157470e6c8e9169765853f4b652f",
+          "src/kernel/title_context.cpp": "276c7d5b0c2012f9a80c7f57bf4d01f7b1d8f9dd66af55676c0cc72b65be7328",
+          "src/kernel/title_context.h": "2112057b98cde1d6c536f5888c2716965a45fa390a970ff647c986fec82446b4",
+          "src/kernel/object/file_object.cpp": "c59f07bb118a5e79cffa55ea50e8c66cbff92f594ce177da48273434088ed3b5",
+          "tests/unit/gpu/fake_title_context.h": "e9471dc6497bbf7f8ad6dc852a6777f0644df8a1b9678d381c315c2f5bb294c1"
+        },
+        "test": "tests/sdkcheck/physical_heap_transaction_test.cpp [physical-read-watch]",
+        "note": "Read watches (data providers) for guest physical memory, after Canary aed81ca93a and 47c5fe5: an armed page is no access in every view, released aliases included. A read or write fault, a Protect to writable, CopyFromPhysical, CopyToPhysical, LoadAcquire32, StoreRelease32 and file I/O let the read callbacks provide the bytes first, then every view unwatches them; a notification after a physical write invalidates undelivered pages instead. Inert until a read listener exists, which only the experimental Native lazy resolve adds."
       }
     ],
     "upstream_equivalents": [

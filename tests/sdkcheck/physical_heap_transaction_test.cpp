@@ -3,8 +3,10 @@
 #include <atomic>
 #include <barrier>
 #include <chrono>
+#include <cstring>
 #include <future>
 #include <thread>
+#include <vector>
 #include <rex/kernel/heap.h>
 #include <rex/memory/virtual_memory.h>
 
@@ -115,4 +117,89 @@ TEST_CASE("Concurrent physical reuse preserves allocation metadata and page coun
   first.join(); second.join();
   CHECK(failures.load() == 0);
   CHECK(heap->GetUnreservedPageCount() == free_before);
+}
+
+TEST_CASE("Read watches provide data before the first access or write in every view",
+          "[sdk][physical-transaction][physical-read-watch]") {
+  GuestAddressSpace memory;
+  REQUIRE(memory.Initialize());
+  constexpr uint32_t guest_page = 65536;
+  const auto host_page = static_cast<uint32_t>(rex::memory::GetPageSize());
+  constexpr uint32_t start = 0xA4000000;
+  auto* heap = static_cast<PhysicalHeap*>(memory.LookupHeap(start));
+  REQUIRE(heap->AllocFixed(start, guest_page, guest_page,
+                           kMemoryAllocationReserve | kMemoryAllocationCommit,
+                           kMemoryProtectRead | kMemoryProtectWrite));
+  const uint32_t physical = memory.GetPhysicalAddress(start);
+  const auto host_access = [&](uint32_t at) {
+    rex::memory::PageAccess access{};
+    size_t length = 0;
+    REQUIRE(rex::memory::QueryProtect(memory.TranslateVirtual(at), length, access));
+    return access;
+  };
+  struct Log {
+    GuestAddressSpace* memory;
+    uint32_t physical, length;
+    std::vector<char> order;
+  } log{&memory, physical, 3 * host_page, {}};
+  const auto provide = [](void* context, uint32_t address,
+                          uint32_t length) -> std::pair<uint32_t, uint32_t> {
+    auto& l = *static_cast<Log*>(context);
+    l.order.push_back('r');
+    if (address >= l.physical + l.length || address + length <= l.physical) return {0, 0};
+    std::memset(l.memory->TranslatePhysical(l.physical), 0x5A, l.length);
+    return {l.physical, l.length};
+  };
+  const auto invalidate = [](void* context, uint32_t, uint32_t,
+                             bool) -> std::pair<uint32_t, uint32_t> {
+    static_cast<Log*>(context)->order.push_back('w');
+    return {0, UINT32_MAX};
+  };
+  void* reads = memory.RegisterPhysicalMemoryReadCallback(provide, &log);
+  void* writes = memory.RegisterPhysicalMemoryInvalidationCallback(invalidate, &log);
+  const auto arm = [&] {
+    memory.EnablePhysicalMemoryAccessCallbacks(physical + 2 * host_page, host_page, true, false);
+    memory.EnablePhysicalMemoryAccessCallbacks(physical, 3 * host_page, false, true);
+  };
+  using rex::memory::PageAccess;
+  // The same bytes in a view that does not allocate them stay watched while the host reaches them.
+  const uint32_t alias = 0xC0000000 + physical;
+  const PageAccess alias_before = host_access(alias);
+  arm();
+  CHECK(host_access(start) == PageAccess::kNoAccess);
+  CHECK(host_access(start + 2 * host_page) == PageAccess::kNoAccess);
+  CHECK(host_access(start + 3 * host_page) == PageAccess::kReadWrite);
+  if (alias_before != PageAccess::kNoAccess) CHECK(host_access(alias) == PageAccess::kNoAccess);
+  // A read fault provides the bytes and unwatches them everywhere; the write watch stays.
+  CHECK(memory.HandleAccessViolation(memory.TranslateVirtual(start + 5), false) ==
+        AccessViolationResult::kResumed);
+  CHECK(log.order == std::vector<char>{'r'});
+  CHECK(host_access(start + host_page) == PageAccess::kReadWrite);
+  CHECK(host_access(start + 2 * host_page) == PageAccess::kReadOnly);
+  CHECK(host_access(alias) == alias_before);
+  CHECK(*memory.TranslateVirtual(start + 5) == 0x5A);
+  // A write fault provides the bytes before the invalidation, so the write lands over them.
+  log.order.clear();
+  std::memset(memory.TranslatePhysical(physical), 0, 3 * host_page);
+  arm();
+  CHECK(memory.HandleAccessViolation(memory.TranslateVirtual(start + 2 * host_page), true) ==
+        AccessViolationResult::kResumed);
+  CHECK(log.order == std::vector<char>({'r', 'w'}));
+  CHECK(host_access(start + 2 * host_page) == PageAccess::kReadWrite);
+  CHECK(*memory.TranslateVirtual(start + 2 * host_page) == 0x5A);
+  // A notification after a physical write provides nothing and keeps the read watch.
+  log.order.clear();
+  arm();
+  heap->TriggerCallbacks(start + 2 * host_page, 4, true, true);
+  CHECK(log.order == std::vector<char>{'w'});
+  CHECK(host_access(start + 2 * host_page) == PageAccess::kNoAccess);
+  // A host access through the physical heap provides the bytes once.
+  log.order.clear();
+  memory.DeliverPhysicalMemoryReads(physical + host_page, 4);
+  memory.DeliverPhysicalMemoryReads(physical + host_page, 4);
+  CHECK(log.order == std::vector<char>{'r'});
+  CHECK(host_access(start + 2 * host_page) == PageAccess::kReadWrite);
+  memory.UnregisterPhysicalMemoryInvalidationCallback(writes);
+  memory.UnregisterPhysicalMemoryReadCallback(reads);
+  CHECK(heap->Release(start));
 }
