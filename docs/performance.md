@@ -592,7 +592,11 @@ alternados, medianas: quadro 43,09 → 37,41 ms, renderer 38,76 → 33,19 ms, 77
 → 23 submissões; espera de fence 7,0 → 9,6 ms. Todos equivalentes e
 repetíveis; dashboard e Minecraft sem mudança. Memo de tabelas de textura e
 manter a arena entre submissões antecipadas não ganharam nada depois disso e
-foram descartados. **Ganho só em replay; falta confirmar em gameplay.**
+foram descartados. Gameplay manual com a DLL só desse commit, 225 s, rota
+livre (não é par exato): 27,93 FPS, 1% low 5,76, P50/P95/P99
+33,46/50,35/64,82 ms, 2,43 núcleos; quadros acima de 50 ms caíram de 728 em
+115 s para 571 em 223 s. **Native melhorou mas segue abaixo do Xenos** (29,85,
+1% low 18,74, 3 quadros acima de 50 ms): os picos são o próximo alvo.
 
    com identidade/versionamento/invalidação comprovados.
 
