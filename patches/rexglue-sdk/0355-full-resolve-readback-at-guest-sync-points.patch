@@ -1,0 +1,336 @@
+diff --git a/src/gpu/xenos/d3d12/command_processor.h b/src/gpu/xenos/d3d12/command_processor.h
+index f8095e1..847ff22 100644
+--- a/src/gpu/xenos/d3d12/command_processor.h
++++ b/src/gpu/xenos/d3d12/command_processor.h
+@@ -730,6 +730,13 @@ class D3D12CommandProcessor : public CommandProcessor {
+   };
+   std::vector<PendingMemexport> memexport_pending_;
+   u32 memexport_pending_size_ = 0;
++  // Resolve readback copied at the guest's next sync point like MEMEXPORT (Canary 6aba857), in
++  // resolve order; a later resolve of the same key replaces it.
++  struct PendingResolve {
++    ReadbackResolveKey key;
++    u32 buffer_index;
++  };
++  std::vector<PendingResolve> resolve_pending_;
+ 
+   struct PendingQueryResolve {
+     u64 submission = 0;
+diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
+index 80180c5..66d94bb 100644
+--- a/src/gpu/xenos/d3d12/command_processor.cpp
++++ b/src/gpu/xenos/d3d12/command_processor.cpp
+@@ -1551,6 +1551,7 @@ void D3D12CommandProcessor::ShutdownContext() {
+   memexport_readback_buffers_.clear();
+   memexport_pending_.clear();
+   memexport_pending_size_ = 0;
++  resolve_pending_.clear();
+   readback_pending_ = false;
+ 
+   gpu::d3d12::objects::ReleaseAndNull(scratch_buffer_);
+@@ -2989,23 +2990,26 @@ void D3D12CommandProcessor::SnapshotMemexportReadback() {
+     memexport_pending_size_ += size;
+   }
+   readback.submission_written[0] = submission_current_;
+-  readback_pending_ = !memexport_pending_.empty();
++  readback_pending_ |= !memexport_pending_.empty();
+ }
+ 
+ void D3D12CommandProcessor::FlushStaleMemexportReadback(const IndexBuffer* index_buffer) {
+-  if (memexport_pending_.empty()) return;
++  if (!readback_pending_) return;
+   const u32 index_address = index_buffer ? index_buffer->guest_base : 0;
+   const u64 index_length = index_buffer ? index_buffer->length : 0;
+   bool stale = false;
+   {
+     auto lock = shared_memory_->AcquireLock();
++    auto stale_range = [&](u32 address, u32 size) {
++      return !shared_memory_->IsRangeValid(lock, address, size) ||
++             (index_length && index_address < u64(address) + size &&
++              address < index_address + index_length);
++    };
+     for (const PendingMemexport& pending : memexport_pending_) {
+-      if (!shared_memory_->IsRangeValid(lock, pending.address, pending.size) ||
+-          (index_length && index_address < u64(pending.address) + pending.size &&
+-           pending.address < index_address + index_length)) {
+-        stale = true;
+-        break;
+-      }
++      stale |= stale_range(pending.address, pending.size);
++    }
++    for (const PendingResolve& pending : resolve_pending_) {
++      stale |= stale_range(pending.key.address, pending.key.length);
+     }
+   }
+   if (stale) FlushReadback();
+@@ -3013,11 +3017,11 @@ void D3D12CommandProcessor::FlushStaleMemexportReadback(const IndexBuffer* index
+ 
+ void D3D12CommandProcessor::FlushReadback() {
+   readback_pending_ = false;
+-  if (memexport_pending_.empty()) return;
++  if (memexport_pending_.empty() && resolve_pending_.empty()) return;
+   ReadbackBuffer& readback = memexport_readback_buffers_[UINT64_MAX];
+   const u32 half_size = readback.sizes[0] / 2;
+-  bool copied = false;
+-  if (readback.buffers[0] && readback.mapped_data[0] && BeginSubmission(false)) {
++  bool copied = memexport_pending_.empty();
++  if (!copied && readback.buffers[0] && readback.mapped_data[0] && BeginSubmission(false)) {
+     shared_memory_->UseAsCopySource();
+     SubmitBarriers();
+     for (const PendingMemexport& pending : memexport_pending_) {
+@@ -3029,6 +3033,14 @@ void D3D12CommandProcessor::FlushReadback() {
+     copied = true;
+   }
+   if (copied && AwaitAllQueueOperationsCompletion()) {
++    // Resolves first, as in Canary: exports land over them per changed byte.
++    for (const PendingResolve& pending : resolve_pending_) {
++      auto it = readback_buffers_.find(pending.key);
++      const void* source = it != readback_buffers_.end() ? it->second.mapped_data[pending.buffer_index]
++                                                         : nullptr;
++      u8* destination = GetPhysicalForWrite(physical_memory_, pending.key.address, pending.key.length);
++      if (source && destination) std::memcpy(destination, source, pending.key.length);
++    }
+     const auto* data = static_cast<const u8*>(readback.mapped_data[0]);
+     for (const PendingMemexport& pending : memexport_pending_) {
+       u8* destination = GetPhysicalForWrite(physical_memory_, pending.address, pending.size);
+@@ -3041,10 +3053,11 @@ void D3D12CommandProcessor::FlushReadback() {
+       }
+     }
+   } else {
+-    REXGPU_ERROR("Failed to read back pending MEMEXPORT data");
++    REXGPU_ERROR("Failed to read back pending MEMEXPORT or resolve data");
+   }
+   memexport_pending_.clear();
+   memexport_pending_size_ = 0;
++  resolve_pending_.clear();
+ }
+ 
+ bool D3D12CommandProcessor::IssueCopy() {
+@@ -3254,33 +3267,24 @@ bool D3D12CommandProcessor::IssueCopyReadbackResolvePath() {
+       GetReadbackResolveMode(GetD3D12Settings().readback_resolve.Get());
+   bool use_delayed_sync =
+       readback_mode == ReadbackResolveMode::kFast || readback_mode == ReadbackResolveMode::kSome;
+-  u32 read_index = write_index;
+-  if (use_delayed_sync) {
+-    read_index = 1 - write_index;
+-  } else if (!AwaitAllQueueOperationsCompletion()) {
++  const u32 read_index = 1 - write_index;
++  rb.current_index = read_index;
++  auto pending = std::ranges::find(resolve_pending_, resolve_key, &PendingResolve::key);
++  // Full, or a delayed sync without a finished previous result: the guest's next sync point
++  // waits once and copies (Canary 6aba857).
++  if (!use_delayed_sync || pending != resolve_pending_.end() || !rb.buffers[read_index] ||
++      written_length > rb.sizes[read_index] || !rb.mapped_data[read_index]) {
++    if (pending != resolve_pending_.end()) resolve_pending_.erase(pending);
++    resolve_pending_.push_back({resolve_key, write_index});
++    readback_pending_ = true;
+     return true;
+   }
+ 
+-  bool is_cache_miss = false;
+-  if (use_delayed_sync && (!rb.buffers[read_index] || written_length > rb.sizes[read_index] ||
+-                           !rb.mapped_data[read_index])) {
+-    is_cache_miss = true;
+-    read_index = write_index;
+-    if (!AwaitAllQueueOperationsCompletion()) {
+-      return true;
+-    }
++  // Some copies only the resolves without a previous result.
++  u8* destination = GetPhysicalForWrite(physical_memory_, written_address, written_length);
++  if (readback_mode == ReadbackResolveMode::kFast && destination) {
++    std::memcpy(destination, static_cast<u8*>(rb.mapped_data[read_index]), written_length);
+   }
+-
+-  bool should_copy = (readback_mode == ReadbackResolveMode::kSome) ? is_cache_miss : true;
+-  if (should_copy && rb.buffers[read_index] && written_length <= rb.sizes[read_index] &&
+-      rb.mapped_data[read_index]) {
+-    u8* destination = GetPhysicalForWrite(physical_memory_, written_address, written_length);
+-    if (destination) {
+-      std::memcpy(destination, static_cast<u8*>(rb.mapped_data[read_index]), written_length);
+-    }
+-  }
+-
+-  rb.current_index = 1 - rb.current_index;
+   return true;
+ }
+ 
+diff --git a/src/gpu/xenos/vulkan/command_processor.h b/src/gpu/xenos/vulkan/command_processor.h
+index 51d244a..10d0c5d 100644
+--- a/src/gpu/xenos/vulkan/command_processor.h
++++ b/src/gpu/xenos/vulkan/command_processor.h
+@@ -875,6 +875,13 @@ class VulkanCommandProcessor : public CommandProcessor {
+   };
+   std::vector<PendingMemexport> memexport_pending_;
+   u32 memexport_pending_size_ = 0;
++  // Resolve readback copied at the guest's next sync point like MEMEXPORT (Canary 6aba857), in
++  // resolve order; a later resolve of the same key replaces it.
++  struct PendingResolve {
++    ReadbackResolveKey key;
++    u32 buffer_index;
++  };
++  std::vector<PendingResolve> resolve_pending_;
+ 
+   /** Binding any pipeline with static state invalidates the dynamic state, even unused values. */
+   VkViewport dynamic_viewport_;
+diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
+index ec9ee73..490014d 100644
+--- a/src/gpu/xenos/vulkan/command_processor.cpp
++++ b/src/gpu/xenos/vulkan/command_processor.cpp
+@@ -1973,6 +1973,7 @@ void VulkanCommandProcessor::ShutdownContext() {
+   memexport_readback_buffers_.clear();
+   memexport_pending_.clear();
+   memexport_pending_size_ = 0;
++  resolve_pending_.clear();
+   readback_pending_ = false;
+ 
+   resolve_downscale_buffer_size_ = 0;
+@@ -4681,23 +4682,26 @@ void VulkanCommandProcessor::SnapshotMemexportReadback() {
+     memexport_pending_size_ += size;
+   }
+   readback.submission_written[0] = GetCurrentSubmission();
+-  readback_pending_ = !memexport_pending_.empty();
++  readback_pending_ |= !memexport_pending_.empty();
+ }
+ 
+ void VulkanCommandProcessor::FlushStaleMemexportReadback(const IndexBuffer* index_buffer) {
+-  if (memexport_pending_.empty()) return;
++  if (!readback_pending_) return;
+   const u32 index_address = index_buffer ? index_buffer->guest_base : 0;
+   const u64 index_length = index_buffer ? index_buffer->length : 0;
+   bool stale = false;
+   {
+     auto lock = shared_memory_->AcquireLock();
++    auto stale_range = [&](u32 address, u32 size) {
++      return !shared_memory_->IsRangeValid(lock, address, size) ||
++             (index_length && index_address < u64(address) + size &&
++              address < index_address + index_length);
++    };
+     for (const PendingMemexport& pending : memexport_pending_) {
+-      if (!shared_memory_->IsRangeValid(lock, pending.address, pending.size) ||
+-          (index_length && index_address < u64(pending.address) + pending.size &&
+-           pending.address < index_address + index_length)) {
+-        stale = true;
+-        break;
+-      }
++      stale |= stale_range(pending.address, pending.size);
++    }
++    for (const PendingResolve& pending : resolve_pending_) {
++      stale |= stale_range(pending.key.address, pending.key.length);
+     }
+   }
+   if (stale) FlushReadback();
+@@ -4705,14 +4709,15 @@ void VulkanCommandProcessor::FlushStaleMemexportReadback(const IndexBuffer* inde
+ 
+ void VulkanCommandProcessor::FlushReadback() {
+   readback_pending_ = false;
+-  if (memexport_pending_.empty()) return;
++  if (memexport_pending_.empty() && resolve_pending_.empty()) return;
+   const gpu::vulkan::VulkanDevice* const vulkan_device = GetVulkanDevice();
+   const auto& dfn = vulkan_device->GetFunctions();
+   const VkDevice device = vulkan_device->GetDevice();
+   ReadbackBuffer& readback = memexport_readback_buffers_[UINT64_MAX];
+   const u32 half_size = readback.sizes[0] / 2;
+-  bool copied = false;
+-  if (readback.buffers[0] != VK_NULL_HANDLE && readback.mapped_data[0] && BeginSubmission(false)) {
++  bool copied = memexport_pending_.empty();
++  if (!copied && readback.buffers[0] != VK_NULL_HANDLE && readback.mapped_data[0] &&
++      BeginSubmission(false)) {
+     shared_memory_->Use(VulkanSharedMemory::Usage::kRead);
+     SubmitBarriers(true);
+     for (const PendingMemexport& pending : memexport_pending_) {
+@@ -4729,12 +4734,27 @@ void VulkanCommandProcessor::FlushReadback() {
+     readback.submission_written[0] = GetCurrentSubmission();
+     copied = true;
+   }
+-  VkMappedMemoryRange mapped_range{};
+-  mapped_range.sType = VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE;
+-  mapped_range.memory = readback.memories[0];
+-  mapped_range.size = VK_WHOLE_SIZE;
++  auto invalidate = [&](VkDeviceMemory memory) {
++    VkMappedMemoryRange mapped_range{};
++    mapped_range.sType = VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE;
++    mapped_range.memory = memory;
++    mapped_range.size = VK_WHOLE_SIZE;
++    return dfn.vkInvalidateMappedMemoryRanges(device, 1, &mapped_range) == VK_SUCCESS;
++  };
+   if (copied && AwaitAllQueueOperationsCompletion() &&
+-      dfn.vkInvalidateMappedMemoryRanges(device, 1, &mapped_range) == VK_SUCCESS) {
++      (memexport_pending_.empty() || invalidate(readback.memories[0]))) {
++    // Resolves first, as in Canary: exports land over them per changed byte.
++    for (const PendingResolve& pending : resolve_pending_) {
++      auto it = readback_buffers_.find(pending.key);
++      if (it == readback_buffers_.end() || !it->second.mapped_data[pending.buffer_index] ||
++          !invalidate(it->second.memories[pending.buffer_index])) {
++        continue;
++      }
++      u8* destination = GetPhysicalForWrite(physical_memory_, pending.key.address, pending.key.length);
++      if (destination) {
++        std::memcpy(destination, it->second.mapped_data[pending.buffer_index], pending.key.length);
++      }
++    }
+     const auto* data = static_cast<const u8*>(readback.mapped_data[0]);
+     for (const PendingMemexport& pending : memexport_pending_) {
+       u8* destination = GetPhysicalForWrite(physical_memory_, pending.address, pending.size);
+@@ -4747,10 +4767,11 @@ void VulkanCommandProcessor::FlushReadback() {
+       }
+     }
+   } else {
+-    REXGPU_ERROR("Failed to read back pending MEMEXPORT data");
++    REXGPU_ERROR("Failed to read back pending MEMEXPORT or resolve data");
+   }
+   memexport_pending_.clear();
+   memexport_pending_size_ = 0;
++  resolve_pending_.clear();
+ }
+ 
+ bool VulkanCommandProcessor::IssueCopy() {
+@@ -5026,27 +5047,22 @@ bool VulkanCommandProcessor::IssueCopyReadbackResolvePath() {
+ 
+   bool use_delayed_sync =
+       readback_mode == ReadbackResolveMode::kFast || readback_mode == ReadbackResolveMode::kSome;
+-  u32 read_index = write_index;
+-  if (use_delayed_sync) {
+-    read_index = 1 - write_index;
+-  } else if (!AwaitAllQueueOperationsCompletion()) {
++  const u32 read_index = 1 - write_index;
++  readback.current_index = read_index;
++  auto pending = std::ranges::find(resolve_pending_, resolve_key, &PendingResolve::key);
++  // Full, or a delayed sync without a finished previous result: the guest's next sync point
++  // waits once and copies (Canary 6aba857).
++  if (!use_delayed_sync || pending != resolve_pending_.end() ||
++      readback.buffers[read_index] == VK_NULL_HANDLE ||
++      written_length > readback.sizes[read_index] || readback.mapped_data[read_index] == nullptr) {
++    if (pending != resolve_pending_.end()) resolve_pending_.erase(pending);
++    resolve_pending_.push_back({resolve_key, write_index});
++    readback_pending_ = true;
+     return true;
+   }
+ 
+-  bool is_cache_miss = false;
+-  if (use_delayed_sync && (readback.buffers[read_index] == VK_NULL_HANDLE ||
+-                           written_length > readback.sizes[read_index] ||
+-                           readback.mapped_data[read_index] == nullptr)) {
+-    is_cache_miss = true;
+-    read_index = write_index;
+-    if (!AwaitAllQueueOperationsCompletion()) {
+-      return true;
+-    }
+-  }
+-
+-  bool should_copy = (readback_mode == ReadbackResolveMode::kSome) ? is_cache_miss : true;
+-  if (should_copy && readback.buffers[read_index] != VK_NULL_HANDLE &&
+-      written_length <= readback.sizes[read_index] && readback.mapped_data[read_index] != nullptr) {
++  // Some copies only the resolves without a previous result.
++  if (readback_mode == ReadbackResolveMode::kFast) {
+     VkMappedMemoryRange readback_memory_range = {};
+     readback_memory_range.sType = VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE;
+     readback_memory_range.memory = readback.memories[read_index];
+@@ -5059,8 +5075,6 @@ bool VulkanCommandProcessor::IssueCopyReadbackResolvePath() {
+       std::memcpy(destination, readback.mapped_data[read_index], written_length);
+     }
+   }
+-
+-  readback.current_index = 1 - readback.current_index;
+   return true;
+ }
+ 
