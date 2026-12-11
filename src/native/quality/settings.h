@@ -23,7 +23,7 @@ class NativeSettings final : public rex::SettingOwner {
   REX_SETTING(rex::u32, eager_submit_depth, 0, "Early submission (native_eager_submit) also while this many submissions are still executing: 0 only when the GPU queue is idle, 1 keeps the next batch queued (higher values are clamped to 1: three recording arenas)");
   REX_SETTING(std::string, frame_profile, "", "Per-frame renderer profile CSV (draws, resolves, syncs, time inside/outside the renderer, submissions, fences, GPU); empty disables it");
   REX_SETTING(rex::u32, gpu_timeout_ms, 5000, "Limit of one Native GPU fence wait before reporting a timeout (minimum 1000; software adapters may need more)");
-  REX_SETTING(bool, lazy_resolve, false, "Experimental D3D12: after a guest sync, keep resolve and MEMEXPORT results on the GPU and copy them to guest memory when the CPU or Native first touches them (page read watches); false publishes them at every guest sync");
+  REX_SETTING(bool, lazy_resolve, false, "Experimental (Native D3D12 and Vulkan): after a guest sync, keep resolve and MEMEXPORT results on the GPU and copy them to guest memory when the CPU or Native first touches them (page read watches); false publishes them at every guest sync");
   REX_SETTING(rex::i32, pipeline_threads, -1, "Graphics pipeline creation threads: -1 automatic, 0 creates each pipeline at its first draw (previous behavior)");
   REX_SETTING(std::string, pso_dump, "", "diagnostic directory for the latest graphics PSO inputs");
   REX_SETTING(bool, redundant_state_filter, true, "skip recording graphics state equal to what the command list already holds (false records every call: A/b and diagnosis)");

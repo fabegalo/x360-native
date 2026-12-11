@@ -10,6 +10,7 @@
 #include "../commands/tessellation.h"
 #include "../memory/guest_memory_mirror.h"
 #include "../memory/guest_writeback.h"
+#include "../memory/lazy_guest_writes.h"
 #include "../commands/scanout_backend.h"
 #include <gpu/xenos/draw_state.h>
 #include <gpu/xenos/host/vulkan/vulkan_provider.h>
@@ -51,6 +52,8 @@ class VulkanRender {
   void SetPipelineDirectory(const std::filesystem::path&);
   void CompleteGuestWrites(GuestSync, uint32_t);
   void SyncGuestRead(uint32_t address, uint32_t length, uint32_t);
+  // native_lazy_resolve results on the range reach guest memory now, as a CPU access would.
+  void DeliverGuestWrites(uint32_t address, uint32_t length);
   void Flush(bool wait);
   // Frame capture/replay: EDRAM + sample counter tail after all submitted work.
   EdramSnapshot ReadEdram();
@@ -171,6 +174,17 @@ class VulkanRender {
   GuestWriteback writeback_;
   size_t pending_readback_batches_ = 0;
   uint64_t readback_used_ = 0;
+  // Experimental native_lazy_resolve, never while capturing (LazyGuestWrites).
+  const bool lazy_ = GetNativeSettings().lazy_resolve.Get() && GetNativeSettings().capture.Get().empty();
+  std::unique_ptr<LazyGuestWrites> lazy_writes_;
+  // Guarded by the mirror lock: lazy readbacks no write needs, each with the fence queued after
+  // its submission; once that signals, the buffer and the reset fence are reused.
+  std::vector<std::pair<std::unique_ptr<VulkanBuffer>, VkFence>> lazy_retired_;
+  std::vector<std::unique_ptr<VulkanBuffer>> free_readbacks_;
+  std::vector<VkFence> lazy_fences_;
+  void AddLazy(Arena&);
+  void RecycleLazyLocked();
+  std::unique_ptr<VulkanBuffer> TakeReadback(VkDeviceSize bytes);
   VkDescriptorSetLayout storage_layout_ = VK_NULL_HANDLE;
   VkPipelineLayout copy_layout_ = VK_NULL_HANDLE, clear_layout_ = VK_NULL_HANDLE;
   VkPipelineCache pipeline_cache_ = VK_NULL_HANDLE;

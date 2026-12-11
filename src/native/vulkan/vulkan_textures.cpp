@@ -335,7 +335,7 @@ VkDescriptorSetLayout VulkanRender::TextureLayout(SPIRVShader* shader) {
   return layout;
 }
 void VulkanRender::SyncTextureReads(const RegisterFile& regs, SPIRVShader* shader) {
-  if (!shader || !HasGuestWrites()) return;
+  if (!shader || (!HasGuestWrites() && !lazy_writes_)) return;
   for (const auto& binding : shader->GetTextureBindingsAfterTranslation()) {
     const auto fetch = regs.GetTextureFetch(binding.fetch_constant);
     if (!TextureViewActive(fetch, binding.dimension, binding.is_signed, settings_.allow_invalid_fetch_constants.Get())) continue;

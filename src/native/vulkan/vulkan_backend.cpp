@@ -16,6 +16,7 @@ class VulkanBackend final : public ScanoutBackend {
       const uint32_t* lut, const ScanoutOverlay* overlay, const void* overlay_pixels, ScanoutPostEffect post_effect) override {
     ScanoutTexture output = texture;
     const VkBuffer scaled = FinishGuestFrame(texture, output);
+    if (overlay && render_) render_->DeliverGuestWrites(overlay->surface.address, overlay->surface.bytes);
     scanout_.Present(presenter, output, pixels, lut, overlay, overlay_pixels, post_effect,
                      texture.width, texture.height, scaled);
   }
@@ -32,6 +33,9 @@ class VulkanBackend final : public ScanoutBackend {
   }
   void SyncGuestRead(uint32_t address, uint32_t length, uint32_t opcode) override {
     if (render_) render_->SyncGuestRead(address, length, opcode);
+  }
+  void DeliverGuestWrites(uint32_t address, uint32_t length) override {
+    if (render_) render_->DeliverGuestWrites(address, length);
   }
   rex::gpu::Shader* LoadShader(rex::xenos::ShaderType type,
       const uint32_t* data, uint32_t count) override {

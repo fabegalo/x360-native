@@ -48,7 +48,7 @@ class ScanoutBackend {
   // The command processor reads guest memory: only overlapping resolve
   // results must be in guest memory first.
   virtual void SyncGuestRead(uint32_t address, uint32_t length, uint32_t opcode) = 0;
-  // Results a backend left on the GPU past guest syncs (D3D12 native_lazy_resolve) reach guest
+  // Results a backend left on the GPU past guest syncs (native_lazy_resolve) reach guest
   // memory for the range now, as a CPU access would: before a replay compares or writes it.
   virtual void DeliverGuestWrites(uint32_t, uint32_t) {}
   virtual rex::gpu::Shader* LoadShader(rex::xenos::ShaderType, const uint32_t*, uint32_t) = 0;

@@ -13,6 +13,31 @@
 
 namespace x360n::native {
 namespace draw_util = rex::gpu::draw_state;
+namespace {
+// A lazy batch's readback buffer and a fence queued right after its submission: unlike the ring's
+// reusable fences, a CPU access on any thread may wait for it.
+struct VulkanLazyReadback final : LazyGuestWrites::Readback {
+  explicit VulkanLazyReadback(const rex::gpu::vulkan::VulkanDevice& device) : device(device) {}
+  const rex::gpu::vulkan::VulkanDevice& device;
+  std::unique_ptr<VulkanBuffer> buffer;
+  VkFence fence = VK_NULL_HANDLE;
+  VkDeviceSize used = 0;
+  bool Wait() override {
+    const auto& fn = device.GetFunctions();
+    const VkResult status = fn.vkGetFenceStatus(device.GetDevice(), fence);
+    if (status == VK_SUCCESS) return false;
+    if (status != VK_NOT_READY) CheckVulkan(status, "lazy resolve fence");
+    const uint32_t limit_ms = std::max(1000u, GetNativeSettings().gpu_timeout_ms.Get());
+    CheckVulkan(fn.vkWaitForFences(device.GetDevice(), 1, &fence, VK_TRUE, uint64_t(limit_ms) * 1'000'000),
+                "lazy resolve GPU fence");
+    return true;
+  }
+  const uint8_t* Map() override {
+    buffer->Invalidate(0, used);
+    return reinterpret_cast<const uint8_t*>(buffer->mapped());
+  }
+};
+}
 VulkanRender::VulkanRender(rex::gpu::vulkan::VulkanProvider& provider, const rex::gpu::XenosSettings& settings, rex::IPhysicalWriteWatch& watch)
     : settings_(settings), watch_(watch), device_(*provider.GetVulkanDevice()), submissions_(device_),
       pipeline_workers_(std::make_unique<PipelineWorkers>(NativePipelineThreads())) {
@@ -58,11 +83,19 @@ VulkanRender::VulkanRender(rex::gpu::vulkan::VulkanProvider& provider, const rex
     cmd_.FillBuffer(LoadNativeVulkanFunction<PFN_vkCmdFillBuffer>(device_, "vkCmdFillBuffer"),
         edram_buffer_->handle(), 0, VK_WHOLE_SIZE, 0);
   } catch (...) { Destroy(); throw; }
+  if (GetNativeSettings().lazy_resolve.Get())
+    REXLOG_INFO("Native Vulkan lazy resolve (experimental): {}", lazy_ ? "on" : "off while capturing");
 }
 VulkanRender::~VulkanRender() {
-  try { Flush(true); } catch (const std::exception& error) {
+  try {
+    Flush(true);
+    // Results still left on the GPU reach guest memory before the read watches lose their listener.
+    if (lazy_writes_) lazy_writes_->DeliverAll();
+  } catch (const std::exception& error) {
     REX_FATAL("Native Vulkan: unsafe render teardown: {}", error.what());
   }
+  if (lazy_writes_ && GetNativeSettings().stats.Get()) lazy_writes_->LogStats();
+  lazy_writes_.reset();
   Destroy();
 }
 void VulkanRender::EndFrame() {
@@ -81,6 +114,16 @@ void VulkanRender::Destroy() {
   mirror_.reset();
   const auto& fn = device_.GetFunctions();
   const auto vk = device_.GetDevice();
+  // Superseded lazy copies may still be queued: each fence signals right after the drained work.
+  const uint64_t limit_ns = uint64_t(std::max(1000u, GetNativeSettings().gpu_timeout_ms.Get())) * 1'000'000;
+  for (auto& retired : lazy_retired_) {
+    fn.vkWaitForFences(vk, 1, &retired.second, VK_TRUE, limit_ns);
+    fn.vkDestroyFence(vk, retired.second, nullptr);
+  }
+  lazy_retired_.clear();
+  for (const VkFence fence : lazy_fences_) fn.vkDestroyFence(vk, fence, nullptr);
+  lazy_fences_.clear();
+  free_readbacks_.clear();
   SavePipelineCache();
   if (pipeline_cache_) LoadNativeVulkanFunction<PFN_vkDestroyPipelineCache>(device_, "vkDestroyPipelineCache")(
       vk, pipeline_cache_, nullptr);
@@ -132,8 +175,7 @@ void VulkanRender::Begin() {
   PublishCompleted();
   auto& arena = arenas_[submissions_.current_slot()];
   if (arena.serial) throw std::logic_error("Native Vulkan: reusing unpublished readback slot");
-  if (!arena.readback) arena.readback = std::make_unique<VulkanBuffer>(device_, 16ull << 20,
-      VK_BUFFER_USAGE_TRANSFER_DST_BIT, VulkanBuffer::Access::kReadback);
+  if (!arena.readback) arena.readback = TakeReadback(16ull << 20);
   readback_ = arena.readback.get();
   CheckVulkan(device_.GetFunctions().vkResetDescriptorPool(device_.GetDevice(), arena.descriptors, 0),
               "reset render descriptor arena");
@@ -180,7 +222,8 @@ void VulkanRender::Flush(bool wait) {
     if (arena.serial) throw std::logic_error("Native Vulkan: overwriting pending publication");
     const auto serial = submissions_.Submit();
     commands_ = VK_NULL_HANDLE;
-    if (!writeback_.empty()) {
+    if (!writeback_.empty() && lazy_writes_) AddLazy(arena);
+    else if (!writeback_.empty()) {
       arena.serial = serial;
       std::swap(writeback_, arena.writeback);
       arena.readback_used = std::exchange(readback_used_, 0);
@@ -212,6 +255,57 @@ void VulkanRender::PublishCompleted() {
     --pending_readback_batches_;
   }
 }
+void VulkanRender::AddLazy(Arena& arena) {
+  const auto& fn = device_.GetFunctions();
+  auto readback = std::make_unique<VulkanLazyReadback>(device_);
+  {
+    auto lock = mirror_->Lock();
+    RecycleLazyLocked();
+    if (!lazy_fences_.empty()) { readback->fence = lazy_fences_.back(); lazy_fences_.pop_back(); }
+  }
+  if (!readback->fence) {
+    VkFenceCreateInfo info{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
+    CheckVulkan(fn.vkCreateFence(device_.GetDevice(), &info, nullptr, &readback->fence), "create lazy resolve fence");
+  }
+  {
+    // Signaled once the submission just made completes (queue order), as Xenos 0356 does.
+    auto queue = device_.AcquireQueue(device_.GetQueueFamilyGraphicsCompute(), 0);
+    CheckVulkan(fn.vkQueueSubmit(queue.GetQueue(), 0, nullptr, readback->fence), "submit lazy resolve fence");
+  }
+  readback->used = std::exchange(readback_used_, 0);
+  readback->buffer = std::move(arena.readback);
+  readback_ = nullptr;
+  const VkDeviceSize size = readback->buffer->size();
+  lazy_writes_->Add(std::move(readback), size, std::exchange(writeback_, {}));
+}
+void VulkanRender::RecycleLazyLocked() {
+  const auto& fn = device_.GetFunctions();
+  std::erase_if(lazy_retired_, [&](auto& retired) {
+    const VkResult status = fn.vkGetFenceStatus(device_.GetDevice(), retired.second);
+    if (status == VK_NOT_READY) return false;
+    CheckVulkan(status, "lazy resolve fence");
+    CheckVulkan(fn.vkResetFences(device_.GetDevice(), 1, &retired.second), "reset lazy resolve fence");
+    lazy_fences_.push_back(retired.second);
+    if (free_readbacks_.size() < LazyGuestWrites::kFreeReadbacks) free_readbacks_.push_back(std::move(retired.first));
+    return true;
+  });
+}
+std::unique_ptr<VulkanBuffer> VulkanRender::TakeReadback(VkDeviceSize bytes) {
+  if (lazy_writes_) {
+    auto lock = mirror_->Lock();
+    RecycleLazyLocked();
+    const auto free = std::ranges::find_if(free_readbacks_, [&](const auto& buffer) { return buffer->size() >= bytes; });
+    if (free != free_readbacks_.end()) {
+      auto buffer = std::move(*free);
+      free_readbacks_.erase(free);
+      return buffer;
+    }
+  }
+  return std::make_unique<VulkanBuffer>(device_, bytes, VK_BUFFER_USAGE_TRANSFER_DST_BIT, VulkanBuffer::Access::kReadback);
+}
+void VulkanRender::DeliverGuestWrites(uint32_t address, uint32_t length) {
+  if (lazy_writes_) lazy_writes_->Deliver(address, length);
+}
 bool VulkanRender::HasGuestWrites() const {
   return pending_readback_batches_ || !writeback_.empty();
 }
@@ -219,13 +313,14 @@ bool VulkanRender::GuestWritesOverlap(uint32_t address, uint32_t length) const {
   if (!length) return false;
   if (writeback_.Overlaps(address, length)) return true;
   for (const auto& arena : arenas_) if (arena.writeback.Overlaps(address, length)) return true;
-  return false;
+  return lazy_writes_ && lazy_writes_->Overlaps(address, length);
 }
 void VulkanRender::CompleteGuestWrites(GuestSync, uint32_t) {
   auto& perf = NativeVulkanPerformance();
   VulkanPerformanceTimer timer(perf.guest_sync_ns);
   if (perf.enabled) ++perf.guest_syncs;
-  if (HasGuestWrites()) Flush(true);
+  // native_lazy_resolve: a guest sync only submits; read watches publish the results.
+  if (HasGuestWrites()) Flush(!lazy_writes_);
 }
 void VulkanRender::SyncGuestRead(uint32_t address, uint32_t length, uint32_t) {
   auto& perf = NativeVulkanPerformance();
@@ -237,14 +332,14 @@ void VulkanRender::SyncGuestRead(uint32_t address, uint32_t length, uint32_t) {
   for (const auto& arena : arenas_)
     if (arena.writeback.Overlaps(address, length)) serial = std::max(serial, arena.serial);
   if (serial) { submissions_.Wait(serial); PublishCompleted(); }
+  DeliverGuestWrites(address, length);
 }
 void VulkanRender::ReserveReadback(uint64_t bytes) {
   Begin();
   if (bytes > readback_->size() - readback_used_) { Flush(false); Begin(); }
   if (bytes > readback_->size()) {
     auto& arena = arenas_[submissions_.current_slot()];
-    arena.readback = std::make_unique<VulkanBuffer>(device_, bytes, VK_BUFFER_USAGE_TRANSFER_DST_BIT,
-                                                   VulkanBuffer::Access::kReadback);
+    arena.readback = TakeReadback(bytes);
     readback_ = arena.readback.get();
   }
 }
@@ -478,8 +573,16 @@ void VulkanRender::SetSampleCounts(const SampleCounts& counts, bool visibility_o
 GuestMemoryMirror& VulkanRender::Mirror(rex::IPhysicalMemory& memory) {
   if (memory_ && memory_ != &memory) throw std::logic_error("Native Vulkan: guest memory domain changed");
   memory_ = &memory;
-  if (!mirror_) mirror_ = std::make_unique<GuestMemoryMirror>(memory, watch_,
-      [this](uint32_t start, uint32_t length) { UploadGuest(start, length); });
+  if (!mirror_) {
+    mirror_ = std::make_unique<GuestMemoryMirror>(memory, watch_,
+        [this](uint32_t start, uint32_t length) { UploadGuest(start, length); });
+    if (lazy_) lazy_writes_ = std::make_unique<LazyGuestWrites>(*mirror_, watch_,
+        [this](std::unique_ptr<LazyGuestWrites::Readback> retired, bool) {
+          auto& readback = static_cast<VulkanLazyReadback&>(*retired);
+          // Superseded copies may still run: reused only after the fence (RecycleLazyLocked).
+          lazy_retired_.emplace_back(std::move(readback.buffer), readback.fence);
+        }, GetNativeSettings().stats.Get() || NativeVulkanPerformance().enabled);
+  }
   scaled_.Attach(*mirror_);
   return *mirror_;
 }

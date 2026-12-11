@@ -125,21 +125,19 @@ elseif(NOT automatic_disabled AND API STREQUAL "d3d12" AND NOT submissions_-1_0 
 endif()
 # native_lazy_resolve leaves resolve results on the GPU past guest syncs; the
 # replay checks deliver them as a CPU access would, so no frame may change.
-if(API STREQUAL "d3d12")
-  run(0 "replay heavy lazy resolve" "${REPLAY}" "${heavy}/frames.x360nfc" "${heavy}/lazy"
-      --backend ${API} --repeat 2 --stats native_lazy_resolve=true ${extra})
-  file(READ "${heavy}/lazy/replay.json" report)
-  foreach(key equivalent repeatable)
-    string(JSON value GET "${report}" ${key})
-    if(NOT value)
-      message(FATAL_ERROR "heavy replay with lazy resolve: ${key} is ${value}")
-    endif()
-  endforeach()
-  file(READ "${heavy}/lazy/replay.log" log)
-  string(REGEX MATCH "lazy resolve pending_batches=[0-9]+ pending_mb=[0-9]+ dropped_writes=[0-9]+ deliveries=([0-9]+)" lazy "${log}")
-  if(NOT CMAKE_MATCH_1 GREATER 0)
-    message(FATAL_ERROR "lazy resolve was not exercised: ${lazy}")
+run(0 "replay heavy lazy resolve" "${REPLAY}" "${heavy}/frames.x360nfc" "${heavy}/lazy"
+    --backend ${API} --repeat 2 --stats native_lazy_resolve=true ${extra})
+file(READ "${heavy}/lazy/replay.json" report)
+foreach(key equivalent repeatable)
+  string(JSON value GET "${report}" ${key})
+  if(NOT value)
+    message(FATAL_ERROR "heavy replay with lazy resolve: ${key} is ${value}")
   endif()
+endforeach()
+file(READ "${heavy}/lazy/replay.log" log)
+string(REGEX MATCH "lazy resolve pending_batches=[0-9]+ pending_mb=[0-9]+ dropped_writes=[0-9]+ deliveries=([0-9]+)" lazy "${log}")
+if(NOT CMAKE_MATCH_1 GREATER 0)
+  message(FATAL_ERROR "lazy resolve was not exercised: ${lazy}")
 endif()
 # D3D12 skips redundant graphics state by default: recording every call must
 # produce the same frames (the filter only removes repeated state).

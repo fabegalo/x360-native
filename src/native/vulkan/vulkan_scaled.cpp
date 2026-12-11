@@ -117,14 +117,18 @@ void VulkanRender::ReplicateScaled(uint32_t start, uint32_t length, unsigned pix
   }
 }
 VkBuffer VulkanRender::PrepareScanout(const ScanoutTexture& input, ScanoutTexture& output) {
-  if (!mirror_ || !scaled_.Overlaps(input.address, input.bytes)) return VK_NULL_HANDLE;
-  const uint64_t width = uint64_t(input.width) * scale_x_, height = uint64_t(input.height) * scale_y_;
+  if (!mirror_) return VK_NULL_HANDLE;
+  // native_lazy_resolve: the 1x front buffer's GPU results are in the mirror, not guest memory.
+  const bool scaled = scaled_.Overlaps(input.address, input.bytes);
+  if (!scaled && !lazy_writes_) return VK_NULL_HANDLE;
+  const uint32_t scale_x = scaled ? scale_x_ : 1, scale_y = scaled ? scale_y_ : 1;
+  const uint64_t width = uint64_t(input.width) * scale_x, height = uint64_t(input.height) * scale_y;
   const uint64_t pitch = (width + 31) & ~uint64_t(31), size = pitch * height * 4;
   if (!width || !height || size > device_.GetProperties().maxStorageBufferRange || width > 16384 || height > 16384 || (input.address & 15))
     throw std::runtime_error("Native: requested scale exceeds scanout texture limits");
   output = input; output.width = uint32_t(width); output.height = uint32_t(height); output.pitch = uint32_t(pitch);
   output.tiled = 0; output.bytes = uint32_t(size);
-  ReplicateScaled(input.address, input.bytes, 2, true);
+  if (scaled) ReplicateScaled(input.address, input.bytes, 2, true);
   if (!scaled_scanout_pipeline_.valid())
     scaled_scanout_pipeline_ = ComputePipeline(downscale_layout_, CompileNativeGlsl(VK_SHADER_STAGE_COMPUTE_BIT, kScaledScanoutGlsl));
   if (!scanout_buffer_ || scanout_buffer_->size() < size) {
@@ -134,13 +138,25 @@ VkBuffer VulkanRender::PrepareScanout(const ScanoutTexture& input, ScanoutTextur
     scanout_access_ = {};
   }
   Begin(); EndRendering();
-  const auto source = UseScaled(input.address, input.bytes, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_ACCESS_SHADER_READ_BIT);
+  VkDescriptorBufferInfo source;
+  uint32_t source_base = 0;
+  if (scaled) {
+    source = UseScaled(input.address, input.bytes, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_ACCESS_SHADER_READ_BIT);
+  } else {
+    // Only the bytes the CPU wrote are uploaded; the shader de-tiles at scale 1.
+    mirror_->RequestRange(input.address, input.bytes);
+    UseBuffer(guest_buffer_->handle(), guest_access_, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_ACCESS_SHADER_READ_BIT);
+    const VkDeviceSize offset = input.address / device_.GetProperties().minStorageBufferOffsetAlignment *
+                                device_.GetProperties().minStorageBufferOffsetAlignment;
+    source = {guest_buffer_->handle(), offset, input.address + input.bytes - offset};
+    source_base = uint32_t(input.address - offset);
+  }
   // Orders the previous frame's scanout reads (same queue) before this write.
   UseBuffer(scanout_buffer_->handle(), scanout_access_, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_ACCESS_SHADER_WRITE_BIT);
   const VkDescriptorSet sets[]{StorageSet(source), StorageSet({scanout_buffer_->handle(), 0, size})};
   cmd_.BindPipeline(VK_PIPELINE_BIND_POINT_COMPUTE, scaled_scanout_pipeline_);
   cmd_.BindDescriptorSets(VK_PIPELINE_BIND_POINT_COMPUTE, downscale_layout_, 0, 2, sets, 0, nullptr);
-  const uint32_t constants[]{output.width, output.height, output.pitch, input.pitch, input.tiled, scale_x_, scale_y_, 0};
+  const uint32_t constants[]{output.width, output.height, output.pitch, input.pitch, input.tiled, scale_x, scale_y, source_base};
   cmd_.PushConstants(downscale_layout_, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(constants), constants);
   cmd_.Dispatch((output.width + 7) / 8, (output.height + 7) / 8, 1);
   // Visible to the scanout's fragment shader, submitted next on this queue.
