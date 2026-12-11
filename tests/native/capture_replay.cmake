@@ -153,4 +153,10 @@ if(API STREQUAL "d3d12")
       --backend ${API} native_eager_submit=-2 ${extra})
   run(1 "reject threshold overflow" "${REPLAY}" "${capture}" "${OUTPUT}/threshold-overflow"
       --backend ${API} native_eager_submit=4294967296 ${extra})
+  run(1 "reject canonical invalid threshold" "${REPLAY}" "${capture}" "${OUTPUT}/canonical-threshold"
+      --backend ${API} gpu.native.eager_submit=-2 ${extra})
+  run(1 "reject invalid boolean" "${REPLAY}" "${capture}" "${OUTPUT}/invalid-boolean"
+      --backend ${API} native_stats=invalid ${extra})
+  run(1 "reject unknown setting" "${REPLAY}" "${capture}" "${OUTPUT}/unknown-setting"
+      --backend ${API} native_eager_submt=0 ${extra})
 endif()

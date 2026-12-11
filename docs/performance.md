@@ -28,6 +28,15 @@ P1/P2/P3 preservados.
 
 ## Renderizadores — PERF-GPU-01 (31/10)
 
+06/12 — revisão Native, SDK 0.13.1/Windows x64/RTX 4070: o host diagnóstico
+recusa opções inválidas ou desconhecidas em vez de medir o valor padrão que o
+SDK conservou. O memo de tabelas de textura D3D12 não entrou: dashboard 17559
+1,0319 [0,8582; 1,1448] em sete pares; FH2 inconclusivo contra controle A/A.
+Uma captura aos 45 s do FH2 divergiu também no baseline, sem cache de texturas
+e sem submissão antecipada; persistiu após atualizar executável, módulos e
+recibo. Não serve para benchmark; isolar essa lacuna de captura/replay antes de
+medir essa cena. Evidência compacta em `.local/tmp/native-review-20261206/`.
+
 14/11 — restaurar 32 pipelines Xenos/D3D12 sintéticos, Windows x64/RTX 4070:
 a expansão temporária de workers do Canary `4f04bc7` não melhorou carregamento
 mais primeiro frame. Três execuções por variante: mediana automática

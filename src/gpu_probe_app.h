@@ -81,6 +81,16 @@ class GPUProbeApp final : public rex::app::App {
     if (!driver_) throw std::runtime_error("GPU driver factory returned no driver");
     return driver_->Initialize(*context);
   }
+  rex::Result<void> OnSettingsLoaded(rex::SettingsRegistry& settings) override {
+    REX_TRY_VOID(App::OnSettingsLoaded(settings));
+    // A diagnostic must not benchmark defaults after the SDK ignores a bad option.
+    for (const auto& option : GetCommandLine().GetOptions()) {
+      if (!option.value) continue;
+      REX_TRY(auto* setting, settings.Find(option.name));
+      REX_TRY_VOID(setting->Check(*option.value));
+    }
+    return rex::Ok();
+  }
   void OnRelease() override { ReleaseProbeDriver(); App::OnRelease(); }
  private:
   std::filesystem::path scratch_;
