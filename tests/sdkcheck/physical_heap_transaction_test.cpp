@@ -203,3 +203,57 @@ TEST_CASE("Read watches provide data before the first access or write in every v
   memory.UnregisterPhysicalMemoryReadCallback(reads);
   CHECK(heap->Release(start));
 }
+
+TEST_CASE("Read watches stay consistent when watched memory is protected or released",
+          "[sdk][physical-transaction][physical-read-watch]") {
+  GuestAddressSpace memory;
+  REQUIRE(memory.Initialize());
+  constexpr uint32_t guest_page = 65536;
+  constexpr uint32_t start = 0xA4000000;
+  auto* heap = static_cast<PhysicalHeap*>(memory.LookupHeap(start));
+  const auto allocate = [&] {
+    return heap->AllocFixed(start, guest_page, guest_page,
+                            kMemoryAllocationReserve | kMemoryAllocationCommit,
+                            kMemoryProtectRead | kMemoryProtectWrite);
+  };
+  REQUIRE(allocate());
+  const uint32_t physical = memory.GetPhysicalAddress(start);
+  const auto host_page = static_cast<uint32_t>(rex::memory::GetPageSize());
+  const auto host_access = [&] {
+    rex::memory::PageAccess access{};
+    size_t length = 0;
+    REQUIRE(rex::memory::QueryProtect(memory.TranslateVirtual(start), length, access));
+    return access;
+  };
+  int provided = 0;
+  const auto provide = [](void* context, uint32_t, uint32_t) -> std::pair<uint32_t, uint32_t> {
+    ++*static_cast<int*>(context);
+    return {0, 0};
+  };
+  const auto invalidate = [](void*, uint32_t, uint32_t, bool) -> std::pair<uint32_t, uint32_t> {
+    return {0, UINT32_MAX};
+  };
+  void* reads = memory.RegisterPhysicalMemoryReadCallback(provide, &provided);
+  void* writes = memory.RegisterPhysicalMemoryInvalidationCallback(invalidate, nullptr);
+  using rex::memory::PageAccess;
+  // A read only protection replaces the no access of the watch, so the data lands first.
+  memory.EnablePhysicalMemoryAccessCallbacks(physical, host_page, false, true);
+  REQUIRE(heap->Protect(start, guest_page, kMemoryProtectRead));
+  CHECK(provided == 1);
+  CHECK(host_access() == PageAccess::kReadOnly);
+  REQUIRE(heap->Protect(start, guest_page, kMemoryProtectRead | kMemoryProtectWrite));
+  memory.EnablePhysicalMemoryAccessCallbacks(physical, host_page, false, true);
+  REQUIRE(host_access() == PageAccess::kNoAccess);
+  // MmFreePhysicalMemory drops what was pending there. A stale read watch would make the next
+  // allocation skip its watches: CPU writes would never invalidate GPU copies of the bytes.
+  REQUIRE(heap->Release(start));
+  CHECK(provided == 1);
+  REQUIRE(allocate());
+  memory.EnablePhysicalMemoryAccessCallbacks(physical, host_page, true, false);
+  CHECK(host_access() == PageAccess::kReadOnly);
+  memory.EnablePhysicalMemoryAccessCallbacks(physical, host_page, false, true);
+  CHECK(host_access() == PageAccess::kNoAccess);
+  memory.UnregisterPhysicalMemoryInvalidationCallback(writes);
+  memory.UnregisterPhysicalMemoryReadCallback(reads);
+  CHECK(heap->Release(start));
+}

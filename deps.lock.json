@@ -202,8 +202,8 @@
           "src/kernel/memory.cpp": "a8a6d28ac4bd8ce23a69f31b24c220e06154bccc1e77fd20f7dd858da6f63bd0"
         },
         "files": {
-          "include/rex/kernel/heap.h": "f53cf212aca68ce5db986c2504918b97916e257794021043dadcf4edfee74ffd",
-          "src/kernel/memory.cpp": "06a9af04392ea5d735576723179d6158daaca2e11c32f2ee7f753900367fd330"
+          "include/rex/kernel/heap.h": "cf08aa868196f24e1e92687508d1a6b2886e86566a394b7f6b3d9eb580c48584",
+          "src/kernel/memory.cpp": "68687b66d9b678f723caac80d146da99a1cab7b424fec982d84f93f4ba74f958"
         },
         "test": "tests/sdkcheck/function_table_test.cpp",
         "original_patches": {
@@ -251,7 +251,7 @@
           "src/kernel/memory.cpp": "eb48fb75b988aba97e4e5ea8ae22a75816649003c95a29509ae78ef4f5d7b258"
         },
         "files": {
-          "src/kernel/memory.cpp": "06a9af04392ea5d735576723179d6158daaca2e11c32f2ee7f753900367fd330"
+          "src/kernel/memory.cpp": "68687b66d9b678f723caac80d146da99a1cab7b424fec982d84f93f4ba74f958"
         },
         "test": "tests/sdkcheck/physical_heap_transaction_test.cpp",
         "original_patches": {
@@ -276,8 +276,8 @@
           "src/kernel/memory.cpp": "041ec1cc3e275e89134af14c0c3bff21886ea5cfb65bace90745609e927fa5b8"
         },
         "files": {
-          "include/rex/kernel/heap.h": "f53cf212aca68ce5db986c2504918b97916e257794021043dadcf4edfee74ffd",
-          "src/kernel/memory.cpp": "06a9af04392ea5d735576723179d6158daaca2e11c32f2ee7f753900367fd330"
+          "include/rex/kernel/heap.h": "cf08aa868196f24e1e92687508d1a6b2886e86566a394b7f6b3d9eb580c48584",
+          "src/kernel/memory.cpp": "68687b66d9b678f723caac80d146da99a1cab7b424fec982d84f93f4ba74f958"
         },
         "test": "tests/sdkcheck/system_heap_layout_test.cpp",
         "original_patches": {
@@ -301,7 +301,7 @@
           "src/kernel/memory.cpp": "aeed66feb7e877179047edd710b30929d7e6a1c08fbd02a96050d645b948aeb5"
         },
         "files": {
-          "src/kernel/memory.cpp": "06a9af04392ea5d735576723179d6158daaca2e11c32f2ee7f753900367fd330"
+          "src/kernel/memory.cpp": "68687b66d9b678f723caac80d146da99a1cab7b424fec982d84f93f4ba74f958"
         },
         "test": "tests/sdkcheck/system_heap_layout_test.cpp",
         "original_patches": {
@@ -1032,8 +1032,8 @@
         },
         "files": {
           "include/rex/kernel/guest_allocator.h": "3480045637ac04daaad0e0dea7c8c0e2fcb4ac0b7db6009e3f0243ae14c2889d",
-          "include/rex/kernel/heap.h": "f53cf212aca68ce5db986c2504918b97916e257794021043dadcf4edfee74ffd",
-          "src/kernel/memory.cpp": "06a9af04392ea5d735576723179d6158daaca2e11c32f2ee7f753900367fd330",
+          "include/rex/kernel/heap.h": "cf08aa868196f24e1e92687508d1a6b2886e86566a394b7f6b3d9eb580c48584",
+          "src/kernel/memory.cpp": "68687b66d9b678f723caac80d146da99a1cab7b424fec982d84f93f4ba74f958",
           "src/kernel/workspace_heap.cpp": "b7bee9141903299898291f84da27f265711f9c0593a40f4ef6b8e7c501b6a29b",
           "src/kernel/xam/xam_forwards.cpp": "114fa9cb7a367ae178dce66980fd1ea3db376548ac6411a4dcaa39b880bae556",
           "src/kernel/xam/xam_stub.cpp": "36af642c0c13b4e89a93a206972d2c015c71ff744109f21eb3996e98f7c1b14a",
@@ -6253,7 +6253,7 @@
           "tests/unit/kernel/xam_test.cpp": "b2925d11f7f4dc113bb1d0af8f859aa8cf8a77eadd8cea0e48635b14ebe9870e"
         },
         "files": {
-          "include/rex/kernel/heap.h": "f53cf212aca68ce5db986c2504918b97916e257794021043dadcf4edfee74ffd",
+          "include/rex/kernel/heap.h": "cf08aa868196f24e1e92687508d1a6b2886e86566a394b7f6b3d9eb580c48584",
           "include/rex/xam/system_ui.h": "0334a8f1c298e5a07efd193badb2fbb2768fcd615d853be54835dcac3ff8bb8c",
           "src/kernel/xam/xam_forwards.cpp": "114fa9cb7a367ae178dce66980fd1ea3db376548ac6411a4dcaa39b880bae556",
           "src/kernel/xam/xam_stub.cpp": "36af642c0c13b4e89a93a206972d2c015c71ff744109f21eb3996e98f7c1b14a",
@@ -8622,8 +8622,8 @@
         "file": "patches/rexglue-sdk/0302-shared-physical-allocation-query.patch",
         "files": {
           "include/rex/guest.h": "0eee5313e9e024fc6fbdbba73cff8a489c54157470e6c8e9169765853f4b652f",
-          "include/rex/kernel/heap.h": "f53cf212aca68ce5db986c2504918b97916e257794021043dadcf4edfee74ffd",
-          "src/kernel/memory.cpp": "06a9af04392ea5d735576723179d6158daaca2e11c32f2ee7f753900367fd330",
+          "include/rex/kernel/heap.h": "cf08aa868196f24e1e92687508d1a6b2886e86566a394b7f6b3d9eb580c48584",
+          "src/kernel/memory.cpp": "68687b66d9b678f723caac80d146da99a1cab7b424fec982d84f93f4ba74f958",
           "src/kernel/title_context.cpp": "276c7d5b0c2012f9a80c7f57bf4d01f7b1d8f9dd66af55676c0cc72b65be7328",
           "src/kernel/title_context.h": "2112057b98cde1d6c536f5888c2716965a45fa390a970ff647c986fec82446b4",
           "tests/unit/gpu/fake_title_context.h": "e9471dc6497bbf7f8ad6dc852a6777f0644df8a1b9678d381c315c2f5bb294c1",
@@ -9731,7 +9731,7 @@
           "src/kernel/memory.cpp": "04f9fbc3c211c77de12d24e0ed73eba660105f4efea4e91c4313552d5d2e4eee"
         },
         "files": {
-          "src/kernel/memory.cpp": "06a9af04392ea5d735576723179d6158daaca2e11c32f2ee7f753900367fd330"
+          "src/kernel/memory.cpp": "68687b66d9b678f723caac80d146da99a1cab7b424fec982d84f93f4ba74f958"
         },
         "test": "tests/sdkcheck/physical_heap_transaction_test.cpp [physical-watch]",
         "note": "Bound repeated physical write-watch scans to a fully armed bitmap word or an inaccessible or read-only guest page under the existing watch mutex."
@@ -9805,8 +9805,8 @@
           "tests/unit/gpu/fake_title_context.h": "047ca062ab2ab535bc9456bb565506165cc8cd672c51b7400f7ac557b5d4712d"
         },
         "files": {
-          "include/rex/kernel/heap.h": "f53cf212aca68ce5db986c2504918b97916e257794021043dadcf4edfee74ffd",
-          "src/kernel/memory.cpp": "06a9af04392ea5d735576723179d6158daaca2e11c32f2ee7f753900367fd330",
+          "include/rex/kernel/heap.h": "cf08aa868196f24e1e92687508d1a6b2886e86566a394b7f6b3d9eb580c48584",
+          "src/kernel/memory.cpp": "68687b66d9b678f723caac80d146da99a1cab7b424fec982d84f93f4ba74f958",
           "include/rex/guest.h": "0eee5313e9e024fc6fbdbba73cff8a489c54157470e6c8e9169765853f4b652f",
           "src/kernel/title_context.cpp": "276c7d5b0c2012f9a80c7f57bf4d01f7b1d8f9dd66af55676c0cc72b65be7328",
           "src/kernel/title_context.h": "2112057b98cde1d6c536f5888c2716965a45fa390a970ff647c986fec82446b4",
@@ -9879,6 +9879,20 @@
         },
         "test": "tests/native frame probes --xenos with gpu.xenos.readback_resolve=full (native.depth-bias, native.edram-capacity, native.pipeline-cache; native.depth-alias with readback_resolve_watch_fallback=0, so every resolve is watched) on D3D12 and Vulkan",
         "note": "Full resolve readback published on the first CPU access, after Canary 47c5fe5 on the 0353 read watches: at the guest's sync point, full resolves are submitted without waiting and their pages read watched, unless the CPU read their key within its last readback_resolve_watch_fallback (64, 0 always watches) resolves. The first touch in any view, or the command processor before it reads indices or writes through a span (EVENT_WRITE_EXT, ZPD, MEMEXPORT, later resolves), waits for the submission (a dedicated fence on Vulkan) and copies every watched resolve on those pages and the pages they cover, oldest first. A later resolve of a key replaces it; undelivered writes drop it; keys unresolved for the readback eviction age are copied so their buffers go."
+      },
+      {
+        "file": "patches/rexglue-sdk/0357-read-watches-on-release-and-protect.patch",
+        "sha256": "36c6a33e1e35caeb4ad62f60d18ff948ed96068531e0daf436131b0da5317114",
+        "base_files": {
+          "include/rex/kernel/heap.h": "f53cf212aca68ce5db986c2504918b97916e257794021043dadcf4edfee74ffd",
+          "src/kernel/memory.cpp": "06a9af04392ea5d735576723179d6158daaca2e11c32f2ee7f753900367fd330"
+        },
+        "files": {
+          "include/rex/kernel/heap.h": "cf08aa868196f24e1e92687508d1a6b2886e86566a394b7f6b3d9eb580c48584",
+          "src/kernel/memory.cpp": "68687b66d9b678f723caac80d146da99a1cab7b424fec982d84f93f4ba74f958"
+        },
+        "test": "tests/sdkcheck/physical_heap_transaction_test.cpp [physical-read-watch]",
+        "note": "Fixes 0353 where a host protection change left a read watch stale: a physical release or decommit invalidates read watched pages without delivery, so the listeners drop what was pending there, but the pages stayed read watched in every view; allocated again, they were committed read-write while the stale watch made later write and read watches skip them, so CPU writes no longer invalidated GPU copies and reads saw pre-resolve bytes. Release and decommit now unwatch the range in every view. A protection without write replaced the no access of a read watch with read only, so the CPU read pre-resolve bytes; the watched data now lands first, as it already did for a writable protection."
       }
     ],
     "upstream_equivalents": [

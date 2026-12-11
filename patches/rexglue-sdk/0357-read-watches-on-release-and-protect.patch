@@ -1,0 +1,62 @@
+diff --git a/include/rex/kernel/heap.h b/include/rex/kernel/heap.h
+index b6f9f04..5cb9f52 100644
+--- a/include/rex/kernel/heap.h
++++ b/include/rex/kernel/heap.h
+@@ -971,6 +971,12 @@ class REX_KERNEL_API GuestAddressSpace : public ISystemHeap {
+   friend class PhysicalHeap;
+   /** Calls the read callbacks if a page of the range is read watched, then unwatches it. */
+   void DeliverPhysicalMemoryReadsLocked(u32 physical_address, u32 length);
++  /**
++   * Unwatches a range in every view without providing it: after a release or decommit, whose
++   * undelivered invalidation dropped what was pending there. A stale read watch would make the
++   * next allocation of those pages skip its write and read watches.
++   */
++  void UnwatchPhysicalMemoryReadsLocked(u32 physical_address, u32 length);
+   rex::platform::RankedMutex watch_mutex_{rex::platform::LockRank::kLeaf};
+   std::vector<std::unique_ptr<std::pair<PhysicalMemoryInvalidationCallback, void*>>>
+       physical_memory_invalidation_callbacks_;
+diff --git a/src/kernel/memory.cpp b/src/kernel/memory.cpp
+index 8dfb760..54a4a96 100644
+--- a/src/kernel/memory.cpp
++++ b/src/kernel/memory.cpp
+@@ -763,8 +763,12 @@ void GuestAddressSpace::DeliverPhysicalMemoryReadsLocked(u32 physical_address, u
+     }
+   }
+   // Every view aliases the provided bytes, so none of them may fault for them again.
+-  for (PhysicalHeap* view : views) {
+-    view->UnwatchPhysicalReads(static_cast<u32>(first), static_cast<u32>(end - first));
++  UnwatchPhysicalMemoryReadsLocked(static_cast<u32>(first), static_cast<u32>(end - first));
++}
++
++void GuestAddressSpace::UnwatchPhysicalMemoryReadsLocked(u32 physical_address, u32 length) {
++  for (PhysicalHeap* view : {&heaps_.va0000000, &heaps_.vc0000000, &heaps_.ve0000000}) {
++    view->UnwatchPhysicalReads(physical_address, length);
+   }
+ }
+ 
+@@ -2158,6 +2162,7 @@ bool PhysicalHeap::Decommit(u32 address, u32 size) {
+   }
+ 
+   TriggerCallbacksLocked(address, size, true, true);
++  memory_->UnwatchPhysicalMemoryReadsLocked(parent_address, size);
+ 
+   return BaseHeap::DecommitLocked(address, size);
+ }
+@@ -2176,6 +2181,7 @@ bool PhysicalHeap::Release(u32 base_address, u32* out_region_size) {
+   u32 region_size;
+   if (QuerySize(base_address, &region_size)) {
+     TriggerCallbacksLocked(base_address, region_size, true, true);
++    memory_->UnwatchPhysicalMemoryReadsLocked(parent_base_address, region_size);
+   }
+ 
+   return BaseHeap::ReleaseLocked(base_address, out_region_size);
+@@ -2204,6 +2210,9 @@ bool PhysicalHeap::Protect(u32 address, u32 size, u32 protect, u32* old_protect)
+   // Only invalidate when making writable again, not when marking a range immutable.
+   if (protect & kernel::kMemoryProtectWrite) {
+     TriggerCallbacksLocked(address, size, true, true, false, true);
++  } else {
++    // The new protection replaces the no access of read watches, so their data lands first.
++    memory_->DeliverPhysicalMemoryReadsLocked(GetPhysicalAddress(address), size);
+   }
+ 
+   if (!parent_heap_->ProtectLocked(GetPhysicalAddress(address), size, protect, old_protect)) {
