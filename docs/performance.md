@@ -593,6 +593,24 @@ livre (não é par exato): 27,93 FPS, 1% low 5,76, P50/P95/P99
 115 s para 571 em 223 s. **Native melhorou mas segue abaixo do Xenos** (29,85,
 1% low 18,74, 3 quadros acima de 50 ms): os picos são o próximo alvo.
 
+Picos do Native no FH2 (10/12): o 1% low vem da primeira criação de PSOs ROV,
+não de fences. 118 PSOs custaram de 200 a 1825 ms cada (93 s no total, ~110
+pixel shaders distintos); no 1% pior, a espera por pipelines somou 479 ms
+contra 19,8 ms de fences. As chaves do cache persistente são estáveis (440 de
+447 acertos), então os picos são de cache frio. Mudar isso (pré-compilação ou
+outro modelo de criação) é decisão de arquitetura ainda não aprovada.
+`native_lazy_resolve` (experimental, desligado por padrão) no replay da mesma
+captura, D3D12: P50 de 52–98 para 34–39 ms e espera de sincronização de 18–39
+para 1,5–2,6 ms, todas as execuções equivalentes e repetíveis. No Vulkan (10
+pares ABBA, medianas): espera de sincronização de 45,6 para 2,8 ms por quadro e
+P50 de 190 para 156 ms (menor em 7 de 10 pares), sem ganho em P95/P99 (5 e 4
+de 10); a gravação de draws subiu de 139 para 150 ms (8 de 10), causa não
+isolada, e é o gargalo do Vulkan nesse replay (~2,7 mil draws por quadro).
+Gravada no D3D12, a captura não é bit-exata no Vulkan (30 de 30 front buffers
+diferem), mas o `result_digest` do replay é idêntico com lazy ligado e
+desligado em cada backend. É só replay, não gameplay. Leituras reais da CPU,
+aliases e escritas posteriores são cobertas por `native.lazy-access-*`.
+
 ## Roadmap priorizado
 
 1. Base implementada: referências, coleta opcional e patch 0072 contra false
