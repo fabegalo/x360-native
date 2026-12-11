@@ -158,15 +158,17 @@ int main() {
       std::cerr << "FAIL " << name << '\n';
     }
   };
-  for (auto mode : {SPIRVShaderTranslator::Modification::DepthStencilMode::kPolygonOffset,
-                   SPIRVShaderTranslator::Modification::DepthStencilMode::kFloat24TruncatingPolygonOffset,
-                   SPIRVShaderTranslator::Modification::DepthStencilMode::kFloat24RoundingPolygonOffset}) {
+  using DepthStencilMode = SPIRVShaderTranslator::Modification::DepthStencilMode;
+  for (auto mode : {DepthStencilMode::kNoModifiers, DepthStencilMode::kEarlyHint,
+                    DepthStencilMode::kPolygonOffset, DepthStencilMode::kFloat24TruncatingPolygonOffset,
+                    DepthStencilMode::kFloat24RoundingPolygonOffset}) {
+    const bool offset = mode != DepthStencilMode::kNoModifiers && mode != DepthStencilMode::kEarlyHint;
     SPIRVShaderTranslator translator(SPIRVShaderTranslator::Features(true), true, true, false);
     SPIRVShaderTranslator::Modification modification(0);
     modification.pixel.depth_stencil_mode = mode;
     const auto binary = Translate(translator, Microcode(false), xenos::ShaderType::kPixel,
                                   false, modification.value);
-    check(!binary.empty(), "host polygon offset SPIR-V translation");
+    check(!binary.empty(), "pixel depth mode SPIR-V translation");
     const Module module(binary);
     bool dx = false, dy = false, depth = false, front = false, sample = false;
     for (const auto& instruction : module.instructions) {
@@ -179,9 +181,11 @@ int main() {
         sample |= instruction.args[2] == spv::BuiltInSampleId;
       }
     }
-    check(dx && dy && depth && front, "host polygon offset retains derivatives, face and depth interface");
-    check(sample == (mode != SPIRVShaderTranslator::Modification::DepthStencilMode::kPolygonOffset),
-          "float24 polygon offset preserves sample-frequency depth conversion");
+    if (offset)
+      check(dx && dy && depth && front, "host polygon offset retains derivatives, face and depth interface");
+    // Canary 7247cf8: raster depth biased in the shader is written per sample, or
+    // every covered MSAA sample would take one depth; other modes stay at pixel rate.
+    check(sample == offset, "shader polygon offset writes raster depth per sample");
   }
   {
     using M = SPIRVShaderTranslator::Modification;
