@@ -1,0 +1,159 @@
+diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
+index 6223552..16c0ae9 100644
+--- a/src/gpu/xenos/d3d12/command_processor.cpp
++++ b/src/gpu/xenos/d3d12/command_processor.cpp
+@@ -2316,6 +2316,8 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
+     draw_state::AddMemExportRanges(regs, *pixel_shader, memexport_ranges_);
+   }
+ 
++  // Before every draw, as Canary: the pending results it may read through guest memory land.
++  FlushStaleMemexportReadback(index_buffer_info);
+   // Compare GPU snapshots, not guest memory: CPU writes may happen after upload.
+   u32 memexport_total_size = 0;
+   bool memexport_fast = false;
+@@ -2329,7 +2331,7 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
+       // Retire/allocate slots before setting up this draw. Waiting after bindings
+       // are recorded would close the submission and invalidate those bindings.
+       if (memexport_fast ? !PrepareMemexportReadback(memexport_total_size, true)
+-                         : !QueueMemexportReadback(memexport_total_size, index_buffer_info)) {
++                         : !QueueMemexportReadback(memexport_total_size)) {
+         return false;
+       }
+     }
+@@ -2949,9 +2951,7 @@ bool D3D12CommandProcessor::EndMemexportReadback(u32 total_size, bool fast) {
+   return true;
+ }
+ 
+-bool D3D12CommandProcessor::QueueMemexportReadback(u32 total_size,
+-                                                   const IndexBuffer* index_buffer) {
+-  FlushStaleMemexportReadback(index_buffer);
++bool D3D12CommandProcessor::QueueMemexportReadback(u32 total_size) {
+   ReadbackBuffer& readback = memexport_readback_buffers_[UINT64_MAX];
+   readback.last_used_frame = frame_current_;
+   if (readback.buffers[0] && readback.mapped_data[0] &&
+@@ -3015,7 +3015,10 @@ void D3D12CommandProcessor::FlushStaleMemexportReadback(const IndexBuffer* index
+       stale |= stale_range(pending.key.address, pending.key.length);
+     }
+   }
+-  if (stale) FlushReadback();
++  if (!stale) return;
++  // The caller reads guest memory next through spans, which read watches do not see.
++  for (PendingResolve& pending : resolve_pending_) pending.watch = false;
++  FlushReadback();
+ }
+ 
+ void D3D12CommandProcessor::CopyWatchedResolve(const WatchedResolve& resolve) {
+diff --git a/src/gpu/xenos/d3d12/command_processor.h b/src/gpu/xenos/d3d12/command_processor.h
+index 66a1f16..50bad3b 100644
+--- a/src/gpu/xenos/d3d12/command_processor.h
++++ b/src/gpu/xenos/d3d12/command_processor.h
+@@ -420,7 +420,7 @@ class D3D12CommandProcessor : public CommandProcessor {
+   bool EndMemexportReadback(u32 total_size, bool fast);
+   // Precise readback: the before-snapshot is copied at the draw, the after-copy
+   // and the GPU wait at the guest's next sync point (FlushReadback).
+-  bool QueueMemexportReadback(u32 total_size, const IndexBuffer* index_buffer);
++  bool QueueMemexportReadback(u32 total_size);
+   void SnapshotMemexportReadback();
+   // CPU writes to a pending range would be uploaded over the GPU results, and
+   // indices read from one must be current.
+diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
+index b8303a7..2f64316 100644
+--- a/src/gpu/xenos/vulkan/command_processor.cpp
++++ b/src/gpu/xenos/vulkan/command_processor.cpp
+@@ -3940,6 +3940,8 @@ bool VulkanCommandProcessor::IssueDraw(xenos::PrimitiveType prim_type, u32 index
+   VulkanShader::VulkanTranslation* pixel_shader_translation;
+   bool memexport_writes_possible = memexport_used_vertex || memexport_used_pixel;
+ 
++  // Before every draw, as Canary: the pending results it may read through guest memory land.
++  FlushStaleMemexportReadback(index_buffer_info);
+   // Compare GPU snapshots, not guest memory: CPU writes may happen after upload.
+   u32 memexport_total_size = 0;
+   bool memexport_fast = false;
+@@ -3953,7 +3955,7 @@ bool VulkanCommandProcessor::IssueDraw(xenos::PrimitiveType prim_type, u32 index
+       // Retire/allocate slots before setting up this draw. Waiting after bindings
+       // are recorded would close the submission and invalidate those bindings.
+       if (memexport_fast ? !PrepareMemexportReadback(memexport_total_size, true)
+-                         : !QueueMemexportReadback(memexport_total_size, index_buffer_info)) {
++                         : !QueueMemexportReadback(memexport_total_size)) {
+         return false;
+       }
+     }
+@@ -4651,9 +4653,7 @@ bool VulkanCommandProcessor::EndMemexportReadback(u32 total_size, bool fast) {
+   return true;
+ }
+ 
+-bool VulkanCommandProcessor::QueueMemexportReadback(u32 total_size,
+-                                                    const IndexBuffer* index_buffer) {
+-  FlushStaleMemexportReadback(index_buffer);
++bool VulkanCommandProcessor::QueueMemexportReadback(u32 total_size) {
+   ReadbackBuffer& readback = memexport_readback_buffers_[UINT64_MAX];
+   readback.last_used_frame = frame_current_;
+   if (readback.buffers[0] != VK_NULL_HANDLE && readback.mapped_data[0] &&
+@@ -4721,7 +4721,10 @@ void VulkanCommandProcessor::FlushStaleMemexportReadback(const IndexBuffer* inde
+       stale |= stale_range(pending.key.address, pending.key.length);
+     }
+   }
+-  if (stale) FlushReadback();
++  if (!stale) return;
++  // The caller reads guest memory next through spans, which read watches do not see.
++  for (PendingResolve& pending : resolve_pending_) pending.watch = false;
++  FlushReadback();
+ }
+ 
+ void VulkanCommandProcessor::CopyWatchedResolve(const WatchedResolve& resolve) {
+diff --git a/src/gpu/xenos/vulkan/command_processor.h b/src/gpu/xenos/vulkan/command_processor.h
+index 28f443b..5736822 100644
+--- a/src/gpu/xenos/vulkan/command_processor.h
++++ b/src/gpu/xenos/vulkan/command_processor.h
+@@ -550,7 +550,7 @@ class VulkanCommandProcessor : public CommandProcessor {
+   bool EndMemexportReadback(u32 total_size, bool fast);
+   // Precise readback: the before-snapshot is copied at the draw, the after-copy
+   // and the GPU wait at the guest's next sync point (FlushReadback).
+-  bool QueueMemexportReadback(u32 total_size, const IndexBuffer* index_buffer);
++  bool QueueMemexportReadback(u32 total_size);
+   void SnapshotMemexportReadback();
+   // CPU writes to a pending range would be uploaded over the GPU results, and
+   // indices read from one must be current.
+diff --git a/src/gpu/xenos/primitive_processor.cpp b/src/gpu/xenos/primitive_processor.cpp
+index 28b78cb..48c1550 100644
+--- a/src/gpu/xenos/primitive_processor.cpp
++++ b/src/gpu/xenos/primitive_processor.cpp
+@@ -136,6 +136,8 @@ void PrimitiveProcessor::ShutdownCommon() {
+       std::memset(cache_buckets_non_empty_l2_, 0, sizeof(cache_buckets_non_empty_l2_));
+     }
+     write_listener_ = ScopeGuard();
++    shared_memory_.UnregisterGlobalWatch(gpu_write_watch_);
++    gpu_write_watch_ = nullptr;
+     write_listener_registered_ = false;
+     cache_entry_pool_.clear();
+   }
+@@ -934,6 +936,16 @@ PrimitiveProcessor::CacheTransaction::CacheTransaction(PrimitiveProcessor& proce
+     // Enable the invalidation callback before reading indices, only when processing is needed.
+     if (!processor_.write_listener_registered_) {
+       processor_.write_listener_ = processor_.write_watch_.AddWriteListener(processor_);
++      processor_.gpu_write_watch_ = processor_.shared_memory_.RegisterGlobalWatch(
++          [](void* context, u32 address_first, u32 address_last, bool invalidated_by_gpu) {
++            // CPU writes reach the write listener. GPU results land in guest memory through
++            // spans (full readback), so the indices converted from there go now.
++            if (invalidated_by_gpu) {
++              static_cast<PrimitiveProcessor*>(context)->OnPhysicalWrite(
++                  {address_first, address_last - address_first + 1}, true);
++            }
++          },
++          &processor_);
+       processor_.write_listener_registered_ = true;
+     }
+     processor_.write_watch_.WatchPhysicalWrites({key_.base, size_bytes});
+diff --git a/src/gpu/xenos/primitive_processor.h b/src/gpu/xenos/primitive_processor.h
+index e4c6292..835d9b6 100644
+--- a/src/gpu/xenos/primitive_processor.h
++++ b/src/gpu/xenos/primitive_processor.h
+@@ -586,6 +586,8 @@ class REX_GPU_XENOS_API PrimitiveProcessor : public rex::NonCopyable,
+   std::deque<CacheEntry> cache_entry_pool_;
+ 
+   ScopeGuard write_listener_;
++  // Registered with write_listener_: GPU writes (resolves, MEMEXPORT) to converted indices.
++  SharedMemory::GlobalWatchHandle gpu_write_watch_ = nullptr;
+   bool write_listener_registered_ = false;
+ 
+   std::mutex cache_mutex_;

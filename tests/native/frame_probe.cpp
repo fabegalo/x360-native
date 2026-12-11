@@ -17,6 +17,8 @@
 // --vertex-aliases exercises upper address bits of draw and resolve fetches.
 // --depth-bias checks a tiny absolute float24 decal offset at 1x/2x/4x MSAA.
 // --depth-alias checks color writes to stencil bits with read-only aliased depth.
+// --resolved-indices draws two triangle fans per frame, each from 16-bit indices that a
+// resolve wrote over the same range earlier in the frame, before any guest sync.
 // --no-sample-counts leaves out the ZPD query and the visibility-tested draw
 // (no ROV sample counting), to isolate that path when diagnosing a host.
 // --lazy-access reads the published scanout image from four CPU threads through
@@ -78,7 +80,8 @@ constexpr uint32_t kSide = 32;
 void Run(rex::gpu::IXenosGraphicsDriver& gpu, rex::kernel::GuestAddressSpace& memory, uint32_t frames,
          uint32_t extra_draws, uint32_t extra_resolves, bool sample_counts, uint32_t edram_base,
          bool clear_after_resolve, bool pipeline_cache, bool minmax_blend, bool vertex_aliases,
-         bool depth_bias, bool depth_unorm, bool color64, bool depth_alias, bool lazy_access, bool lazy) {
+         bool depth_bias, bool depth_unorm, bool color64, bool depth_alias, bool resolved_indices,
+         bool lazy_access, bool lazy) {
   const auto ring = memory.SystemHeapAlloc(2u << 20, 4096, rex::kernel::kSystemHeapPhysical);
   const auto vertices = memory.SystemHeapAlloc(4096, 4096, rex::kernel::kSystemHeapPhysical);
   const auto decal = (depth_bias || depth_alias) ? memory.SystemHeapAlloc(4096, 4096, rex::kernel::kSystemHeapPhysical) : 0;
@@ -87,7 +90,9 @@ void Run(rex::gpu::IXenosGraphicsDriver& gpu, rex::kernel::GuestAddressSpace& me
   const auto reports = memory.SystemHeapAlloc(4096, 4096, rex::kernel::kSystemHeapPhysical);
   const auto done = memory.SystemHeapAlloc(4096, 4096, rex::kernel::kSystemHeapPhysical);
   const auto targets = memory.SystemHeapAlloc(std::max(1u, extra_resolves) * kSide * kSide * 4, 4096, rex::kernel::kSystemHeapPhysical);
+  const auto indices = resolved_indices ? memory.SystemHeapAlloc(kSide * kSide * 4, 4096, rex::kernel::kSystemHeapPhysical) : 0;
   Require(ring && vertices && rect && image && reports && done && targets, "frame probe allocations");
+  Require(!resolved_indices || indices, "resolved index allocation");
   Require(!(depth_bias || depth_alias) || decal, "decal fixture allocation");
   std::memset(memory.TranslateVirtual(done), 0, 4);
   const float xy[]{0, 0, float(kSide), 0, 0, float(kSide)};
@@ -141,6 +146,12 @@ void Run(rex::gpu::IXenosGraphicsDriver& gpu, rex::kernel::GuestAddressSpace& me
       std::memcpy(memory.TranslateVirtual(vertices), base.data(), sizeof(base));
       for (unsigned i : {2u, 6u, 10u}) base[i] += depth_unorm ? 0x1p-14f : 0x1p-26f;
       std::memcpy(memory.TranslateVirtual(decal), base.data(), sizeof(base));
+    }
+    if (resolved_indices) {
+      // Fan vertices 0-2 cover the lower-left half, 3-5 the upper-right one; 6-8 the surface.
+      const float fan[]{-1,-1,.5f,1, 1,-1,.5f,1, -1,1,.5f,1, 1,1,.5f,1, -1,1,.5f,1, 1,-1,.5f,1,
+                        -1,-1,.5f,1, 3,-1,.5f,1, -1,3,.5f,1};
+      std::memcpy(memory.TranslateVirtual(vertices), fan, sizeof(fan));
     }
     if (depth_alias) {
       std::array<float, 12> base{-1,-1,.25f,1, 3,-1,.25f,1, -1,3,.25f,1};
@@ -282,6 +293,28 @@ void Run(rex::gpu::IXenosGraphicsDriver& gpu, rex::kernel::GuestAddressSpace& me
       color[0] = .75f;
       vertex_fetch(memory.GetPhysicalAddress(decal), 12);
     }
+    // RGBA8 pixels (0,0) and (1,0) hold the fan's indices (i, i+1) and (i+2, 0). Hosts without
+    // fans convert them on the CPU, so the pending resolve must land in guest memory first.
+    const auto resolve_indices = [&](float first, bool clear) {
+      vertex_fetch(memory.GetPhysicalAddress(vertices) + 24 * 4, 12);
+      const auto fill = [&](uint32_t tl, uint32_t br, std::array<float, 4> value) {
+        for (unsigned c = 0; c < 4; ++c) fp(static_cast<uint32_t>(Register::SHADER_CONSTANT_000_X) + 256 * 4 + c, value[c]);
+        set(static_cast<uint32_t>(Register::PA_SC_WINDOW_SCISSOR_TL), 0x80000000 | tl);
+        set(static_cast<uint32_t>(Register::PA_SC_WINDOW_SCISSOR_BR), br);
+        words.insert(words.end(), {Packet(PM4_DRAW_INDX_2, 1), draw.value});
+      };
+      if (clear) fill(0, kSide | (kSide << 16), {0, 0, 0, 0});
+      fill(0, 1 | (1 << 16), {first / 255, 0, (first + 1) / 255, 0});
+      fill(1, 2 | (1 << 16), {(first + 2) / 255, 0, 0, 0});
+      set(static_cast<uint32_t>(Register::PA_SC_WINDOW_SCISSOR_TL), 0x80000000);
+      set(static_cast<uint32_t>(Register::PA_SC_WINDOW_SCISSOR_BR), kSide | (kSide << 16));
+      resolve_to(memory.GetPhysicalAddress(indices));
+      vertex_fetch(memory.GetPhysicalAddress(vertices), 24);
+    };
+    if (resolved_indices) {
+      resolve_indices(0, true);
+      color = {.25f, .75f, .25f, 1};
+    }
     if (minmax_blend) {
       // MIN against one / MAX against zero must both yield source * alpha.
       // Seed the destination explicitly, independently of EDRAM allocation.
@@ -304,7 +337,22 @@ void Run(rex::gpu::IXenosGraphicsDriver& gpu, rex::kernel::GuestAddressSpace& me
       set(static_cast<uint32_t>(Register::RB_SAMPLE_COUNT_ADDR), report);
       words.insert(words.end(), {Packet(PM4_EVENT_WRITE_ZPD, 1), ZPASS_DONE});
     }
-    words.insert(words.end(), {Packet(PM4_DRAW_INDX_2, 1), draw.value});
+    if (resolved_indices) {
+      reg::VGT_DRAW_INITIATOR fan = draw; fan.prim_type = PrimitiveType::kTriangleFan;
+      fan.source_select = SourceSelect::kDMA; fan.index_size = IndexFormat::kInt16;
+      // VGT_DMA_SIZE: 3 indices, no swap.
+      const auto draw_fan = [&] {
+        words.insert(words.end(), {Packet(PM4_DRAW_INDX, 4), 0, fan.value, memory.GetPhysicalAddress(indices), 3});
+      };
+      draw_fan();
+      // The upper half's indices replace them within the frame: the first draw's converted
+      // copy must not be reused, nor the previous frame's for the first draw.
+      resolve_indices(3, false);
+      for (unsigned c = 0; c < 4; ++c) fp(static_cast<uint32_t>(Register::SHADER_CONSTANT_000_X) + 256 * 4 + c, color[c]);
+      draw_fan();
+    } else {
+      words.insert(words.end(), {Packet(PM4_DRAW_INDX_2, 1), draw.value});
+    }
     if (depth_alias) {
       // A second read must still see the seeded depth after the color alias write.
       vertex_fetch(memory.GetPhysicalAddress(vertices), 12);
@@ -408,6 +456,15 @@ void Run(rex::gpu::IXenosGraphicsDriver& gpu, rex::kernel::GuestAddressSpace& me
         Require(pixel == expected, "read-only depth must test disjoint color writes and preserve depth bits");
       }
     }
+    if (resolved_indices) {
+      for (const bool lower : {true, false}) {
+        const auto offset = GetTiledOffset2D(lower ? 4 : 24, lower ? 24 : 4, kSide, 2);
+        uint32_t pixel;
+        std::memcpy(&pixel, memory.TranslateVirtual(image + uint32_t(offset)), sizeof(pixel));
+        if (pixel != 0xFF40BF40) std::cerr << "resolved index frame " << frame << " pixel " << (lower ? "lower" : "upper") << " got=" << std::hex << pixel << std::dec << '\n';
+        Require(pixel == 0xFF40BF40, "a triangle fan must read the indices resolved before it");
+      }
+    }
     if (depth_bias) {
       const auto offset = GetTiledOffset2D(frame < 2 ? 2 : 24, frame < 2 ? 24 : 16, kSide, 2);
       uint32_t pixel;
@@ -458,7 +515,7 @@ X360N_PROBE_MAIN {
     const std::filesystem::path output(argv[1]); std::filesystem::create_directories(output);
     const bool xenos = argc >= 5 && ProbeArg(argv[4]) == X360N_PROBE_ARG("--xenos");
     uint32_t extra_draws = 0, extra_resolves = 0, edram_base = 0;
-    bool sample_counts = true, clear_after_resolve = false, pipeline_cache = false, minmax_blend = false, vertex_aliases = false, depth_bias = false, depth_unorm = false, color64 = false, depth_alias = false, lazy_access = false;
+    bool sample_counts = true, clear_after_resolve = false, pipeline_cache = false, minmax_blend = false, vertex_aliases = false, depth_bias = false, depth_unorm = false, color64 = false, depth_alias = false, resolved_indices = false, lazy_access = false;
     int first_cvar = xenos ? 5 : 4;
     while (first_cvar < argc) {
       const auto flag = std::filesystem::path(argv[first_cvar]).string();
@@ -471,6 +528,7 @@ X360N_PROBE_MAIN {
       if (flag == "--depth-bias-unorm") { depth_bias = depth_unorm = true; sample_counts = false; ++first_cvar; continue; }
       if (flag == "--depth-alias") { depth_alias = depth_unorm = true; sample_counts = false; ++first_cvar; continue; }
       if (flag == "--color64") { color64 = true; ++first_cvar; continue; }
+      if (flag == "--resolved-indices") { resolved_indices = true; sample_counts = false; ++first_cvar; continue; }
       if (flag == "--lazy-access") { lazy_access = true; ++first_cvar; continue; }
       if (flag == "--edram-base" && first_cvar + 1 < argc) {
         const auto base = std::stoull(std::filesystem::path(argv[first_cvar + 1]).string());
@@ -487,6 +545,7 @@ X360N_PROBE_MAIN {
     Require(!depth_bias || (!minmax_blend && !pipeline_cache && !vertex_aliases && !extra_draws), "depth fixture uses its own draws");
     Require(!color64 || depth_bias, "64bpp color requires the MSAA depth fixture");
     Require(!depth_alias || (xenos && !depth_bias && !minmax_blend && !pipeline_cache && !vertex_aliases && !extra_draws && !clear_after_resolve), "aliased depth fixture requires only --xenos");
+    Require(!resolved_indices || (!depth_bias && !depth_alias && !minmax_blend && !pipeline_cache && !vertex_aliases && !extra_draws && !clear_after_resolve && !lazy_access), "resolved index fixture uses its own draws");
     const auto backend = api == X360N_PROBE_ARG("d3d12") ? "d3d12" : "vulkan";
     const auto selected = xenos ? std::string(backend) : "native-" + std::string(backend);
     const auto module = xenos ? "rexgpu-xenos-" + std::string(backend) : "rexgpu-native";
@@ -532,7 +591,7 @@ X360N_PROBE_MAIN {
     const bool lazy = std::ranges::any_of(options, [](const std::string& o) {
       return o == "--gpu.native.lazy_resolve=true" || o == "--native_lazy_resolve=true";
     });
-    Run(*gpu, *memory, frames, extra_draws, extra_resolves, sample_counts, edram_base, clear_after_resolve, pipeline_cache, minmax_blend, vertex_aliases, depth_bias, depth_unorm, color64, depth_alias, lazy_access, lazy);
+    Run(*gpu, *memory, frames, extra_draws, extra_resolves, sample_counts, edram_base, clear_after_resolve, pipeline_cache, minmax_blend, vertex_aliases, depth_bias, depth_unorm, color64, depth_alias, resolved_indices, lazy_access, lazy);
     detach.Reset();
     runtime.Unload();
     app.Shutdown();
