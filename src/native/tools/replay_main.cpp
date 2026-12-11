@@ -187,16 +187,19 @@ X360N_PROBE_MAIN {
         mean(m.present), mean(m.shader), mean(m.draws), mean(m.resolves), mean(m.syncs), mean(m.submissions),
         optional(m.measured, mean(m.fence_waits)), optional(m.measured, mean(m.fence_ms)), optional(m.gpu, mean(m.gpu_ms)),
         optional(m.gpu, mean(m.frame) - mean(m.gpu_ms)), bottleneck);
+    // The first pass's hash of every checked result, to compare runs whose outputs differ from the capture's.
+    const std::string digest = result.pass_digests.empty() ? std::string() :
+        std::format("{:016x}{:016x}", result.pass_digests.front()[1], result.pass_digests.front()[0]);
     std::string mismatches;
     for (const auto& text : result.mismatches) mismatches += std::format("{}\"{}\"", mismatches.empty() ? "" : ",", text);
     const auto json = std::format(
         "{{\"capture\":\"{}\",\"backend\":\"{}\",\"passes\":{},\"frames\":{},\"visual_checked\":{},\"total_ms\":{:.3f},"
-        "\"warm_frame_ms_p50\":{:.3f},\"warm_frame_ms_p95\":{:.3f},\"warm_frame_ms_p99\":{:.3f},\"equivalent\":{},\"repeatable\":{},"
+        "\"warm_frame_ms_p50\":{:.3f},\"warm_frame_ms_p95\":{:.3f},\"warm_frame_ms_p99\":{:.3f},\"equivalent\":{},\"repeatable\":{},\"result_digest\":\"{}\","
         "\"frontbuffer_checks\":{},\"frontbuffer_mismatches\":{},\"written_checks\":{},\"written_mismatches\":{},"
         "\"sample_checks\":{},\"sample_mismatches\":{},\"output_checks\":{},\"output_mismatches\":{},"
         "\"memory_records\":{},\"memory_pages_written\":{},\"per_frame\":{},\"mismatches\":[{}]}}\n",
         capture_path.filename().string(), backend_name, result.passes, result.frames, result.visual_checked, total_ms, percentile(0.5),
-        percentile(0.95), percentile(0.99), result.equivalent(), result.repeatable(), result.frontbuffer_checks, result.frontbuffer_mismatches,
+        percentile(0.95), percentile(0.99), result.equivalent(), result.repeatable(), digest, result.frontbuffer_checks, result.frontbuffer_mismatches,
         result.written_checks, result.written_mismatches, result.sample_checks, result.sample_mismatches,
         result.output_checks, result.output_mismatches, result.memory_records, result.memory_pages_written, summary, mismatches);
     x360n::io::ofstream(output / "replay.json") << json;
