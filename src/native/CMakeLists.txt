@@ -3,7 +3,7 @@
 # common; D3D12 is built on Windows and Vulkan wherever the SDK enables it, so
 # the Vulkan backend can be developed on Linux and macOS too.
 set(_gpu ${X360_REXGLUE_DIR}/src/gpu/xenos)
-add_library(rexgpu-native SHARED quality/settings.cpp quality/cadence.cpp commands/plugin.cpp commands/command_processor.cpp commands/packet_guard.cpp textures/texture.cpp textures/texture_load.cpp memory/guest_memory_mirror.cpp memory/scaled_resolve.cpp
+add_library(rexgpu-native SHARED quality/settings.cpp quality/cadence.cpp commands/plugin.cpp commands/command_processor.cpp commands/packet_guard.cpp textures/texture.cpp textures/texture_load.cpp memory/guest_memory_mirror.cpp memory/lazy_guest_writes.cpp memory/scaled_resolve.cpp
     ${_gpu}/command_processor.cpp
     pipeline/pipeline_workers.cpp
     capture/capture_format.cpp capture/capture_backend.cpp

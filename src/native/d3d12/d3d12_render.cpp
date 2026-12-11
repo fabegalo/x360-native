@@ -222,17 +222,12 @@ D3D12Render::~D3D12Render() {
   try { Wait(serial_); PublishCompleted(); }
   catch (const std::exception& e) { REX_FATAL("Native D3D12: unsafe render teardown: {}", e.what()); }
   // Results still left on the GPU reach guest memory before the read watches lose their listener.
-  if (lazy_pages_) try {
-    auto lock = mirror_->Lock();
-    while (!lazy_batches_.empty()) {
-      const auto& write = lazy_batches_.front().writeback.writes().front();
-      DeliverLazyLocked(write.address, write.length);
-    }
-  } catch (const std::exception& e) { REX_FATAL("Native D3D12: unsafe lazy resolve teardown: {}", e.what()); }
-  lazy_listener_.Reset();
+  if (lazy_writes_) try { lazy_writes_->DeliverAll(); }
+  catch (const std::exception& e) { REX_FATAL("Native D3D12: unsafe lazy resolve teardown: {}", e.what()); }
   if (stats_enabled_) try { CollectGpuTimestamps(); LogSubmissionStats(); } catch (const std::exception& e) {
     REXLOG_WARN("Native final submission stats unavailable: {}", e.what());
   }
+  lazy_writes_.reset();
   scaled_.Clear();
   if (g_info_queue == debug_.Get()) g_info_queue = nullptr;
   mirror_.reset(); if (event_) CloseHandle(event_);
@@ -280,12 +275,7 @@ void D3D12Render::LogSubmissionStats() {
   auto ms = [&](uint64_t ticks) { return timestamp_frequency_ ? double(ticks) * 1000.0 / double(timestamp_frequency_) : 0.0; };
   REXLOG_INFO("Native queue submissions={} asynchronous={} fence_waits={} fence_ms={} gpu_timed={} gpu_busy_ms={:.3f} gpu_idle_between_ms={:.3f} sampler_reuses={}",
       serial_, async_submissions_, fence_waits_, flush_wait_ns_ / 1000000, gpu_timed_, ms(gpu_busy_ticks_), ms(gpu_idle_ticks_), sampler_reuses_);
-  if (lazy_pages_) {
-    auto lock = mirror_->Lock();
-    REXLOG_INFO("Native lazy resolve pending_batches={} pending_mb={} dropped_writes={} deliveries={} delivered_mb={} waits={} wait_ms={}",
-        lazy_batches_.size(), lazy_bytes_ >> 20, lazy_dropped_, lazy_deliveries_.load(), lazy_delivered_bytes_.load() >> 20,
-        lazy_waits_.load(), lazy_wait_ns_.load() / 1000000);
-  }
+  if (lazy_writes_) lazy_writes_->LogStats();
   REXLOG_INFO("Native costs presents={} draws={} resolves={} empty_resolves={} overlap_flushes={} submits={} texture_uploads={} texture_bytes={} texture_ms={} resolve_ms={} flush_ms={} cache_hits={} (flush overlaps resolve)",
       present_count_, draw_count_, resolve_count_, empty_resolve_count_, overlap_flushes_, serial_, texture_uploads_, texture_upload_bytes_, texture_ns_ / 1000000,
       resolve_ns_ / 1000000, flush_ns_ / 1000000, texture_cache_hits_);
@@ -439,7 +429,7 @@ bool D3D12Render::GuestWritesOverlap(uint32_t address, uint32_t length) const {
   if (!length) return false;
   if (writeback_.Overlaps(address, length)) return true;
   for (const auto& batch : batches_) if (batch.writeback.Overlaps(address, length)) return true;
-  return LazyPagesOverlap(address, length);
+  return lazy_writes_ && lazy_writes_->Overlaps(address, length);
 }
 SampleCounts D3D12Render::FoldSampleCounts(const void* data) const {
   SampleCounts result{};
@@ -544,7 +534,7 @@ void D3D12Render::RecycleBatch() {
   auto& retired = batches_[batch_index_];
   Require(retired.writeback.empty(), "overwriting pending readback batch");
   retired.serial = serial_;
-  if (lazy_ && !writeback_.empty()) AddLazy();
+  if (lazy_writes_ && !writeback_.empty()) AddLazy();
   retired.readback = std::move(readback_);
   retired.readback_size = std::exchange(readback_size_, 0);
   retired.readback_used = std::exchange(readback_used_, 0);
@@ -610,7 +600,7 @@ void D3D12Render::ReserveReadback(uint64_t bytes) {
     if (bytes > readback_size_) {
       readback_size_ = std::max(bytes, 16ull * 1024 * 1024);
       readback_.Reset();
-      if (lazy_pages_) {  // A buffer whose lazy results were all delivered or superseded.
+      if (lazy_writes_) {  // A buffer whose lazy results were all delivered or superseded.
         auto lock = mirror_->Lock();
         const auto free = std::ranges::find_if(free_readbacks_, [&](const auto& b) { return b.second >= readback_size_; });
         if (free != free_readbacks_.end()) {
@@ -636,124 +626,52 @@ void D3D12Render::QueueGuestWrite(uint32_t address, uint32_t length, const std::
   writeback_.Add(address, length, readback_used_, std::move(cpu_generations));
   readback_used_ += slot;
 }
-// Pending lazy readback buffers above this are copied out, oldest first.
-constexpr uint64_t kLazyBytes = 256ull << 20;
-// Freed lazy readback buffers kept for reuse: a new 16 MB readback heap costs milliseconds.
-constexpr size_t kFreeReadbacks = 16;
-// Takes the just submitted writes and their readback buffer. An older pending write inside a newer
-// one is dropped: the newer bytes land over it, and a page the CPU wrote between them is skipped
-// for both (its epoch only grows).
-void D3D12Render::AddLazy() {
-  const uint32_t page = mirror_->page_size();
-  std::vector<rex::PhysicalRange> reads;
-  {
-    auto lock = mirror_->Lock();
-    for (auto batch = lazy_batches_.begin(); batch != lazy_batches_.end();) {
-      batch->writeback.TakeIf([&](const GuestWriteback::Write& old) {
-        const bool covered = std::ranges::any_of(writeback_.writes(), [&](const GuestWriteback::Write& w) {
-          return w.address <= old.address && uint64_t(w.address) + w.length >= uint64_t(old.address) + old.length;
-        });
-        lazy_dropped_ += covered;
-        return covered;
-      });
-      if (!batch->writeback.empty()) { ++batch; continue; }
-      lazy_bytes_ -= batch->size;
-      // Its copy may still execute: pooled buffers are only reused by later submissions.
-      if (free_readbacks_.size() < kFreeReadbacks) free_readbacks_.emplace_back(std::move(batch->readback), batch->size);
-      else transient_.push_back(std::move(batch->readback));
-      batch = lazy_batches_.erase(batch);
-    }
-    // Bounded host memory: copy out the oldest results before holding more.
-    while (lazy_bytes_ + readback_size_ > kLazyBytes && !lazy_batches_.empty()) {
-      const auto& write = lazy_batches_.front().writeback.writes().front();
-      DeliverLazyLocked(write.address, write.length);
-    }
-    for (const auto& w : writeback_.writes()) {
-      for (uint32_t p = w.address / page, last = (w.address + w.length - 1) / page; p <= last; ++p)
-        lazy_pages_[p / 64].fetch_or(uint64_t(1) << (p % 64), std::memory_order_relaxed);
-      reads.push_back({w.address, w.length});
-    }
-    lazy_bytes_ += readback_size_;
-    lazy_batches_.push_back({serial_, std::move(readback_), std::exchange(readback_size_, 0), std::exchange(writeback_, {})});
-    readback_used_ = 0;
-  }
-  // The guest observes this sync only after the packet that caused it: the pages are watched by then.
-  for (const auto& range : reads) watch_.WatchPhysicalReads(range);
-}
-bool D3D12Render::LazyPagesOverlap(uint32_t address, uint32_t length) const {
-  if (!lazy_pages_ || !length || address >= GuestMemoryMirror::kSize) return false;
-  const uint32_t page = mirror_->page_size();
-  const uint32_t last = uint32_t(std::min<uint64_t>(uint64_t(address) + length, GuestMemoryMirror::kSize) - 1) / page;
-  for (uint32_t p = address / page; p <= last; ++p)
-    if ((lazy_pages_[p / 64].load(std::memory_order_acquire) >> (p % 64)) & 1) return true;
-  return false;
-}
-rex::PhysicalRange D3D12Render::DeliverLazyLocked(uint32_t address, uint32_t length) {
-  const uint64_t page = mirror_->page_size();
-  uint64_t first = address / page * page, end = (uint64_t(address) + std::max(length, 1u) + page - 1) / page * page;
-  bool pending = false;
-  // Pages a delivered write touches lose their watch, so every write on them goes too.
-  for (bool grew = true; grew;) {
-    grew = false;
-    for (const auto& batch : lazy_batches_)
-      for (const auto& w : batch.writeback.writes()) {
-        const uint64_t w_first = w.address / page * page, w_end = (uint64_t(w.address) + w.length + page - 1) / page * page;
-        if (w_first >= end || w_end <= first) continue;
-        pending = true;
-        if (w_first < first || w_end > end) { first = std::min(first, w_first); end = std::max(end, w_end); grew = true; }
-      }
-  }
-  if (!pending) return {};
-  for (auto batch = lazy_batches_.begin(); batch != lazy_batches_.end();) {
-    if (!batch->writeback.Overlaps(uint32_t(first), uint32_t(end - first))) { ++batch; continue; }
-    const uint64_t completed = fence_->GetCompletedValue();
+namespace {
+// A lazy batch's readback heap and the fence value of its submission (the fence is free-threaded).
+struct D3D12LazyReadback final : LazyGuestWrites::Readback {
+  Microsoft::WRL::ComPtr<ID3D12Resource> buffer;
+  ID3D12Fence* fence;
+  uint64_t serial, size;
+  bool Wait() override {
+    const uint64_t completed = fence->GetCompletedValue();
     Require(completed != UINT64_MAX, "render device removed");
-    if (completed < batch->serial) {
-      // Not the shared event_: this may run on the thread of a CPU access.
-      const auto start = std::chrono::steady_clock::now();
-      Check(fence_->SetEventOnCompletion(batch->serial, nullptr), "lazy resolve fence");
-      if (stats_enabled_) {
-        ++lazy_waits_;
-        lazy_wait_ns_ += uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - start).count());
-      }
-    }
-    void* mapped = nullptr; const D3D12_RANGE range{0, size_t(batch->size)}, none{};
-    Check(batch->readback->Map(0, &range, &mapped), "map lazy resolve readback");
-    batch->writeback.TakeIf([&](const GuestWriteback::Write& w) {
-      if (w.address >= end || uint64_t(w.address) + w.length <= first) return false;
-      mirror_->CopyReadbackToGuestLocked(w.address, static_cast<const uint8_t*>(mapped) + w.offset, w.length, w.cpu_generations);
-      if (stats_enabled_) lazy_delivered_bytes_ += w.length;
-      return true;
-    });
-    batch->readback->Unmap(0, &none);
-    if (!batch->writeback.empty()) { ++batch; continue; }
-    lazy_bytes_ -= batch->size;
-    if (free_readbacks_.size() < kFreeReadbacks) free_readbacks_.emplace_back(std::move(batch->readback), batch->size);
-    batch = lazy_batches_.erase(batch);
+    if (completed >= serial) return false;
+    // Not the shared event_: this may run on the thread of a CPU access.
+    Check(fence->SetEventOnCompletion(serial, nullptr), "lazy resolve fence");
+    return true;
   }
-  for (uint64_t p = first / page; p < end / page; ++p)
-    lazy_pages_[p / 64].fetch_and(~(uint64_t(1) << (p % 64)), std::memory_order_release);
-  if (stats_enabled_) ++lazy_deliveries_;
-  return {uint32_t(first), uint32_t(end - first)};
+  const uint8_t* Map() override {
+    void* mapped = nullptr;
+    const D3D12_RANGE range{0, size_t(size)};
+    Check(buffer->Map(0, &range, &mapped), "map lazy resolve readback");
+    return static_cast<const uint8_t*>(mapped);
+  }
+  void Unmap() override { const D3D12_RANGE none{}; buffer->Unmap(0, &none); }
+};
 }
-// A CPU access to a watched page, on its own thread under the SDK watch lock (the mirror lock).
-rex::PhysicalRange D3D12Render::OnPhysicalRead(rex::PhysicalRange range) {
-  try { return DeliverLazyLocked(range.address, range.length); }
-  catch (const std::exception& e) { REXLOG_ERROR("Native lazy resolve delivery failed: {}", e.what()); return {}; }
+void D3D12Render::AddLazy() {
+  auto readback = std::make_unique<D3D12LazyReadback>();
+  readback->buffer = std::move(readback_);
+  readback->fence = fence_.Get();
+  readback->serial = serial_;
+  readback->size = readback_size_;
+  lazy_writes_->Add(std::move(readback), std::exchange(readback_size_, 0), std::exchange(writeback_, {}));
+  readback_used_ = 0;
 }
 void D3D12Render::DeliverGuestWrites(uint32_t address, uint32_t length) {
-  if (!LazyPagesOverlap(address, length)) return;
-  auto lock = mirror_->Lock();
-  DeliverLazyLocked(address, length);
+  if (lazy_writes_) lazy_writes_->Deliver(address, length);
 }
 GuestMemoryMirror& D3D12Render::Mirror(rex::IPhysicalMemory& memory) {
   guest_memory_ = &memory;
   if (!mirror_) {
     mirror_ = std::make_unique<GuestMemoryMirror>(memory, watch_, [this](uint32_t a, uint32_t n) { UploadGuest(a, n); });
-    if (lazy_) {
-      lazy_pages_ = std::make_unique<std::atomic<uint64_t>[]>((GuestMemoryMirror::kSize / mirror_->page_size() + 63) / 64);
-      lazy_listener_ = watch_.AddReadListener(*this);
-    }
+    if (lazy_) lazy_writes_ = std::make_unique<LazyGuestWrites>(*mirror_, watch_,
+        [this](std::unique_ptr<LazyGuestWrites::Readback> retired, bool executed) {
+          auto& readback = static_cast<D3D12LazyReadback&>(*retired);
+          // A superseded copy may still execute: pooled buffers are only reused by later submissions.
+          if (free_readbacks_.size() < LazyGuestWrites::kFreeReadbacks) free_readbacks_.emplace_back(std::move(readback.buffer), readback.size);
+          else if (!executed) transient_.push_back(std::move(readback.buffer));
+        }, stats_enabled_);
   }
   scaled_.Attach(*mirror_);
   return *mirror_;

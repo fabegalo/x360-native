@@ -11,13 +11,13 @@
 #include "../memory/guest_memory_mirror.h"
 #include "../textures/texture_load.h"
 #include "../memory/guest_writeback.h"
+#include "../memory/lazy_guest_writes.h"
 #include "../commands/scanout_backend.h"
 #include <gpu/xenos/command_processor.h>
 #include <gpu/xenos/draw_state.h>
 #include <gpu/xenos/host/d3d12/d3d12_provider.h>
 #include <wrl/client.h>
 #include <xxhash.h>
-#include <deque>
 #include <map>
 #include <unordered_map>
 #include <unordered_set>
@@ -28,7 +28,7 @@
 #include <future>
 namespace x360n::native {
 class D3D12HybridColor;
-class D3D12Render : private rex::IPhysicalReadListener {
+class D3D12Render {
   friend class D3D12HybridColor;
   const rex::gpu::XenosSettings& settings_;
   rex::IPhysicalWriteWatch& watch_;
@@ -70,7 +70,8 @@ class D3D12Render : private rex::IPhysicalReadListener {
   };
   Performance performance() {
     if (stats_enabled_) CollectGpuTimestamps();
-    return {serial_, fence_waits_ + lazy_waits_, flush_wait_ns_ + lazy_wait_ns_, gpu_busy_ticks_, timestamp_frequency_, gpu_timed_,
+    return {serial_, fence_waits_ + (lazy_writes_ ? lazy_writes_->waits() : 0),
+        flush_wait_ns_ + (lazy_writes_ ? lazy_writes_->wait_ns() : 0), gpu_busy_ticks_, timestamp_frequency_, gpu_timed_,
         texture_views_, texture_view_reuses_, gpu_index_draws_, gpu_index_bytes_, normalized_indices_,
         constant_uploads_, constant_reuses_, constant_bytes_};
   }
@@ -245,27 +246,12 @@ class D3D12Render : private rex::IPhysicalReadListener {
   };
   std::array<RetiredBatch, 3> batches_;
   unsigned batch_index_ = 0;
-  // Experimental native_lazy_resolve, never while capturing: a submitted batch's resolve/MEMEXPORT
-  // results stay in its readback buffer, and guest syncs do not wait for them. The first CPU access
-  // to their pages (read watches, any view), a Native read or teardown copies them to guest memory.
-  // shortcut: command buffers a GPU write produced are read without delivery; no title is known to do it.
+  // Experimental native_lazy_resolve, never while capturing (LazyGuestWrites).
   const bool lazy_ = GetNativeSettings().lazy_resolve.Get() && GetNativeSettings().capture.Get().empty();
-  struct LazyBatch { uint64_t serial; Ptr<ID3D12Resource> readback; uint64_t size; GuestWriteback writeback; };
-  // Guarded by the mirror lock, which the SDK holds while a read watch fires.
-  std::deque<LazyBatch> lazy_batches_;
+  // Guarded by the mirror lock: delivered or superseded lazy buffers.
   std::vector<std::pair<Ptr<ID3D12Resource>, uint64_t>> free_readbacks_;
-  uint64_t lazy_bytes_ = 0, lazy_dropped_ = 0;
-  // Mirror pages holding pending lazy writes: set under the lock, read without it.
-  std::unique_ptr<std::atomic<uint64_t>[]> lazy_pages_;
-  std::atomic<uint64_t> lazy_waits_{0}, lazy_wait_ns_{0}, lazy_deliveries_{0}, lazy_delivered_bytes_{0};
+  std::unique_ptr<LazyGuestWrites> lazy_writes_;
   void AddLazy();
-  bool LazyPagesOverlap(uint32_t address, uint32_t length) const;
-  // Delivers every pending write on the pages of the range, then every write on the pages those
-  // cover, oldest first; returns the delivered pages (nothing pending remains on them).
-  rex::PhysicalRange DeliverLazyLocked(uint32_t address, uint32_t length);
-  rex::PhysicalRange OnPhysicalRead(rex::PhysicalRange) override;
-  // Declared after what the listener uses, so it is removed before them.
-  rex::ScopeGuard lazy_listener_;
   uint64_t fence_waits_ = 0, async_submissions_ = 0;
   // native_stats only: two timestamps bracket each submission of an arena and
   // are read once its fence has completed, never with an added wait.
