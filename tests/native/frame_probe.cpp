@@ -19,6 +19,11 @@
 // --depth-alias checks color writes to stencil bits with read-only aliased depth.
 // --no-sample-counts leaves out the ZPD query and the visibility-tested draw
 // (no ROV sample counting), to isolate that path when diagnosing a host.
+// --lazy-access reads the published scanout image from four CPU threads through
+// every accessible physical view after a partial CPU write, while another thread
+// reads resolve targets during each frame; with native_lazy_resolve=true the
+// image must still be unreadable in every view first (the read-watch fault path)
+// and stale in the unwatched physical view (negative control).
 // Prints each frame's scanout hash; no title data is involved.
 #include "probe_main.h"
 #include "../../src/native/capture/capture_format.h"
@@ -33,10 +38,12 @@
 #include <rex/xenos/ucode.h>
 #include <rex/xenos/texture.h>
 #include <rex/memory.h>
+#include <rex/memory/virtual_memory.h>
 #include <gpu/xenos/xenos_graphics_driver_base.h>
 #include <gpu/xenos/command_processor.h>
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <bit>
 #include <chrono>
 #include <cstring>
@@ -71,7 +78,7 @@ constexpr uint32_t kSide = 32;
 void Run(rex::gpu::IXenosGraphicsDriver& gpu, rex::kernel::GuestAddressSpace& memory, uint32_t frames,
          uint32_t extra_draws, uint32_t extra_resolves, bool sample_counts, uint32_t edram_base,
          bool clear_after_resolve, bool pipeline_cache, bool minmax_blend, bool vertex_aliases,
-         bool depth_bias, bool depth_unorm, bool color64, bool depth_alias) {
+         bool depth_bias, bool depth_unorm, bool color64, bool depth_alias, bool lazy_access, bool lazy) {
   const auto ring = memory.SystemHeapAlloc(2u << 20, 4096, rex::kernel::kSystemHeapPhysical);
   const auto vertices = memory.SystemHeapAlloc(4096, 4096, rex::kernel::kSystemHeapPhysical);
   const auto decal = (depth_bias || depth_alias) ? memory.SystemHeapAlloc(4096, 4096, rex::kernel::kSystemHeapPhysical) : 0;
@@ -87,8 +94,35 @@ void Run(rex::gpu::IXenosGraphicsDriver& gpu, rex::kernel::GuestAddressSpace& me
   std::memcpy(memory.TranslateVirtual(rect), xy, sizeof(xy));
   gpu.InitializeRingBuffer(memory.GetPhysicalAddress(ring), 19);
   auto* marker = memory.TranslateVirtual<volatile uint32_t*>(done);
+  // Host views of the same physical bytes, accessible before any watch is armed.
+  const auto views_of = [&](uint32_t guest) {
+    std::vector<uint8_t*> views{memory.TranslateVirtual<uint8_t*>(guest)};
+    for (uint32_t base : {0xA0000000u, 0xC0000000u}) {
+      auto* view = memory.TranslateVirtual<uint8_t*>(base | memory.GetPhysicalAddress(guest));
+      size_t length = 0; rex::memory::PageAccess access{};
+      if (view != views[0] && rex::memory::QueryProtect(view, length, access) &&
+          access != rex::memory::PageAccess::kNoAccess) views.push_back(view);
+    }
+    return views;
+  };
+  const auto image_views = lazy_access ? views_of(image) : std::vector<uint8_t*>{};
+  const auto target_views = lazy_access ? views_of(targets) : std::vector<uint8_t*>{};
+  Require(!lazy_access || (image_views.size() >= 2 && extra_resolves), "--lazy-access needs an alias view and --resolves");
   uint32_t write = 0;
   for (uint32_t frame = 0; frame < frames; ++frame) {
+    // Reads resolve targets while the frame records, submits and publishes them: values are
+    // racy by design, only the final contents are compared (with or without lazy resolve).
+    std::atomic<bool> frame_done{false};
+    std::thread racing_reader;
+    if (lazy_access) racing_reader = std::thread([&] {
+      uint64_t sum = 0;
+      for (unsigned i = 0; !frame_done.load(); ++i) {
+        const auto* view = target_views[i % target_views.size()];
+        for (uint32_t offset = 0; offset < extra_resolves * kSide * kSide * 4; offset += 4096) sum += view[offset];
+      }
+      static_cast<void>(sum);
+    });
+    rex::ScopeGuard join_reader([&] { frame_done = true; if (racing_reader.joinable()) racing_reader.join(); });
     const auto frame_start = pipeline_cache ? std::chrono::steady_clock::now() :
         std::chrono::steady_clock::time_point{};
     // CPU-written vertex data that changes every frame.
@@ -329,6 +363,37 @@ void Run(rex::gpu::IXenosGraphicsDriver& gpu, rex::kernel::GuestAddressSpace& me
     while (*marker != frame + 1 && std::chrono::steady_clock::now() < deadline)
       std::this_thread::sleep_for(std::chrono::microseconds(200));
     Require(*marker == frame + 1, "frame probe completion timeout");
+    if (lazy_access) {
+      join_reader.Reset();
+      const uint32_t bytes = kSide * kSide * 4;
+      for (auto* view : image_views) {
+        size_t length = 0; rex::memory::PageAccess access{};
+        Require(rex::memory::QueryProtect(view, length, access), "query image view");
+        // Published by the guest sync: still on the GPU with lazy resolve, in guest memory otherwise.
+        Require((access == rex::memory::PageAccess::kNoAccess) == lazy, "image watch state after the guest sync");
+      }
+      // Negative control: the unwatched physical view holds what CPU reads would see without delivery.
+      std::vector<uint8_t> undelivered(bytes);
+      std::memcpy(undelivered.data(), memory.TranslatePhysical<uint8_t*>(memory.GetPhysicalAddress(image)), bytes);
+      // A partial CPU write after the GPU result lands over it: its fault delivers the result first.
+      const uint32_t pattern = 0xA5000000u | frame;
+      if (frame % 3 == 1) {
+        std::memcpy(image_views.back() + 28, &pattern, 4);
+        std::memcpy(undelivered.data() + 28, &pattern, 4);
+      }
+      std::vector<std::vector<uint8_t>> seen(4, std::vector<uint8_t>(bytes));
+      {
+        std::vector<std::thread> readers;
+        for (size_t t = 0; t < seen.size(); ++t)
+          readers.emplace_back([&, t] { std::memcpy(seen[t].data(), image_views[t % image_views.size()], bytes); });
+        for (auto& reader : readers) reader.join();
+      }
+      for (const auto& copy : seen) Require(copy == seen[0], "views of the published image disagree");
+      uint32_t landed; std::memcpy(&landed, seen[0].data() + 28, 4);
+      Require(frame % 3 != 1 || landed == pattern, "CPU write after the GPU result was lost");
+      // Every frame's image differs from the previous one, so stale bytes are detectable.
+      Require((undelivered != seen[0]) == lazy, "only lazy resolve may leave the result out of guest memory until a CPU access");
+    }
     if (depth_alias) {
       for (unsigned y = 0; y < kSide; ++y) for (unsigned x = 0; x < kSide; ++x) {
         const auto offset = GetTiledOffset2D(x, y, kSide, 2);
@@ -372,6 +437,10 @@ void Run(rex::gpu::IXenosGraphicsDriver& gpu, rex::kernel::GuestAddressSpace& me
         std::chrono::duration_cast<std::chrono::microseconds>(
             std::chrono::steady_clock::now() - frame_start).count() << '\n';
   }
+  if (lazy_access) {
+    const auto hash = x360n::native::capture::HashBytes(target_views[0], extra_resolves * kSide * kSide * 4);
+    std::cout << "targets " << std::hex << hash[0] << hash[1] << std::dec << '\n';
+  }
 }
 }
 X360N_PROBE_MAIN {
@@ -389,7 +458,7 @@ X360N_PROBE_MAIN {
     const std::filesystem::path output(argv[1]); std::filesystem::create_directories(output);
     const bool xenos = argc >= 5 && ProbeArg(argv[4]) == X360N_PROBE_ARG("--xenos");
     uint32_t extra_draws = 0, extra_resolves = 0, edram_base = 0;
-    bool sample_counts = true, clear_after_resolve = false, pipeline_cache = false, minmax_blend = false, vertex_aliases = false, depth_bias = false, depth_unorm = false, color64 = false, depth_alias = false;
+    bool sample_counts = true, clear_after_resolve = false, pipeline_cache = false, minmax_blend = false, vertex_aliases = false, depth_bias = false, depth_unorm = false, color64 = false, depth_alias = false, lazy_access = false;
     int first_cvar = xenos ? 5 : 4;
     while (first_cvar < argc) {
       const auto flag = std::filesystem::path(argv[first_cvar]).string();
@@ -402,6 +471,7 @@ X360N_PROBE_MAIN {
       if (flag == "--depth-bias-unorm") { depth_bias = depth_unorm = true; sample_counts = false; ++first_cvar; continue; }
       if (flag == "--depth-alias") { depth_alias = depth_unorm = true; sample_counts = false; ++first_cvar; continue; }
       if (flag == "--color64") { color64 = true; ++first_cvar; continue; }
+      if (flag == "--lazy-access") { lazy_access = true; ++first_cvar; continue; }
       if (flag == "--edram-base" && first_cvar + 1 < argc) {
         const auto base = std::stoull(std::filesystem::path(argv[first_cvar + 1]).string());
         Require(base < 8192, "EDRAM base must fit its guest register");
@@ -459,7 +529,10 @@ X360N_PROBE_MAIN {
       std::cout << "pipeline storage setup us=" << std::chrono::duration_cast<std::chrono::microseconds>(
           std::chrono::steady_clock::now() - storage_start).count() << '\n';
     }
-    Run(*gpu, *memory, frames, extra_draws, extra_resolves, sample_counts, edram_base, clear_after_resolve, pipeline_cache, minmax_blend, vertex_aliases, depth_bias, depth_unorm, color64, depth_alias);
+    const bool lazy = std::ranges::any_of(options, [](const std::string& o) {
+      return o == "--gpu.native.lazy_resolve=true" || o == "--native_lazy_resolve=true";
+    });
+    Run(*gpu, *memory, frames, extra_draws, extra_resolves, sample_counts, edram_base, clear_after_resolve, pipeline_cache, minmax_blend, vertex_aliases, depth_bias, depth_unorm, color64, depth_alias, lazy_access, lazy);
     detach.Reset();
     runtime.Unload();
     app.Shutdown();
