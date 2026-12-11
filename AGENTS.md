@@ -4,21 +4,23 @@ Single policy for Claude, Codex and other agents. `CLAUDE.md` is only a pointer 
 
 ## 1. Shared architecture — mandatory
 
-**x360-native is the reference architecture for x360-native, ps2-native, xone-native and ps3-native. All four share the same seven logical boundaries, contracts and original-system -> game -> original-system lifecycle, not identical CPU or platform implementations.**
+**x360-native is the reference architecture for eight projects: x360-native, ps2-native, ps3-native, xone-native, psp-native, psvita-native, megadrive-native and snes-native. All eight share the same seven logical boundaries and contracts, not identical CPU, video, firmware or platform implementations.**
 
 | Module | Common responsibility |
 | --- | --- |
 | Management launcher | Import, configure, prepare and start content; never imitate the original console interface. |
 | Content/catalog | Identify originals, revisions, hashes, modules and dependencies without needless copies. |
-| Preparation and native execution | Generic AOT/native execution backend; verified reusable outputs, module loading and explicit unsupported cases. |
-| Compatibility runtime + HLE | Explicit service/API compatibility boundary: kernel/system services, users, storage, audio and input; shared ownership of memory, threads, timing and devices. |
-| Original GPU / Native GPU | Fidelity path and PC-enhanced path, sharing guest contracts; neither may drop effects or change game logic. |
-| Original system and games | Authentic dashboard/Browser, local state and generic game support, not individual game ports or a mock shell. |
-| Session supervisor / host adapters | Original system <-> game lifecycle, each console's real menu/return behavior, shutdown and recovery; OS-specific implementation behind shared interfaces. |
+| Preparation and native execution | Generic AOT/native execution backend for the console's real CPUs; verified reusable outputs, module loading and explicit unsupported cases. |
+| Compatibility runtime + HLE | Explicit compatibility boundary: memory map, devices, timing, storage, audio and input, plus kernel/system services, users and APIs where the original has a system layer; shared ownership of memory, threads, timing and devices. |
+| Original GPU / Native GPU | Fidelity path and PC-enhanced path of the console's real video hardware (GPU, VDP or PPU), sharing guest contracts; neither may drop effects or change game logic. |
+| Original system and games | Authentic system software where the console has it (dashboard, Browser, XMB, LiveArea, boot ROM), local state and generic game support, not individual game ports or a mock shell. |
+| Session supervisor / host adapters | The console's real lifecycle (original system -> game -> original system where a system menu exists, power-on -> game -> reset on cartridge consoles), menu/return behavior, shutdown and recovery; OS-specific implementation behind shared interfaces. |
+
+**Real differences stay real.** Each project keeps its console's actual CPUs and co-processors, video and audio hardware, firmware or its absence, storage media and lifecycle. ReXGlue, PowerPC/XEX, Xenos, D3D12 and the dashboard are x360-native implementations, not requirements for the other projects; never add a dashboard, firmware layer or service the original lacks. Share code across projects only where a contract is truly common.
 
 **Universal compatibility rule:** A newly tested title is evidence about shared CPU/AOT, GPU, kernel/HLE, devices and session behavior, not a separate game port. Fix the demonstrated root cause in the shared component and add a reusable regression; use title/revision-specific metadata or behavior only where an original difference is verified. Never treat an imported or compiled title as playable without end-to-end evidence.
 
-Instruction sets, firmware and API implementations differ inside these boundaries; that is not permission to omit HLE, invent another architecture or duplicate runtimes. One logical console state serves both GPU paths. Windows x64/ARM64, Linux x64/ARM64 and macOS Intel/Apple Silicon are targets; Steam Deck uses Linux. Builds/packages are not runtime certification. Missing modules remain explicit implementation gaps, not claims of existing functionality.
+Instruction sets, firmware and API implementations differ inside these boundaries; that is not permission to omit needed HLE, invent another architecture or duplicate runtimes within a project. One logical console state serves both GPU paths. Windows x64/ARM64, Linux x64/ARM64 and macOS Intel/Apple Silicon are targets; Steam Deck uses Linux. Builds/packages are not runtime certification. Missing modules remain explicit implementation gaps, not claims of existing functionality.
 
 ## 2. Architecture requires maintainer validation
 
@@ -28,7 +30,7 @@ This applies to HLE coverage, original firmware execution, AOT/direct execution/
 
 The common architecture above is already requested. Its unvalidated internal choices are not approved automatically. Existing code is the factual starting point, not proof that a different approach is prohibited. Preserve it until an approved migration replaces it. Do not request approval again for settled decisions, routine fixes or already-authorized focused checks. Continue independent authorized work while an architectural decision is pending.
 
-## 3. Repository implementation map
+## 3. Repository implementation map (x360-native)
 
 - CPU/runtime/HLE: pinned ReXGlue under `external/rexglue-sdk/`; PowerPC/XEX -> C++ -> host binary. Kernel/XAM service implementations belong to the runtime, not the launcher. Xenos is the existing fidelity path; `src/native/` owns Native.
 - Content/desktop/session: `src/content/`, `src/desktop/`, `src/supervisor/`, `src/platform/`; title/revision bindings in `titles/` and `titles/common/`. All original dashboard revisions are progressive targets; 17559 is the initial reference, not the only allowed revision. Preserve original My Games/Guide, BACK+START, reconnect, saves and return flow.
