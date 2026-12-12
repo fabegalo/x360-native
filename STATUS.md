@@ -1211,11 +1211,25 @@ pela My Games e gameplay continuam pendentes. [Evidência histórica](docs/repor
 ## Plataforma e dependências
 
 Windows x64/D3D12 é o ambiente demonstrado. Linux, macOS, ARM64 e Windows limpo
-continuam sem aceite funcional completo. As revisões fixadas de ReXGlue/LLVM e
-a cadeia ativa de patches estão no [lock](deps.lock.json); a migração para as
-interfaces oficiais da v0.11.0 está registrada em [D8](docs/architecture.md#6-decisões).
+continuam sem aceite funcional completo. O pin atual é ReXGlue estável v0.14.0
+(`54dc932a`): 302 patches rebaseados, cinco substituídos por equivalentes oficiais
+comprovados e integração 0359, totalizando 303 entradas verificadas por hash e
+reaplicação limpa. As revisões estão no [lock](deps.lock.json) e em
+[D1/D8](docs/architecture.md#6-decisões), preservando a arquitetura aprovada.
 O submódulo modificado pelos patches/materialização do libmspack é esperado.
 Nunca substituir módulos ou fontes originais entre versões de dashboard.
+
+Com esse pin, Release Windows x64 e as suítes de projeto/SDK passaram
+(720/4.629 casos; oito/15 ignorados). CI aprovou Windows x64, Linux x64 e macOS
+ARM64; Native D3D12/WARP e Vulkan/lavapipe são evidência sintética. Na RTX 4070,
+17559/intro e Forza até Start foram observados em Native D3D12. Em Xenos D3D12,
+Guide aberto pelo diagnóstico existente, My Games → Forza → Guide → dashboard
+e editor → miniaturas/prévia → Salvar e Sair → dashboard foram observados.
+Gameplay, áudio, outras arquiteturas e desempenho comparável seguem sem novo
+aceite. O descarregamento do editor ainda registra mensagens de GPU/proteção
+também vistas antes da atualização; duas falhas de liberação de região de heap
+foram observadas nessa saída, sem impedir o retorno, e permanecem sem causa
+isolada. Nenhum desses registros equivale a certificação de jogo funcional.
 
 ## Funciona, dentro dos limites demonstrados
 
