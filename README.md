@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/assets/x360-native-banner.png" alt="Abstract illustration of a classic console becoming native processor code" width="100%" />
+  <img src="docs/assets/x360-native-banner.png" alt="x360-native banner with an Xbox 360 console and controller in neon green" width="100%" />
 
   # x360-native
 
