@@ -24,10 +24,10 @@ index 366a6e6405b8a0842ba557b65a9a801330fa9737..31734d86e96a75906515d84ff58c801e
  
    /**
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 71b207c8a51c67c530e3290c58b3d1db85357a50..0189e5ee70dc927e461a32ce99875abe82a127e2 100644
+index 860d5fd1a60f0d6c19e86227de11f906df0badd8..2cf7c3106387b8304f81cda5d9b03a6fd45d6cb2 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -428,3 +428,7 @@ REX_XAM_FORWARD(__imp__XamLoaderRegisterLaunchRequestCallback)
+@@ -429,3 +429,7 @@ REX_XAM_FORWARD(__imp__XamLoaderRegisterLaunchRequestCallback)
  
  REX_XAM_FORWARD(__imp__XamContentGetDefaultDevice)
  REX_XAM_FORWARD(__imp__XamContentGetLocalizedDeviceData)
@@ -36,10 +36,10 @@ index 71b207c8a51c67c530e3290c58b3d1db85357a50..0189e5ee70dc927e461a32ce99875abe
 +REX_XAM_FORWARD(__imp__XamContentMoveInternal)
 +REX_XAM_FORWARD(__imp__XamContentRegisterChangeCallback)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 599fd9f65d2641f6040122a01c1e18db11092916..5380bad066f09fbc7148a607fbc8dd06275fb7e5 100644
+index d06419107e5e56705797df1a041220a5ef459f51..29419efd4fb24b970f3870c51d5e42fca5b5cdbc 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1048,7 +1048,6 @@ REX_EXPORT_STUB(__imp__XamAvatarSetManifest);
+@@ -1047,7 +1047,6 @@ REX_EXPORT_STUB(__imp__XamAvatarSetManifest);
  REX_EXPORT_STUB(__imp__XamAvatarSetMocks);
  REX_EXPORT_STUB(__imp__XamAvatarWearNow);
  REX_EXPORT_STUB(__imp__XamContentClosePackageFile);
@@ -47,7 +47,7 @@ index 599fd9f65d2641f6040122a01c1e18db11092916..5380bad066f09fbc7148a607fbc8dd06
  REX_EXPORT_STUB(__imp__XamContentCreateAndMountPackage);
  REX_EXPORT_STUB(__imp__XamContentCreateEnumeratorInternal);
  REX_EXPORT_STUB(__imp__XamContentDismountAndClosePackage);
-@@ -1072,11 +1071,9 @@ REX_EXPORT_STUB(__imp__XamContentLaunchImageInternal);
+@@ -1071,11 +1070,9 @@ REX_EXPORT_STUB(__imp__XamContentLaunchImageInternal);
  REX_EXPORT_STUB(__imp__XamContentLockUnlockPackageHeaders);
  REX_EXPORT_STUB(__imp__XamContentMountInstalledGame);
  REX_EXPORT_STUB(__imp__XamContentMountPackage);
@@ -80,10 +80,10 @@ index b662f0d638bd283098207cb0f0b2cee55d97566e..346d8c43a45006f04cbc253ead42b34b
      case 0x00021005:
      case 0x00021010:
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
-index dfab6dc19d20a65d5ab355289fba7973a275a73b..982752daf7b92c087cc433a55cc1145e6588196a 100644
+index 66296488946beb20f0f3595aa933bc606056fec0..b77d5e2f93fd3c8a1d20cd5455a1a195e8924b4f 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
-@@ -751,6 +751,53 @@ std::filesystem::path ContentManager::DeviceRoot(uint32_t id) const {
+@@ -752,6 +752,53 @@ std::filesystem::path ContentManager::DeviceRoot(uint32_t id) const {
  
  ContentManager::~ContentManager() = default;
  

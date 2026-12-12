@@ -32,10 +32,10 @@ index e38eab6f47f6ecc04796554ef46320c9f9d79f46..38e9c95dd2156f5e6b46b399c7c85697
    virtual u32 ReadRegister(u32 index) = 0;
  
 diff --git a/include/rex/kernel/title_runtime.h b/include/rex/kernel/title_runtime.h
-index 3059d70c98a9b9d0b798bc173c861174f3fbc4df..267b276c17616ec4bec5cb69240fb70e0b131d7f 100644
+index 24f67443fba6332189f096529654861960912f02..d28c79b83f3685917d6a2732c39385af3346dffb 100644
 --- a/include/rex/kernel/title_runtime.h
 +++ b/include/rex/kernel/title_runtime.h
-@@ -85,6 +85,13 @@ namespace rex::kernel {
+@@ -88,6 +88,13 @@ namespace rex::kernel {
   */
  class REX_KERNEL_API TitleRuntime final : public rex::NonCopyable {
   public:
@@ -161,7 +161,7 @@ index 5a3626a1fc9e8d11b660691ac299d215b3ea7912..a83a296ef6b3cf716a5145ef51400fd2
    static constexpr u32 kQueryFinished = std::byteswap(0xFFFFFEEDu);
  
 diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
-index 27bd5570668a8610fb8ee87ba5d632445a0395be..dcd2cdad81b67cdac7d9f2fddf600c668f6ffdbc 100644
+index e734e1efc15368d22bdddd8b8c21415415d9cc7c..10dc4347f75cb4d5dfaeb7afe8bc1a1cee35f5d5 100644
 --- a/src/gpu/xenos/d3d12/command_processor.cpp
 +++ b/src/gpu/xenos/d3d12/command_processor.cpp
 @@ -1880,6 +1880,7 @@ ID3D12Resource* D3D12CommandProcessor::ComposeDisplayOverlay(
@@ -280,7 +280,7 @@ index 4892b3eb7bf43a0b62fea0ad4746743cf499fc00..be23d8cfde974fd3da629370e7c469c4
    ScopeGuard vsync_worker_thread_;
  
 diff --git a/src/kernel/title_runtime.cpp b/src/kernel/title_runtime.cpp
-index f9d2cdc6d078ed6e8a135f8f62fced2e3c9a0018..7b496b96fb19ac87e610382352d8da45fb1216ae 100644
+index c0cbdc824c535ca58030a6662bdf347359528835..2b7ca1954b27fed677a783f00bad2724cd3a618a 100644
 --- a/src/kernel/title_runtime.cpp
 +++ b/src/kernel/title_runtime.cpp
 @@ -54,6 +54,10 @@ TitleRuntime::TitleRuntime(const ppc::PPCImage& image) : TitleRuntime(image, fal
@@ -295,10 +295,10 @@ index f9d2cdc6d078ed6e8a135f8f62fced2e3c9a0018..7b496b96fb19ac87e610382352d8da45
    state_->Unload();
    state_.reset();
 diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
-index 4ba9a7651dba215bfebaba88b454798734fa595a..02ee22ba04f98fcb0f35feb32a61e4bd4889f8cc 100644
+index 2ec4b302779a1944a1745ef346dcdd2eb5972c81..318d9afe9d90be9adab8181b89e80cfd6287c78e 100644
 --- a/src/kernel/title_state.cpp
 +++ b/src/kernel/title_state.cpp
-@@ -459,6 +459,7 @@ void TitleState::Shutdown() {
+@@ -479,6 +479,7 @@ void TitleState::Shutdown() {
    }
    StopThreads();
    chrono::FrameTiming::Reset();
@@ -307,10 +307,10 @@ index 4ba9a7651dba215bfebaba88b454798734fa595a..02ee22ba04f98fcb0f35feb32a61e4bd
    DetachSystems();
    DestroySubsystems();
 diff --git a/src/kernel/title_state.h b/src/kernel/title_state.h
-index a72e3fb8d2347cba8d89525efba4506c6de7febe..986df2655ce3acbdfafd673428246a15161ecc95 100644
+index e12872eb8a8f22f8d1a5c0defd21b4b4eb41892f..502dbddbd854ab3d2c1661c24e9496ffe3abf712 100644
 --- a/src/kernel/title_state.h
 +++ b/src/kernel/title_state.h
-@@ -125,6 +125,16 @@ class TitleState : public ITitleExit,
+@@ -126,6 +126,16 @@ class TitleState : public ITitleExit,
  
    /** Unloads the title when it is loaded. */
    ~TitleState();
@@ -327,7 +327,7 @@ index a72e3fb8d2347cba8d89525efba4506c6de7febe..986df2655ce3acbdfafd673428246a15
  
    /**
     * Maps guest memory, mounts the game, loads default.xex and its modules, and reads content and
-@@ -397,6 +407,8 @@ class TitleState : public ITitleExit,
+@@ -415,6 +425,8 @@ class TitleState : public ITitleExit,
                                             const VideoMode& video_mode);
  
   private:

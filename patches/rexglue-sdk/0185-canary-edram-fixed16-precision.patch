@@ -18,20 +18,20 @@ index 4f14f1870284705852819bfc5771cb5be9c55c67..201170ec6b0b3855fec23f88c1a89cc9
          keep_mask_low |= 0xFFFFu;
        }
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-index 42eadba6a14362d5cfebcbd4e5eae273d06f9ed6..fa1c74d9ae6e6dee2b3858f320891915c605ef80 100644
+index d6326b661936e308cebdcb5db498d6734086ab39..f47f49ba3a171fc0ff2033a2907fec56853449ef 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 @@ -69,7 +69,7 @@ class DXBCShaderTranslator : public ShaderTranslator {
       * Layout version in 0xYYYYMMDD form, increased on incompatible changes to invalidate pipeline
       * storage.
       */
--    static constexpr u32 kVersion = 0x20261127;
-+    static constexpr u32 kVersion = 0x20261206;
+-    static constexpr u32 kVersion = 0x20261207;
++    static constexpr u32 kVersion = 0x20261212;
  
      // NOLINTNEXTLINE(performance-enum-size): packed key bit field, MSVC packs per type
      enum class DepthStencilMode : u32 {
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
-index ee4104c4f361bda0277e59dccfd48796ad5807b6..e0d6120fee73762cb483c1115547940cbd351d13 100644
+index b1fe56d95c33c9b038db868d0e1922c3afa6661d..577856b1d2a56cc1790d267e9ce124f312bc54e4 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
 @@ -588,8 +588,10 @@ void DXBCShaderTranslator::ROVUnpackColor(u32 rt_index, u32 packed_temp, u32 pac
@@ -75,23 +75,23 @@ index ee4104c4f361bda0277e59dccfd48796ad5807b6..e0d6120fee73762cb483c1115547940c
        if (j & 1) {
          a_.OpBFI(packed_dest_half, dxbc::Src::LU(16), dxbc::Src::LU(16), temp1_src,
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-index 6a215ec3e80b4e51f35634ea786de14a8ff626a1..2016691b5853f68f30e47e227ba5d81934744811 100644
+index 6c297f0e6ea40d2d208e106d87df5e1db55423aa..5c0f9f3e015f2d2d4d1531b25331b0d94b6033f1 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
 @@ -32,7 +32,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
   public:
    union Modification {
      /** Pipeline storage version, incremented when the layout changes incompatibly. */
--    static constexpr u32 kVersion = 13;
-+    static constexpr u32 kVersion = 0x20261206;
+-    static constexpr u32 kVersion = 14;
++    static constexpr u32 kVersion = 0x20261212;
  
      // NOLINTNEXTLINE(performance-enum-size): packed key bit field, MSVC packs per type
      enum class DepthStencilMode : u32 {
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
-index 83a498b1aae0fa9b92316c02bfd4c3e8e53f9b06..bd3429550e068662970c6782cb1df1928fa6e8ef 100644
+index 4aaa83a280b72580ff05d600c6764750889e44c8..b2116dac019dbce153b41d94e01ce28e35a9a963 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
-@@ -2215,11 +2215,13 @@ std::array<spv::Id, 2> SPIRVShaderTranslator::FSIClampAndPackColor(spv::Id color
+@@ -2256,11 +2256,13 @@ std::array<spv::Id, 2> SPIRVShaderTranslator::FSIClampAndPackColor(spv::Id color
      builder_->setBuildPoint(&block_format_16);
      id_vector_temp_.clear();
      id_vector_temp_.resize(4, builder_->makeFloatConstant(-32.0f));
@@ -108,7 +108,7 @@ index 83a498b1aae0fa9b92316c02bfd4c3e8e53f9b06..bd3429550e068662970c6782cb1df192
      spv::Id color_scaled = builder_->CreateNoContractionBinOp(
          spv::OpVectorTimesScalar, type_float4,
          builder_->CreateTriBuiltinCall(
-@@ -2227,18 +2229,13 @@ std::array<spv::Id, 2> SPIRVShaderTranslator::FSIClampAndPackColor(spv::Id color
+@@ -2268,18 +2270,13 @@ std::array<spv::Id, 2> SPIRVShaderTranslator::FSIClampAndPackColor(spv::Id color
              builder_->createTriOp(spv::OpSelect, type_float4,
                                    builder_->createUnaryOp(spv::OpIsNan, type_bool4, color_float4),
                                    const_float4_0, color_float4),
@@ -134,7 +134,7 @@ index 83a498b1aae0fa9b92316c02bfd4c3e8e53f9b06..bd3429550e068662970c6782cb1df192
      spv::Id color_uint4 = builder_->createUnaryOp(
          spv::OpBitcast, type_uint4,
          builder_->createUnaryOp(spv::OpConvertFToS, type_int4, color_offset));
-@@ -2478,8 +2475,8 @@ std::array<spv::Id, 4> SPIRVShaderTranslator::FSIUnpackColor(std::array<spv::Id,
+@@ -2519,8 +2516,8 @@ std::array<spv::Id, 4> SPIRVShaderTranslator::FSIUnpackColor(std::array<spv::Id,
    std::array<spv::Block*, 2> block_format_16_end;
    {
      spv::Id component_width = builder_->makeUintConstant(16);
@@ -145,7 +145,7 @@ index 83a498b1aae0fa9b92316c02bfd4c3e8e53f9b06..bd3429550e068662970c6782cb1df192
      for (u32 i = 0; i < 2; ++i) {
        builder_->setBuildPoint(i ? &block_format_16_16_16_16 : &block_format_16_16);
        std::array<spv::Id, 2> color_packed_signed;
-@@ -2495,8 +2492,6 @@ std::array<spv::Id, 4> SPIRVShaderTranslator::FSIUnpackColor(std::array<spv::Id,
+@@ -2536,8 +2533,6 @@ std::array<spv::Id, 4> SPIRVShaderTranslator::FSIUnpackColor(std::array<spv::Id,
                                        color_packed_signed[j >> 1],
                                        builder_->makeUintConstant(16 * (j & 1)), component_width)),
              component_scale);
@@ -183,7 +183,7 @@ index 477ce6f26580f445bd2d4635fcd5187649dbcc0e..5b0d02712e2a36eeb375962e11b4e4bd
      system_constants_.color_exp_bias[i] = color_exp_bias_scale;
      if (edram_fragment_shader_interlock) {
 diff --git a/src/gpu/xenos/vulkan/render_target_cache.cpp b/src/gpu/xenos/vulkan/render_target_cache.cpp
-index fc283ce213ef3be7e0bce82f900b4dc840015539..65df69e91fdd4fccaa7c8e35ab049797a32552df 100644
+index 70f41d47b9bb875a2b20f4832f816e708cb050be..2baa3e412af3834458eedb29df9785f4ef1a16e3 100644
 --- a/src/gpu/xenos/vulkan/render_target_cache.cpp
 +++ b/src/gpu/xenos/vulkan/render_target_cache.cpp
 @@ -1055,7 +1055,8 @@ bool VulkanRenderTargetCache::Resolve(IPhysicalMemory& memory, VulkanSharedMemor

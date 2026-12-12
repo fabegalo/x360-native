@@ -1,8 +1,8 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index cb5b1829b5eaa61a8f5e07286f1c2a5a10a73166..231274371a6deb90351442976a7cd673bcca841c 100644
+index 1c6d1c307e574b556d72d68f47384efabeafe1f9..7428c36a5c96232094efbd56fc9606998f802cb8 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -349,3 +349,7 @@ REX_XAM_FORWARD(__imp__XamShowCreateProfileUI)
+@@ -350,3 +350,7 @@ REX_XAM_FORWARD(__imp__XamShowCreateProfileUI)
  REX_XAM_FORWARD(__imp__XamShowCreateProfileUIEx)
  
  REX_XAM_FORWARD(__imp__XamShowGuideUI)
@@ -11,7 +11,7 @@ index cb5b1829b5eaa61a8f5e07286f1c2a5a10a73166..231274371a6deb90351442976a7cd673
 +
 +REX_XAM_FORWARD(__imp__XamHudGetUserIndex)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index edcce6b712c1ea54f2cadfec274598f879fe3d10..952c3f2b6566ff4df3da5c1950ec21de96a7b1a4 100644
+index 4d51881a2ff188e5ce19a5cd26c7dd89c4b7d474..59f0bae93154ac07b15dbbd6635465b66345e9a0 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
 @@ -479,7 +479,7 @@ REX_EXPORT_STUB(__imp__XamGetUserShowMessengerFriends);
@@ -23,7 +23,7 @@ index edcce6b712c1ea54f2cadfec274598f879fe3d10..952c3f2b6566ff4df3da5c1950ec21de
  REX_EXPORT_STUB(__imp__XamHudSetUserIndex);
  REX_EXPORT_STUB(__imp__XamInactivityEnablePowerDown);
  REX_EXPORT_STUB(__imp__XamInactivityGetInactivityInterruptTime);
-@@ -1446,7 +1446,7 @@ REX_EXPORT_STUB(__imp__XamShowRecentMessageUI);
+@@ -1445,7 +1445,7 @@ REX_EXPORT_STUB(__imp__XamShowRecentMessageUI);
  REX_EXPORT_STUB(__imp__XamShowRecentMessageUIEx);
  REX_EXPORT_STUB(__imp__XamShowReputationUI);
  REX_EXPORT_STUB(__imp__XamShowSigninUIEx);

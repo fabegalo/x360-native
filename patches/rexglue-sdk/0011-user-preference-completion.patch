@@ -27,20 +27,20 @@ index 1bf94288f37cbfafeb5b86165c729acf290ae84d..7bbc89827df89d58cd4af70c3507c7c0
    std::unordered_map<u32, Setting*> settings_;
    IContentManager* content_ = nullptr;
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 594734bff1187389c70587971399019c3cac18be..7d010f30f8c1fade4cb33896caddd8fd1db5c5e1 100644
+index 3c8a19000c7a3fd04d837eeaa75847f34bfcd24d..bbddd1b50a871f2dc45334723907a2b5bb07f34e 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -375,3 +375,5 @@ REX_XAM_FORWARD(__imp__XamShowOptionsUI)
+@@ -376,3 +376,5 @@ REX_XAM_FORWARD(__imp__XamShowOptionsUI)
  
  REX_XAM_FORWARD(__imp__XamAppLoad)
  REX_XAM_FORWARD(__imp__XamAppRequestLoad)
 +
 +REX_XAM_FORWARD(__imp__XamUserReadUserPreference)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index d338731e438cde67ba526f5e66b1ef1de56ef3b4..8f387c2a645f35af9a56bb6d61f4d360fafb7947 100644
+index 94226bc415b1dbd2e964ffe7574064833f7f4c6b..736010bdc3a886f09199e8dcd884d1955da1c033 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1509,7 +1509,7 @@ REX_EXPORT_STUB(__imp__XamUserOverrideGlobalState);
+@@ -1508,7 +1508,7 @@ REX_EXPORT_STUB(__imp__XamUserOverrideGlobalState);
  REX_EXPORT_STUB(__imp__XamUserOverrideUserInfo);
  REX_EXPORT_STUB(__imp__XamUserPrefetchProfileSettings);
  REX_EXPORT_STUB(__imp__XamUserProfileSync);

@@ -1,4 +1,4 @@
-Original file headers from ReXGlue f5337cdc947ff6d4c4196737e2c807a48f2a1fc2. BSD-3-Clause terms are in rexglue-sdk.txt. Local modifications are identified by patches/rexglue-sdk/README.md and deps.lock.json.
+Original file headers from ReXGlue 54dc932a01b044847f022810a6abbb9d4f8ca4d4 (new files), with preserved historical notices. BSD-3-Clause terms are in rexglue-sdk.txt. Local modifications are identified by patches/rexglue-sdk/README.md and deps.lock.json.
 
 --- include/rex/assert.h ---
 /**
@@ -3315,3 +3315,121 @@ No separate file header in the pinned source. Repository BSD-3-Clause terms and 
 
 --- src/base/platform/locale_win.cpp ---
 No separate file header in the pinned source. Repository BSD-3-Clause terms and copyright are retained in rexglue-sdk.txt.
+
+--- include/rex/filesystem/file_system_provider.h ---
+/**
+ * @file        filesystem/file_system_provider.h
+ * @brief       A file tree that a project supplies as a mount source
+ *
+ * @copyright   Copyright (c) 2026 Tom Clay <tomc@tctechstuff.com>
+ *              All rights reserved.
+ *
+ * @license     BSD 3-Clause License
+ *              See LICENSE file in the project root for full license text.
+ */
+
+
+--- src/filesystem/container_layer.cpp ---
+
+
+
+--- src/filesystem/container_layer.h ---
+/**
+ * @file        filesystem/container_layer.h
+ * @brief       STFS, SVOD and GDFX containers as a read only layer
+ *
+ * @copyright   Copyright (c) 2026 Tom Clay <tomc@tctechstuff.com>
+ *              All rights reserved.
+ *
+ * @license     BSD 3-Clause License
+ *              See LICENSE file in the project root for full license text.
+ *
+ * @remarks     Derived from Xenia's xenia/vfs/devices/stfs_container_device.h and
+ *              disc_image_device.h (Ben Vanik, 2020).
+ */
+
+
+--- src/filesystem/host_layer.cpp ---
+
+
+
+--- src/filesystem/host_layer.h ---
+/**
+ * @file        filesystem/host_layer.h
+ * @brief       A host folder as a layer
+ *
+ * @copyright   Copyright (c) 2026 Tom Clay <tomc@tctechstuff.com>
+ *              All rights reserved.
+ *
+ * @license     BSD 3-Clause License
+ *              See LICENSE file in the project root for full license text.
+ *
+ * @remarks     Derived from Xenia's xenia/vfs/devices/host_path_device.h and host_path_entry.h
+ *              (Ben Vanik, 2020).
+ */
+
+
+--- src/filesystem/layer.h ---
+/**
+ * @file        filesystem/layer.h
+ * @brief       One source of files under a mount
+ *
+ * @copyright   Copyright (c) 2026 Tom Clay <tomc@tctechstuff.com>
+ *              All rights reserved.
+ *
+ * @license     BSD 3-Clause License
+ *              See LICENSE file in the project root for full license text.
+ */
+
+
+--- src/filesystem/memory_layer.cpp ---
+
+
+
+--- src/filesystem/memory_layer.h ---
+/**
+ * @file        filesystem/memory_layer.h
+ * @brief       A mount source that holds its files in host memory
+ *
+ * @copyright   Copyright (c) 2026 Tom Clay <tomc@tctechstuff.com>
+ *              All rights reserved.
+ *
+ * @license     BSD 3-Clause License
+ *              See LICENSE file in the project root for full license text.
+ */
+
+
+--- src/filesystem/null_layer.cpp ---
+
+
+
+--- src/filesystem/null_layer.h ---
+/**
+ * @file        filesystem/null_layer.h
+ *
+ * @copyright   Copyright (c) 2026 Tom Clay <tomc@tctechstuff.com>
+ *              All rights reserved.
+ *
+ * @license     BSD 3-Clause License
+ *              See LICENSE file in the project root for full license text.
+ *
+ * @remarks     Derived from Xenia's xenia/vfs/devices/null_device.h (Ben Vanik, 2020).
+ */
+
+
+--- src/filesystem/provider_layer.cpp ---
+
+
+
+--- src/filesystem/provider_layer.h ---
+/**
+ * @file        filesystem/provider_layer.h
+ * @brief       An IFileSystemProvider as a read only layer
+ *
+ * @copyright   Copyright (c) 2026 Tom Clay <tomc@tctechstuff.com>
+ *              All rights reserved.
+ *
+ * @license     BSD 3-Clause License
+ *              See LICENSE file in the project root for full license text.
+ */
+

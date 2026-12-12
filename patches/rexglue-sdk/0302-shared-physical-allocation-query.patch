@@ -29,10 +29,10 @@ index c58accadaada7708ac0f1ee3bfc1e95d26ec789e..9d10474eb0cbd14089e2240824f7ae50
  
    void Fill(u32 address, u32 size, u8 value) const;
 diff --git a/src/kernel/memory.cpp b/src/kernel/memory.cpp
-index 1646542af6db7ab747d1edc600bf6bae76ea0646..2ba6650e95949627b062fcda20472249644282fa 100644
+index d41a593f821c87f2f66809544b5e7826be1f8d9f..b569155d49273c12e1c5ca7333a0977f70940dea 100644
 --- a/src/kernel/memory.cpp
 +++ b/src/kernel/memory.cpp
-@@ -562,6 +562,27 @@ u32 GuestAddressSpace::HostToGuestVirtual(const void* host_address) const {
+@@ -571,6 +571,27 @@ u32 GuestAddressSpace::HostToGuestVirtual(const void* host_address) const {
    return rex::memory::HostPtrToGuest(virtual_membase_, host_address);
  }
  

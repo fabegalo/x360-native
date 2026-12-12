@@ -24,7 +24,7 @@ index f4d038acef2f610c77fee105b17c86ac2629e341..b3fcc9135870a9f34a5fe66cefd5f0ff
    REX_XAM_API Identity identity() const;
    u64 GetXUID() const { std::lock_guard lock(identity_mutex_); return identity_.xuid; }
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
-index d7dbf1038d9fd51e101393b0da6e82b5e83f76c3..cb78de266288963648ccf387784fff40998ffce1 100644
+index 804e2de7789081a5991c8ebdbba5a2bcbbce359c..6b8030370537477405a405a88b75811e8af2f53c 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
 @@ -12,6 +12,7 @@
@@ -43,7 +43,7 @@ index d7dbf1038d9fd51e101393b0da6e82b5e83f76c3..cb78de266288963648ccf387784fff40
  
  bool IsUnlinkedStoragePath(const std::filesystem::path& path) {
    if (path.empty()) return false;
-@@ -239,10 +241,497 @@ ContentManager::ContentManager(const XAMTitle& title, rex::xam::UserProfile& use
+@@ -240,10 +242,497 @@ ContentManager::ContentManager(const XAMTitle& title, rex::xam::UserProfile& use
    }
  }
  
@@ -588,10 +588,10 @@ index 45c45bde3780f48168b3c4226239027454d59ba8..a05a507310f2e1849bdb950f12967b57
    rex::xam::UserProfile& user_profile_;
  
 diff --git a/tests/unit/kernel/kernel_fixture.cpp b/tests/unit/kernel/kernel_fixture.cpp
-index 699bde597e148bc47a5b692615a62630043c2dfe..d3eb9b95b803a38cf1d9b2799bdc699c05adecc6 100644
+index e98cf663893fe85757d2994d1413b9d6c91913d3..f678da89be113f54a1cc586d6a50ea785bf3a82b 100644
 --- a/tests/unit/kernel/kernel_fixture.cpp
 +++ b/tests/unit/kernel/kernel_fixture.cpp
-@@ -300,23 +300,25 @@ struct KernelFixture::Impl {
+@@ -301,23 +301,25 @@ struct KernelFixture::Impl {
    };
  
    Impl(const std::function<void(const std::filesystem::path&)>& populate,
@@ -622,7 +622,7 @@ index 699bde597e148bc47a5b692615a62630043c2dfe..d3eb9b95b803a38cf1d9b2799bdc699c
    auto* dispatcher = &kernel::GetFunctionDispatcher(GetRuntime());
    REQUIRE(dispatcher->InitializeFunctionTable(kCodeBase, kCodeSize, kCodeBase, kImageSize,
                                                /*is_entrypoint=*/true));
-@@ -348,7 +350,7 @@ bool KernelFixture::Pump() {
+@@ -349,7 +351,7 @@ bool KernelFixture::Pump() {
  }
  
  const std::filesystem::path& KernelFixture::GetRoot() const {

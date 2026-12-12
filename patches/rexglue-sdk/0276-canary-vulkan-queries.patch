@@ -1,5 +1,5 @@
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
-index ce11717c0d7d14e28f7cc2edd88749f6aaeb51ea..75bb0f863f0a8d2ee0d285e1132da6dc334c4bc7 100644
+index 96c57c16ea16902a85c1259daa1edec8f0c8b030..2c8f65fe12fe7c6ede74a9c4f750a9a5641c64b0 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
 @@ -96,7 +96,7 @@ ShaderModificationKey SPIRVShaderTranslator::GetDefaultPixelShaderModification(
@@ -27,7 +27,7 @@ index ce11717c0d7d14e28f7cc2edd88749f6aaeb51ea..75bb0f863f0a8d2ee0d285e1132da6dc
        {"texture_integer_scale_bits", offsetof(SystemConstants, texture_integer_scale_bits),
         type_uint4_array_8},
    };
-@@ -2671,12 +2673,43 @@ void SPIRVShaderTranslator::StartFragmentShaderBeforeMain() {
+@@ -2682,12 +2684,43 @@ void SPIRVShaderTranslator::StartFragmentShaderBeforeMain() {
                                               type_edram, "xe_edram");
      builder_->addDecoration(buffer_edram_, spv::DecorationDescriptorSet,
                              static_cast<int>(kDescriptorSetSharedMemoryAndEDRAM));
@@ -72,7 +72,7 @@ index ce11717c0d7d14e28f7cc2edd88749f6aaeb51ea..75bb0f863f0a8d2ee0d285e1132da6dc
    bool param_gen_needed =
        !is_depth_only_fragment_shader_ && GetPSParamGenInterpolator() != UINT32_MAX;
  
-@@ -2744,7 +2777,8 @@ void SPIRVShaderTranslator::StartFragmentShaderBeforeMain() {
+@@ -2755,7 +2788,8 @@ void SPIRVShaderTranslator::StartFragmentShaderBeforeMain() {
      main_interface_.push_back(input_front_facing_);
    }
  
@@ -82,7 +82,7 @@ index ce11717c0d7d14e28f7cc2edd88749f6aaeb51ea..75bb0f863f0a8d2ee0d285e1132da6dc
        (alpha_to_coverage_possible && features_.sample_rate_shading)) {
      // SampleMask depends on SampleRateShading in some SPIR-V revisions.
      builder_->addCapability(spv::CapabilitySampleRateShading);
-@@ -2756,7 +2790,7 @@ void SPIRVShaderTranslator::StartFragmentShaderBeforeMain() {
+@@ -2767,7 +2801,7 @@ void SPIRVShaderTranslator::StartFragmentShaderBeforeMain() {
      builder_->addDecoration(input_sample_id_, spv::DecorationBuiltIn, spv::BuiltInSampleId);
      main_interface_.push_back(input_sample_id_);
    }
@@ -91,7 +91,7 @@ index ce11717c0d7d14e28f7cc2edd88749f6aaeb51ea..75bb0f863f0a8d2ee0d285e1132da6dc
      input_sample_mask_ = builder_->createVariable(
          spv::NoPrecision, spv::StorageClassInput,
          builder_->makeArrayType(type_int, builder_->makeUintConstant(1), 0), "gl_SampleMaskIn");
-@@ -2810,6 +2844,32 @@ void SPIRVShaderTranslator::StartFragmentShaderBeforeMain() {
+@@ -2821,6 +2855,32 @@ void SPIRVShaderTranslator::StartFragmentShaderBeforeMain() {
  }
  
  void SPIRVShaderTranslator::StartFragmentShaderInMain() {
@@ -125,7 +125,7 @@ index ce11717c0d7d14e28f7cc2edd88749f6aaeb51ea..75bb0f863f0a8d2ee0d285e1132da6dc
      if (features_.demote_to_helper_invocation) {
        builder_->addExtension("SPV_EXT_demote_to_helper_invocation");
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-index 5b87f33f3dc41e2507581cc0f2baa06bd1a6ea19..180547bbd871905dbb4c54ed3ef2b354bfc5918e 100644
+index d373a9f23e55fbc63ccba87f7d110050a4e0421b..6901c078107f9af6f8c719fbdc88322b7f3b0373 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
 @@ -47,6 +47,10 @@ class SPIRVShaderTranslator : public ShaderTranslator {
@@ -139,17 +139,17 @@ index 5b87f33f3dc41e2507581cc0f2baa06bd1a6ea19..180547bbd871905dbb4c54ed3ef2b354
      static constexpr ShaderModificationKey kScaledTextureOffsetsDisabled{0, u64{1} << 17};
  
      enum class DepthStencilMode : u32 {
-@@ -93,7 +97,8 @@ class SPIRVShaderTranslator : public ShaderTranslator {
-       u32 param_gen_point : 1;
-       // For host render targets - depth / stencil output mode.
-       DepthStencilMode depth_stencil_mode : 3;
--      u32 : 15;
+@@ -96,7 +100,8 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+       /** Host render targets, from draw_state::GetMinMaxSourceAlphaPremultiply. */
+       u32 rt0_premultiply_color_by_source_alpha : 1;
+       u32 rt0_premultiply_alpha_by_source_alpha : 1;
+-      u32 : 13;
 +      u32 zpd_total : 1;
-+      u32 : 14;
++      u32 : 12;
        // Local counters occupy high-word bit 16, independently of Canary fields.
        u32 : 16;
        u32 fsi_sample_counts : 1;
-@@ -307,7 +312,8 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -310,7 +315,8 @@ class SPIRVShaderTranslator : public ShaderTranslator {
      f32 tessellation_factor_range_min;
      f32 tessellation_factor_range_max;
      f32 param_gen_window_offset[2];
@@ -159,7 +159,7 @@ index 5b87f33f3dc41e2507581cc0f2baa06bd1a6ea19..180547bbd871905dbb4c54ed3ef2b354
  
      /**
       * Integer num_format on fixed-point textures, accessed as uint4[8] (std140). Each dword
-@@ -422,7 +428,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -425,7 +431,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
    std::vector<u8> CreateDepthOnlyFragmentShader(
        Modification::DepthStencilMode depth_stencil_mode =
            Modification::DepthStencilMode::kNoModifiers, bool fsi_sample_counts = false,
@@ -168,7 +168,7 @@ index 5b87f33f3dc41e2507581cc0f2baa06bd1a6ea19..180547bbd871905dbb4c54ed3ef2b354
  
    // Common functions useful not only for the translator, but also for EDRAM
    // emulation via conventional render targets.
-@@ -583,7 +589,8 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -586,7 +592,8 @@ class SPIRVShaderTranslator : public ShaderTranslator {
      return IsPixelShader() &&
             GetSPIRVShaderModification().pixel.depth_stencil_mode ==
                 Modification::DepthStencilMode::kEarlyHint &&
@@ -178,7 +178,7 @@ index 5b87f33f3dc41e2507581cc0f2baa06bd1a6ea19..180547bbd871905dbb4c54ed3ef2b354
    }
    bool IsWritingFloat24Depth() const {
      REX_ASSERT(IsPixelShader());
-@@ -903,6 +910,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -906,6 +913,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
    }
    void FSILoadSampleMask(spv::Id msaa_samples);
    void FSI_AccumulateSampleCount(spv::Id category, spv::Id count);
@@ -186,7 +186,7 @@ index 5b87f33f3dc41e2507581cc0f2baa06bd1a6ea19..180547bbd871905dbb4c54ed3ef2b354
    void FSILoadEDRAMOffsets(spv::Id msaa_samples);
    // The address must be a signed int. Whether the render target is 64bpp, if
    // present at all, must be a bool (if it's NoResult, 32bpp will be assumed).
-@@ -1124,6 +1132,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -1127,6 +1135,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
      kSystemConstantEDRAMRTClamp,
      kSystemConstantEDRAMBlendConstant,
      kSystemConstantParamGenWindowOffset,
@@ -194,7 +194,7 @@ index 5b87f33f3dc41e2507581cc0f2baa06bd1a6ea19..180547bbd871905dbb4c54ed3ef2b354
      kSystemConstantTextureIntegerScaleBits,
    };
    spv::Id uniform_system_constants_;
-@@ -1133,6 +1142,10 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -1136,6 +1145,10 @@ class SPIRVShaderTranslator : public ShaderTranslator {
  
    spv::Id buffers_shared_memory_;
    spv::Id buffer_edram_;
@@ -205,7 +205,7 @@ index 5b87f33f3dc41e2507581cc0f2baa06bd1a6ea19..180547bbd871905dbb4c54ed3ef2b354
  
    /**
     * Separate images and samplers, as maxPerStageDescriptorSamplers is often lower than
-@@ -1261,8 +1274,12 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -1257,8 +1270,12 @@ class SPIRVShaderTranslator : public ShaderTranslator {
     * for samples whose early depth and stencil result must be written after the shader. Early
     * rejection of the pixel is possible when bits 0:3 and 4:7 are both zero.
     */
@@ -220,7 +220,7 @@ index 5b87f33f3dc41e2507581cc0f2baa06bd1a6ea19..180547bbd871905dbb4c54ed3ef2b354
    /** Excludes the render target base. */
    spv::Id main_fsi_offset_32bpp_;
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
-index 115d6b712746d9fd83356a944bb244389f876279..9105eb747ed833620e33b818738776ef490ceb0a 100644
+index 99ab1e8f71ff4cb5a2a462c18ab6ebdd7fd094c0..a0e08008f4f254a3d93ff7a86a1d1117a1d4beec 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
 @@ -18,6 +18,7 @@
@@ -231,7 +231,7 @@ index 115d6b712746d9fd83356a944bb244389f876279..9105eb747ed833620e33b818738776ef
  #include "gpu/xenos/draw_state.h"
  #include <rex/bit.h>
  
-@@ -661,6 +662,11 @@ void SPIRVShaderTranslator::CompleteFragmentShaderInMain() {
+@@ -656,6 +657,11 @@ void SPIRVShaderTranslator::CompleteFragmentShaderInMain() {
          if (edram_fragment_shader_interlock_) {
            fsi_sample_mask_in_rt_0_alpha_tests = alpha_to_coverage_mask;
          } else {
@@ -243,7 +243,7 @@ index 115d6b712746d9fd83356a944bb244389f876279..9105eb747ed833620e33b818738776ef
            SPIRVBuilder::IfBuilder alpha_to_coverage_kill_if(
                builder_->createBinOp(spv::OpIEqual, type_bool, alpha_to_coverage_mask,
                                      const_uint_0_),
-@@ -699,6 +705,9 @@ void SPIRVShaderTranslator::CompleteFragmentShaderInMain() {
+@@ -690,6 +696,9 @@ void SPIRVShaderTranslator::CompleteFragmentShaderInMain() {
      }
    }
  
@@ -253,7 +253,7 @@ index 115d6b712746d9fd83356a944bb244389f876279..9105eb747ed833620e33b818738776ef
    spv::Block* block_fsi_if_after_kill = nullptr;
    spv::Block* block_fsi_if_after_kill_merge = nullptr;
  
-@@ -779,7 +788,8 @@ void SPIRVShaderTranslator::CompleteFragmentShaderInMain() {
+@@ -764,7 +773,8 @@ void SPIRVShaderTranslator::CompleteFragmentShaderInMain() {
        }
      }
  
@@ -263,7 +263,7 @@ index 115d6b712746d9fd83356a944bb244389f876279..9105eb747ed833620e33b818738776ef
        // Count only the surviving guest samples, after kill, alpha/coverage and
        // depth/stencil; bits 4:7 are deferred writes, not passing samples.
        spv::Id passed = builder_->createUnaryOp(
-@@ -1300,7 +1310,101 @@ spv::Id SPIRVShaderTranslator::LoadMSAASamplesFromFlags() {
+@@ -1314,7 +1324,101 @@ spv::Id SPIRVShaderTranslator::LoadMSAASamplesFromFlags() {
                                 builder_->makeUintConstant(2));
  }
  
@@ -365,7 +365,7 @@ index 115d6b712746d9fd83356a944bb244389f876279..9105eb747ed833620e33b818738776ef
    std::unique_ptr<SPIRVBuilder::IfBuilder> scale_guard;
    if ((draw_resolution_scale_x_ != 1 || draw_resolution_scale_y_ != 1) &&
        !(GetSPIRVShaderModification().value & Modification::kNativeVisibilityQuery)) {
-@@ -2047,7 +2151,8 @@ void SPIRVShaderTranslator::FSIDepthStencilTest(spv::Id msaa_samples,
+@@ -2061,7 +2165,8 @@ void SPIRVShaderTranslator::FSIDepthStencilTest(spv::Id msaa_samples,
      // coverage if not.
      spv::Id depth_stencil_passed =
          builder_->createBinOp(spv::OpLogicalAnd, type_bool, depth_passed, stencil_passed);
@@ -1817,7 +1817,7 @@ index 6f186d4d19b00dd10aa777562d73755a9e58e192..a8bea2952f814688fb6d3ee5606ddf39
    std::unordered_map<u64, ReadbackBuffer> memexport_readback_buffers_;
  
 diff --git a/src/gpu/xenos/vulkan/pipeline_cache.cpp b/src/gpu/xenos/vulkan/pipeline_cache.cpp
-index 23dd11b8e128a7be6245f05cd52cbd7055aca3ad..dfc9375fe1c5d7ce038d24f8515b935a44c17e75 100644
+index 6ca52892e34dc4bd00be336fc29d22513603c810..9f17ea7432e2ccefab98800f194ca6278a563885 100644
 --- a/src/gpu/xenos/vulkan/pipeline_cache.cpp
 +++ b/src/gpu/xenos/vulkan/pipeline_cache.cpp
 @@ -72,11 +72,12 @@ void main() {
@@ -1882,7 +1882,7 @@ index 23dd11b8e128a7be6245f05cd52cbd7055aca3ad..dfc9375fe1c5d7ce038d24f8515b935a
    gpu::vulkan::objects::DestroyAndNullHandle(dfn.vkDestroyShaderModule, device,
                                               depth_float24_truncate_fragment_shader_);
    gpu::vulkan::objects::DestroyAndNullHandle(dfn.vkDestroyShaderModule, device,
-@@ -833,7 +864,7 @@ bool VulkanPipelineCache::ConfigurePipeline(
+@@ -839,7 +870,7 @@ bool VulkanPipelineCache::ConfigurePipeline(
      VulkanShader::VulkanTranslation* vertex_shader, VulkanShader::VulkanTranslation* pixel_shader,
      const PrimitiveProcessor::ProcessingResult& primitive_processing_result,
      xenos::reg::RB_DEPTHCONTROL normalized_depth_control, u32 normalized_color_mask,
@@ -1891,7 +1891,7 @@ index 23dd11b8e128a7be6245f05cd52cbd7055aca3ad..dfc9375fe1c5d7ce038d24f8515b935a
      const IPipelineLayoutProvider*& pipeline_layout_out, void** pipeline_handle_out) {
  #if REXGPU_FINE_GRAINED_DRAW_SCOPES
    REX_PROFILE_SCOPE("gpu");
-@@ -880,6 +911,7 @@ bool VulkanPipelineCache::ConfigurePipeline(
+@@ -886,6 +917,7 @@ bool VulkanPipelineCache::ConfigurePipeline(
                  static_cast<u32>(primitive_processing_result.host_primitive_reset_enabled),
                  render_pass_key.key);
    }
@@ -1899,7 +1899,7 @@ index 23dd11b8e128a7be6245f05cd52cbd7055aca3ad..dfc9375fe1c5d7ce038d24f8515b935a
    if (last_pipeline_ && last_pipeline_->first == description) {
      VkPipeline last_pipeline = last_pipeline_->second.pipeline.load(std::memory_order_acquire);
      const IPipelineLayoutProvider* last_pipeline_layout =
-@@ -2798,7 +2830,12 @@ bool VulkanPipelineCache::CreatePipeline(const PipelineCreationArguments& creati
+@@ -2804,7 +2836,12 @@ bool VulkanPipelineCache::CreatePipeline(const PipelineCreationArguments& creati
      shader_stage_fragment.module = creation_arguments.pixel_shader->GetShaderModule();
      REX_ASSERT(shader_stage_fragment.module != VK_NULL_HANDLE);
    } else {

@@ -118,7 +118,18 @@ def main():
             for directory, data, spirv in (("bytecode/d3d12_5_1", dxbc.read_bytes(), False),
                                             ("vulkan_spirv", optimized.read_bytes(), True)):
                 relative = f"{directory}/{name}.h"
-                generated[shaders / relative] = header(data, name, spirv)
+                symbol, preamble = name, b""
+                if args.family == "standard":
+                    # Keep the official symbol and original authorship on regenerated resources.
+                    original = subprocess.check_output([
+                        "git", "-C", str(args.sdk_root), "show",
+                        "HEAD:src/gpu/xenos/shaders/" + relative])
+                    declaration = re.search(rb"const\s+\w+\s+(\w+)\[\]\s*=", original)
+                    if not declaration:
+                        raise RuntimeError(f"missing official resource declaration: {relative}")
+                    symbol = declaration[1].decode("ascii")
+                    preamble = original[:declaration.start()]
+                generated[shaders / relative] = preamble + header(data, symbol, spirv)
                 manifest["resources"][relative] = {"binary_sha256": sha(data), "bytes": len(data),
                                                      **statistics(data, spirv)}
             print(name, "DXBC", dxbc.stat().st_size, "SPIR-V", optimized.stat().st_size, flush=True)

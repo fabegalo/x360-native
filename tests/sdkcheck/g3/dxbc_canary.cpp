@@ -120,10 +120,10 @@ std::vector<uint32_t> VertexFetchMicrocode() {
           0x688u | (uint32_t(xenos::VertexFormat::k_32_32_32_32_FLOAT) << 16), 4};
 }
 
-// Counts ubfe (size), and (base), umad (end), iadd (word addresses), ult.
+// Official v0.14.0: mask base/size, add word offset, subtract base, compare, zero outside.
 uint32_t CountVertexFetchBounds(const std::vector<uint8_t>& blob) {
   const auto ops = ProgramOps(blob);
-  const uint32_t sequence[] = {0x8A, 0x01, 0x52, 0x1E, 0x4F};
+  const uint32_t sequence[] = {0x01, 0x1E, 0x1E, 0x4F, 0x01};
   uint32_t count = 0;
   for (size_t j = 0; j + std::size(sequence) <= ops.size(); ++j) {
     bool match = true;
@@ -135,7 +135,7 @@ uint32_t CountVertexFetchBounds(const std::vector<uint8_t>& blob) {
 
 std::vector<uint8_t> Translate(const std::vector<uint32_t>& code,
                                 xenos::ShaderType type = xenos::ShaderType::kPixel,
-                                bool rov = false, bool param_gen = false, rex::gpu::ShaderModificationKey extra = 0) {
+                                bool rov = false, bool param_gen = false, rex::gpu::ShaderModificationKey extra = 0, unsigned premultiply = 0) {
   Shader shader(type, 1, code.data(), code.size(), std::endian::native);
   rex::string::StringBuffer disassembly;
   shader.AnalyzeUcode(disassembly, {});
@@ -152,6 +152,15 @@ std::vector<uint8_t> Translate(const std::vector<uint32_t>& code,
   }
   // Keep baseline/candidate comparisons independent of the configured default.
   modification &= ~DXBCShaderTranslator::Modification::kUnorm8Fixed16;
+  if (premultiply) {
+    DXBCShaderTranslator::Modification m(modification | extra);
+    m.pixel.rt0_premultiply_color_by_source_alpha = premultiply & 1;
+    m.pixel.rt0_premultiply_alpha_by_source_alpha = premultiply & 1;
+    m.pixel.rt0_blend_rgb_factor_for_premult = (premultiply & 2) ? xenos::BlendFactor::kSrcAlpha : xenos::BlendFactor::kOne;
+    m.pixel.rt0_blend_a_factor_for_premult = (premultiply & 2) ? xenos::BlendFactor::kSrcAlpha : xenos::BlendFactor::kOne;
+    modification = m.value;
+    extra = 0;
+  }
   auto& translation = *shader.GetOrCreateTranslation(modification | extra);
   if (!translator.TranslateAnalyzedShader(translation) || !translation.IsValid()) return {};
   return translation.GetTranslatedBinary();
@@ -194,13 +203,22 @@ int main(int argc, char** argv) {
     m.pixel.rt0_blend_rgb_factor_for_premult = xenos::BlendFactor::kSrcAlpha;
     m.pixel.rt0_blend_a_factor_for_premult = xenos::BlendFactor::kOne;
     m.pixel.resolution_scale_native = m.pixel.zpd_total = m.pixel.rov_sample_counts = 1;
-    check(m.value == ShaderModificationKey((uint64_t(xenos::BlendFactor::kSrcAlpha) << 49) |
-        (uint64_t(xenos::BlendFactor::kOne) << 54) | (UINT64_C(1) << 59) | (UINT64_C(1) << 60),
+    check(m.value == ShaderModificationKey((uint64_t(xenos::BlendFactor::kSrcAlpha) << 51) |
+        (uint64_t(xenos::BlendFactor::kOne) << 56) | (UINT64_C(1) << 61) | (UINT64_C(1) << 62),
         UINT64_C(1) << 16), "DXBC Canary fields remain separate from local counters");
     M vertex;
     vertex.vertex.point_ps_ucp_mode = 3;
     check(vertex.value == ShaderModificationKey(0, UINT64_C(3) << 10),
           "DXBC local point clip mode occupies only the high word");
+  }
+  {
+    const auto code = Microcode(false, false);
+    const auto baseline = Translate(code);
+    const auto official = Translate(code, xenos::ShaderType::kPixel, false, false, 0, 1);
+    const auto local = Translate(code, xenos::ShaderType::kPixel, false, false, 0, 2);
+    const auto combined = Translate(code, xenos::ShaderType::kPixel, false, false, 0, 3);
+    check(!official.empty() && official != baseline && official == local && official == combined,
+          "official and local MIN/MAX source-alpha factors multiply once");
   }
   for (auto opcode : {ucode::AluScalarOpcode::kMaxAs, ucode::AluScalarOpcode::kMaxAsf}) {
     const auto ops = ProgramOps(Translate(ScalarMicrocode(opcode)));

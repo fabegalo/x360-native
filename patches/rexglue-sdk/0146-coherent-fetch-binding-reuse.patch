@@ -51,7 +51,7 @@ index 251710cde5a97ad337e352da38a212538decc11b..2784ce44c5f512a3024eab7952a4839f
      REX_ASSERT(index < 96);
      xenos::VertexFetch fetch;
 diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
-index 98f5e70b3fee6325deb5e53e975045c837d0d479..c16f02a6f892d2938e2e04d4b804f1299d50fa8d 100644
+index 941fd92e4e7066379c0aceb17ffd6c1e8a355935..1b03ff7403db9ec418114f6a716c05eda9fb9cff 100644
 --- a/src/gpu/xenos/d3d12/command_processor.cpp
 +++ b/src/gpu/xenos/d3d12/command_processor.cpp
 @@ -1780,12 +1780,12 @@ void D3D12CommandProcessor::WriteRegistersFromMem(u32 start_index, u32* base, u3
@@ -91,7 +91,7 @@ index 98f5e70b3fee6325deb5e53e975045c837d0d479..c16f02a6f892d2938e2e04d4b804f129
    for (u32 i = 0; i < rex::CountOf(constant_map_vertex.vertex_fetch_bitmap); ++i) {
      u32 vfetch_bits_remaining = constant_map_vertex.vertex_fetch_bitmap[i];
 diff --git a/src/gpu/xenos/d3d12/command_processor.h b/src/gpu/xenos/d3d12/command_processor.h
-index 69356fe024a08e954a03607842096d7ac330a494..3be0be738cbfc3548b050984e74f0afe8d1bf4ad 100644
+index 0d6feefb46a9af296a11edf7eabe5c2582bf6e20..1de12de172b40abaa63ced7bef036101bb0386d0 100644
 --- a/src/gpu/xenos/d3d12/command_processor.h
 +++ b/src/gpu/xenos/d3d12/command_processor.h
 @@ -248,6 +248,7 @@ class D3D12CommandProcessor : public CommandProcessor {

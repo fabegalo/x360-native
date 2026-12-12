@@ -1,8 +1,8 @@
 diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
-index 78efab2b9d6e8671ecffe2b74ac4278f689edc35..cd34d4771ce22234bf6c5d67ea7cf17afe6191a2 100644
+index b5a533d4f297a8d9383e27a523c63e56caef65f5..2e6941e33c9dc1c07f9433201b3f6671f572daaa 100644
 --- a/src/gpu/xenos/d3d12/command_processor.cpp
 +++ b/src/gpu/xenos/d3d12/command_processor.cpp
-@@ -3672,17 +3672,10 @@ void D3D12CommandProcessor::UpdateSystemConstantValues(
+@@ -3681,17 +3681,10 @@ void D3D12CommandProcessor::UpdateSystemConstantValues(
    for (u32 i = 0; i < 4; ++i) {
      xenos::reg::RB_COLOR_INFO color_info = color_infos[i];
      // Exponent bias is in bits 20:25 of RB_COLOR_INFO.
@@ -25,7 +25,7 @@ index 78efab2b9d6e8671ecffe2b74ac4278f689edc35..cd34d4771ce22234bf6c5d67ea7cf17a
      system_constants_.color_exp_bias[i] = color_exp_bias_scale;
      if (edram_rov_used) {
 diff --git a/src/gpu/xenos/d3d12/render_target_cache.cpp b/src/gpu/xenos/d3d12/render_target_cache.cpp
-index 7f114ade53e8d9641c6aedbaad8f867e860676e9..996a942ff2de67bc3cb0e516372a11718df1ada8 100644
+index 6b528dac1878076ed90e7af316578283691dfef7..55454a3bea83b769c3df2a38478ea90fa6ca033e 100644
 --- a/src/gpu/xenos/d3d12/render_target_cache.cpp
 +++ b/src/gpu/xenos/d3d12/render_target_cache.cpp
 @@ -1078,7 +1078,8 @@ bool D3D12RenderTargetCache::Resolve(IPhysicalMemory& memory, D3D12SharedMemory&
@@ -39,10 +39,10 @@ index 7f114ade53e8d9641c6aedbaad8f867e860676e9..996a942ff2de67bc3cb0e516372a1171
    }
  
 diff --git a/src/gpu/xenos/draw_state.cpp b/src/gpu/xenos/draw_state.cpp
-index 98b99055148c075fc3f040cc9df76fba745ffe02..10135a301d56f8810ebc621b27997b72b6717e30 100644
+index 1eb1f0f1b7fad9266e53e91e9d959da9aca2b6c9..5c0bc22271e35b0a1fcaac8407ebeb01a018686f 100644
 --- a/src/gpu/xenos/draw_state.cpp
 +++ b/src/gpu/xenos/draw_state.cpp
-@@ -458,9 +458,10 @@ const ResolveCopyShaderTraits
+@@ -517,9 +517,10 @@ const ResolveCopyShaderTraits
  bool GetResolveInfo(const XenosSettings& settings, const xenos::RegisterFile& regs,
                      IPhysicalMemory& memory, u32 draw_resolution_scale_x,
                      u32 draw_resolution_scale_y, bool fixed_rg16_truncated_to_minus_1_to_1,
@@ -54,7 +54,7 @@ index 98b99055148c075fc3f040cc9df76fba745ffe02..10135a301d56f8810ebc621b27997b72
  
    auto rb_copy_control = regs.Get<xenos::reg::RB_COPY_CONTROL>();
    info_out.rb_copy_control = rb_copy_control;
-@@ -766,7 +767,16 @@ ResolveCopyShaderIndex ResolveRequest::GetCopyShader(u32 draw_resolution_scale_x
+@@ -837,7 +838,16 @@ ResolveCopyShaderIndex ResolveRequest::GetCopyShader(u32 draw_resolution_scale_x
    bool is_depth = IsCopyingDepth();
    ResolveEDRAMLayout edram_info = is_depth ? depth_edram_info : color_edram_info;
    bool source_is_64bpp = !is_depth && color_edram_info.format_is_64bpp != 0;
@@ -72,7 +72,7 @@ index 98b99055148c075fc3f040cc9df76fba745ffe02..10135a301d56f8810ebc621b27997b72
        (!copy_dest_info.copy_dest_exp_bias &&
         xenos::IsSingleCopySampleSelected(copy_dest_coordinate_info.copy_sample_select) &&
         xenos::IsColorResolveFormatBitwiseEquivalent(
-@@ -829,4 +839,15 @@ ResolveCopyShaderIndex ResolveRequest::GetCopyShader(u32 draw_resolution_scale_x
+@@ -900,4 +910,15 @@ ResolveCopyShaderIndex ResolveRequest::GetCopyShader(u32 draw_resolution_scale_x
    return shader;
  }
  
@@ -89,10 +89,10 @@ index 98b99055148c075fc3f040cc9df76fba745ffe02..10135a301d56f8810ebc621b27997b72
 +
  }  // namespace rex::gpu::draw_state
 diff --git a/src/gpu/xenos/draw_state.h b/src/gpu/xenos/draw_state.h
-index 04b1c37fef6a024b4fb408df2f92e17354fc6dc1..d9c7df672f28a95ca326dd7c88b0c8f9a793c8ca 100644
+index 2006f61d5a85619d5cc5d323d521ecee398510aa..e28990c8cc0c34bb3778825627efff827ed7cd01 100644
 --- a/src/gpu/xenos/draw_state.h
 +++ b/src/gpu/xenos/draw_state.h
-@@ -447,6 +447,8 @@ struct REX_GPU_XENOS_API ResolveRequest {
+@@ -473,6 +473,8 @@ struct REX_GPU_XENOS_API ResolveRequest {
  
    xenos::reg::RB_COPY_DEST_INFO copy_dest_info;
    ResolveCopyDestCoordinates copy_dest_coordinate_info;
@@ -101,7 +101,7 @@ index 04b1c37fef6a024b4fb408df2f92e17354fc6dc1..d9c7df672f28a95ca326dd7c88b0c8f9
  
    /**
     * Address of the texture or the location within it that the offset_x/y_div_8 of
-@@ -555,6 +557,9 @@ REX_GPU_XENOS_API bool GetResolveInfo(const XenosSettings& settings,
+@@ -599,6 +601,9 @@ REX_GPU_XENOS_API bool GetResolveInfo(const XenosSettings& settings,
                                        u32 draw_resolution_scale_x, u32 draw_resolution_scale_y,
                                        bool fixed_rg16_truncated_to_minus_1_to_1,
                                        bool fixed_rgba16_truncated_to_minus_1_to_1,

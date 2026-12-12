@@ -1,5 +1,5 @@
 diff --git a/src/base/settings/aliases.cpp b/src/base/settings/aliases.cpp
-index 1e5a033edfa45d44dbb4f5a2815274bb5457923d..fc2c4ff4edcf4341df9d5cc3abf207a16cb06b74 100644
+index 098f1261dee15e03dc0e9f2a0b71106c099e4e5c..941882d688589f7f379c3908bf0bbafe670486c0 100644
 --- a/src/base/settings/aliases.cpp
 +++ b/src/base/settings/aliases.cpp
 @@ -139,6 +139,8 @@ constexpr std::pair<const char*, const char*> kAliases[] = {
@@ -12,7 +12,7 @@ index 1e5a033edfa45d44dbb4f5a2815274bb5457923d..fc2c4ff4edcf4341df9d5cc3abf207a1
      {"vulkan.vulkan_depth_bias_force_unorm", "gpu.vulkan.depth_bias_force_unorm"},
      {"xenos.vulkan_async_skip_incomplete_frames", "gpu.vulkan.async_skip_incomplete_frames"},
 diff --git a/src/gpu/xenos/d3d12/pipeline_cache.cpp b/src/gpu/xenos/d3d12/pipeline_cache.cpp
-index f48f5e6e6d06ace047221de3a6cbda29e2a7ccde..86da0254b2e7acdff3c7744a2e64581d2998fdda 100644
+index e0f639dc2806ee3ad3737b1e0394183d77a5b798..290a574a0c3973ee339896df8953b0b2cd5ba8f9 100644
 --- a/src/gpu/xenos/d3d12/pipeline_cache.cpp
 +++ b/src/gpu/xenos/d3d12/pipeline_cache.cpp
 @@ -78,6 +78,7 @@ DXBCOptions PipelineCache::GetDXBCOptions() const {
@@ -24,7 +24,7 @@ index f48f5e6e6d06ace047221de3a6cbda29e2a7ccde..86da0254b2e7acdff3c7744a2e64581d
    options.fuzzy_alpha_epsilon = settings.use_fuzzy_alpha_epsilon.Get();
    options.scaled_texture_offsets = command_processor_.GetXenosSettings().draw_resolution_scaled_texture_offsets.Get();
 diff --git a/src/gpu/xenos/host/d3d12/d3d12_settings.h b/src/gpu/xenos/host/d3d12/d3d12_settings.h
-index 0703d3ebb6b10bed3015d62e169fdb9c9c7a314c..88816a4bc7689a5bfe20d459ec925626b81cb8d6 100644
+index f922b487d3171436283bbfe2bb2241c31e4a9c68..23677134a38f9bfc26f9bc3975a62443eefc0638 100644
 --- a/src/gpu/xenos/host/d3d12/d3d12_settings.h
 +++ b/src/gpu/xenos/host/d3d12/d3d12_settings.h
 @@ -45,6 +45,8 @@ class D3D12Settings : public SettingOwner {
@@ -59,7 +59,7 @@ index d18f93048c254c0219210c275268d88204c8a0e5..18bdb2955ecc65d1971c76f2a99847a0
  }
  
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-index f84c5ee86c6b5c24bb6c56aed2d5292e3611db8a..2fc249a247dfbc7db39725064228fcab5cf12cf2 100644
+index 8c6c1a8855ab632220c29ae53c4711c0ceb33ea6..4d42f1c1dbe9b33a12da54409805bf37542716d4 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 @@ -51,6 +51,7 @@ struct DXBCOptions {
@@ -80,10 +80,10 @@ index f84c5ee86c6b5c24bb6c56aed2d5292e3611db8a..2fc249a247dfbc7db39725064228fcab
      // Native opt-in for PA_SU_SC_MODE_CNTL.persp_corr_dis.
      static constexpr u64 kInterpolatorNoPerspective = static_cast<u64>(1) << 62;
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp
-index c6b198e2f6bf534df6de7b6fda5c14aded55dc72..8006e41018d8a26a38c5c7c762259c58b8ca2149 100644
+index 8fb94be7a45eed6e4916321ee77bcb48781d6cf6..deebdd3715f92148dab4aa794eec60864f2f09e6 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp
-@@ -1717,6 +1717,30 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1697,6 +1697,30 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
      // Gamma is applied after filtering as host sampler filtering is outside translator control.
      if (instr.opcode == FetchOpcode::kTextureFetch) {
        REX_ASSERT(signs_temp != UINT32_MAX);
@@ -114,7 +114,7 @@ index c6b198e2f6bf534df6de7b6fda5c14aded55dc72..8006e41018d8a26a38c5c7c762259c58
        for (u32 i = 0; i < 4; ++i) {
          if (!(used_result_nonzero_components & (1 << i))) {
            continue;
-@@ -1724,6 +1748,16 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1704,6 +1728,16 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
          dxbc::Dest component_dest(dxbc::Dest::R(system_temp_result_, 1 << i));
          dxbc::Src component_src(dxbc::Src::R(system_temp_result_).Select(i));
          a_.OpSwitch(dxbc::Src::R(signs_temp).Select(i));
@@ -131,7 +131,7 @@ index c6b198e2f6bf534df6de7b6fda5c14aded55dc72..8006e41018d8a26a38c5c7c762259c58
          a_.OpCase(dxbc::Src::LU(std::to_underlying(xenos::TextureSign::kUnsignedBiased)));
          a_.OpMAd(component_dest, component_src, dxbc::Src::LF(2.0f), dxbc::Src::LF(-1.0f));
          a_.OpBreak();
-@@ -1765,6 +1799,7 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1745,6 +1779,7 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
                 dxbc::Src::R(system_temp_result_), integer_scale_src);
        a_.OpEndIf();
        PopSystemTemp(2);

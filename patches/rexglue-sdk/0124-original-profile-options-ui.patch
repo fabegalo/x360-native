@@ -1,18 +1,18 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index f139cd632175087b0047d9192481cd9ff30d97a3..4177a90605ab25124773404644823a0237761383 100644
+index dc641043aa21786fc240221290e59500ea2829a2..71dd114af938107cedcb4dfa072d095605a5bb67 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -370,3 +370,5 @@ REX_XAM_FORWARD(__imp__XamNetworkStorageIsSupportedContentType)
+@@ -371,3 +371,5 @@ REX_XAM_FORWARD(__imp__XamNetworkStorageIsSupportedContentType)
  REX_XAM_FORWARD(__imp__XamNetworkStorageIsUserInSync)
  REX_XAM_FORWARD(__imp__XamNetworkStorageUserHasPrivilege)
  REX_XAM_FORWARD(__imp__XamNetworkStorageShouldHideFromTitle)
 +
 +REX_XAM_FORWARD(__imp__XamShowOptionsUI)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index cec2e8a3d2c365ca9a3ec93059bb9647c59cca8a..e6e10f197e21c3cfb1ee99d75619153992609d65 100644
+index 75afe3c3eba3b4645201d779828feb7343ba4b9b..1526bc5d3c944bc898b13992b373c983cb3779fa 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1428,7 +1428,7 @@ REX_EXPORT_STUB(__imp__XamShowNuiSigninUI);
+@@ -1427,7 +1427,7 @@ REX_EXPORT_STUB(__imp__XamShowNuiSigninUI);
  REX_EXPORT_STUB(__imp__XamShowNuiVideoRichPresenceUI);
  REX_EXPORT_STUB(__imp__XamShowOptionalMediaUpdateRequiredUI);
  REX_EXPORT_STUB(__imp__XamShowOptionalMediaUpdateRequiredUIEx);

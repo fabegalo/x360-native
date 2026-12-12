@@ -1,18 +1,18 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 871fc309bd8f0b3f031db2b2f5cc3a741eb7c62c..afa812df13de4ce9502b3ac361a4bcca888d50e3 100644
+index d2dc5701012a922575a1b1412e47c83a258980aa..0ddfabb670a8973cea04c898c0a307f84a45bbbd 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -361,3 +361,5 @@ REX_XAM_FORWARD(__imp__XamProfileGetCreationStatus)
+@@ -362,3 +362,5 @@ REX_XAM_FORWARD(__imp__XamProfileGetCreationStatus)
  REX_XAM_FORWARD(__imp__XamContentGetAttributesInternal)
  
  REX_XAM_FORWARD(__imp__XamContentLaunchImageInternalEx)
 +
 +REX_XAM_FORWARD(__imp__XNotifyBroadcast)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 131662fecfc665a867c7f225cd250b0a2810d391..4e5f8d3c7db29e148bbb7263ccd7f5107d776bde 100644
+index 64f148c81fcc02646fe3a6e75f864f197d6d4840..a56cd15ace59b951193db50884a54dc6e36a131b 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1240,7 +1240,7 @@ REX_EXPORT_STUB(__imp__NetDll_XnpToolSetCallbacks);
+@@ -1239,7 +1239,7 @@ REX_EXPORT_STUB(__imp__NetDll_XnpToolSetCallbacks);
  REX_EXPORT_STUB(__imp__NetDll_XnpUnregisterKeyForCallerType);
  REX_EXPORT_STUB(__imp__NetDll_XnpUpdateConfigParams);
  REX_EXPORT_STUB(__imp__NetDll_getpeername);

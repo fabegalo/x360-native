@@ -1,8 +1,8 @@
 diff --git a/src/ui/sdl3/sdl3_ui_driver.cpp b/src/ui/sdl3/sdl3_ui_driver.cpp
-index 66350ba1472e24d83d190f92c749d7636cb98c83..843cb2dc5d652c64ff3dedcd054afbc9cac450c0 100644
+index e80bc0037fcf1d14739c4100b9c65fd7e1aa101b..2a475c5c865d7d6736a5a803f8ebd198690ffa16 100644
 --- a/src/ui/sdl3/sdl3_ui_driver.cpp
 +++ b/src/ui/sdl3/sdl3_ui_driver.cpp
-@@ -27,6 +27,10 @@
+@@ -29,6 +29,10 @@
  #include "ui/sdl3/sdl_virtual_key.h"
  #include "ui/sdl3/video_scope.h"
  
@@ -13,7 +13,7 @@ index 66350ba1472e24d83d190f92c749d7636cb98c83..843cb2dc5d652c64ff3dedcd054afbc9
  #if REX_PLATFORM_MAC
  #include <CoreFoundation/CoreFoundation.h>
  #include <SDL3/SDL_metal.h>
-@@ -494,6 +498,15 @@ Result<void> SDL3UIDriver::OpenWindow(const WindowConfig& config) {
+@@ -523,6 +527,15 @@ Result<void> SDL3UIDriver::OpenWindow(const WindowConfig& config) {
  #else
    const int width = static_cast<int>(config.width);
    const int height = static_cast<int>(config.height);
@@ -29,7 +29,7 @@ index 66350ba1472e24d83d190f92c749d7636cb98c83..843cb2dc5d652c64ff3dedcd054afbc9
  #endif
    s.window = SDL_CreateWindow(config.title.c_str(), width, height, flags);
    if (!s.window) {
-@@ -508,7 +521,7 @@ Result<void> SDL3UIDriver::OpenWindow(const WindowConfig& config) {
+@@ -537,7 +550,7 @@ Result<void> SDL3UIDriver::OpenWindow(const WindowConfig& config) {
    s.monitor = config.monitor;
    SetLimits(config.min_width, config.min_height, config.aspect_ratio);
    s.CenterOnMonitor();
@@ -38,7 +38,7 @@ index 66350ba1472e24d83d190f92c749d7636cb98c83..843cb2dc5d652c64ff3dedcd054afbc9
      s.ApplyFullscreenMode();
      SDL_SetWindowFullscreen(s.window, true);
    }
-@@ -516,8 +529,42 @@ Result<void> SDL3UIDriver::OpenWindow(const WindowConfig& config) {
+@@ -545,8 +558,42 @@ Result<void> SDL3UIDriver::OpenWindow(const WindowConfig& config) {
    CFPreferencesSetAppValue(CFSTR("ApplePressAndHoldEnabled"), kCFBooleanFalse,
                             kCFPreferencesCurrentApplication);
    CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication);
@@ -81,7 +81,7 @@ index 66350ba1472e24d83d190f92c749d7636cb98c83..843cb2dc5d652c64ff3dedcd054afbc9
    s.has_focus = (SDL_GetWindowFlags(s.window) & SDL_WINDOW_INPUT_FOCUS) != 0;
    return Ok();
  }
-@@ -577,6 +624,7 @@ void SDL3UIDriver::SetFullscreen(bool fullscreen, bool exclusive, i32 monitor, u
+@@ -605,6 +652,7 @@ void SDL3UIDriver::SetFullscreen(bool fullscreen, bool exclusive, i32 monitor, u
    if (!s.window) {
      return;
    }
@@ -90,12 +90,12 @@ index 66350ba1472e24d83d190f92c749d7636cb98c83..843cb2dc5d652c64ff3dedcd054afbc9
    s.fullscreen = fullscreen;
    s.exclusive = exclusive;
 diff --git a/src/ui/sdl3/sdl3_ui_driver.h b/src/ui/sdl3/sdl3_ui_driver.h
-index 81f99ad1572dc87df35ddbde4d754cf06dc60503..9d827f3b9e1b3375302beddd8db0b65d67ea4604 100644
+index d6c9e15a9385aec676a857d9220258542b3c5315..90f4486e386cf03b3dd582d23c6428ff3fa5771a 100644
 --- a/src/ui/sdl3/sdl3_ui_driver.h
 +++ b/src/ui/sdl3/sdl3_ui_driver.h
-@@ -29,6 +29,9 @@ class SDL3UIDriver final : public IUIDriver, public SettingOwner {
-   REX_SETTING(std::string, video_driver, "",
-               "SDL video driver, empty for SDL's default; dummy runs with no display", kInitOnly);
+@@ -31,6 +31,9 @@ class SDL3UIDriver final : public IUIDriver, public SettingOwner {
+               "with no display",
+               kInitOnly);
  
 +  REX_SETTING(u64, parent_window, 0, "Optional Windows parent HWND for an embedded title surface",
 +              kInitOnly);
@@ -104,12 +104,12 @@ index 81f99ad1572dc87df35ddbde4d754cf06dc60503..9d827f3b9e1b3375302beddd8db0b65d
    ~SDL3UIDriver() override;
  
 diff --git a/tests/unit/ui/sdl3_ui_test.cpp b/tests/unit/ui/sdl3_ui_test.cpp
-index 58ae0afebbc008cdb044e00cf25f8c8520e86d05..5927b335761bb3011d7ba56b34e054b0a3009597 100644
+index e99c77463415b65dc598aeba3a24772272223510..3fdc77a9c2356b63f8759c7e8afe74f1d9a0742c 100644
 --- a/tests/unit/ui/sdl3_ui_test.cpp
 +++ b/tests/unit/ui/sdl3_ui_test.cpp
-@@ -13,6 +13,10 @@
- #include <memory>
+@@ -14,6 +14,10 @@
  #include <string>
+ #include <vector>
  
 +#if REX_PLATFORM_WIN32
 +#include <windows.h>
@@ -118,10 +118,13 @@ index 58ae0afebbc008cdb044e00cf25f8c8520e86d05..5927b335761bb3011d7ba56b34e054b0
  #include <SDL3/SDL_hints.h>
  #include <SDL3/SDL_video.h>
  
-@@ -104,3 +108,52 @@ REX_TEST_CASE_METHOD(Fixture, "a window is resizable and scaled", "[ui][sdl3]")
-   CHECK((flags & SDL_WINDOW_VULKAN) == 0);
-   driver->Shutdown();
- }
+@@ -214,4 +218,53 @@ REX_TEST_CASE_METHOD(Fixture, "a display with no usable area reports its bounds
+     CHECK(display.usable_width == display.width);
+     CHECK(display.usable_height == display.height);
+   }
+-}
+\ No newline at end of file
++}
 +
 +
 +#if REX_PLATFORM_WIN32

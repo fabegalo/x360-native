@@ -1,95 +1,5 @@
-diff --git a/src/gpu/xenos/xenos_settings.h b/src/gpu/xenos/xenos_settings.h
-index 311b6eb..c2802af 100644
---- a/src/gpu/xenos/xenos_settings.h
-+++ b/src/gpu/xenos/xenos_settings.h
-@@ -46,6 +46,11 @@ class XenosSettings : public SettingOwner {
-   REX_SETTING(std::string, readback_resolve, "none",
-               "Controls CPU readback of render to texture resolve results",
-               Allowed("none", "fast", "some", "full"));
-+  REX_SETTING(i32, readback_resolve_watch_fallback, 64,
-+              "Full resolve readback: after the CPU reads a resolve, this many resolves of its "
-+              "destination are copied at the guest's sync point before it is watched again. 0 "
-+              "always watches",
-+              Range{0, 1 << 20});
-   REX_SETTING(bool, readback_memexport, true,
-               "Enable CPU readback of shader memexport writes. Keeps guest memory coherent and "
-               "adds GPU and CPU sync cost");
-diff --git a/src/gpu/xenos/command_processor.h b/src/gpu/xenos/command_processor.h
-index f0336a7..9ab798a 100644
---- a/src/gpu/xenos/command_processor.h
-+++ b/src/gpu/xenos/command_processor.h
-@@ -41,6 +41,7 @@
- #include <rex/utility.h>
- #include <rex/platform/sync.h>
- #include "gpu/xenos/host/presenter.h"
-+#include "gpu/xenos/readback_resolve_key.h"
- #include "gpu/xenos/xenos_export.h"
- 
- namespace rex::gpu {
-@@ -106,7 +107,9 @@ enum class GammaRampType : u8 {
-   kPWL,
- };
- 
--class REX_GPU_XENOS_API CommandProcessor : public rex::NonCopyable {
-+class REX_GPU_XENOS_API CommandProcessor : public rex::NonCopyable,
-+                                           private IPhysicalReadListener,
-+                                           private IPhysicalWriteListener {
-  public:
-   enum class SwapPostEffect : u8 {
-     kNone,
-@@ -305,6 +308,41 @@ class REX_GPU_XENOS_API CommandProcessor : public rex::NonCopyable {
-     if (readback_pending_) FlushReadback();
-   }
-   bool readback_pending_ = false;
-+  // readback_resolve=full (Canary 47c5fe5): a resolve of a key the CPU has not read recently stays
-+  // in its readback buffer past the guest's sync point, with its pages read watched. The first CPU
-+  // access in any view, or this thread before it reads or writes them through a span, waits for
-+  // its submission and copies it, oldest first. Guarded by the write watch lock, which listeners
-+  // run under; a readback buffer a watched resolve uses only changes under it.
-+  struct WatchedResolve {
-+    ReadbackResolveKey key;
-+    u32 buffer_index;
-+    u64 submission;
-+    u64 frame;  // Copied after the readback eviction age, bounding the buffers as for other keys.
-+  };
-+  std::vector<WatchedResolve> resolve_watched_;
-+  // Its size, read without the lock by this thread, the only one adding entries.
-+  std::atomic<size_t> resolve_watched_size_{0};
-+  // Resolves of a key the CPU read that are copied at the sync point before it is watched again.
-+  std::unordered_map<ReadbackResolveKey, u32, ReadbackResolveKeyHash> resolve_watch_skips_;
-+  bool resolve_listeners_added_ = false;
-+  ScopeGuard resolve_read_listener_, resolve_write_listener_;
-+  // Whether a full resolve of the key is watched rather than copied at the sync point.
-+  bool TakeResolveWatchLocked(const ReadbackResolveKey& key);
-+  // Adds resolves of a submitted submission, replacing earlier ones of their keys; without the lock.
-+  void WatchResolves(const std::vector<WatchedResolve>& resolves);
-+  // Copies the watched resolves on the pages of the range, then on the pages those cover, oldest
-+  // first; returns those pages. accessed: the CPU touched them.
-+  PhysicalRange DeliverWatchedResolvesLocked(PhysicalRange range, bool accessed = false);
-+  void DeliverWatchedResolves(PhysicalRange range) {
-+    if (!resolve_watched_size_.load(std::memory_order_relaxed)) return;
-+    auto lock = write_watch_.LockWriteWatches();
-+    DeliverWatchedResolvesLocked(range);
-+  }
-+  // Called under the lock from any thread, never needing this one: waits for the submission and
-+  // copies the readback buffer to guest memory.
-+  virtual void CopyWatchedResolve(const WatchedResolve&) {}
-+  // Copies every watched resolve and removes the listeners, before the readback buffers go.
-+  void ShutdownResolveWatches();
- 
-   /**
-    * Called whenever the command processor is about to wait for work to arrive, and for every
-@@ -736,6 +774,8 @@ class REX_GPU_XENOS_API CommandProcessor : public rex::NonCopyable {
-   u32 viz_pending_resolves_ = 0;
- 
-  private:
-+  PhysicalRange OnPhysicalRead(PhysicalRange range) override;
-+  PhysicalRange OnPhysicalWrite(PhysicalRange range, bool exact) override;
-   xenos::reg::DC_LUT_30_COLOR gamma_ramp_256_entry_table_[256] = {};
-   xenos::reg::DC_LUT_PWL_DATA gamma_ramp_pwl_rgb_[128][3] = {};
-   u32 gamma_ramp_rw_component_ = 0;
 diff --git a/src/gpu/xenos/command_processor.cpp b/src/gpu/xenos/command_processor.cpp
-index b28a649..d7bb1b4 100644
+index b28a6495e320d237ef5809942c3e1aa078da94d6..d7bb1b4872d17c7df99e5b16710e1b80c1e03588 100644
 --- a/src/gpu/xenos/command_processor.cpp
 +++ b/src/gpu/xenos/command_processor.cpp
 @@ -39,6 +39,7 @@
@@ -229,28 +139,82 @@ index b28a649..d7bb1b4 100644
    auto writable = physical_memory_.GetWritablePhysicalSpan({address, sizeof(xenos::DepthSampleCounts)});
    if (!writable) {
      FailQuery("ZPD report outside physical memory");
-diff --git a/src/gpu/xenos/d3d12/command_processor.h b/src/gpu/xenos/d3d12/command_processor.h
-index 847ff22..66a1f16 100644
---- a/src/gpu/xenos/d3d12/command_processor.h
-+++ b/src/gpu/xenos/d3d12/command_processor.h
-@@ -426,6 +426,7 @@ class D3D12CommandProcessor : public CommandProcessor {
-   // indices read from one must be current.
-   void FlushStaleMemexportReadback(const IndexBuffer* index_buffer);
-   void FlushReadback() override;
-+  void CopyWatchedResolve(const WatchedResolve& resolve) override;
+diff --git a/src/gpu/xenos/command_processor.h b/src/gpu/xenos/command_processor.h
+index f0336a7891a8b74d169082a14bab23dd6bd12346..9ab798aa268f0733df9b58483e11036036a481b5 100644
+--- a/src/gpu/xenos/command_processor.h
++++ b/src/gpu/xenos/command_processor.h
+@@ -41,6 +41,7 @@
+ #include <rex/utility.h>
+ #include <rex/platform/sync.h>
+ #include "gpu/xenos/host/presenter.h"
++#include "gpu/xenos/readback_resolve_key.h"
+ #include "gpu/xenos/xenos_export.h"
  
-   // Returns a buffer for reading GPU data back to the CPU. Assuming
-   // synchronizing immediately after use. Always in COPY_DEST state.
-@@ -735,6 +736,7 @@ class D3D12CommandProcessor : public CommandProcessor {
-   struct PendingResolve {
-     ReadbackResolveKey key;
-     u32 buffer_index;
-+    bool watch;  // Full: watched until the CPU touches it, unless the CPU read its key recently.
-   };
-   std::vector<PendingResolve> resolve_pending_;
+ namespace rex::gpu {
+@@ -106,7 +107,9 @@ enum class GammaRampType : u8 {
+   kPWL,
+ };
  
+-class REX_GPU_XENOS_API CommandProcessor : public rex::NonCopyable {
++class REX_GPU_XENOS_API CommandProcessor : public rex::NonCopyable,
++                                           private IPhysicalReadListener,
++                                           private IPhysicalWriteListener {
+  public:
+   enum class SwapPostEffect : u8 {
+     kNone,
+@@ -305,6 +308,41 @@ class REX_GPU_XENOS_API CommandProcessor : public rex::NonCopyable {
+     if (readback_pending_) FlushReadback();
+   }
+   bool readback_pending_ = false;
++  // readback_resolve=full (Canary 47c5fe5): a resolve of a key the CPU has not read recently stays
++  // in its readback buffer past the guest's sync point, with its pages read watched. The first CPU
++  // access in any view, or this thread before it reads or writes them through a span, waits for
++  // its submission and copies it, oldest first. Guarded by the write watch lock, which listeners
++  // run under; a readback buffer a watched resolve uses only changes under it.
++  struct WatchedResolve {
++    ReadbackResolveKey key;
++    u32 buffer_index;
++    u64 submission;
++    u64 frame;  // Copied after the readback eviction age, bounding the buffers as for other keys.
++  };
++  std::vector<WatchedResolve> resolve_watched_;
++  // Its size, read without the lock by this thread, the only one adding entries.
++  std::atomic<size_t> resolve_watched_size_{0};
++  // Resolves of a key the CPU read that are copied at the sync point before it is watched again.
++  std::unordered_map<ReadbackResolveKey, u32, ReadbackResolveKeyHash> resolve_watch_skips_;
++  bool resolve_listeners_added_ = false;
++  ScopeGuard resolve_read_listener_, resolve_write_listener_;
++  // Whether a full resolve of the key is watched rather than copied at the sync point.
++  bool TakeResolveWatchLocked(const ReadbackResolveKey& key);
++  // Adds resolves of a submitted submission, replacing earlier ones of their keys; without the lock.
++  void WatchResolves(const std::vector<WatchedResolve>& resolves);
++  // Copies the watched resolves on the pages of the range, then on the pages those cover, oldest
++  // first; returns those pages. accessed: the CPU touched them.
++  PhysicalRange DeliverWatchedResolvesLocked(PhysicalRange range, bool accessed = false);
++  void DeliverWatchedResolves(PhysicalRange range) {
++    if (!resolve_watched_size_.load(std::memory_order_relaxed)) return;
++    auto lock = write_watch_.LockWriteWatches();
++    DeliverWatchedResolvesLocked(range);
++  }
++  // Called under the lock from any thread, never needing this one: waits for the submission and
++  // copies the readback buffer to guest memory.
++  virtual void CopyWatchedResolve(const WatchedResolve&) {}
++  // Copies every watched resolve and removes the listeners, before the readback buffers go.
++  void ShutdownResolveWatches();
+ 
+   /**
+    * Called whenever the command processor is about to wait for work to arrive, and for every
+@@ -736,6 +774,8 @@ class REX_GPU_XENOS_API CommandProcessor : public rex::NonCopyable {
+   u32 viz_pending_resolves_ = 0;
+ 
+  private:
++  PhysicalRange OnPhysicalRead(PhysicalRange range) override;
++  PhysicalRange OnPhysicalWrite(PhysicalRange range, bool exact) override;
+   xenos::reg::DC_LUT_30_COLOR gamma_ramp_256_entry_table_[256] = {};
+   xenos::reg::DC_LUT_PWL_DATA gamma_ramp_pwl_rgb_[128][3] = {};
+   u32 gamma_ramp_rw_component_ = 0;
 diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
-index 66d94bb..6223552 100644
+index 7b1c3adae02dee20134a5d17d2628c928d0855c8..dcdd38baa34b6b4593e088611cb406716af26e7b 100644
 --- a/src/gpu/xenos/d3d12/command_processor.cpp
 +++ b/src/gpu/xenos/d3d12/command_processor.cpp
 @@ -1508,6 +1508,7 @@ bool D3D12CommandProcessor::SetupContext() {
@@ -384,25 +348,19 @@ index 66d94bb..6223552 100644
      EvictOldReadbackBuffers(memexport_readback_buffers_);
  
      primitive_processor_->BeginFrame();
-diff --git a/src/gpu/xenos/vulkan/command_processor.h b/src/gpu/xenos/vulkan/command_processor.h
-index 10d0c5d..28f443b 100644
---- a/src/gpu/xenos/vulkan/command_processor.h
-+++ b/src/gpu/xenos/vulkan/command_processor.h
-@@ -556,6 +556,13 @@ class VulkanCommandProcessor : public CommandProcessor {
+diff --git a/src/gpu/xenos/d3d12/command_processor.h b/src/gpu/xenos/d3d12/command_processor.h
+index 7fd8fe2b79eb3bb2ade601e4b8d2f99f221b96c1..bcfeb2526efd0e4664f5890a466b61277ab51f1e 100644
+--- a/src/gpu/xenos/d3d12/command_processor.h
++++ b/src/gpu/xenos/d3d12/command_processor.h
+@@ -430,6 +430,7 @@ class D3D12CommandProcessor : public CommandProcessor {
    // indices read from one must be current.
    void FlushStaleMemexportReadback(const IndexBuffer* index_buffer);
    void FlushReadback() override;
 +  void CopyWatchedResolve(const WatchedResolve& resolve) override;
-+  // Faulting threads wait for a watched resolve on a fence queued after its submission, as the
-+  // submission fences belong to this thread. The list changes under the write watch lock; the
-+  // free fences belong to this thread.
-+  bool AddResolveWatchFence(u64 submission);
-+  std::vector<std::pair<u64, VkFence>> resolve_watch_fences_;
-+  std::vector<VkFence> resolve_watch_free_fences_;
  
-   void SplitPendingBarrier();
- 
-@@ -880,6 +887,7 @@ class VulkanCommandProcessor : public CommandProcessor {
+   // Returns a buffer for reading GPU data back to the CPU. Assuming
+   // synchronizing immediately after use. Always in COPY_DEST state.
+@@ -739,6 +740,7 @@ class D3D12CommandProcessor : public CommandProcessor {
    struct PendingResolve {
      ReadbackResolveKey key;
      u32 buffer_index;
@@ -411,7 +369,7 @@ index 10d0c5d..28f443b 100644
    std::vector<PendingResolve> resolve_pending_;
  
 diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
-index 490014d..b8303a7 100644
+index 490014d2d790b90883a3d148723180ca31453c97..b8303a7e182abb33d993eb690d8fd4ab0d3744c1 100644
 --- a/src/gpu/xenos/vulkan/command_processor.cpp
 +++ b/src/gpu/xenos/vulkan/command_processor.cpp
 @@ -1928,6 +1928,21 @@ void VulkanCommandProcessor::ShutdownSubmissionThread() {
@@ -607,3 +565,45 @@ index 490014d..b8303a7 100644
      EvictOldReadbackBuffers(memexport_readback_buffers_);
  
      primitive_processor_->BeginFrame();
+diff --git a/src/gpu/xenos/vulkan/command_processor.h b/src/gpu/xenos/vulkan/command_processor.h
+index 10d0c5d9cc1e8ff90f83bbacaddee2fe5b127087..28f443b2d987f269db668b56c15683101f409b05 100644
+--- a/src/gpu/xenos/vulkan/command_processor.h
++++ b/src/gpu/xenos/vulkan/command_processor.h
+@@ -556,6 +556,13 @@ class VulkanCommandProcessor : public CommandProcessor {
+   // indices read from one must be current.
+   void FlushStaleMemexportReadback(const IndexBuffer* index_buffer);
+   void FlushReadback() override;
++  void CopyWatchedResolve(const WatchedResolve& resolve) override;
++  // Faulting threads wait for a watched resolve on a fence queued after its submission, as the
++  // submission fences belong to this thread. The list changes under the write watch lock; the
++  // free fences belong to this thread.
++  bool AddResolveWatchFence(u64 submission);
++  std::vector<std::pair<u64, VkFence>> resolve_watch_fences_;
++  std::vector<VkFence> resolve_watch_free_fences_;
+ 
+   void SplitPendingBarrier();
+ 
+@@ -880,6 +887,7 @@ class VulkanCommandProcessor : public CommandProcessor {
+   struct PendingResolve {
+     ReadbackResolveKey key;
+     u32 buffer_index;
++    bool watch;  // Full: watched until the CPU touches it, unless the CPU read its key recently.
+   };
+   std::vector<PendingResolve> resolve_pending_;
+ 
+diff --git a/src/gpu/xenos/xenos_settings.h b/src/gpu/xenos/xenos_settings.h
+index c58e63f8641e2422a1752bcb8f48dea95435ec53..de6a907e1ef9890fcc106324cc405501783a7cef 100644
+--- a/src/gpu/xenos/xenos_settings.h
++++ b/src/gpu/xenos/xenos_settings.h
+@@ -46,6 +46,11 @@ class XenosSettings : public SettingOwner {
+   REX_SETTING(std::string, readback_resolve, "none",
+               "Controls CPU readback of render to texture resolve results",
+               Allowed("none", "fast", "some", "full"));
++  REX_SETTING(i32, readback_resolve_watch_fallback, 64,
++              "Full resolve readback: after the CPU reads a resolve, this many resolves of its "
++              "destination are copied at the guest's sync point before it is watched again. 0 "
++              "always watches",
++              Range{0, 1 << 20});
+   REX_SETTING(bool, readback_memexport, true,
+               "Enable CPU readback of shader memexport writes. Keeps guest memory coherent and "
+               "adds GPU and CPU sync cost");

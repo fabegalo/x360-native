@@ -59,10 +59,10 @@ index a6682e7a00cda8fa42c410db08eb190fc2566634..e1924b609d837d8a0ddd0c68c040301b
  inline std::unique_ptr<rex::IDriver> CreateInput() {
    return std::make_unique<CountingInput>();
 diff --git a/tests/unit/ui/title_app_test.cpp b/tests/unit/ui/title_app_test.cpp
-index be663a76781720a896411f53d13f393ea8663e22..99acd37436cb5caf277d0adfc11c5ead8f0894ab 100644
+index 0517eac688d4b0819482ac8eedbfa758e6618a59..90c20a53fff317736913d55ed2c7167573716dbc 100644
 --- a/tests/unit/ui/title_app_test.cpp
 +++ b/tests/unit/ui/title_app_test.cpp
-@@ -27,6 +27,7 @@
+@@ -28,6 +28,7 @@
  #include <vector>
  
  #include <rex/app/app.h>
@@ -70,7 +70,7 @@ index be663a76781720a896411f53d13f393ea8663e22..99acd37436cb5caf277d0adfc11c5ead
  #include <rex/path_settings.h>
  #include <rex/cli.h>
  #include <rex/platform/thread.h>
-@@ -447,6 +448,41 @@ REX_TEST_CASE_METHOD(StepFixture, "title app runs its steps in order", "[ui][tit
+@@ -482,6 +483,41 @@ REX_TEST_CASE_METHOD(StepFixture, "title app runs its steps in order", "[ui][tit
    CHECK(rex::test::g_counts.graphics_detach == 1);
  }
  

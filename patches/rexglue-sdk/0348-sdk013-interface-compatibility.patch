@@ -1,8 +1,8 @@
 diff --git a/include/rex/apu/audio_system.h b/include/rex/apu/audio_system.h
-index bc7a1cb82f527f1a1872d6a5439df266521b2928..f71583b71733fceea6374dcd4613e39c11fde848 100644
+index b78bd4106ec50d4cbac676230dd62215a4ecf2a0..a6970c828ea40c28c789a3ef1f30e12123d8f2e0 100644
 --- a/include/rex/apu/audio_system.h
 +++ b/include/rex/apu/audio_system.h
-@@ -63,7 +63,7 @@ class REX_APU_API AudioSettings final : public SettingOwner {
+@@ -64,7 +64,7 @@ class REX_APU_API AudioSettings final : public SettingOwner {
   * A sample that is not finite becomes silence. With apu.peak_limit above 0, a stream whose peak
   * stays above it for two periods ramps to silence until a frame comes back under it.
   */
@@ -11,24 +11,11 @@ index bc7a1cb82f527f1a1872d6a5439df266521b2928..f71583b71733fceea6374dcd4613e39c
    static constexpr u32 kMaxStreams = 8;
  
    virtual AudioSettings& GetSettings() = 0;
-diff --git a/include/rex/kernel/object/object_table.h b/include/rex/kernel/object/object_table.h
-index 6b2c79fe7c854c96b4907e51ef22799e272186c1..0bcd9c4856c7745f917de555e8daa0f109713d16 100644
---- a/include/rex/kernel/object/object_table.h
-+++ b/include/rex/kernel/object/object_table.h
-@@ -39,7 +39,7 @@ struct AddOptions {
-  * Owns every kernel object and maps handle values to them. Handles are 0xF8000000 plus 4 times
-  * the slot. The pseudo handle 0xFFFFFFFF translates to 0 and 0xFFFFFFFE to the calling thread.
-  */
--REX_DECLARE_INTERFACE(IObjectTable, 5)
-+REX_DECLARE_INTERFACE(IObjectTable, 6)
-   virtual ~IObjectTable() = default;
- 
-   /**
 diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
-index dcd2cdad81b67cdac7d9f2fddf600c668f6ffdbc..50620a315e65e051f7e38508200d4e7dce4485c0 100644
+index 10dc4347f75cb4d5dfaeb7afe8bc1a1cee35f5d5..982488def0e11a806e79c5d0f79af551dbe06679 100644
 --- a/src/gpu/xenos/d3d12/command_processor.cpp
 +++ b/src/gpu/xenos/d3d12/command_processor.cpp
-@@ -3899,9 +3899,6 @@ void D3D12CommandProcessor::UpdateSystemConstantValues(
+@@ -3906,9 +3906,6 @@ void D3D12CommandProcessor::UpdateSystemConstantValues(
    u32 texture_index;
    while (rex::bit_scan_forward(textures_remaining, &texture_index)) {
      textures_remaining &= ~(static_cast<u32>(1) << texture_index);
@@ -51,10 +38,10 @@ index 62bf13471ce1ae5ac38b2cbc092d2e9d2fe54310..19e8c4b03956c713c9b9382b36e60423
          {"xe_zpd_counter_index", ShaderRDEFTypeIndex::kUint, sizeof(u32), sizeof(u32)},
  
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-index c2f7274cb0c6f7f8f6d468b9a5d91545b329188c..f230cd217a86ca9edbd6a0f98c5e503fb1c560fc 100644
+index 70d1b460664b1726d080b9a8f8dd97f61112cdf4..70bc8af43e961771c070eac9358053a79af6d429 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-@@ -402,16 +402,14 @@ class DXBCShaderTranslator : public ShaderTranslator {
+@@ -404,16 +404,14 @@ class DXBCShaderTranslator : public ShaderTranslator {
  
      // The constant blend factor for the respective modes.
      f32 edram_blend_constant[4];
@@ -73,7 +60,7 @@ index c2f7274cb0c6f7f8f6d468b9a5d91545b329188c..f230cd217a86ca9edbd6a0f98c5e503f
       */
      alignas(16) u32 texture_integer_scale_bits[32];
  
-@@ -466,7 +464,6 @@ class DXBCShaderTranslator : public ShaderTranslator {
+@@ -468,7 +466,6 @@ class DXBCShaderTranslator : public ShaderTranslator {
        kEDRAMRTBlendFactorsOps,
  
        kEDRAMBlendConstant,
@@ -82,10 +69,10 @@ index c2f7274cb0c6f7f8f6d468b9a5d91545b329188c..f230cd217a86ca9edbd6a0f98c5e503f
        kZpdCounterIndex,
  
 diff --git a/src/gpu/xenos/pipeline/shader/interpreter.h b/src/gpu/xenos/pipeline/shader/interpreter.h
-index c356f2661ded5e8e8481e37e702c3e217737d986..8fc7e0738ac5a0c229f754fb872a0dd6bc137d3d 100644
+index 88626c25ef822c7c6df3994e061b0a4e672357c3..97ed43a126eab08c195990e4b9f5e0a38a8d0e01 100644
 --- a/src/gpu/xenos/pipeline/shader/interpreter.h
 +++ b/src/gpu/xenos/pipeline/shader/interpreter.h
-@@ -131,7 +131,6 @@ class ShaderInterpreter {
+@@ -132,7 +132,6 @@ class ShaderInterpreter {
    const std::array<f32, 4> GetFloatConstant(u32 address, bool is_relative,
                                                bool relative_address_is_a0) const;
  
@@ -94,7 +81,7 @@ index c356f2661ded5e8e8481e37e702c3e217737d986..8fc7e0738ac5a0c229f754fb872a0dd6
    void ExecuteALUInstruction(xenos::ucode::AluInstruction instr);
    void StoreFetchResult(u32 dest, bool is_dest_relative, u32 swizzle, const f32* value);
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
-index d5de89f832bbe2dd213e94a562547d354a303745..0b728efcd5e288d7a8d36e66cea39b442e8913b9 100644
+index 311326ed21d6ec2e416b44c4fce39c4d3441d441..423aa03fe2221f96387d47c461578cb07831c3a4 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
 @@ -349,7 +349,6 @@ void SPIRVShaderTranslator::StartTranslation() {
@@ -106,10 +93,10 @@ index d5de89f832bbe2dd213e94a562547d354a303745..0b728efcd5e288d7a8d36e66cea39b44
         offsetof(SystemConstants, param_gen_window_offset), type_float2},
        {"zpd_counter_index", offsetof(SystemConstants, zpd_counter_index), type_uint},
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-index c7be68a4d1272784826d8b470be5b93c5626c578..e9aa105774e61a7dd41576eb2ff4a10bd03b748c 100644
+index 8bad9d3e735b950979d86ec29b993452fee42f50..2f248fb4bd1ebdc2b27f37c8bf1ee737c22b2438 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-@@ -357,8 +357,6 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -360,8 +360,6 @@ class SPIRVShaderTranslator : public ShaderTranslator {
      u32 vertex_index_max;
      f32 tessellation_factor_range_min;
      f32 tessellation_factor_range_max;
@@ -118,7 +105,7 @@ index c7be68a4d1272784826d8b470be5b93c5626c578..e9aa105774e61a7dd41576eb2ff4a10b
      f32 param_gen_window_offset[2];
      u32 zpd_counter_index;
      u32 param_gen_window_offset_padding;
-@@ -366,7 +364,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -369,7 +367,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
      /**
       * Integer num_format on fixed-point textures, accessed as uint4[8] (std140). Each dword
       * packs the scale that turns normalized host samples back into guest integer values,
@@ -127,7 +114,7 @@ index c7be68a4d1272784826d8b470be5b93c5626c578..e9aa105774e61a7dd41576eb2ff4a10b
       */
      alignas(16) u32 texture_integer_scale_bits[32];
    };
-@@ -860,7 +858,6 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -863,7 +861,6 @@ class SPIRVShaderTranslator : public ShaderTranslator {
    // destination. If the return value is ps itself (in the retain_prev case),
    // returns spv::NoResult (handled as a special case, so if it's retain_prev,
    // but don't need to write to anywhere, no OpLoad(ps) will be done).
@@ -135,7 +122,7 @@ index c7be68a4d1272784826d8b470be5b93c5626c578..e9aa105774e61a7dd41576eb2ff4a10b
  
    spv::Id ProcessScalarALUOperation(const ParsedALUInstruction& instr,
                                      u8 memexport_em_potentially_written_before,
-@@ -1199,7 +1196,6 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -1202,7 +1199,6 @@ class SPIRVShaderTranslator : public ShaderTranslator {
      kSystemConstantEDRAMRTKeepMask,
      kSystemConstantEDRAMRTClamp,
      kSystemConstantEDRAMBlendConstant,
@@ -233,10 +220,10 @@ index bbab8dd451cbb916fd7bf0949c22ee82e889c8ed..fca79153e95538e2a8b39bcd726d68f5
    }
  
 diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
-index 2727640acf95ee10000475a5ff813dfeeb15159c..e37462dd9de53110ba3f6a315158956369caf319 100644
+index 8d7e9dc6d058bef8852c91b16ed21bb6d3c74f40..f7152f22252eafda8d488b51812320fe8f22253f 100644
 --- a/src/kernel/title_state.cpp
 +++ b/src/kernel/title_state.cpp
-@@ -290,7 +290,7 @@ Result<void> TitleState::LoadKernel() {
+@@ -310,7 +310,7 @@ Result<void> TitleState::LoadKernel() {
  
    // Tools read original inputs; only an executable gets a writable utility drive.
    if (!tool_mode_) {
@@ -261,10 +248,10 @@ index 70700f077c83ce175b40318d9ca6e98f6b55bc3c..2f15be5cbb4b63cdec6946b80954d807
  
  void WorkspaceHeap::Free(u32 address) {
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
-index 6b4695b94dc872497bf500920a4d8295316f6fdc..4c70df43e74d1a270a9cd79b3c258e9955fed8ba 100644
+index 19a94c5007265504f57825d72ca14c55f84cb1e2..e1dc1142edaeff16187a3f3c001a2506e64a22d7 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
-@@ -979,10 +979,8 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContent(
+@@ -980,10 +980,8 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContent(
      content_data.content_type = content_type; content_data.SetFileName(rex::string::PathToUTF8(name));
      result.emplace_back(content_data);
    }
@@ -278,10 +265,10 @@ index 6b4695b94dc872497bf500920a4d8295316f6fdc..4c70df43e74d1a270a9cd79b3c258e99
  
    return result;
 diff --git a/tests/unit/kernel/kernel_fixture.cpp b/tests/unit/kernel/kernel_fixture.cpp
-index d3eb9b95b803a38cf1d9b2799bdc699c05adecc6..791b3ff2f4e9cffaf3b723e1ab08f8b8c0e4cb48 100644
+index f678da89be113f54a1cc586d6a50ea785bf3a82b..5dc97f1c93fb2978221975b116fabba16e3c048d 100644
 --- a/tests/unit/kernel/kernel_fixture.cpp
 +++ b/tests/unit/kernel/kernel_fixture.cpp
-@@ -74,10 +74,10 @@ void TestStart(PPCContext& ctx, u8* base) {
+@@ -75,10 +75,10 @@ void TestStart(PPCContext& ctx, u8* base) {
  
  codegen::ToolRuntime BuildTool(codegen::ToolApp& app, const std::filesystem::path& root,
                                 const std::function<void(const std::filesystem::path&)>& populate) {
@@ -351,10 +338,10 @@ index b4e4180df18b9a9f84b61d8d43823a18874c4f64..bb60ea8f568de7305d0118aa0ccdd141
 +  CHECK(factory->Find(type.name, type.version) == &fixture.GetRuntime().GetObjectTable());
 +}
 diff --git a/tests/unit/kernel/title_runtime_test.cpp b/tests/unit/kernel/title_runtime_test.cpp
-index 04a57c70c15d9b7cebb8230982a39b67bebf3858..df32423f8ec654da297be39784b0260218b62ede 100644
+index 2dc8fd76f906867b8ebed6d49bf7f4790467660d..7946952ea030d7438089ee7beaaa240ca55c6ec0 100644
 --- a/tests/unit/kernel/title_runtime_test.cpp
 +++ b/tests/unit/kernel/title_runtime_test.cpp
-@@ -830,7 +830,9 @@ REX_TEST_CASE_METHOD(Title, "runtime roots load a synthetic original from a Unic
+@@ -853,7 +853,9 @@ REX_TEST_CASE_METHOD(Title, "runtime roots load a synthetic original from a Unic
    REQUIRE(rex::kernel::GetTitlePaths().game_root.Set(deep));
    REQUIRE(rex::kernel::GetTitlePaths().entry.Set("default.xex"));
    rex::kernel::TitleRuntime runtime(MakeImage());

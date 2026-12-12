@@ -29,10 +29,10 @@ index 9f44402bd1c8752f0a8e5fc3f5291fd026832bf1..34dfd6b7cb28c8f4580b9033a93d54c6
  
  Result<void> WriteHostFileToDisk(const std::filesystem::path& path, std::string_view text) {
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
-index 08157a6bad25b583354b38797a3e1450f1e99304..036eb44144cd17287ff85297c50a8b20ba362c4d 100644
+index c388f3cd7c888f2b06444b054f14edcaef148fca..494ba79906b3fe113f3edcfcc56e7ff49853dfcd 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
-@@ -399,7 +399,7 @@ Result<void> ContentManager::WriteContentHeaderFile(u64 xuid, kernel::XCONTENT_A
+@@ -400,7 +400,7 @@ Result<void> ContentManager::WriteContentHeaderFile(u64 xuid, kernel::XCONTENT_A
      std::memcpy(header.data() + sizeof(kernel::XCONTENT_AGGREGATE_DATA), &license_mask,
                  sizeof(license_mask));
    }

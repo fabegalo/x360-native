@@ -27,7 +27,7 @@ index 7bbc89827df89d58cd4af70c3507c7c0f0a7ce7d..63dcb827b8db584a076b78ff377cdbec
    std::filesystem::path profile_path_;
    bool storage_ready_ = false;
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
-index c64b0b31c0a442056dd2f60d235f165652172f95..e064c1a718719a4f3fd30f75acae851fc78c0a55 100644
+index e44920dc759287bf2f634318eea4a63319bd42a1..91704908711a70f4514d6ff366617519f9958fd0 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
 @@ -49,8 +49,8 @@ namespace rex::xam {
@@ -41,16 +41,16 @@ index c64b0b31c0a442056dd2f60d235f165652172f95..e064c1a718719a4f3fd30f75acae851f
    device_path_ = std::format("\\Device\\Content\\{0}\\", device_index);
    content_data_ = data;
  
-@@ -62,6 +62,8 @@ ContentPackage::ContentPackage(filesystem::IFileSystem& file_system, u32 device_
-   entry.type = folder ? filesystem::ProviderType::kHostDirectory : filesystem::ProviderType::kSTFS;
+@@ -63,6 +63,8 @@ ContentPackage::ContentPackage(filesystem::IFileSystem& file_system, u32 device_
    entry.source = package_path;
-   entry.flags = folder ? filesystem::MountFlags::kWritable : filesystem::MountFlags::kNone;
+   entry.flags = filesystem::MountFlags::kSTFS |
+                 (folder ? filesystem::MountFlags::kWritable : filesystem::MountFlags::kNone);
 +  if (data.content_type == kernel::XContentType::kSavedGame)
 +    entry.flags |= filesystem::MountFlags::kRevokeOnUnmount;
    if (auto mounted = fs->Mount(entry); !mounted) {
      REXSYS_WARN("content package '{}' is not mounted, {}", rex::string::PathToUTF8(package_path),
                  mounted.error().message);
-@@ -119,6 +121,15 @@ ContentManager::ContentManager(const XAMTitle& title, rex::xam::UserProfile& use
+@@ -120,6 +122,15 @@ ContentManager::ContentManager(const XAMTitle& title, rex::xam::UserProfile& use
  
  ContentManager::~ContentManager() = default;
  
@@ -66,7 +66,7 @@ index c64b0b31c0a442056dd2f60d235f165652172f95..e064c1a718719a4f3fd30f75acae851f
  std::filesystem::path ContentManager::ResolvePackageRoot(u64 xuid,
                                                           rex::kernel::XContentType content_type,
                                                           u32 title_id) const {
-@@ -284,7 +295,7 @@ std::unique_ptr<ContentPackage> ContentManager::ResolvePackage(
+@@ -285,7 +296,7 @@ std::unique_ptr<ContentPackage> ContentManager::ResolvePackage(
      package_path = *source;
    }
    auto package = std::make_unique<ContentPackage>(title_.file_system, ++device_count_, root_name,
@@ -75,7 +75,7 @@ index c64b0b31c0a442056dd2f60d235f165652172f95..e064c1a718719a4f3fd30f75acae851f
    return package;
  }
  
-@@ -407,6 +418,7 @@ Result<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ReadContentHeaderFile(
+@@ -408,6 +419,7 @@ Result<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ReadContentHeaderFile(
  
  Result<void> ContentManager::CreateContent(const std::string_view root_name, u64 xuid,
                                             const kernel::XCONTENT_AGGREGATE_DATA& data) {
@@ -83,7 +83,7 @@ index c64b0b31c0a442056dd2f60d235f165652172f95..e064c1a718719a4f3fd30f75acae851f
    WaitForInstall(ResolvePackagePath(xuid, data));
    {
      std::lock_guard lock(mutex_);
-@@ -442,6 +454,7 @@ Result<void> ContentManager::CreateContent(const std::string_view root_name, u64
+@@ -443,6 +455,7 @@ Result<void> ContentManager::CreateContent(const std::string_view root_name, u64
  
  Result<u32> ContentManager::OpenContent(const std::string_view root_name, u64 xuid,
                                          const kernel::XCONTENT_AGGREGATE_DATA& data) {
@@ -91,7 +91,7 @@ index c64b0b31c0a442056dd2f60d235f165652172f95..e064c1a718719a4f3fd30f75acae851f
    WaitForInstall(ResolvePackagePath(xuid, data));
    {
      std::lock_guard lock(mutex_);
-@@ -477,6 +490,7 @@ Result<u32> ContentManager::OpenContent(const std::string_view root_name, u64 xu
+@@ -478,6 +491,7 @@ Result<u32> ContentManager::OpenContent(const std::string_view root_name, u64 xu
  
  Result<void> ContentManager::CloseContent(const std::string_view root_name) {
    std::string open_root_name;
@@ -99,7 +99,7 @@ index c64b0b31c0a442056dd2f60d235f165652172f95..e064c1a718719a4f3fd30f75acae851f
    {
      std::lock_guard lock(mutex_);
      auto it = open_packages_.find(string::StringKeyIgnoreCase(root_name));
-@@ -484,8 +498,9 @@ Result<void> ContentManager::CloseContent(const std::string_view root_name) {
+@@ -485,8 +499,9 @@ Result<void> ContentManager::CloseContent(const std::string_view root_name) {
        return Err(kernel::XResultError(kernel::X_ERROR_FILE_NOT_FOUND));
      }
      open_root_name = it->first.GetView();

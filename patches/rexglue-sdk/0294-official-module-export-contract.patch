@@ -1,5 +1,5 @@
 diff --git a/tests/unit/kernel/module_object_test.cpp b/tests/unit/kernel/module_object_test.cpp
-index 41182924d6b4ed607877e5fe5ee28cf687b01fd0..19a35b31a31e6ef6bbcbcc4fa8e82372d249edff 100644
+index e92ae2ca7057c224212fc9d0c746e29d5c770251..09c80c34e0d195a51b572f4349b0d40e4aa3fc04 100644
 --- a/tests/unit/kernel/module_object_test.cpp
 +++ b/tests/unit/kernel/module_object_test.cpp
 @@ -160,7 +160,7 @@ std::vector<u8> BuildExportImage() {

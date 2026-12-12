@@ -1,8 +1,8 @@
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
-index f347874fd6b033b8c406aedbf0f0ae7755f5a57e..f411595669de64d10041aff6983a6b3cfade9310 100644
+index d98e0d0535008f9a6331d95f2ae5d130649e7032..1cb7f1529578005183afc2476d38d8f194e5e2b5 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
-@@ -221,6 +221,47 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContent(
+@@ -222,6 +222,47 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContent(
    return result;
  }
  

@@ -40,10 +40,10 @@ index 959c7b115761322217eb530ac791f3b8a2cb15ee..c43a64ed289ed9284ced15760f1a5ce0
    std::mutex system_apps_mutex_;
    std::unordered_map<u32, SystemApp> system_apps_;
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 73f6ddbb8dfb78cb9a9a760e42c67cff1e778058..ed0b4845a0f069c9eaae495625e1a931c3597712 100644
+index fc5a95ff2466bbf7b74d9eeaadf273e4f6aeeac0..8f262fc36972b50a0829dbc8c5745d7cb77f10ab 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -405,3 +405,7 @@ REX_XAM_FORWARD(__imp__XamShowEditProfileUI)
+@@ -406,3 +406,7 @@ REX_XAM_FORWARD(__imp__XamShowEditProfileUI)
  REX_XAM_FORWARD(__imp__XamProfileRenameAccount)
  
  REX_XAM_FORWARD(__imp__XamShowAvatarMiniCreatorUI)
@@ -52,10 +52,10 @@ index 73f6ddbb8dfb78cb9a9a760e42c67cff1e778058..ed0b4845a0f069c9eaae495625e1a931
 +
 +REX_XAM_FORWARD(__imp__XNotifyQueueUIEx)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 6e2606ca5758f5c7fc7b79b9212a6a2e8436e85a..2b0cc76f33c67440e204c516b443157a0b7f5705 100644
+index 28a641960e07b3d94f2dd56d4a9e976874d89043..ffa329725ac8d629ed0d686ab2c9ee1f4766fa12 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1241,8 +1241,8 @@ REX_EXPORT_STUB(__imp__NetDll_XnpUnregisterKeyForCallerType);
+@@ -1240,8 +1240,8 @@ REX_EXPORT_STUB(__imp__NetDll_XnpUnregisterKeyForCallerType);
  REX_EXPORT_STUB(__imp__NetDll_XnpUpdateConfigParams);
  REX_EXPORT_STUB(__imp__NetDll_getpeername);
  

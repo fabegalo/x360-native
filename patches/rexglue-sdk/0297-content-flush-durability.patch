@@ -1,5 +1,5 @@
 diff --git a/include/rex/kernel/object/file_object.h b/include/rex/kernel/object/file_object.h
-index 3e21521736147adb2ecfb6395ac915261af95542..7068a26b02e5f6e334a6c58d493c8f7b4d810dd9 100644
+index 6c0f8330974f7d8b9dc6f2453b65fa3738003b25..32517246e87a4797265bbc9195117ae64add9e08 100644
 --- a/include/rex/kernel/object/file_object.h
 +++ b/include/rex/kernel/object/file_object.h
 @@ -104,6 +104,7 @@ REX_STATIC_ASSERT_SIZE(X_FILE_DIRECTORY_INFORMATION, 0x48);
@@ -10,7 +10,7 @@ index 3e21521736147adb2ecfb6395ac915261af95542..7068a26b02e5f6e334a6c58d493c8f7b
  
    /**
     * Reads into guest memory and notifies the IO completion ports of the file.
-@@ -275,6 +276,7 @@ struct FileObject : IOpenedFile {
+@@ -277,6 +278,7 @@ struct FileObject : IOpenedFile {
    REX_KERNEL_API void SetPosition(u64 value);
  
    REX_KERNEL_API u64 GetPosition();
@@ -39,10 +39,10 @@ index 6a22a56f295f1f60a69056f579a31f2cfa65e44b..23c2db88b65d09ecff2148ded29ab915
  
  void NotifyIOCompletionPorts(TitleRuntime& runtime, FileObject& file,
 diff --git a/src/kernel/xboxkrnl/xboxkrnl_io.cpp b/src/kernel/xboxkrnl/xboxkrnl_io.cpp
-index ea2cf2bab1e74199f61be9d8ee3446ef28fa6cad..a22287dad817d22731011a6d5cb024a261624176 100644
+index 5593951578e258925bf369f36abcb4c150007ba8..d24b7bddfeb983addcfe2c059be6cf00de4829ce 100644
 --- a/src/kernel/xboxkrnl/xboxkrnl_io.cpp
 +++ b/src/kernel/xboxkrnl/xboxkrnl_io.cpp
-@@ -564,8 +564,7 @@ u32 NtQueryDirectoryFile_entry(u32 file_handle, u32 event_handle, u32 apc_routin
+@@ -640,8 +640,7 @@ u32 NtQueryDirectoryFile_entry(u32 file_handle, u32 event_handle, u32 apc_routin
  u32 NtFlushBuffersFile_entry(u32 file_handle, GuestPtrT<X_IO_STATUS_BLOCK> io_status_block) {
    X_STATUS result = X_STATUS_INVALID_HANDLE;
    if (auto file = kernel::GetCurrent().GetObjectTable().Get<FileObject>(file_handle)) {
@@ -53,10 +53,10 @@ index ea2cf2bab1e74199f61be9d8ee3446ef28fa6cad..a22287dad817d22731011a6d5cb024a2
  
    if (io_status_block) {
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
-index e064c1a718719a4f3fd30f75acae851fc78c0a55..08157a6bad25b583354b38797a3e1450f1e99304 100644
+index 91704908711a70f4514d6ff366617519f9958fd0..c388f3cd7c888f2b06444b054f14edcaef148fca 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
-@@ -121,6 +121,25 @@ ContentManager::ContentManager(const XAMTitle& title, rex::xam::UserProfile& use
+@@ -122,6 +122,25 @@ ContentManager::ContentManager(const XAMTitle& title, rex::xam::UserProfile& use
  
  ContentManager::~ContentManager() = default;
  
@@ -82,7 +82,7 @@ index e064c1a718719a4f3fd30f75acae851fc78c0a55..08157a6bad25b583354b38797a3e1450
  void ContentManager::RetireStaleSaves() {
    std::lock_guard lock(mutex_);
    const auto epoch = user_profile_.GetStorageEpoch();
-@@ -500,6 +519,8 @@ Result<void> ContentManager::CloseContent(const std::string_view root_name) {
+@@ -501,6 +520,8 @@ Result<void> ContentManager::CloseContent(const std::string_view root_name) {
      open_root_name = it->first.GetView();
      saved = it->second->GetPackageContentData().content_type == kernel::XContentType::kSavedGame;
    }

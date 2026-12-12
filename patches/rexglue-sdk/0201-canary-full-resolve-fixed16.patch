@@ -1,5 +1,5 @@
 diff --git a/src/gpu/xenos/d3d12/render_target_cache.cpp b/src/gpu/xenos/d3d12/render_target_cache.cpp
-index 0eab19d386bd0f98c6c31ea79b60b57ad07233c9..c2109ba56b2653eca3588bc8b04e2d33777fa8c6 100644
+index 39cce0c79997a04837e854ae10b081fb07cf4af6..e7216c8abb77945b07d81f6e9189d4de95f260a8 100644
 --- a/src/gpu/xenos/d3d12/render_target_cache.cpp
 +++ b/src/gpu/xenos/d3d12/render_target_cache.cpp
 @@ -70,15 +70,25 @@ namespace shaders {
@@ -93,7 +93,7 @@ index c07a41ddf6d609ca4f8d5e3e0a07c4c2a3393bd9..c33f7866f704778273050788bd847ec8
    ID3D12PipelineState* resolve_copy_pipelines_[kResolveCopyShaderCount] =
        {};
 diff --git a/src/gpu/xenos/vulkan/render_target_cache.cpp b/src/gpu/xenos/vulkan/render_target_cache.cpp
-index 3aa85364e0d01deb2d75007f4ba6d0571e15932d..3bfa8326fd31cf229b0c3a809230f391d1548946 100644
+index d0ea5f0eea3d2ef46618f9b7b3b548bec6b2504a..bdde456fcbff4842210e13faeedac9dcd24da120 100644
 --- a/src/gpu/xenos/vulkan/render_target_cache.cpp
 +++ b/src/gpu/xenos/vulkan/render_target_cache.cpp
 @@ -71,15 +71,25 @@ namespace shaders {

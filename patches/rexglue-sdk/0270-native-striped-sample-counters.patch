@@ -20,7 +20,7 @@ index b0421e645954615021391da13280dfa4396c8e1e..d18f93048c254c0219210c275268d882
    TranslateAnalyzedShader(translation);
    is_depth_only_pixel_shader_ = false;
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-index 0879d1ddd18fec0681a4b3a6293a98b3bb3ddecb..f84c5ee86c6b5c24bb6c56aed2d5292e3611db8a 100644
+index 4d541923e6a95d44748a870e1d8e3778e4beef8c..8c6c1a8855ab632220c29ae53c4711c0ceb33ea6 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 @@ -84,6 +84,8 @@ class DXBCShaderTranslator : public ShaderTranslator {
@@ -32,7 +32,7 @@ index 0879d1ddd18fec0681a4b3a6293a98b3bb3ddecb..f84c5ee86c6b5c24bb6c56aed2d5292e
      // Native opt-in for PA_SU_SC_MODE_CNTL.persp_corr_dis.
      static constexpr u64 kInterpolatorNoPerspective = static_cast<u64>(1) << 62;
  
-@@ -486,7 +488,8 @@ class DXBCShaderTranslator : public ShaderTranslator {
+@@ -489,7 +491,8 @@ class DXBCShaderTranslator : public ShaderTranslator {
    // Creates a special pixel shader without color outputs - this resets the
    // state of the translator.
    std::vector<u8> CreateDepthOnlyPixelShader(bool rov_sample_counts = false,
@@ -43,7 +43,7 @@ index 0879d1ddd18fec0681a4b3a6293a98b3bb3ddecb..f84c5ee86c6b5c24bb6c56aed2d5292e
    // Common functions useful not only for the translator, but also for render
    // target reinterpretation.
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
-index 35b4968e43540fe4d54fff4e7eb193c816763402..33749b40f20e38ef1aa0a3728d34a689d1c6f3f1 100644
+index 80c22c28ddd5759eb96d3699ce0dfe41f857dc99..cce48537a2b6f9c4eae93c1e4599c059badaf16b 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
 @@ -608,11 +608,25 @@ void DXBCShaderTranslator::ROVDepthStencilTest() {
@@ -73,7 +73,7 @@ index 35b4968e43540fe4d54fff4e7eb193c816763402..33749b40f20e38ef1aa0a3728d34a689
            (xenos::kEDRAMSizeBytes / 4) * draw_resolution_scale_x_ * draw_resolution_scale_y_),
            1, dxbc::Src::LU(1));
        a_.OpEndIf();
-@@ -1246,6 +1260,18 @@ void DXBCShaderTranslator::CompletePixelShaderWriteToROV() {
+@@ -1259,6 +1273,18 @@ void DXBCShaderTranslator::CompletePixelShaderWriteToROV() {
      // coverage and depth/stencil. Host occlusion queries cannot see ROV depth.
      if (uav_index_edram_ == kBindingIndexUnallocated) uav_index_edram_ = uav_count_++;
      const auto counter = dxbc::Dest::U(uav_index_edram_, static_cast<u32>(UAVRegister::kEDRAM));
@@ -92,7 +92,7 @@ index 35b4968e43540fe4d54fff4e7eb193c816763402..33749b40f20e38ef1aa0a3728d34a689
      for (u32 i = 0; i < 4; ++i) {
        a_.OpAnd(temp_x_dest, dxbc::Src::R(system_temp_rov_params_, dxbc::Src::kXXXX), dxbc::Src::LU(1u << i));
        a_.OpIf(true, temp_x_src);
-@@ -1254,11 +1280,12 @@ void DXBCShaderTranslator::CompletePixelShaderWriteToROV() {
+@@ -1267,11 +1293,12 @@ void DXBCShaderTranslator::CompletePixelShaderWriteToROV() {
        if (GetDXBCShaderModification().value & Modification::kNativeVisibilityQuery) {
          a_.OpAtomicOr(counter, dxbc::Src::LU(counter_base + 4), 1, dxbc::Src::LU(1));
        } else {

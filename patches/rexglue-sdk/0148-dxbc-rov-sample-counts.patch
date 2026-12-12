@@ -47,23 +47,26 @@ index 84901872b2540bc7012ed2a645f4ccbaf68026d9..5d42ffe36e426e6780dd87497ee6e99c
    is_depth_only_pixel_shader_ = false;
    return translation.GetTranslatedBinary();
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-index dcefa21b70463cf0478bb013ed6d57510c2ac45b..448ff87f4b6704541aed3b155869906f4b236a02 100644
+index b54e8045bbd51dbda78142f025a0cd9ead350154..f6d0d769ddd4056686ffa1ec2ec6e89deb4790d8 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-@@ -118,8 +118,11 @@ class DXBCShaderTranslator : public ShaderTranslator {
+@@ -118,11 +118,14 @@ class DXBCShaderTranslator : public ShaderTranslator {
         */
        u32 param_gen_point : 1;
        u32 dynamic_addressable_register_count : 8;
 -      /** Used without ROV only. */
 +      // Non-ROV - depth / stencil output mode.
        DepthStencilMode depth_stencil_mode : 2;
+       /** Without ROV, from draw_state::GetMinMaxSourceAlphaPremultiply. */
+       u32 rt0_premultiply_color_by_source_alpha : 1;
+       u32 rt0_premultiply_alpha_by_source_alpha : 1;
 +      // Opt-in ROV sample counters in eight uint32 words after the EDRAM.
 +      // The backend must provide the enlarged UAV and synchronize snapshots.
 +      u32 rov_sample_counts : 1;
      } pixel;
  
      explicit Modification(u64 modification_value = 0) : value(modification_value) {
-@@ -465,7 +468,12 @@ class DXBCShaderTranslator : public ShaderTranslator {
+@@ -468,7 +471,12 @@ class DXBCShaderTranslator : public ShaderTranslator {
     *
     * Resets the translator state.
     */
@@ -78,7 +81,7 @@ index dcefa21b70463cf0478bb013ed6d57510c2ac45b..448ff87f4b6704541aed3b155869906f
    /**
     * Converts a color externally clamped to [0, 31.875] to 7e3 floating point in bits 0 to 9,
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
-index f2c323e1c6c1ed3e0613b5e02c0de9193bafdb52..578279974d7b1398edb4c539f510e59e0aa64738 100644
+index ab7b770e171cdb41ac5accfeb4cfb6bb4c580e8e..310ae4d440dc98b54f63e00f57329c2e2c056213 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
 @@ -262,8 +262,14 @@ void DXBCShaderTranslator::ROVDepthStencilTest() {
@@ -135,7 +138,7 @@ index f2c323e1c6c1ed3e0613b5e02c0de9193bafdb52..578279974d7b1398edb4c539f510e59e
  
      a_.OpEndIf();
  
-@@ -1196,6 +1219,22 @@ void DXBCShaderTranslator::CompletePixelShaderWriteToROV() {
+@@ -1209,6 +1232,22 @@ void DXBCShaderTranslator::CompletePixelShaderWriteToROV() {
      ROVDepthStencilTest();
    }
  

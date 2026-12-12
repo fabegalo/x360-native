@@ -1,5 +1,5 @@
 diff --git a/src/base/settings/aliases.cpp b/src/base/settings/aliases.cpp
-index bafe6e84cc2eb379e497a01d792dee70e5373665..2e7019f3c9bcd982b2677fd0ba1507d3a7348cd2 100644
+index e012acbed2392080cc8ef6d4e87d572868458682..886b8a7db4376bcc3381037f31278a016ddc2af3 100644
 --- a/src/base/settings/aliases.cpp
 +++ b/src/base/settings/aliases.cpp
 @@ -59,6 +59,9 @@ constexpr std::pair<const char*, const char*> kAliases[] = {
@@ -13,7 +13,7 @@ index bafe6e84cc2eb379e497a01d792dee70e5373665..2e7019f3c9bcd982b2677fd0ba1507d3
      {"xenos.depth_float24_convert_in_pixel_shader",
       "gpu.xenos.depth_float24_convert_in_pixel_shader"},
 diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
-index f394395980651351f8ec5896f5d31f525f115d5e..b357027764cafc9359be6c36cccaefb06a49b670 100644
+index 50b36e8a6519212118593e133ddf340620bdd294..76c23e05a99c2d48854d23688c531eabc3e04ea2 100644
 --- a/src/gpu/xenos/d3d12/command_processor.cpp
 +++ b/src/gpu/xenos/d3d12/command_processor.cpp
 @@ -892,6 +892,16 @@ bool D3D12CommandProcessor::SetupContext() {
@@ -62,12 +62,9 @@ index f394395980651351f8ec5896f5d31f525f115d5e..b357027764cafc9359be6c36cccaefb0
      previous_viewport_key_ = viewport_key;
      previous_host_viewport_ = viewport_info;
      viewport_cache_valid_ = true;
-@@ -2331,8 +2342,20 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
-   scissor.extent[0] *= draw_resolution_scale_x;
-   scissor.extent[1] *= draw_resolution_scale_y;
- 
-+  // Update viewport, scissor, blend factor and stencil reference.
-   UpdateFixedFunctionState(viewport_info, scissor, primitive_polygonal, normalized_depth_control);
+@@ -2334,6 +2345,17 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
+   UpdateFixedFunctionState(viewport_info, scissor, primitive_polygonal, normalized_depth_control,
+                            normalized_color_mask, bound_depth_and_color_render_target_bits);
  
 +  // Pipelines with one sample draw with the default pattern, including host RT
 +  // ones with nothing bound.
@@ -83,7 +80,7 @@ index f394395980651351f8ec5896f5d31f525f115d5e..b357027764cafc9359be6c36cccaefb0
    UpdateSystemConstantValues(memexport_used, primitive_polygonal,
                               primitive_processing_result.line_loop_closing_index,
                               primitive_processing_result.host_shader_index_endian, viewport_info,
-@@ -3153,9 +3176,11 @@ bool D3D12CommandProcessor::BeginSubmission(bool is_guest_command) {
+@@ -3154,9 +3176,11 @@ bool D3D12CommandProcessor::BeginSubmission(bool is_guest_command) {
        sampler_bindful_heap_current_ = nullptr;
      }
      primitive_topology_ = D3D_PRIMITIVE_TOPOLOGY_UNDEFINED;
@@ -95,7 +92,7 @@ index f394395980651351f8ec5896f5d31f525f115d5e..b357027764cafc9359be6c36cccaefb0
      primitive_processor_->BeginSubmission();
  
      texture_cache_->BeginSubmission(submission_current_);
-@@ -3333,12 +3358,47 @@ void D3D12CommandProcessor::ClearCommandAllocatorCache() {
+@@ -3334,7 +3358,41 @@ void D3D12CommandProcessor::ClearCommandAllocatorCache() {
      delete command_allocator_writable_first_;
      command_allocator_writable_first_ = next;
    }
@@ -138,16 +135,8 @@ index f394395980651351f8ec5896f5d31f525f115d5e..b357027764cafc9359be6c36cccaefb0
  }
  
  void D3D12CommandProcessor::UpdateFixedFunctionState(
--    const draw_state::HostViewport& viewport_info, const draw_state::Scissor& scissor,
--    bool primitive_polygonal, xenos::reg::RB_DEPTHCONTROL normalized_depth_control) {
-+    const draw_state::HostViewport& viewport_info,
-+    const draw_state::Scissor& scissor, bool primitive_polygonal,
-+ xenos::reg::RB_DEPTHCONTROL normalized_depth_control) {
- #if REXGPU_FINE_GRAINED_DRAW_SCOPES
-   REX_PROFILE_SCOPE("gpu");
- #endif  // REXGPU_FINE_GRAINED_DRAW_SCOPES
 diff --git a/src/gpu/xenos/d3d12/command_processor.h b/src/gpu/xenos/d3d12/command_processor.h
-index b3fff87fd1266b90bfbfcad853b88a620aa2ce83..9c34080b6eb6928c9c03cf6698d964bf7b6a97be 100644
+index e0b3f560ce91eb16e3b39427a3848771d4b55688..1dc1376e7d48935501a4b8bba7ed3cdba9708549 100644
 --- a/src/gpu/xenos/d3d12/command_processor.h
 +++ b/src/gpu/xenos/d3d12/command_processor.h
 @@ -212,9 +212,18 @@ class D3D12CommandProcessor : public CommandProcessor {
@@ -170,7 +159,7 @@ index b3fff87fd1266b90bfbfcad853b88a620aa2ce83..9c34080b6eb6928c9c03cf6698d964bf
   protected:
    bool SetupContext() override;
    void ShutdownContext() override;
-@@ -467,8 +476,16 @@ class D3D12CommandProcessor : public CommandProcessor {
+@@ -469,8 +478,16 @@ class D3D12CommandProcessor : public CommandProcessor {
    bool viewport_cache_valid_ = false;
  
    /** Bindless is much faster than bindful, where CopyDescriptorsSimple dominates UpdateBindings. */
@@ -187,7 +176,7 @@ index b3fff87fd1266b90bfbfcad853b88a620aa2ce83..9c34080b6eb6928c9c03cf6698d964bf
    std::unique_ptr<D3D12SharedMemory> shared_memory_;
  
    std::unique_ptr<D3D12RenderTargetCache> render_target_cache_;
-@@ -712,8 +729,11 @@ class D3D12CommandProcessor : public CommandProcessor {
+@@ -714,8 +731,11 @@ class D3D12CommandProcessor : public CommandProcessor {
    D3D12_GPU_DESCRIPTOR_HANDLE gpu_handle_samplers_vertex_;
    D3D12_GPU_DESCRIPTOR_HANDLE gpu_handle_samplers_pixel_;
  
@@ -292,10 +281,10 @@ index 48f18e8318535a7045558d6f931f508f8950a046..9fa9ee0eb3633ef256fca5d2dc12054f
      UINT num_samples_per_pixel;
      UINT num_pixels;
 diff --git a/src/gpu/xenos/d3d12/pipeline_cache.cpp b/src/gpu/xenos/d3d12/pipeline_cache.cpp
-index 4c7c09bcb832e4a1e24d21f1d00768cb9c27f798..a91a111eddceda744a06ed07cfeb1da933d23334 100644
+index a08b41b9fc94c493cc0bc09378ba121e91d988b0..d29f1c807ea03383cc9451bf0c718879d2218815 100644
 --- a/src/gpu/xenos/d3d12/pipeline_cache.cpp
 +++ b/src/gpu/xenos/d3d12/pipeline_cache.cpp
-@@ -2568,10 +2568,13 @@ ID3D12PipelineState* PipelineCache::CreateD3D12Pipeline(
+@@ -2574,10 +2574,13 @@ ID3D12PipelineState* PipelineCache::CreateD3D12Pipeline(
    state_desc.RasterizerState.SlopeScaledDepthBias =
        description.depth_bias_slope_scaled *
        static_cast<f32>(std::max(render_target_cache_.GetDrawResolutionScaleX(),
@@ -312,7 +301,7 @@ index 4c7c09bcb832e4a1e24d21f1d00768cb9c27f798..a91a111eddceda744a06ed07cfeb1da9
      if (msaa_sample_count != 1 && msaa_sample_count != 4) {
        return nullptr;
 diff --git a/src/gpu/xenos/d3d12/pipeline_cache.h b/src/gpu/xenos/d3d12/pipeline_cache.h
-index a9ad98bbe292b773e689c2a95db1679ef76bac1f..0facec57b05e11d877146c2252de0cde030abca5 100644
+index b1db5816e914a8bf1d531b02f39f4ceb0c1355c0..74999dd0aa8f1694e7e9d9aaa7e61313c687fb6f 100644
 --- a/src/gpu/xenos/d3d12/pipeline_cache.h
 +++ b/src/gpu/xenos/d3d12/pipeline_cache.h
 @@ -109,6 +109,11 @@ class PipelineCache {
@@ -328,10 +317,10 @@ index a9ad98bbe292b773e689c2a95db1679ef76bac1f..0facec57b05e11d877146c2252de0cde
    REX_PACKED_STRUCT(ShaderStoredHeader, {
      u64 ucode_data_hash;
 diff --git a/src/gpu/xenos/d3d12/render_target_cache.cpp b/src/gpu/xenos/d3d12/render_target_cache.cpp
-index 6ca935b139dc2494f966d58a70d5bd94acd6ce84..92eab6409b0a0a8ba8bfc9a6f3f49ca15fd2c290 100644
+index daf791e58aa4aee9b9e580028676e5da40f0688b..3f30ddfcb06d9c6841ff7e332e666790a4d13986 100644
 --- a/src/gpu/xenos/d3d12/render_target_cache.cpp
 +++ b/src/gpu/xenos/d3d12/render_target_cache.cpp
-@@ -1639,6 +1639,18 @@ std::unique_ptr<RenderTargetCache::RenderTarget> D3D12RenderTargetCache::CreateR
+@@ -1638,6 +1638,18 @@ std::unique_ptr<RenderTargetCache::RenderTarget> D3D12RenderTargetCache::CreateR
    }
    device->CreateShaderResourceView(resource.Get(), &srv_desc, descriptor_srv.GetHandle());
  
@@ -350,7 +339,7 @@ index 6ca935b139dc2494f966d58a70d5bd94acd6ce84..92eab6409b0a0a8ba8bfc9a6f3f49ca1
    return std::make_unique<D3D12RenderTarget>(
        key, resource.Get(), std::move(descriptor_draw), std::move(descriptor_load_separate),
        std::move(descriptor_srv), std::move(descriptor_srv_stencil), resource_state);
-@@ -1663,14 +1675,49 @@ void D3D12RenderTargetCache::RequestPixelShaderInterlockBarrier() {
+@@ -1662,14 +1674,49 @@ void D3D12RenderTargetCache::RequestPixelShaderInterlockBarrier() {
  void D3D12RenderTargetCache::TransitionEDRAMBuffer(D3D12_RESOURCE_STATES new_state) {
    if (command_processor_.PushTransitionBarrier(edram_buffer_, edram_buffer_state_, new_state)) {
      // Resets only when a barrier is inserted, as an unchanged state gets no barrier.
@@ -402,7 +391,7 @@ index 6ca935b139dc2494f966d58a70d5bd94acd6ce84..92eab6409b0a0a8ba8bfc9a6f3f49ca1
    REX_ASSERT(edram_buffer_state_ == D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
    if (edram_buffer_state_ != D3D12_RESOURCE_STATE_UNORDERED_ACCESS) {
      return;
-@@ -3452,10 +3499,9 @@ void D3D12RenderTargetCache::PerformTransfersAndResolveClears(
+@@ -3451,10 +3498,9 @@ void D3D12RenderTargetCache::PerformTransfersAndResolveClears(
              offsetof(HostDepthStoreConstants, render_target) / sizeof(u32));
          // Not combined with transfer barriers, as the transition to DEPTH_WRITE follows anyway.
          TransitionEDRAMBuffer(D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
@@ -416,7 +405,7 @@ index 6ca935b139dc2494f966d58a70d5bd94acd6ce84..92eab6409b0a0a8ba8bfc9a6f3f49ca1
          command_processor_.SetExternalPipeline(
              host_depth_store_pipelines_[static_cast<size_t>(dest_rt_key.msaa_samples)]);
          host_depth_store_set_up = true;
-@@ -3511,23 +3557,26 @@ void D3D12RenderTargetCache::PerformTransfersAndResolveClears(
+@@ -3510,23 +3556,26 @@ void D3D12RenderTargetCache::PerformTransfersAndResolveClears(
          }
        }
        if (!source_previously_used_as_dest) {
@@ -453,7 +442,7 @@ index 6ca935b139dc2494f966d58a70d5bd94acd6ce84..92eab6409b0a0a8ba8bfc9a6f3f49ca1
      // The destination transitions only if not used as a source earlier.
      bool dest_previously_used_as_source = false;
      for (u32 j = 0; j < i; ++j) {
-@@ -3539,11 +3588,10 @@ void D3D12RenderTargetCache::PerformTransfersAndResolveClears(
+@@ -3538,11 +3587,10 @@ void D3D12RenderTargetCache::PerformTransfersAndResolveClears(
        }
      }
      if (!dest_previously_used_as_source) {
@@ -469,7 +458,7 @@ index 6ca935b139dc2494f966d58a70d5bd94acd6ce84..92eab6409b0a0a8ba8bfc9a6f3f49ca1
      }
    }
    if (host_depth_store_set_up) {
-@@ -3654,10 +3702,12 @@ void D3D12RenderTargetCache::PerformTransfersAndResolveClears(
+@@ -3653,10 +3701,12 @@ void D3D12RenderTargetCache::PerformTransfersAndResolveClears(
      RenderTargetKey dest_rt_key = dest_d3d12_rt.GetKey();
  
      // Late barrier for cross copying that prevented merging barriers.
@@ -486,7 +475,7 @@ index 6ca935b139dc2494f966d58a70d5bd94acd6ce84..92eab6409b0a0a8ba8bfc9a6f3f49ca1
  
      if (!current_transfers.empty()) {
        are_current_command_list_render_targets_valid_ = false;
-@@ -3752,9 +3802,16 @@ void D3D12RenderTargetCache::PerformTransfersAndResolveClears(
+@@ -3751,9 +3801,16 @@ void D3D12RenderTargetCache::PerformTransfersAndResolveClears(
        std::sort(current_transfer_invocations_.begin(), current_transfer_invocations_.end());
  
        // Clears the stencil to 0, as bits that need to be 1 are set by discarding samples.
@@ -504,7 +493,7 @@ index 6ca935b139dc2494f966d58a70d5bd94acd6ce84..92eab6409b0a0a8ba8bfc9a6f3f49ca1
              dest_d3d12_rt.GetDescriptorDraw().GetHandle(), D3D12_CLEAR_FLAG_STENCIL, 0.0f, 0,
              stencil_clear_rectangle_count);
          REX_ASSERT(stencil_clear_rect_write_ptr != nullptr);
-@@ -3840,22 +3897,27 @@ void D3D12RenderTargetCache::PerformTransfersAndResolveClears(
+@@ -3839,22 +3896,27 @@ void D3D12RenderTargetCache::PerformTransfersAndResolveClears(
              (transfer_root_parameters_used & kTransferUsedRootParameterStencilMaskConstantBit) != 0;
  
          // Late barriers for cross copying that prevented merging barriers.
@@ -541,7 +530,7 @@ index 6ca935b139dc2494f966d58a70d5bd94acd6ce84..92eab6409b0a0a8ba8bfc9a6f3f49ca1
          u32 transfer_vertex_count = 6 * transfer_rectangle_count;
          D3D12_VERTEX_BUFFER_VIEW transfer_rectangle_buffer_view;
          transfer_rectangle_buffer_view.StrideInBytes = sizeof(f32) * 2;
-@@ -4079,17 +4141,18 @@ void D3D12RenderTargetCache::PerformTransfersAndResolveClears(
+@@ -4078,17 +4140,18 @@ void D3D12RenderTargetCache::PerformTransfersAndResolveClears(
              depth_host_clear_value = xenos::UNorm24To32(depth_guest_clear_value);
              break;
            case xenos::DepthRenderTargetFormat::kD24FS8:
@@ -564,7 +553,7 @@ index 6ca935b139dc2494f966d58a70d5bd94acd6ce84..92eab6409b0a0a8ba8bfc9a6f3f49ca1
              D3D12_CLEAR_FLAG_DEPTH | D3D12_CLEAR_FLAG_STENCIL, depth_host_clear_value,
              static_cast<UINT>(clear_value) & 0xFF, 1, &clear_rect);
        } else {
-@@ -4165,6 +4228,7 @@ void D3D12RenderTargetCache::PerformTransfersAndResolveClears(
+@@ -4164,6 +4227,7 @@ void D3D12RenderTargetCache::PerformTransfersAndResolveClears(
              dest_d3d12_rt.SetResourceState(D3D12_RESOURCE_STATE_RENDER_TARGET),
              D3D12_RESOURCE_STATE_RENDER_TARGET);
          if (clear_via_drawing) {
@@ -572,7 +561,7 @@ index 6ca935b139dc2494f966d58a70d5bd94acd6ce84..92eab6409b0a0a8ba8bfc9a6f3f49ca1
            D3D12_CPU_DESCRIPTOR_HANDLE clear_rtv_handle =
                dest_d3d12_rt.GetDescriptorLoadSeparate().IsValid()
                    ? dest_d3d12_rt.GetDescriptorLoadSeparate().GetHandle()
-@@ -4207,11 +4271,11 @@ void D3D12RenderTargetCache::SetCommandListRenderTargets(
+@@ -4206,11 +4270,11 @@ void D3D12RenderTargetCache::SetCommandListRenderTargets(
      RenderTarget* const* depth_and_color_render_targets) {
    REX_ASSERT(GetPath() == Path::kHostRenderTargets);
  
@@ -588,7 +577,7 @@ index 6ca935b139dc2494f966d58a70d5bd94acd6ce84..92eab6409b0a0a8ba8bfc9a6f3f49ca1
    }
    for (u32 i = 0; i < xenos::kMaxColorRenderTargets; ++i) {
      RenderTarget* render_target = depth_and_color_render_targets[1 + i];
-@@ -4861,10 +4925,8 @@ bool D3D12RenderTargetCache::DumpRenderTargets(u32 dump_base, u32 dump_row_lengt
+@@ -4860,10 +4924,8 @@ bool D3D12RenderTargetCache::DumpRenderTargets(u32 dump_base, u32 dump_row_lengt
    u32 rt_sort_index = 0;
    for (const ResolveCopyDumpRectangle& rectangle : dump_rectangles_) {
      auto& d3d12_rt = *static_cast<D3D12RenderTarget*>(rectangle.render_target);
@@ -621,7 +610,7 @@ index 3c9ad88fcfefd8fb979a9f9d049ea6c1ecc3434f..e5c40f4186379c84e8ae9486bbd279f0
      kTransferCBVRegisterStencilMask,
      kTransferCBVRegisterAddress,
 diff --git a/src/gpu/xenos/draw_state.cpp b/src/gpu/xenos/draw_state.cpp
-index 5a459d04ecbcb9003cdbf2fd7a4b18f704e55f1b..4d9f78f01795f626130ec3e247d7e97ab829e082 100644
+index 50aa7df4770863256d28d13080ffe01a4d643bba..6647d90e34757806e2411d23ceefeb9ff914007b 100644
 --- a/src/gpu/xenos/draw_state.cpp
 +++ b/src/gpu/xenos/draw_state.cpp
 @@ -79,11 +79,47 @@ xenos::reg::RB_DEPTHCONTROL GetNormalizedDepthControl(const xenos::RegisterFile&
@@ -731,7 +720,7 @@ index 5a459d04ecbcb9003cdbf2fd7a4b18f704e55f1b..4d9f78f01795f626130ec3e247d7e97a
    u32 xy_max_unscaled[] = {x_max / draw_resolution_scale_x, y_max / draw_resolution_scale_y};
    REX_ASSERT(xy_max_unscaled[0] != 0);
 diff --git a/src/gpu/xenos/draw_state.h b/src/gpu/xenos/draw_state.h
-index 564bac1a7bb61da9525b56b85595f58eac1e781a..5d6fbf6a13968339152b905e0eeb69722e5bceb6 100644
+index 563e28bb4dc2aa5637644bd506a8b18df7fd0e96..107d781cccdb02946e2a6100ece1d511f68f9746 100644
 --- a/src/gpu/xenos/draw_state.h
 +++ b/src/gpu/xenos/draw_state.h
 @@ -111,6 +111,43 @@ REX_GPU_XENOS_API extern const i8 kD3D10StandardSamplePositions2x[2][2];
@@ -778,7 +767,7 @@ index 564bac1a7bb61da9525b56b85595f58eac1e781a..5d6fbf6a13968339152b905e0eeb6972
  REX_GPU_XENOS_API xenos::reg::RB_DEPTHCONTROL GetNormalizedDepthControl(
      const xenos::RegisterFile& regs);
  
-@@ -217,9 +254,8 @@ REX_GPU_XENOS_API void GetHostViewport(const XenosSettings& settings,
+@@ -209,9 +246,8 @@ REX_GPU_XENOS_API void GetHostViewport(const XenosSettings& settings,
                                         u32 draw_resolution_scale_y, bool origin_bottom_left,
                                         u32 x_max, u32 y_max, bool allow_reverse_z,
                                         xenos::reg::RB_DEPTHCONTROL normalized_depth_control,
@@ -911,7 +900,7 @@ index d80cf8dd73d5410538d4665f4eb45c05bdc1cf05..544eda6c01efe745ea6b8455481b1738
      bool ext_EXT_memory_budget = false;
      bool ext_EXT_custom_border_color = false;
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
-index e0d6120fee73762cb483c1115547940cbd351d13..f2c323e1c6c1ed3e0613b5e02c0de9193bafdb52 100644
+index 577856b1d2a56cc1790d267e9ce124f312bc54e4..ab7b770e171cdb41ac5accfeb4cfb6bb4c580e8e 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
 @@ -134,25 +134,67 @@ void DXBCShaderTranslator::StartPixelShaderLoadROVParameters() {
@@ -1138,10 +1127,10 @@ index e0d6120fee73762cb483c1115547940cbd351d13..f2c323e1c6c1ed3e0613b5e02c0de919
                        sample_depth_stencil_src.index_1d.index, sample_depth_stencil_src.swizzle & 3,
                        sample_temp, 0);
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
-index b92d60ea9c5036e92684f1360f13a40e507a2167..260204947ec321328fdebbd0068f7fa4a98d199e 100644
+index 5f3eb07404cc332c876ce792607c7edf4eb11dc7..684298397613538407ad11efa7b4934cff886518 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
-@@ -627,12 +627,7 @@ void SPIRVShaderTranslator::CompleteFragmentShaderInMain() {
+@@ -633,12 +633,7 @@ void SPIRVShaderTranslator::CompleteFragmentShaderInMain() {
          u32 alpha_to_coverage_host_sample_4x_1 = 1;
          u32 alpha_to_coverage_host_sample_4x_2 = 2;
          u32 alpha_to_coverage_host_sample_4x_3 = 3;
@@ -1155,7 +1144,7 @@ index b92d60ea9c5036e92684f1360f13a40e507a2167..260204947ec321328fdebbd0068f7fa4
          spv::Id alpha_to_coverage_mask_4x = alpha_to_coverage_apply_sample(
              alpha_to_coverage_mask, 0, alpha_to_coverage_host_sample_4x_0, 0.75f, 1.0f / 16.0f);
          alpha_to_coverage_mask_4x = alpha_to_coverage_apply_sample(
-@@ -1264,6 +1259,11 @@ spv::Id SPIRVShaderTranslator::LoadMSAASamplesFromFlags() {
+@@ -1305,6 +1300,11 @@ spv::Id SPIRVShaderTranslator::LoadMSAASamplesFromFlags() {
  }
  
  void SPIRVShaderTranslator::FSILoadSampleMask(spv::Id msaa_samples) {
@@ -1167,7 +1156,7 @@ index b92d60ea9c5036e92684f1360f13a40e507a2167..260204947ec321328fdebbd0068f7fa4
    spv::Id const_uint_1 = builder_->makeUintConstant(1);
    spv::Id const_uint_2 = builder_->makeUintConstant(2);
  
-@@ -1273,7 +1273,8 @@ void SPIRVShaderTranslator::FSILoadSampleMask(spv::Id msaa_samples) {
+@@ -1314,7 +1314,8 @@ void SPIRVShaderTranslator::FSILoadSampleMask(spv::Id msaa_samples) {
    spv::Id input_sample_mask_value = builder_->createUnaryOp(
        spv::OpBitcast, type_uint,
        builder_->createLoad(
@@ -1177,7 +1166,7 @@ index b92d60ea9c5036e92684f1360f13a40e507a2167..260204947ec321328fdebbd0068f7fa4
            spv::NoPrecision));
  
    spv::Block& block_msaa_head = *builder_->getBuildPoint();
-@@ -1281,7 +1282,8 @@ void SPIRVShaderTranslator::FSILoadSampleMask(spv::Id msaa_samples) {
+@@ -1322,7 +1323,8 @@ void SPIRVShaderTranslator::FSILoadSampleMask(spv::Id msaa_samples) {
    spv::Block& block_msaa_2x = builder_->makeNewBlock();
    spv::Block& block_msaa_4x = builder_->makeNewBlock();
    spv::Block& block_msaa_merge = builder_->makeNewBlock();
@@ -1187,7 +1176,7 @@ index b92d60ea9c5036e92684f1360f13a40e507a2167..260204947ec321328fdebbd0068f7fa4
    {
      std::unique_ptr<spv::Instruction> msaa_switch_op =
          std::make_unique<spv::Instruction>(spv::OpSwitch);
-@@ -1303,31 +1305,44 @@ void SPIRVShaderTranslator::FSILoadSampleMask(spv::Id msaa_samples) {
+@@ -1344,31 +1346,44 @@ void SPIRVShaderTranslator::FSILoadSampleMask(spv::Id msaa_samples) {
    builder_->setBuildPoint(&block_msaa_2x);
    spv::Id sample_mask_2x;
    if (native_2x_msaa_no_attachments_) {
@@ -1244,7 +1233,7 @@ index b92d60ea9c5036e92684f1360f13a40e507a2167..260204947ec321328fdebbd0068f7fa4
    builder_->setBuildPoint(&block_msaa_merge);
    id_vector_temp_.clear();
    id_vector_temp_.reserve(size_t{2} * 3);
-@@ -1337,7 +1352,8 @@ void SPIRVShaderTranslator::FSILoadSampleMask(spv::Id msaa_samples) {
+@@ -1378,7 +1393,8 @@ void SPIRVShaderTranslator::FSILoadSampleMask(spv::Id msaa_samples) {
    id_vector_temp_.push_back(block_msaa_2x.getId());
    id_vector_temp_.push_back(sample_mask_4x);
    id_vector_temp_.push_back(block_msaa_4x.getId());
@@ -1254,7 +1243,7 @@ index b92d60ea9c5036e92684f1360f13a40e507a2167..260204947ec321328fdebbd0068f7fa4
  }
  
  void SPIRVShaderTranslator::FSILoadEDRAMOffsets(spv::Id msaa_samples) {
-@@ -1695,51 +1711,56 @@ void SPIRVShaderTranslator::FSIDepthStencilTest(spv::Id msaa_samples,
+@@ -1736,51 +1752,56 @@ void SPIRVShaderTranslator::FSIDepthStencilTest(spv::Id msaa_samples,
            builder_->CreateTriBuiltinCall(type_float, ext_inst_glsl_std_450_, GLSLstd450NClamp,
                                           center_depth32_biased, const_float_0, const_float_1);
      } else {
@@ -1824,10 +1813,10 @@ index 23552ca612d233962f4339370b83ab8840f1764a..6f27e0a1ac564e02699192ea6213dbb3
      VkPipelineLayout layout;
      VkShaderStageFlags stage_flags;
 diff --git a/src/gpu/xenos/vulkan/pipeline_cache.cpp b/src/gpu/xenos/vulkan/pipeline_cache.cpp
-index 751f8083a2a11c21987a076830342dd6399c25b1..288090b2ee37eec6cdd0a463715093132bb3af4a 100644
+index 2baf0ea97636c72f467ea133f6606ecad5fc5246..2653d88fa0806dd00226abae79cc8e0eb4a552b6 100644
 --- a/src/gpu/xenos/vulkan/pipeline_cache.cpp
 +++ b/src/gpu/xenos/vulkan/pipeline_cache.cpp
-@@ -2580,8 +2580,10 @@ bool VulkanPipelineCache::TryGetPipelineCreationArgumentsForDescription(
+@@ -2586,8 +2586,10 @@ bool VulkanPipelineCache::TryGetPipelineCreationArgumentsForDescription(
    }
  
    const gpu::vulkan::VulkanDevice* const vulkan_device = command_processor_.GetVulkanDevice();
@@ -1840,7 +1829,7 @@ index 751f8083a2a11c21987a076830342dd6399c25b1..288090b2ee37eec6cdd0a46371509313
    VkRenderPass render_pass = VK_NULL_HANDLE;
    if (!use_dynamic_rendering) {
      render_pass =
-@@ -2882,9 +2884,9 @@ bool VulkanPipelineCache::CreatePipeline(const PipelineCreationArguments& creati
+@@ -2888,9 +2890,9 @@ bool VulkanPipelineCache::CreatePipeline(const PipelineCreationArguments& creati
               !render_target_cache_.IsMSAA2xSupported(subpass_has_attachments)) {
      // 4 samples with samples 0 and 3 stand in for 2x, top left and bottom right.
      multisample_state.rasterizationSamples = VK_SAMPLE_COUNT_4_BIT;
@@ -1852,7 +1841,7 @@ index 751f8083a2a11c21987a076830342dd6399c25b1..288090b2ee37eec6cdd0a46371509313
        multisample_state.pSampleMask = &sample_mask;
      }
    } else {
-@@ -2895,10 +2897,24 @@ bool VulkanPipelineCache::CreatePipeline(const PipelineCreationArguments& creati
+@@ -2901,10 +2903,24 @@ bool VulkanPipelineCache::CreatePipeline(const PipelineCreationArguments& creati
        multisample_state.rasterizationSamples != VK_SAMPLE_COUNT_1_BIT) {
      multisample_state.sampleShadingEnable = VK_TRUE;
      multisample_state.minSampleShading = 1.0f;
@@ -1878,7 +1867,7 @@ index 751f8083a2a11c21987a076830342dd6399c25b1..288090b2ee37eec6cdd0a46371509313
    depth_stencil_state.pNext = nullptr;
    if (!edram_fragment_shader_interlock) {
      if (description.depth_write_enable ||
-@@ -3031,8 +3047,10 @@ bool VulkanPipelineCache::CreatePipeline(const PipelineCreationArguments& creati
+@@ -3037,8 +3053,10 @@ bool VulkanPipelineCache::CreatePipeline(const PipelineCreationArguments& creati
  
    VkPipelineRenderingCreateInfo pipeline_rendering_create_info = {};
    VkFormat color_attachment_formats[xenos::kMaxColorRenderTargets] = {};
@@ -1892,7 +1881,7 @@ index 751f8083a2a11c21987a076830342dd6399c25b1..288090b2ee37eec6cdd0a46371509313
      pipeline_rendering_create_info.sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO;
      pipeline_rendering_create_info.pNext = nullptr;
 diff --git a/src/gpu/xenos/vulkan/render_target_cache.cpp b/src/gpu/xenos/vulkan/render_target_cache.cpp
-index a3525d94d2091ec0cbfde9e9f023f8bd5073f43e..8025e35bce4022dcf1e9c07368f58e7f36a113ca 100644
+index d2605ff98b682aedf2c87b48b9c98acde6d92d10..a244dfce079d2131ad6d5ce1c3e2691bb9f1500d 100644
 --- a/src/gpu/xenos/vulkan/render_target_cache.cpp
 +++ b/src/gpu/xenos/vulkan/render_target_cache.cpp
 @@ -413,6 +413,49 @@ bool VulkanRenderTargetCache::Initialize(u32 shared_memory_binding_count) {
@@ -1945,7 +1934,7 @@ index a3525d94d2091ec0cbfde9e9f023f8bd5073f43e..8025e35bce4022dcf1e9c07368f58e7f
    VkDescriptorSetLayoutBinding descriptor_set_layout_bindings[2];
    descriptor_set_layout_bindings[0].binding = 0;
    descriptor_set_layout_bindings[0].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
-@@ -1436,20 +1479,16 @@ bool VulkanRenderTargetCache::Update(bool is_rasterization_done,
+@@ -1435,20 +1478,16 @@ bool VulkanRenderTargetCache::Update(bool is_rasterization_done,
          VkPipelineStageFlags rt_dst_stage_mask;
          VkAccessFlags rt_dst_access_mask;
          VkImageLayout rt_new_layout;
@@ -1972,7 +1961,7 @@ index a3525d94d2091ec0cbfde9e9f023f8bd5073f43e..8025e35bce4022dcf1e9c07368f58e7f
        UseEDRAMBuffer(EDRAMBufferUsage::kFragmentReadWrite);
        // Unordered writes like clears are not synchronized with FSI accesses, so commit them.
        CommitEDRAMBufferShaderWrites(EDRAMBufferModificationStatus::kViaUnordered);
-@@ -1842,6 +1881,12 @@ std::unique_ptr<RenderTargetCache::RenderTarget> VulkanRenderTargetCache::Create
+@@ -1841,6 +1880,12 @@ std::unique_ptr<RenderTargetCache::RenderTarget> VulkanRenderTargetCache::Create
      image_create_info.format = GetDepthVulkanFormat(key.GetDepthFormat());
      transfer_format = image_create_info.format;
      image_create_info.usage |= VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
@@ -1985,7 +1974,7 @@ index a3525d94d2091ec0cbfde9e9f023f8bd5073f43e..8025e35bce4022dcf1e9c07368f58e7f
    } else {
      xenos::ColorRenderTargetFormat color_format = key.GetColorFormat();
      image_create_info.format = GetColorVulkanFormat(color_format);
-@@ -2142,6 +2187,28 @@ void VulkanRenderTargetCache::CommitEDRAMBufferShaderWrites(
+@@ -2141,6 +2186,28 @@ void VulkanRenderTargetCache::CommitEDRAMBufferShaderWrites(
    PixelShaderInterlockFullEDRAMBarrierPlaced();
  }
  
@@ -2014,7 +2003,7 @@ index a3525d94d2091ec0cbfde9e9f023f8bd5073f43e..8025e35bce4022dcf1e9c07368f58e7f
  const VulkanRenderTargetCache::Framebuffer*
  VulkanRenderTargetCache::GetHostRenderTargetsFramebuffer(
      RenderPassKey render_pass_key, u32 pitch_tiles_at_32bpp,
-@@ -2228,13 +2295,16 @@ VulkanRenderTargetCache::GetHostRenderTargetsFramebuffer(
+@@ -2227,13 +2294,16 @@ VulkanRenderTargetCache::GetHostRenderTargetsFramebuffer(
        VK_SUCCESS) {
      return nullptr;
    }
@@ -2033,7 +2022,7 @@ index a3525d94d2091ec0cbfde9e9f023f8bd5073f43e..8025e35bce4022dcf1e9c07368f58e7f
  VkShaderModule VulkanRenderTargetCache::GetTransferShader(TransferShaderKey key) {
    auto shader_it = transfer_shaders_.find(key);
    if (shader_it != transfer_shaders_.end()) {
-@@ -3974,8 +4044,9 @@ VkPipeline const* VulkanRenderTargetCache::GetTransferPipelines(TransferPipeline
+@@ -3973,8 +4043,9 @@ VkPipeline const* VulkanRenderTargetCache::GetTransferPipelines(TransferPipeline
    const gpu::vulkan::VulkanDevice::Functions& dfn = vulkan_device->GetFunctions();
    const VkDevice device = vulkan_device->GetDevice();
    const gpu::vulkan::VulkanDevice::Properties& device_properties = vulkan_device->GetProperties();
@@ -2045,7 +2034,7 @@ index a3525d94d2091ec0cbfde9e9f023f8bd5073f43e..8025e35bce4022dcf1e9c07368f58e7f
  
    VkRenderPass render_pass = VK_NULL_HANDLE;
    if (!use_dynamic_rendering) {
-@@ -4087,6 +4158,24 @@ VkPipeline const* VulkanRenderTargetCache::GetTransferPipelines(TransferPipeline
+@@ -4086,6 +4157,24 @@ VkPipeline const* VulkanRenderTargetCache::GetTransferPipelines(TransferPipeline
        multisample_state.pSampleMask = &sample_mask;
      }
    }
@@ -2070,7 +2059,7 @@ index a3525d94d2091ec0cbfde9e9f023f8bd5073f43e..8025e35bce4022dcf1e9c07368f58e7f
  
    // Valid depth and stencil state is set up unconditionally, as attachments depend on the pass.
    VkPipelineDepthStencilStateCreateInfo depth_stencil_state = {};
-@@ -4292,18 +4381,16 @@ void VulkanRenderTargetCache::PerformTransfersAndResolveClears(
+@@ -4291,18 +4380,16 @@ void VulkanRenderTargetCache::PerformTransfersAndResolveClears(
          // Barriers stay separate as the shader read to attachment write one is needed anyway.
          UseEDRAMBuffer(EDRAMBufferUsage::kComputeWrite);
          // Depth and stencil always transition together, as usage flags are not stored separately.
@@ -2097,7 +2086,7 @@ index a3525d94d2091ec0cbfde9e9f023f8bd5073f43e..8025e35bce4022dcf1e9c07368f58e7f
        u32 transfer_rectangle_count = transfer.GetRectangles(
            dest_rt_key.base_tiles, dest_rt_key.pitch_tiles_at_32bpp, dest_rt_key.msaa_samples, false,
            transfer_rectangles, resolve_clear_rectangle);
-@@ -4354,18 +4441,15 @@ void VulkanRenderTargetCache::PerformTransfersAndResolveClears(
+@@ -4353,18 +4440,15 @@ void VulkanRenderTargetCache::PerformTransfersAndResolveClears(
        VkPipelineStageFlags dest_dst_stage_mask;
        VkAccessFlags dest_dst_access_mask;
        VkImageLayout dest_new_layout;
@@ -2124,7 +2113,7 @@ index a3525d94d2091ec0cbfde9e9f023f8bd5073f43e..8025e35bce4022dcf1e9c07368f58e7f
      for (const Transfer& transfer : dest_transfers) {
        bool source_previously_used_as_dest = false;
        bool host_depth_source_previously_used_as_dest = false;
-@@ -4382,31 +4466,21 @@ void VulkanRenderTargetCache::PerformTransfersAndResolveClears(
+@@ -4381,31 +4465,21 @@ void VulkanRenderTargetCache::PerformTransfersAndResolveClears(
          }
        }
        if (!source_previously_used_as_dest) {
@@ -2166,7 +2155,7 @@ index a3525d94d2091ec0cbfde9e9f023f8bd5073f43e..8025e35bce4022dcf1e9c07368f58e7f
        }
      }
    }
-@@ -4443,18 +4517,17 @@ void VulkanRenderTargetCache::PerformTransfersAndResolveClears(
+@@ -4442,18 +4516,17 @@ void VulkanRenderTargetCache::PerformTransfersAndResolveClears(
        VkPipelineStageFlags dest_dst_stage_mask;
        VkAccessFlags dest_dst_access_mask;
        VkImageLayout dest_new_layout;
@@ -2194,7 +2183,7 @@ index a3525d94d2091ec0cbfde9e9f023f8bd5073f43e..8025e35bce4022dcf1e9c07368f58e7f
      RenderPassKey transfer_render_pass_key;
      transfer_render_pass_key.msaa_samples = dest_rt_key.msaa_samples;
      if (dest_rt_key.is_depth) {
-@@ -4567,17 +4640,10 @@ void VulkanRenderTargetCache::PerformTransfersAndResolveClears(
+@@ -4566,17 +4639,10 @@ void VulkanRenderTargetCache::PerformTransfersAndResolveClears(
        for (auto it = current_transfer_invocations_.cbegin();
             it != current_transfer_invocations_.cend(); ++it) {
          REX_ASSERT(it->transfer.source != nullptr);
@@ -2216,7 +2205,7 @@ index a3525d94d2091ec0cbfde9e9f023f8bd5073f43e..8025e35bce4022dcf1e9c07368f58e7f
          auto host_depth_source_vulkan_rt =
              static_cast<VulkanRenderTarget*>(it->transfer.host_depth_source);
          if (host_depth_source_vulkan_rt) {
-@@ -4586,15 +4652,10 @@ void VulkanRenderTargetCache::PerformTransfersAndResolveClears(
+@@ -4585,15 +4651,10 @@ void VulkanRenderTargetCache::PerformTransfersAndResolveClears(
                transfer_shader_key.mode == TransferMode::kColorAndHostDepthCopyToDepth) {
              UseEDRAMBuffer(EDRAMBufferUsage::kFragmentRead);
            } else {
@@ -2236,7 +2225,7 @@ index a3525d94d2091ec0cbfde9e9f023f8bd5073f43e..8025e35bce4022dcf1e9c07368f58e7f
            }
          }
        }
-@@ -5601,18 +5662,12 @@ bool VulkanRenderTargetCache::DumpRenderTargets(u32 dump_base, u32 dump_row_leng
+@@ -5600,18 +5661,12 @@ bool VulkanRenderTargetCache::DumpRenderTargets(u32 dump_base, u32 dump_row_leng
    dump_invocations_.reserve(dump_rectangles_.size());
    u32 rt_sort_index = 0;
    for (const ResolveCopyDumpRectangle& rectangle : dump_rectangles_) {
@@ -2344,7 +2333,7 @@ index bb26974f2b68d485efc5f553b2e05277edc2cea1..ce0618fd165cad74c094a4da3e6b10f1
    Framebuffer fsi_framebuffer_;
  
 diff --git a/src/gpu/xenos/xenos_settings.h b/src/gpu/xenos/xenos_settings.h
-index a07bc2c26dda1845b760d174a55cbcdf945bd4f9..534c3652dd0f3c8b00f790c2c17fbe9186c8a8b8 100644
+index 2bbd9ef58663e1dd5c3d3bfc2a9431ef4617be2d..c4f7d6930ff5990a3557b055a984282edb4c5488 100644
 --- a/src/gpu/xenos/xenos_settings.h
 +++ b/src/gpu/xenos/xenos_settings.h
 @@ -90,6 +90,8 @@ class XenosSettings : public SettingOwner {

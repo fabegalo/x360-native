@@ -1,8 +1,8 @@
 diff --git a/include/rex/app/app.h b/include/rex/app/app.h
-index 26d17a035421e37adf2cbbcbd811ad123913a23b..9e3fea86df4de5cb1b28b0d767b115eac5de8b6d 100644
+index a26730ce2b5416aa6a4b4ef04679f57094d272c7..672263132d672646769907564b9ad50643c93cdc 100644
 --- a/include/rex/app/app.h
 +++ b/include/rex/app/app.h
-@@ -179,6 +179,14 @@ class REX_APP_API App : public SettingOwner {
+@@ -199,6 +199,14 @@ class REX_APP_API App : public SettingOwner {
     */
    virtual std::span<const CLIAction> GetActions() const;
  
@@ -18,10 +18,10 @@ index 26d17a035421e37adf2cbbcbd811ad123913a23b..9e3fea86df4de5cb1b28b0d767b115ea
     * Init, after the command line is read, once for each action given. A shutdown or restart
     * requested here ends startup once the log file is open, before any driver module loads.
 diff --git a/src/app/app.cpp b/src/app/app.cpp
-index e3e2bbd4fb6f41ca5be335c3c9d9e0ee85a6479e..7bb4bc1d4fb264e0eaefbe2fb4fbebe410d62285 100644
+index 81abc3d15f275fbb199930359fad2b5345cc4305..3cc954377c0d7f1b06ba0d555e649039597cef38 100644
 --- a/src/app/app.cpp
 +++ b/src/app/app.cpp
-@@ -260,6 +260,10 @@ void App::OnModules(std::vector<std::string>&) {}
+@@ -328,6 +328,10 @@ void App::OnModules(std::vector<std::string>&) {}
  
  void App::OnRegisterModules(std::vector<IModule*>&) {}
  
@@ -32,7 +32,7 @@ index e3e2bbd4fb6f41ca5be335c3c9d9e0ee85a6479e..7bb4bc1d4fb264e0eaefbe2fb4fbebe4
  Result<void> App::OnInit() {
    return Ok();
  }
-@@ -413,6 +417,12 @@ Result<void> App::Init(const CLIArgList& args) {
+@@ -534,6 +538,12 @@ Result<void> App::Init(const CLIArgList& args) {
        state.lock.emplace(std::move(*lock));
      }
  

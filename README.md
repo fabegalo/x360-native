@@ -31,7 +31,7 @@
 
 ## What is x360-native?
 
-x360-native analyzes the original PowerPC code **before** launch, generates C++ and compiles it into a native PC executable. No JIT or instruction interpreter runs in the main path. A compatibility runtime, built on [ReXGlue v0.13.1](https://github.com/rexglue/rexglue-sdk/releases/tag/v0.13.1), still recreates the console services and translates Xenos graphics work to the host GPU. Compiling a game does not make it playable.
+x360-native analyzes the original PowerPC code **before** launch, generates C++ and compiles it into a native PC executable. No JIT or instruction interpreter runs in the main path. A compatibility runtime, built on [ReXGlue v0.14.0](https://github.com/rexglue/rexglue-sdk/releases/tag/v0.14.0), still recreates the console services and translates Xenos graphics work to the host GPU. Compiling a game does not make it playable.
 
 The **original Xbox 360 dashboard** is a target in its own right: boot, navigation, My Games, launching a prepared game and returning to the dashboard are tracked as compatibility flows. The desktop app imports and prepares your local content; it does not replace the dashboard.
 

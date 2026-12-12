@@ -1,7 +1,7 @@
 # Original application from the Retail 17559 system extension, not a Guide DLL.
 [project]
 name = "avatar_editor_17559"
-sdk_version = "0.13.1"
+sdk_version = "0.14.0"
 game_root = "../../.local/inputs/dashboards/17559/runtime/systemext/20449700"
 
 [entrypoint]

@@ -1,5 +1,5 @@
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
-index 982752daf7b92c087cc433a55cc1145e6588196a..a7effb97af3f4128b3d6eeeeeb0a2fe9ed495016 100644
+index b77d5e2f93fd3c8a1d20cd5455a1a195e8924b4f..ac85bd20c2204dc7c4a08a89123ef676c7c97d51 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
 @@ -56,13 +56,18 @@ using namespace rex::kernel;

@@ -1,5 +1,5 @@
 diff --git a/src/hid/input_internal.h b/src/hid/input_internal.h
-index 40c5ba4f004e9c084d8b5339c72dd86dc34815ac..c4d7fa267c70092fa0d11d9325e1df4064b9eb4e 100644
+index 127d06afb2d8026eb7b97a45fb1b18a449ed30e9..2c5125329c9428c070582d1630a57b500477b15d 100644
 --- a/src/hid/input_internal.h
 +++ b/src/hid/input_internal.h
 @@ -133,10 +133,12 @@ class KeystrokeSynth {
@@ -33,7 +33,7 @@ index 40c5ba4f004e9c084d8b5339c72dd86dc34815ac..c4d7fa267c70092fa0d11d9325e1df40
    void OnKey(const InputEvent& event, bool down);
    void OnChar(const InputEvent& event);
 diff --git a/src/hid/input_system.cpp b/src/hid/input_system.cpp
-index af4990efa49380dcc4d6f29aaf31204fc0dcf028..1338f63cb539bd084fd6a06d279463d9224501a4 100644
+index 7619cf3ad4f33cd3d10407cd6701d1292b79c79f..ca8e1de517cde076865e55ebfa15232271edd4f6 100644
 --- a/src/hid/input_system.cpp
 +++ b/src/hid/input_system.cpp
 @@ -116,8 +116,8 @@ struct InputSystem::State {
@@ -65,7 +65,7 @@ index af4990efa49380dcc4d6f29aaf31204fc0dcf028..1338f63cb539bd084fd6a06d279463d9
      if (!state) {
        continue;
      }
-@@ -266,8 +267,8 @@ Result<rex::hid::PadState> InputSystem::State::ReadRawLocked(u32 user) {
+@@ -270,8 +271,8 @@ Result<rex::hid::PadState> InputSystem::State::ReadRawLocked(u32 user) {
    return merged;
  }
  
@@ -76,7 +76,7 @@ index af4990efa49380dcc4d6f29aaf31204fc0dcf028..1338f63cb539bd084fd6a06d279463d9
    if (!raw) {
      return std::unexpected(raw.error());
    }
-@@ -393,6 +394,8 @@ void InputSystem::Stop() {
+@@ -397,6 +398,8 @@ void InputSystem::Stop() {
    state.users = {};
    state.revisions.clear();
    state.connected = {};
@@ -85,7 +85,7 @@ index af4990efa49380dcc4d6f29aaf31204fc0dcf028..1338f63cb539bd084fd6a06d279463d9
    state.started = false;
  }
  
-@@ -700,6 +703,27 @@ void InputSystem::OnInputEvent(InputEvent& event) {
+@@ -710,6 +713,27 @@ void InputSystem::OnInputEvent(InputEvent& event) {
        break;
    }
    state.keyboard_mouse->OnEvent(forwarded);
@@ -114,10 +114,10 @@ index af4990efa49380dcc4d6f29aaf31204fc0dcf028..1338f63cb539bd084fd6a06d279463d9
  
  void InputSystem::SetInputCaptured(bool captured) {
 diff --git a/src/hid/keyboard_mouse_pad.cpp b/src/hid/keyboard_mouse_pad.cpp
-index bf5fa602944d3e17ac8a873d17e0aa35ce011288..622ba70498870a600c57c724c2ac4b47af50c47a 100644
+index e99e59e68bde74b671aaa0949b86fb82dfc158d2..d47f643ad8aa9b4d9cb938697bbef6e087a4deb5 100644
 --- a/src/hid/keyboard_mouse_pad.cpp
 +++ b/src/hid/keyboard_mouse_pad.cpp
-@@ -251,6 +251,14 @@ bool KeyboardMousePad::IsPressed(size_t index) const {
+@@ -285,6 +285,14 @@ bool KeyboardMousePad::IsPressed(size_t index) const {
  }
  
  Result<rex::hid::PadState> KeyboardMousePad::GetDeviceState(rex::hid::PadDeviceID id) {
@@ -132,7 +132,7 @@ index bf5fa602944d3e17ac8a873d17e0aa35ce011288..622ba70498870a600c57c724c2ac4b47
    if (!IsEnabled() || id != kKeyboardMouseDevice) {
      return std::unexpected(NotConnected());
    }
-@@ -309,8 +317,10 @@ Result<rex::hid::PadState> KeyboardMousePad::GetDeviceState(rex::hid::PadDeviceI
+@@ -343,8 +351,10 @@ Result<rex::hid::PadState> KeyboardMousePad::GetDeviceState(rex::hid::PadDeviceI
      rx += static_cast<i32>(static_cast<f64>(mouse_dx_) * sensitivity * kMouseBaseScale);
      ry += static_cast<i32>(static_cast<f64>(-mouse_dy_) * sensitivity * kMouseBaseScale);
    }
@@ -145,7 +145,7 @@ index bf5fa602944d3e17ac8a873d17e0aa35ce011288..622ba70498870a600c57c724c2ac4b47
  
    auto clamp16 = [](i32 value) {
      return static_cast<i16>(
-@@ -496,6 +506,14 @@ void KeyboardMousePad::OnMotion(const InputEvent& event) {
+@@ -531,6 +541,14 @@ void KeyboardMousePad::OnMotion(const InputEvent& event) {
    mouse_dy_ += event.dy;
  }
  
@@ -234,7 +234,7 @@ index d6b9f073be1d760a2b1381df45f3b6e8d1f4ab29..a082539221649dcedc5cf56c4782a6ef
  }
  
 diff --git a/tests/unit/hid/input_system_test.cpp b/tests/unit/hid/input_system_test.cpp
-index 29455f4d970b3d0307d464f86fda018d656cab29..0907cfc74937bc08e539f078f73405e588f81adb 100644
+index 9755ea2e408c1116330cca3e43cd44597ad411bd..40f0bb8dfff48b4e979bf0830b94b12a450c6df9 100644
 --- a/tests/unit/hid/input_system_test.cpp
 +++ b/tests/unit/hid/input_system_test.cpp
 @@ -11,6 +11,8 @@
@@ -246,7 +246,7 @@ index 29455f4d970b3d0307d464f86fda018d656cab29..0907cfc74937bc08e539f078f73405e5
  #include "../ui/ui_harness.h"
  
  #include <mutex>
-@@ -582,3 +584,141 @@ REX_TEST_CASE("a keyboard tap between two reads is a pad press", "[hid]") {
+@@ -740,3 +742,141 @@ REX_TEST_CASE("a keyboard tap between two reads is a pad press", "[hid]") {
    CHECK(*input.TakePadPresses(0) == 0);
    app.Shutdown();
  }

@@ -1,8 +1,8 @@
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
-index cb78de266288963648ccf387784fff40998ffce1..dfab6dc19d20a65d5ab355289fba7973a275a73b 100644
+index 6b8030370537477405a405a88b75811e8af2f53c..66296488946beb20f0f3595aa933bc606056fec0 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
-@@ -1318,60 +1318,50 @@ Result<void> ContentManager::SetContentThumbnail(u64 xuid,
+@@ -1319,60 +1319,50 @@ Result<void> ContentManager::SetContentThumbnail(u64 xuid,
    return Err<void>(kernel::XResultError(kernel::X_ERROR_ACCESS_DENIED));
  }
  

@@ -1,5 +1,5 @@
 diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
-index 35baa60476e264fc6e1a6388077f420fc6834591..ff40de5db0e34e177dc671e80f7fd9f4b31a9b0e 100644
+index 2d7b7ece6701e8ebe16ccbb79b0254fccabfe2f6..a6622e30d4b9564b6ae4e943384c4e89b83e64e2 100644
 --- a/src/gpu/xenos/d3d12/command_processor.cpp
 +++ b/src/gpu/xenos/d3d12/command_processor.cpp
 @@ -9,6 +9,7 @@
@@ -285,7 +285,7 @@ index 35baa60476e264fc6e1a6388077f420fc6834591..ff40de5db0e34e177dc671e80f7fd9f4
    return true;
  }
  
-@@ -4685,8 +4689,13 @@ void D3D12CommandProcessor::EvictOldReadbackBuffers(
+@@ -4692,8 +4696,13 @@ void D3D12CommandProcessor::EvictOldReadbackBuffers(
                                         : 0;
    for (auto it = buffer_map.begin(); it != buffer_map.end();) {
      ReadbackBuffer& readback = it->second;
@@ -302,10 +302,10 @@ index 35baa60476e264fc6e1a6388077f420fc6834591..ff40de5db0e34e177dc671e80f7fd9f4
        ++it;
        continue;
 diff --git a/src/gpu/xenos/d3d12/command_processor.h b/src/gpu/xenos/d3d12/command_processor.h
-index 6de2b318cb9c3248c94ea302b1d2d0ae79a46e26..d2d33ce5b3353b0befeaf963fa06d5fbfc3e34e3 100644
+index 2feb96d4c605346f91c41ec413be8cd775759d38..54fa965ce9855161083f7728de5d1f359913439a 100644
 --- a/src/gpu/xenos/d3d12/command_processor.h
 +++ b/src/gpu/xenos/d3d12/command_processor.h
-@@ -402,8 +402,12 @@ class D3D12CommandProcessor : public CommandProcessor {
+@@ -406,8 +406,12 @@ class D3D12CommandProcessor : public CommandProcessor {
    bool UpdateBindings(const D3D12Shader* vertex_shader, const D3D12Shader* pixel_shader,
                        ID3D12RootSignature* root_signature, bool shared_memory_is_uav);
    bool IssueCopyReadbackResolvePath();
@@ -320,7 +320,7 @@ index 6de2b318cb9c3248c94ea302b1d2d0ae79a46e26..d2d33ce5b3353b0befeaf963fa06d5fb
  
    /** Returns a COPY_DEST buffer for reading GPU data back, synchronized right after use. */
    ID3D12Resource* RequestReadbackBuffer(u32 size);
-@@ -413,6 +417,7 @@ class D3D12CommandProcessor : public CommandProcessor {
+@@ -417,6 +421,7 @@ class D3D12CommandProcessor : public CommandProcessor {
      void* mapped_data[2] = {nullptr, nullptr};
      u64 submission_written[2] = {0, 0};
      u32 written_size[2] = {0, 0};

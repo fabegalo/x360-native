@@ -1,5 +1,5 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index a1ad5205516b215e50c78212bb3699af12bc0327..7aa0084eb8bba1449f6822f4a9cfc7aa00fd91c3 100644
+index 5f08908212b3509bef35283a18088b573e5a4c7c..98aba378dae68c1d11156a387600fa161eea150d 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
 @@ -169,6 +169,7 @@ REX_XAM_FORWARD(__imp__XamLoaderTerminateTitle)
@@ -11,10 +11,10 @@ index a1ad5205516b215e50c78212bb3699af12bc0327..7aa0084eb8bba1449f6822f4a9cfc7aa
  REX_XAM_FORWARD(__imp__XamPartyGetBandwidth)
  REX_XAM_FORWARD(__imp__XamPartyGetUserList)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 7aa25166ebae7b5af7560e93e47477fbd9ede576..18c871fd9ff4a880ebb2e5265a3820181aea11de 100644
+index 32ef16a8cc7db6cbd01129d25d5bf4365ba86c53..869df4db97a7401a537d213ce589473633fd9dcf 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1292,7 +1292,7 @@ REX_EXPORT_STUB(__imp__XamNuiIdentityGetSessionId);
+@@ -1291,7 +1291,7 @@ REX_EXPORT_STUB(__imp__XamNuiIdentityGetSessionId);
  REX_EXPORT_STUB(__imp__XamNuiIdentityIdentifyWithBiometric);
  REX_EXPORT_STUB(__imp__XamNuiIdentityUnenroll);
  REX_EXPORT_STUB(__imp__XamNuiIsChatMicEnabled);

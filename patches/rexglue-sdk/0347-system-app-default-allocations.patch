@@ -1,8 +1,8 @@
 diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
-index 8494de12522eb9a03b9f840c731ef42738adb14a..622c82254f4e198f2aa20b8d27065778b6bf361c 100644
+index 6d7ce10ec439c5d08c470c64960befeb6eb7148d..b2012507fb024b1bc51c7a9543d1424224adeae4 100644
 --- a/src/xam/xam_info.cpp
 +++ b/src/xam/xam_info.cpp
-@@ -402,6 +402,17 @@ u32 AllocHeapBlock(u32 flags, u32 size, MappedU32 out_ptr) {
+@@ -404,6 +404,17 @@ u32 AllocHeapBlock(u32 flags, u32 size, MappedU32 out_ptr) {
  
  }  // namespace
  
@@ -20,7 +20,7 @@ index 8494de12522eb9a03b9f840c731ef42738adb14a..622c82254f4e198f2aa20b8d27065778
  u32 XamAlloc_entry(u32 flags, u32 size, MappedU32 out_ptr) {
    return AllocHeapBlock(flags, size, out_ptr);
  }
-@@ -439,6 +450,16 @@ u32 XamAllocEx_entry(u32 attributes, u32 flags, u32 size, MappedU32 out_ptr) {
+@@ -441,6 +452,16 @@ u32 XamAllocEx_entry(u32 attributes, u32 flags, u32 size, MappedU32 out_ptr) {
    return kernel::X_E_SUCCESS;
  }
  
@@ -37,7 +37,7 @@ index 8494de12522eb9a03b9f840c731ef42738adb14a..622c82254f4e198f2aa20b8d27065778
  u32 XamAllocSize_entry(u32 address) {
    if (!address) return 0;
    const auto size = CurrentTitle().workspace.QueryAllocationSize(address);
-@@ -602,8 +623,8 @@ REX_XAM_BODY(__imp__XamLoaderGetLaunchDataSize, rex::xam::XamLoaderGetLaunchData
+@@ -661,8 +682,8 @@ REX_XAM_BODY(__imp__XamLoaderGetLaunchDataSize, rex::xam::XamLoaderGetLaunchData
  REX_XAM_BODY(__imp__XamLoaderGetLaunchData, rex::xam::XamLoaderGetLaunchData_entry)
  REX_XAM_BODY(__imp__XamLoaderLaunchTitle, rex::xam::XamLoaderLaunchTitle_entry)
  REX_XAM_BODY(__imp__XamLoaderTerminateTitle, rex::xam::XamLoaderTerminateTitle_entry)

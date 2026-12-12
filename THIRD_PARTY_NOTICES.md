@@ -40,7 +40,7 @@ textos originais. [Atribuições dos headers](licenses/header-attributions.txt)
 preservam também Paul Dreik (fmt), Alexander Dalshov (spdlog), Evan Nemerson,
 Florian Loitsch e Björn Hoehrmann (JSON/toml). O trecho Abseil do JSON está
 desabilitado em C++23; seu aviso Apache também é conservado no inventário.
-O executável independente `rexglue` da v0.13.1 é distribuído sob GPL-2.0-or-later;
+O executável independente `rexglue` da v0.14.0 é distribuído sob GPL-2.0-or-later;
 seu [aviso e licença](licenses/rexglue-tool.txt) acompanham o inventário. Ele continua
 excluído dos pacotes desktop; as bibliotecas do SDK e o runtime mantêm BSD-3-Clause.
 Patches em `app/workspace/patches/rexglue-sdk` identificam

@@ -9,6 +9,7 @@
 #include <rex/kernel/object/event_object.h>
 #include <rex/kernel/types/status.h>
 #include <rex/filesystem/file_system.h>
+#include <rex/filesystem/file_system_error.h>
 #include <rex/filesystem/file.h>
 #include <rex/platform/file.h>
 #include <rex/string/text.h>
@@ -56,7 +57,7 @@ uint32_t EventState(rex::kernel::TitleRuntime& runtime, uint32_t address) {
 void ExerciseSwap(rex::test::KernelFixture& fixture, const std::vector<OpticalDisc>& discs) {
   auto& runtime = fixture.GetRuntime();
   auto& file_system = runtime.GetFileSystem();
-  REQUIRE(file_system.ConfigureStandardMounts(discs[0].source, {}, MountFlags::kNone));
+  REQUIRE(file_system.ConfigureStandardMounts({.game_root = discs[0].source, .game_flags = MountFlags::kNone}));
   REQUIRE(file_system.ConfigureOpticalDiscs(discs, discs[0].source));
   fixture.RunOnGuestThread([&](rex::test::Caller& c) {
     const auto event = c.Alloc(sizeof(rex::kernel::X_KEVENT)), message = c.Alloc(12);
@@ -133,13 +134,38 @@ TEST_CASE("Optical swap completes the guest event and preserves console storage"
   CHECK_FALSE(file_system.SwapOpticalDisc(2));
 }
 
+TEST_CASE("Host paths follow the winning VFS layer without exposing lower sources", "[sdk][optical-disc][vfs]") {
+  rex::test::KernelFixture fixture([](const auto& root) {
+    fs::create_directories(root / "base");
+    fs::create_directories(root / "overlay");
+    std::ofstream(root / "base/asset.bin") << 'b';
+    std::ofstream(root / "overlay/ASSET.BIN") << 'o';
+  });
+  auto& system = fixture.GetRuntime().GetFileSystem();
+  MountEntry entry;
+  entry.path = "\\Device\\Layered";
+  entry.source = fixture.GetRoot() / "base";
+  entry.vfs_overlays.push_back({fixture.GetRoot() / "overlay", {}});
+  REQUIRE(system.Mount(entry));
+  auto path = system.ResolveHostPath("\\Device\\Layered\\asset.bin");
+  REQUIRE(path);
+  CHECK(fs::equivalent(rex::platform::HostPath(*path), fixture.GetRoot() / "overlay/ASSET.BIN"));
+  MountEntry memory_entry;
+  memory_entry.path = "\\Device\\Memory";
+  memory_entry.type = ProviderType::kMemory;
+  REQUIRE(system.Mount(memory_entry));
+  auto memory = system.ResolveHostPath("\\Device\\Memory");
+  REQUIRE_FALSE(memory);
+  CHECK(CodeOf(memory.error()) == FileSystemError::kUnsupported);
+}
+
 TEST_CASE("Optical configuration rejects ambiguous and incompatible media transactionally", "[sdk][optical-disc]") {
   rex::test::KernelFixture fixture([](const auto& root) {
     WriteDisc(root / "disc-1", 1); WriteDisc(root / "disc-2", 2);
   });
   auto discs = Discs(fixture.GetRoot());
   auto& file_system = fixture.GetRuntime().GetFileSystem();
-  REQUIRE(file_system.ConfigureStandardMounts(discs[0].source, {}, MountFlags::kNone));
+  REQUIRE(file_system.ConfigureStandardMounts({.game_root = discs[0].source, .game_flags = MountFlags::kNone}));
   SECTION("duplicate number") { discs.push_back(discs[1]); }
   SECTION("wrong title") { WriteDisc(discs[1].source, 2, 0x87654321); discs = Discs(fixture.GetRoot()); }
   SECTION("wrong hash") { discs[1].xex_sha256.assign(64, 'a'); }

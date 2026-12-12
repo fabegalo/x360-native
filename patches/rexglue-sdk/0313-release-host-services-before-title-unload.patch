@@ -1,8 +1,8 @@
 diff --git a/include/rex/kernel/title_runtime.h b/include/rex/kernel/title_runtime.h
-index 267b276c17616ec4bec5cb69240fb70e0b131d7f..983b404571d116b1e7739435435d3df93a30bc2e 100644
+index d28c79b83f3685917d6a2732c39385af3346dffb..5b0cf950c70b64af276c4cab15be9bdd328ec54d 100644
 --- a/include/rex/kernel/title_runtime.h
 +++ b/include/rex/kernel/title_runtime.h
-@@ -167,6 +167,16 @@ class REX_KERNEL_API TitleRuntime final : public rex::NonCopyable {
+@@ -188,6 +188,16 @@ class REX_KERNEL_API TitleRuntime final : public rex::NonCopyable {
     */
    [[nodiscard]] rex::ScopeGuard OnTitleExit(rex::MoveOnlyFunction<void(TitleExitReason)> callback);
  
@@ -20,10 +20,10 @@ index 267b276c17616ec4bec5cb69240fb70e0b131d7f..983b404571d116b1e7739435435d3df9
  
    kernel::IModuleRegistry& GetModuleRegistry();
 diff --git a/src/kernel/title_runtime.cpp b/src/kernel/title_runtime.cpp
-index 7b496b96fb19ac87e610382352d8da45fb1216ae..1abbde18c3c02f16bd899ff9c8c7e8078e7506c2 100644
+index 2b7ca1954b27fed677a783f00bad2724cd3a618a..733e3907d0c64271e262cc2b987b916fc71679fb 100644
 --- a/src/kernel/title_runtime.cpp
 +++ b/src/kernel/title_runtime.cpp
-@@ -111,6 +111,10 @@ rex::ScopeGuard TitleRuntime::OnTitleExit(rex::MoveOnlyFunction<void(TitleExitRe
+@@ -119,6 +119,10 @@ rex::ScopeGuard TitleRuntime::OnTitleExit(rex::MoveOnlyFunction<void(TitleExitRe
    return state_->OnTitleExit(std::move(callback));
  }
  
@@ -35,10 +35,10 @@ index 7b496b96fb19ac87e610382352d8da45fb1216ae..1abbde18c3c02f16bd899ff9c8c7e807
    return state_->GetGuestMemory();
  }
 diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
-index 02ee22ba04f98fcb0f35feb32a61e4bd4889f8cc..6932d83918898953b9982b461955c53b1c022ee0 100644
+index 318d9afe9d90be9adab8181b89e80cfd6287c78e..21313882c5ccd6ce5d8121a83c78f8e1cbd1207b 100644
 --- a/src/kernel/title_state.cpp
 +++ b/src/kernel/title_state.cpp
-@@ -458,31 +458,39 @@ void TitleState::Shutdown() {
+@@ -478,31 +478,39 @@ void TitleState::Shutdown() {
      return;
    }
    StopThreads();
@@ -100,7 +100,7 @@ index 02ee22ba04f98fcb0f35feb32a61e4bd4889f8cc..6932d83918898953b9982b461955c53b
  }
  
  void TitleState::SetAudioPaused(bool paused) {
-@@ -604,6 +612,19 @@ rex::ScopeGuard TitleState::OnTitleExit(rex::MoveOnlyFunction<void(TitleExitReas
+@@ -624,6 +632,19 @@ rex::ScopeGuard TitleState::OnTitleExit(rex::MoveOnlyFunction<void(TitleExitReas
    });
  }
  
@@ -121,10 +121,10 @@ index 02ee22ba04f98fcb0f35feb32a61e4bd4889f8cc..6932d83918898953b9982b461955c53b
    const KernelServices* services = GetKernelServices();
    REXSYS_CHECK(services, "the kernel settings exist while the kernel module is connected");
 diff --git a/src/kernel/title_state.h b/src/kernel/title_state.h
-index 986df2655ce3acbdfafd673428246a15161ecc95..d61429bf41c1bb904bbb07ec6748ba7c2df7cc28 100644
+index 502dbddbd854ab3d2c1661c24e9496ffe3abf712..f46c7456f0d89227032216bc4045da5bf1a79263 100644
 --- a/src/kernel/title_state.h
 +++ b/src/kernel/title_state.h
-@@ -307,6 +307,7 @@ class TitleState : public ITitleExit,
+@@ -325,6 +325,7 @@ class TitleState : public ITitleExit,
     * @return A guard that removes the callback.
     */
    [[nodiscard]] rex::ScopeGuard OnTitleExit(rex::MoveOnlyFunction<void(TitleExitReason)> callback);
@@ -132,7 +132,7 @@ index 986df2655ce3acbdfafd673428246a15161ecc95..d61429bf41c1bb904bbb07ec6748ba7c
  
    /** Reports that the title exited. Only the first report reaches the callback. */
    void ReportTitleExit(TitleExitReason reason);
-@@ -448,6 +449,8 @@ class TitleState : public ITitleExit,
+@@ -466,6 +467,8 @@ class TitleState : public ITitleExit,
  
    std::mutex title_exit_mutex_;
    rex::MoveOnlyFunction<void(TitleExitReason)> title_exit_callback_;

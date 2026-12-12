@@ -1,8 +1,8 @@
 diff --git a/include/rex/apu/audio_system.h b/include/rex/apu/audio_system.h
-index 0051a0ab52845608efb691fc468e23e0a7bc65f8..bc7a1cb82f527f1a1872d6a5439df266521b2928 100644
+index b90656b784bdd062cf7ee97bb67390fa43e82bb0..b78bd4106ec50d4cbac676230dd62215a4ecf2a0 100644
 --- a/include/rex/apu/audio_system.h
 +++ b/include/rex/apu/audio_system.h
-@@ -82,6 +82,13 @@ REX_DECLARE_INTERFACE(IAudioSystem, 4)
+@@ -83,6 +83,13 @@ REX_DECLARE_INTERFACE(IAudioSystem, 4)
     */
    virtual void CloseStream(AudioStreamID stream) = 0;
  
@@ -238,10 +238,10 @@ index 370d87f3f391050a8acb2d08dced20210b0bc07e..1365613343f41f936e0f3d38c552a105
    StateOf(runtime_).GetAddressSpace()->SystemHeapFree(clients_[index].wrapped_callback_arg);
    clients_[index] = {};
 diff --git a/tests/unit/apu/audio_system_test.cpp b/tests/unit/apu/audio_system_test.cpp
-index 274b9d69b836a31eabcf92932233e605367b8ee4..b4b7bca3a96a230c59f58c9fff0bca79346386b1 100644
+index 8ae0a26aa9fc361cf8173742422b370499984421..a4e3923241088749d4be598524938ffb46921584 100644
 --- a/tests/unit/apu/audio_system_test.cpp
 +++ b/tests/unit/apu/audio_system_test.cpp
-@@ -739,3 +739,76 @@ REX_TEST_CASE("the driver setting is frozen and the gain setting is not", "[apu]
+@@ -742,3 +742,76 @@ REX_TEST_CASE("the driver setting is frozen and the gain setting is not", "[apu]
      CHECK_FALSE(REX_SETTINGS().Find("apu.gain").value()->IsFrozen());
    });
  }

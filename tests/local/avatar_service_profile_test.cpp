@@ -10,6 +10,7 @@
 #include <string>
 
 #include "session_profile.h"
+#include "preparation.h"
 
 namespace fs = std::filesystem;
 using namespace x360n;
@@ -48,10 +49,19 @@ TEST_CASE("Motocross Madness receives the 17559 dashboard avatar files", "[local
   CHECK(game.game_root == fs::weakly_canonical(Root() / ".local/inputs/games/motocross_madness/content"));
   for (const auto* file : {&dashboard.avatar_files->xam, &dashboard.avatar_files->catalog})
     if (!fs::exists(file->path)) SKIP("not present: " + file->path.string());
-  // A prepared build is launchable by the session with its receipt and content.
+  // An existing binary may predate the SDK pin or the current original content.
+  // A current receipt authorizes launch; stale outputs must remain rejected.
   for (const auto* profile : {&dashboard, &game})
-    if (fs::exists(profile->exe))
-      CHECK_NOTHROW(LoadSessionProfile(ProjectPaths{Root()}, profile->manifest, true));
+    if (fs::exists(profile->exe)) {
+      if (const auto error = CheckPreparation(ProjectPaths{Root()}, profile->name,
+                                             profile->manifest, profile->exe)) {
+        INFO(*error);
+        CHECK_THROWS_AS(LoadSessionProfile(ProjectPaths{Root()}, profile->manifest, true),
+                        std::runtime_error);
+      } else {
+        CHECK_NOTHROW(LoadSessionProfile(ProjectPaths{Root()}, profile->manifest, true));
+      }
+    }
   const auto args = AvatarServiceArguments(dashboard, game);
   REQUIRE(args.size() == 2);
   CHECK(args[0] == "--x360n_avatar_xam_17559=" + PathUtf8(dashboard.avatar_files->xam.path));

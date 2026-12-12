@@ -11,7 +11,7 @@ index 7fc436a4a467dadd96fa4d486da55f55f213f817..e97941eea5ec9f4a8a17e31c6773633e
  REX_EXPORT(xam,      0x000002AE, XamUserIsUnsafeProgrammingAllowed,                          kFunction),
  REX_EXPORT(xam,      0x000002AF, XamDevAuthSetFaultEx,                                       kFunction),
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 9dd709ba009df29a2cc094c669eb36fc45163fc7..3745886b9b7209398e1eb3d5a534a0f179183ec8 100644
+index d9725b10611ed0f971f4b6d58e28015fe9284059..34499f2da930c9e016b6368f0cbb39e0b8f5b015 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
 @@ -161,6 +161,7 @@ REX_XAM_FORWARD(__imp__XamInputGetKeystroke)
@@ -23,10 +23,10 @@ index 9dd709ba009df29a2cc094c669eb36fc45163fc7..3745886b9b7209398e1eb3d5a534a0f1
  REX_XAM_FORWARD(__imp__XamLoaderGetDvdTrayState)
  REX_XAM_FORWARD(__imp__XamLoaderGetLaunchData)
 diff --git a/src/xam/xam_state.h b/src/xam/xam_state.h
-index e77116622727f60ea168050d9df13409bf495a48..274d45df7a5b2181e562ad320da2fbbb6cbd62b0 100644
+index ac1556cbff7955dd8bb018f039380d429d35b32e..1f921da8107bd21ef84a05a7b5619a7b290e5b5b 100644
 --- a/src/xam/xam_state.h
 +++ b/src/xam/xam_state.h
-@@ -130,6 +130,12 @@ class XAMState : public rex::NonCopyable {
+@@ -131,6 +131,12 @@ class XAMState : public rex::NonCopyable {
    void SetCurlFunctionTable(u32 address) { curl_function_table_.store(address, std::memory_order_release); }
    u32 GetCurlFunctionTable() const { return curl_function_table_.load(std::memory_order_acquire); }
  
@@ -39,14 +39,14 @@ index e77116622727f60ea168050d9df13409bf495a48..274d45df7a5b2181e562ad320da2fbbb
    void IncrementShownPrompts() { ++shown_prompts_; }
  
    void DecrementShownPrompts() { --shown_prompts_; }
-@@ -210,6 +216,7 @@ class XAMState : public rex::NonCopyable {
+@@ -247,6 +253,7 @@ class XAMState : public rex::NonCopyable {
    SystemUIState system_ui_;
    std::array<u8, 13> net_startup_params_{};
    std::atomic<u32> curl_function_table_{0};
 +  std::atomic<u32> legacy_flags_{0};
    std::atomic<int> shown_prompts_{0};
    std::atomic<int> input_state_calls_{0};
-   ScopeGuard pad_watch_;
+   mutable std::mutex disc_swap_mutex_;
 diff --git a/src/xam/xam_ui.cpp b/src/xam/xam_ui.cpp
 index ea0d9af257729dc8f07b3361dece8a23ca9e89ad..1628fa018a9c1c53e795bcab74ce0637da5eb129 100644
 --- a/src/xam/xam_ui.cpp

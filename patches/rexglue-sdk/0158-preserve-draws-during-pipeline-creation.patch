@@ -1,5 +1,5 @@
 diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
-index cc5255428ed8d9ac458e7596e4732643a534b1cc..da7570589d2b0472554ed4ae36d80b17a20d2ab1 100644
+index 28c15b96f5f45edc21ba8eedfbb9872eb3676e49..990cffd26c9a07e9fab406441497203fba831845 100644
 --- a/src/gpu/xenos/d3d12/command_processor.cpp
 +++ b/src/gpu/xenos/d3d12/command_processor.cpp
 @@ -2291,8 +2291,9 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
@@ -15,7 +15,7 @@ index cc5255428ed8d9ac458e7596e4732643a534b1cc..da7570589d2b0472554ed4ae36d80b17
  
    // Updating textures may bind pipelines.
 diff --git a/src/gpu/xenos/d3d12/pipeline_cache.cpp b/src/gpu/xenos/d3d12/pipeline_cache.cpp
-index a91a111eddceda744a06ed07cfeb1da933d23334..00694841764d4f8b7f4fe1909723e20eed1dc652 100644
+index d29f1c807ea03383cc9451bf0c718879d2218815..09ae5edf5eb31bd62d87ba2b9dbd4a58f2f898e7 100644
 --- a/src/gpu/xenos/d3d12/pipeline_cache.cpp
 +++ b/src/gpu/xenos/d3d12/pipeline_cache.cpp
 @@ -184,6 +184,7 @@ void PipelineCache::Shutdown() {
@@ -34,7 +34,7 @@ index a91a111eddceda744a06ed07cfeb1da933d23334..00694841764d4f8b7f4fe1909723e20e
        }
        ++pipelines_created;
      }
-@@ -961,6 +963,7 @@ bool PipelineCache::ConfigurePipeline(
+@@ -967,6 +969,7 @@ bool PipelineCache::ConfigurePipeline(
      creation_request_cond_.notify_one();
    } else {
      new_pipeline->state.store(CreateD3D12Pipeline(runtime_description), std::memory_order_release);
@@ -42,7 +42,7 @@ index a91a111eddceda744a06ed07cfeb1da933d23334..00694841764d4f8b7f4fe1909723e20e
    }
  
    if (storage_.pipeline_file.is_open()) {
-@@ -2867,6 +2870,21 @@ bool PipelineCache::PrepareRuntimeDescriptionForQueuedCreation(
+@@ -2883,6 +2886,21 @@ bool PipelineCache::PrepareRuntimeDescriptionForQueuedCreation(
    return true;
  }
  
@@ -64,7 +64,7 @@ index a91a111eddceda744a06ed07cfeb1da933d23334..00694841764d4f8b7f4fe1909723e20e
  void PipelineCache::CreationThread(size_t thread_index) {
    while (true) {
      Pipeline* pipeline_to_create = nullptr;
-@@ -2898,10 +2916,13 @@ void PipelineCache::CreationThread(size_t thread_index) {
+@@ -2914,10 +2932,13 @@ void PipelineCache::CreationThread(size_t thread_index) {
                                        std::memory_order_release);
      }
  
@@ -78,7 +78,7 @@ index a91a111eddceda744a06ed07cfeb1da933d23334..00694841764d4f8b7f4fe1909723e20e
    }
  }
  
-@@ -2920,10 +2941,14 @@ void PipelineCache::CreateQueuedPipelinesOnProcessorThread() {
+@@ -2936,10 +2957,14 @@ void PipelineCache::CreateQueuedPipelinesOnProcessorThread() {
      PipelineRuntimeDescription runtime_description;
      if (!PrepareRuntimeDescriptionForQueuedCreation(pipeline_to_create, runtime_description)) {
        pipeline_to_create->state.store(nullptr, std::memory_order_release);
@@ -94,7 +94,7 @@ index a91a111eddceda744a06ed07cfeb1da933d23334..00694841764d4f8b7f4fe1909723e20e
  }
  
 diff --git a/src/gpu/xenos/d3d12/pipeline_cache.h b/src/gpu/xenos/d3d12/pipeline_cache.h
-index 0facec57b05e11d877146c2252de0cde030abca5..c3fdb836ec71cd62b5fa5de6cccca9ae3a1687c1 100644
+index 74999dd0aa8f1694e7e9d9aaa7e61313c687fb6f..8c7f4b6d652a8cdffe2ea1d665ff58b89f43488d 100644
 --- a/src/gpu/xenos/d3d12/pipeline_cache.h
 +++ b/src/gpu/xenos/d3d12/pipeline_cache.h
 @@ -105,6 +105,11 @@ class PipelineCache {
@@ -109,7 +109,7 @@ index 0facec57b05e11d877146c2252de0cde030abca5..c3fdb836ec71cd62b5fa5de6cccca9ae
    ID3D12PipelineState* GetD3D12PipelineByHandle(void* handle) const {
      return reinterpret_cast<const Pipeline*>(handle)->state.load(std::memory_order_acquire);
    }
-@@ -378,8 +383,9 @@ class PipelineCache {
+@@ -380,8 +385,9 @@ class PipelineCache {
    std::vector<u8> depth_only_pixel_shader_;
  
    struct Pipeline {
@@ -120,7 +120,7 @@ index 0facec57b05e11d877146c2252de0cde030abca5..c3fdb836ec71cd62b5fa5de6cccca9ae
      std::atomic<ID3D12RootSignature*> root_signature{nullptr};
      PipelineRuntimeDescription description;
      D3D12Shader::D3D12Translation* pending_vertex_shader = nullptr;
-@@ -404,7 +410,9 @@ class PipelineCache {
+@@ -406,7 +412,9 @@ class PipelineCache {
    void CreateQueuedPipelinesOnProcessorThread();
    std::mutex creation_request_lock_;
    std::condition_variable creation_request_cond_;
@@ -157,7 +157,7 @@ index 95a9b2c3577e8fa0e19b8900f3facbadc2a1d9cc..d804150a1c4972c51637abf7f1a814a7
      return draw_fail("pipeline_lookup");
    }
 diff --git a/src/gpu/xenos/vulkan/pipeline_cache.cpp b/src/gpu/xenos/vulkan/pipeline_cache.cpp
-index 288090b2ee37eec6cdd0a463715093132bb3af4a..86ee30808e11e81dac3649993cdb57ce06198d75 100644
+index 2653d88fa0806dd00226abae79cc8e0eb4a552b6..9c9de492fa9170023a23e6cfdeeef4aecd1c1b3f 100644
 --- a/src/gpu/xenos/vulkan/pipeline_cache.cpp
 +++ b/src/gpu/xenos/vulkan/pipeline_cache.cpp
 @@ -566,6 +566,7 @@ void VulkanPipelineCache::Shutdown() {
@@ -168,7 +168,7 @@ index 288090b2ee37eec6cdd0a463715093132bb3af4a..86ee30808e11e81dac3649993cdb57ce
      for (auto& thread : creation_threads_) {
        rex::platform::Wait(thread.get(), false);
      }
-@@ -965,6 +966,24 @@ bool VulkanPipelineCache::IsCreatingPipelines() const {
+@@ -971,6 +972,24 @@ bool VulkanPipelineCache::IsCreatingPipelines() const {
    return startup_loading_ || !creation_queue_.empty() || creation_threads_busy_ != 0;
  }
  
@@ -193,7 +193,7 @@ index 288090b2ee37eec6cdd0a463715093132bb3af4a..86ee30808e11e81dac3649993cdb57ce
  void VulkanPipelineCache::GetPipelineAndLayoutByHandle(
      void* handle, VkPipeline& pipeline_out, const IPipelineLayoutProvider*& pipeline_layout_out,
      bool* is_placeholder_out) const {
-@@ -3136,9 +3155,7 @@ bool VulkanPipelineCache::CreatePipeline(const PipelineCreationArguments& creati
+@@ -3142,9 +3161,7 @@ bool VulkanPipelineCache::CreatePipeline(const PipelineCreationArguments& creati
    } else {
      creation_arguments.pipeline->second.is_placeholder.store(false, std::memory_order_release);
      if (was_placeholder && old_pipeline != VK_NULL_HANDLE) {
@@ -204,7 +204,7 @@ index 288090b2ee37eec6cdd0a463715093132bb3af4a..86ee30808e11e81dac3649993cdb57ce
      }
    }
  
-@@ -3168,22 +3185,15 @@ void VulkanPipelineCache::CreationThread(size_t thread_index) {
+@@ -3174,22 +3191,15 @@ void VulkanPipelineCache::CreationThread(size_t thread_index) {
  
      bool created = CreatePipeline(creation_arguments);
      if (!created) {
@@ -230,7 +230,7 @@ index 288090b2ee37eec6cdd0a463715093132bb3af4a..86ee30808e11e81dac3649993cdb57ce
    }
  }
  
-@@ -3201,17 +3211,10 @@ void VulkanPipelineCache::CreateQueuedPipelinesOnProcessorThread() {
+@@ -3207,17 +3217,10 @@ void VulkanPipelineCache::CreateQueuedPipelinesOnProcessorThread() {
      }
      bool created = CreatePipeline(creation_arguments);
      if (!created) {

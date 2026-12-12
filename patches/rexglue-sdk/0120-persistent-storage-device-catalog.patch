@@ -91,7 +91,7 @@ index d463386d5b39205817d5077f0d85dc8c2947c77e..bbff9c5768a5ebb150fcc6853c056a4c
          return kernel::X_E_INVALIDARG;
        }
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
-index 5129a928e3baeb6edf6957b914b5a99cd803af00..c790d871f4fec079134553e1d1620b104db2cc35 100644
+index 0cabf78eca4eeba379f528a0694adb4e05cd7504..4106e3208131000b37b00ee6dd799367e5e728f0 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
 @@ -12,6 +12,10 @@
@@ -164,7 +164,7 @@ index 5129a928e3baeb6edf6957b914b5a99cd803af00..c790d871f4fec079134553e1d1620b10
  ContentPackage::ContentPackage(filesystem::IFileSystem& file_system, u32 device_index,
                                 const std::string_view root_name,
                                 const kernel::XCONTENT_AGGREGATE_DATA& data,
-@@ -124,7 +180,64 @@ constexpr std::string_view kGameUserContentDirName = "profile";
+@@ -125,7 +181,64 @@ constexpr std::string_view kGameUserContentDirName = "profile";
  ContentManager::ContentManager(const XAMTitle& title, rex::xam::UserProfile& user_profile)
      : title_(title),
        root_path_(platform::HostPath(title.content_data_root.empty() ? title.user_data_root : title.content_data_root)),
@@ -230,7 +230,7 @@ index 5129a928e3baeb6edf6957b914b5a99cd803af00..c790d871f4fec079134553e1d1620b10
  
  ContentManager::~ContentManager() = default;
  
-@@ -338,7 +451,7 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContentAllTypes
+@@ -339,7 +452,7 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContentAllTypes
  
  std::vector<u64> ContentManager::ListContentOwners(u32 device_id) {
    std::vector<u64> owners;

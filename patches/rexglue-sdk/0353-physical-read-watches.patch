@@ -1,5 +1,53 @@
+diff --git a/include/rex/guest.h b/include/rex/guest.h
+index 6673d05787c1c5b7ba9ae0f16a9619186f4ae2bb..5a622a1289217a9a1895754a2c7757aab94beaeb 100644
+--- a/include/rex/guest.h
++++ b/include/rex/guest.h
+@@ -43,6 +43,21 @@ class IPhysicalWriteListener {
+   virtual PhysicalRange OnPhysicalWrite(PhysicalRange range, bool exact) = 0;
+ };
+ 
++class IPhysicalReadListener {
++ public:
++  virtual ~IPhysicalReadListener() = default;
++
++  /**
++   * Called when the title, or a physical memory call of this interface, first touches a read
++   * watched range, on that thread under the write watch lock. It writes the pending bytes through a
++   * writable physical span, and may wait for the GPU but not for another guest or host thread.
++   *
++   * @param range The touched range, in whole pages.
++   * @return The range it provided, unwatched with the touched pages, or {0, 0} for none.
++   */
++  virtual PhysicalRange OnPhysicalRead(PhysicalRange range) = 0;
++};
++
+ /**
+  * Guest physical memory. Each call fails only for a range outside the 512 MiB of physical memory.
+  * It does not check mapping or protection.
+@@ -129,6 +144,21 @@ class IPhysicalWriteWatch {
+    * @return The guard, destroyed to release the lock. Listeners run under it.
+    */
+   [[nodiscard]] virtual ScopeGuard LockWriteWatches() = 0;
++
++  /**
++   * Adds a read listener. CopyFromPhysical, CopyToPhysical, LoadAcquire32 and StoreRelease32 let it
++   * provide a watched range first; spans bypass the watch.
++   *
++   * @param listener The listener, which must outlive the guard.
++   * @return The guard, destroyed to remove the listener.
++   */
++  [[nodiscard]] virtual ScopeGuard AddReadListener(IPhysicalReadListener& listener) = 0;
++
++  /**
++   * Makes a range, snapped to whole pages, no access in every view until the first touch, which the
++   * read listeners provide the bytes for.
++   */
++  virtual void WatchPhysicalReads(PhysicalRange range) = 0;
+ };
+ 
+ /** Raises graphics interrupts into the title from host threads. */
 diff --git a/include/rex/kernel/heap.h b/include/rex/kernel/heap.h
-index 9d10474..b6f9f04 100644
+index 9d10474eb0cbd14089e2240824f7ae5053dd32f8..b6f9f04d22901450cabb602fc609b18e75e8d91e 100644
 --- a/include/rex/kernel/heap.h
 +++ b/include/rex/kernel/heap.h
 @@ -326,8 +326,8 @@ class REX_KERNEL_API BaseHeap {
@@ -133,10 +181,10 @@ index 9d10474..b6f9f04 100644
    std::unique_ptr<KernelPool> pool_;
    std::atomic<u32> budget_pages_{0};
 diff --git a/src/kernel/memory.cpp b/src/kernel/memory.cpp
-index 380e852..8dfb760 100644
+index 94fc11b7a92e03c534c8a1d8e4e778ec6dfd7ec5..8de956927367b70028cb2fd43cb143e7fa326f84 100644
 --- a/src/kernel/memory.cpp
 +++ b/src/kernel/memory.cpp
-@@ -663,9 +663,9 @@ bool GuestAddressSpace::AccessViolationCallback(void* host_address, bool is_writ
+@@ -672,9 +672,9 @@ bool GuestAddressSpace::AccessViolationCallback(void* host_address, bool is_writ
      return false;
    }
  
@@ -148,7 +196,7 @@ index 380e852..8dfb760 100644
      return true;
    }
    lock.unlock();
-@@ -715,6 +715,59 @@ void GuestAddressSpace::UnregisterPhysicalMemoryInvalidationCallback(void* callb
+@@ -724,6 +724,59 @@ void GuestAddressSpace::UnregisterPhysicalMemoryInvalidationCallback(void* callb
    }
  }
  
@@ -208,7 +256,7 @@ index 380e852..8dfb760 100644
  void GuestAddressSpace::EnablePhysicalMemoryAccessCallbacks(u32 physical_address, u32 length,
                                                              bool enable_invalidation_notifications,
                                                              bool enable_data_providers) {
-@@ -1086,6 +1139,9 @@ rex::memory::PageAccess BaseHeap::GetHostPageGuestAccess(u32 host_page_number) c
+@@ -1095,6 +1148,9 @@ rex::memory::PageAccess BaseHeap::GetHostPageGuestAccess(u32 host_page_number) c
  }
  
  rex::memory::PageAccess BaseHeap::GetHostPageAccess(u32 host_page_number) const {
@@ -218,16 +266,16 @@ index 380e852..8dfb760 100644
    rex::memory::PageAccess access = GetHostPageGuestAccess(host_page_number);
    // A write watched page stays read only so the watch can fire.
    if (access == rex::memory::PageAccess::kReadWrite && IsHostPageWriteWatched(host_page_number)) {
-@@ -2147,7 +2203,7 @@ bool PhysicalHeap::Protect(u32 address, u32 size, u32 protect, u32* old_protect)
- 
-   // Only invalidate when making writable again, not when marking a range immutable.
+@@ -2153,7 +2209,7 @@ bool PhysicalHeap::Protect(u32 address, u32 size, u32 protect, u32* old_protect)
+   // Only invalidate when making writable again, not when marking a range immutable. The callbacks
+   // run outside the heap locks, before either heap changes.
    if (protect & kernel::kMemoryProtectWrite) {
 -    TriggerCallbacksLocked(address, size, true, true, false);
 +    TriggerCallbacksLocked(address, size, true, true, false, true);
    }
  
-   if (!parent_heap_->ProtectLocked(GetPhysicalAddress(address), size, protect, old_protect)) {
-@@ -2159,19 +2215,19 @@ bool PhysicalHeap::Protect(u32 address, u32 size, u32 protect, u32* old_protect)
+   std::lock_guard<std::recursive_mutex> heap_lock(heap_mutex_);
+@@ -2180,19 +2236,19 @@ bool PhysicalHeap::Protect(u32 address, u32 size, u32 protect, u32* old_protect)
  }
  
  /**
@@ -251,7 +299,7 @@ index 380e852..8dfb760 100644
    if (!enable_invalidation_notifications && !enable_data_providers) {
      return;
    }
-@@ -2198,13 +2254,36 @@ void PhysicalHeap::EnableAccessCallbacks(u32 physical_address, u32 length,
+@@ -2219,13 +2275,36 @@ void PhysicalHeap::EnableAccessCallbacks(u32 physical_address, u32 length,
    system_page_last = std::min(system_page_last, system_page_count_ - 1);
    REX_ASSERT(system_page_first <= system_page_last);
  
@@ -291,7 +339,7 @@ index 380e852..8dfb760 100644
    for (u32 i = system_page_first; i <= system_page_last; ++i) {
      SystemPageFlagsBlock& page_flags_block = system_page_flags_[i >> 6];
      u64 page_flags_bit = static_cast<u64>(1) << (i & 63);
-@@ -2221,14 +2300,15 @@ void PhysicalHeap::EnableAccessCallbacks(u32 physical_address, u32 length,
+@@ -2242,14 +2321,15 @@ void PhysicalHeap::EnableAccessCallbacks(u32 physical_address, u32 length,
      // A host page larger than a guest page takes the access of every guest page in it.
      rex::memory::PageAccess current_page_access =
          page_size_ < system_page_size_
@@ -309,7 +357,7 @@ index 380e852..8dfb760 100644
            page_flags_block.notify_on_invalidation |= page_flags_bit;
          }
        }
-@@ -2241,7 +2321,8 @@ void PhysicalHeap::EnableAccessCallbacks(u32 physical_address, u32 length,
+@@ -2262,7 +2342,8 @@ void PhysicalHeap::EnableAccessCallbacks(u32 physical_address, u32 length,
        if (protect_system_page_first != UINT32_MAX) {
          rex::memory::Protect(
              protect_base + static_cast<size_t>(protect_system_page_first) * system_page_size_,
@@ -319,7 +367,7 @@ index 380e852..8dfb760 100644
          protect_system_page_first = UINT32_MAX;
        }
        // These host pages need no new protection. End any preceding Protect
-@@ -2260,23 +2341,20 @@ void PhysicalHeap::EnableAccessCallbacks(u32 physical_address, u32 length,
+@@ -2281,23 +2362,20 @@ void PhysicalHeap::EnableAccessCallbacks(u32 physical_address, u32 length,
      rex::memory::Protect(
          protect_base + static_cast<size_t>(protect_system_page_first) * system_page_size_,
          static_cast<size_t>(system_page_last + 1 - protect_system_page_first) * system_page_size_,
@@ -349,7 +397,7 @@ index 380e852..8dfb760 100644
    if (virtual_address < heap_base_) {
      if (heap_base_ - virtual_address >= length) {
        return false;
-@@ -2301,9 +2379,22 @@ bool PhysicalHeap::TriggerCallbacksLocked(u32 virtual_address, u32 length, bool
+@@ -2322,9 +2400,22 @@ bool PhysicalHeap::TriggerCallbacksLocked(u32 virtual_address, u32 length, bool
    u32 block_index_first = system_page_first >> 6;
    u32 block_index_last = system_page_last >> 6;
  
@@ -373,7 +421,7 @@ index 380e852..8dfb760 100644
      if (i == block_index_first) {
        block &= ~((static_cast<u64>(1) << (system_page_first & 63)) - 1);
      }
-@@ -2316,7 +2407,7 @@ bool PhysicalHeap::TriggerCallbacksLocked(u32 virtual_address, u32 length, bool
+@@ -2337,7 +2428,7 @@ bool PhysicalHeap::TriggerCallbacksLocked(u32 virtual_address, u32 length, bool
      }
    }
    if (!any_watched) {
@@ -382,7 +430,7 @@ index 380e852..8dfb760 100644
    }
  
    if (!unprotect) {
-@@ -2370,7 +2461,9 @@ bool PhysicalHeap::TriggerCallbacksLocked(u32 virtual_address, u32 length, bool
+@@ -2391,7 +2482,9 @@ bool PhysicalHeap::TriggerCallbacksLocked(u32 virtual_address, u32 length, bool
      u8* protect_base = membase_ + heap_base_;
      u32 unprotect_system_page_first = UINT32_MAX;
      for (u32 i = system_page_first; i <= system_page_last; ++i) {
@@ -393,7 +441,7 @@ index 380e852..8dfb760 100644
                               (static_cast<u64>(1) << (i & 63))) != 0;
        if (unprotect_page) {
          u32 guest_page_number =
-@@ -2434,6 +2527,104 @@ bool PhysicalHeap::IsHostPageWriteWatched(u32 host_page_number) const {
+@@ -2455,6 +2548,104 @@ bool PhysicalHeap::IsHostPageWriteWatched(u32 host_page_number) const {
            (static_cast<u64>(1) << (host_page_number & 63))) != 0;
  }
  
@@ -498,56 +546,36 @@ index 380e852..8dfb760 100644
  u32 PhysicalHeap::GetPhysicalAddress(u32 address) const {
    REX_ASSERT(address >= heap_base_);
    address -= heap_base_;
-diff --git a/include/rex/guest.h b/include/rex/guest.h
-index 6673d05..5a622a1 100644
---- a/include/rex/guest.h
-+++ b/include/rex/guest.h
-@@ -43,6 +43,21 @@ class IPhysicalWriteListener {
-   virtual PhysicalRange OnPhysicalWrite(PhysicalRange range, bool exact) = 0;
- };
+diff --git a/src/kernel/object/file_object.cpp b/src/kernel/object/file_object.cpp
+index 23c2db88b65d09ecff2148ded29ab9158e2c3139..418e54c08bd7fb328e7a5115a7ddf7dae8c3945c 100644
+--- a/src/kernel/object/file_object.cpp
++++ b/src/kernel/object/file_object.cpp
+@@ -92,6 +92,10 @@ X_STATUS FileObject::ReadInternal(TitleRuntime& runtime, u32 buffer_address, u32
+                 memory::PageAccess::kReadWrite) {
+           result = X_STATUS_ACCESS_VIOLATION;
+         } else {
++          // Read watched bytes land first, so a partial page keeps them around the file data.
++          if (buffer_physical_heap) {
++            buffer_physical_heap->TriggerCallbacks(buffer_address, buffer_length, false, true);
++          }
+           auto read = file->Read(
+               std::span<u8>(buffer_physical_heap
+                                 ? memory->TranslatePhysical(
+@@ -272,6 +276,12 @@ X_STATUS FileObject::Write(TitleRuntime& runtime, u32 buffer_address, u32 buffer
  
-+class IPhysicalReadListener {
-+ public:
-+  virtual ~IPhysicalReadListener() = default;
-+
-+  /**
-+   * Called when the title, or a physical memory call of this interface, first touches a read
-+   * watched range, on that thread under the write watch lock. It writes the pending bytes through a
-+   * writable physical span, and may wait for the GPU but not for another guest or host thread.
-+   *
-+   * @param range The touched range, in whole pages.
-+   * @return The range it provided, unwatched with the touched pages, or {0, 0} for none.
-+   */
-+  virtual PhysicalRange OnPhysicalRead(PhysicalRange range) = 0;
-+};
-+
- /**
-  * Guest physical memory. Each call fails only for a range outside the 512 MiB of physical memory.
-  * It does not check mapping or protection.
-@@ -129,6 +144,21 @@ class IPhysicalWriteWatch {
-    * @return The guard, destroyed to release the lock. Listeners run under it.
-    */
-   [[nodiscard]] virtual ScopeGuard LockWriteWatches() = 0;
-+
-+  /**
-+   * Adds a read listener. CopyFromPhysical, CopyToPhysical, LoadAcquire32 and StoreRelease32 let it
-+   * provide a watched range first; spans bypass the watch.
-+   *
-+   * @param listener The listener, which must outlive the guard.
-+   * @return The guard, destroyed to remove the listener.
-+   */
-+  [[nodiscard]] virtual ScopeGuard AddReadListener(IPhysicalReadListener& listener) = 0;
-+
-+  /**
-+   * Makes a range, snapped to whole pages, no access in every view until the first touch, which the
-+   * read listeners provide the bytes for.
-+   */
-+  virtual void WatchPhysicalReads(PhysicalRange range) = 0;
- };
- 
- /** Raises graphics interrupts into the title from host threads. */
+   size_t bytes_written = 0;
+   X_STATUS result = X_STATUS_SUCCESS;
++  // The host write cannot fault on a read watched page, so its bytes land first.
++  auto* buffer_heap = StateOf(runtime).GetAddressSpace()->LookupHeap(buffer_address);
++  if (buffer_length && buffer_heap && buffer_heap->GetHeapType() == kernel::HeapType::kGuestPhysical) {
++    static_cast<rex::kernel::PhysicalHeap*>(buffer_heap)->TriggerCallbacks(buffer_address,
++                                                                          buffer_length, false, true);
++  }
+   auto written = file->Write(
+       std::span<const u8>(StateOf(runtime).GetAddressSpace()->TranslateVirtual(buffer_address),
+                           buffer_length),
 diff --git a/src/kernel/title_context.cpp b/src/kernel/title_context.cpp
-index a88bd0a..21a6764 100644
+index a88bd0a8775bc11a43392d55bb56852f16fbc475..21a6764b4b8be64ae961300ca0fc0596f7f06e3e 100644
 --- a/src/kernel/title_context.cpp
 +++ b/src/kernel/title_context.cpp
 @@ -55,6 +55,12 @@ std::pair<u32, u32> WriteThunk(void* context, u32 start, u32 length, bool exact)
@@ -635,7 +663,7 @@ index a88bd0a..21a6764 100644
    if (!t_host_thread) {
      return Err(ErrorCategory::kRuntime, "the calling thread did not come from StartHostThread");
 diff --git a/src/kernel/title_context.h b/src/kernel/title_context.h
-index 59cf23d..819be66 100644
+index 59cf23da2e2fdbda5877607f0cc576179e33357d..819be664d2b720713d1dfc3133c45f24b24ec042 100644
 --- a/src/kernel/title_context.h
 +++ b/src/kernel/title_context.h
 @@ -50,6 +50,8 @@ class TitleContext final : public IPhysicalMemory,
@@ -647,36 +675,8 @@ index 59cf23d..819be66 100644
    [[nodiscard]] Result<void> RaiseGraphicsInterrupt(u32 source, u32 cpu) override;
    [[nodiscard]] Result<ScopeGuard> StartHostThread(
        std::string_view name, MoveOnlyFunction<void(std::stop_token)> fn) override;
-diff --git a/src/kernel/object/file_object.cpp b/src/kernel/object/file_object.cpp
-index 23c2db8..418e54c 100644
---- a/src/kernel/object/file_object.cpp
-+++ b/src/kernel/object/file_object.cpp
-@@ -92,6 +92,10 @@ X_STATUS FileObject::ReadInternal(TitleRuntime& runtime, u32 buffer_address, u32
-                 memory::PageAccess::kReadWrite) {
-           result = X_STATUS_ACCESS_VIOLATION;
-         } else {
-+          // Read watched bytes land first, so a partial page keeps them around the file data.
-+          if (buffer_physical_heap) {
-+            buffer_physical_heap->TriggerCallbacks(buffer_address, buffer_length, false, true);
-+          }
-           auto read = file->Read(
-               std::span<u8>(buffer_physical_heap
-                                 ? memory->TranslatePhysical(
-@@ -272,6 +276,12 @@ X_STATUS FileObject::Write(TitleRuntime& runtime, u32 buffer_address, u32 buffer
- 
-   size_t bytes_written = 0;
-   X_STATUS result = X_STATUS_SUCCESS;
-+  // The host write cannot fault on a read watched page, so its bytes land first.
-+  auto* buffer_heap = StateOf(runtime).GetAddressSpace()->LookupHeap(buffer_address);
-+  if (buffer_length && buffer_heap && buffer_heap->GetHeapType() == kernel::HeapType::kGuestPhysical) {
-+    static_cast<rex::kernel::PhysicalHeap*>(buffer_heap)->TriggerCallbacks(buffer_address,
-+                                                                          buffer_length, false, true);
-+  }
-   auto written = file->Write(
-       std::span<const u8>(StateOf(runtime).GetAddressSpace()->TranslateVirtual(buffer_address),
-                           buffer_length),
 diff --git a/tests/unit/gpu/fake_title_context.h b/tests/unit/gpu/fake_title_context.h
-index 5882a97..2a9f130 100644
+index 5882a97c7b7bb3260190102df38554d923531b7b..2a9f130c97518eb597e16c93ab912630a749e670 100644
 --- a/tests/unit/gpu/fake_title_context.h
 +++ b/tests/unit/gpu/fake_title_context.h
 @@ -73,6 +73,8 @@ class FakeTitleContext final : public IPhysicalMemory,

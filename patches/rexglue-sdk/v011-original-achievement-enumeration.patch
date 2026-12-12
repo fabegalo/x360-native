@@ -1,18 +1,18 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index c4c13df9cb83c0495f5d7ca0f0a9503076a25919..1e3bcd85a65f1daea6b56c65f1cf3b51a7e43b2a 100644
+index 59b3cc5f9f161611e84bb9f63f5cd323f05588f9..38a15213fbe934f927bd90a471e34796f96f9655 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -421,3 +421,5 @@ REX_XAM_FORWARD(__imp__XamUserGetCachedUserFlags)
+@@ -422,3 +422,5 @@ REX_XAM_FORWARD(__imp__XamUserGetCachedUserFlags)
  REX_XAM_FORWARD(__imp__XamReadTile)
  
  REX_XAM_FORWARD(__imp__XamReadTileEx)
 +
 +REX_XAM_FORWARD(__imp__XamUserCreateTitlesPlayedEnumerator)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 5f75200fd7f97b2e003ae2793969b2556fdb8720..f3a48514364e6cce889cc242cc0df523fcc0c003 100644
+index e8368997de57a222ae32434ab218a118d8117f30..254d1a04a9a7c67f75254f64b2e8e2cd44dbc6e9 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1462,7 +1462,6 @@ REX_EXPORT_STUB(__imp__XamUserAddRecentPlayer);
+@@ -1461,7 +1461,6 @@ REX_EXPORT_STUB(__imp__XamUserAddRecentPlayer);
  REX_EXPORT_STUB(__imp__XamUserAllowedToPostToSocialNetwork);
  REX_EXPORT_STUB(__imp__XamUserCreateAvatarAssetEnumerator);
  REX_EXPORT_STUB(__imp__XamUserCreatePlayerEnumerator);

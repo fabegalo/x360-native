@@ -51,10 +51,10 @@ index 45b2cc72e2b18863406efcc82747fff9a16b92fb..7a5d19762102e6da46019a869ed8c8d3
    u32 AllocPhysical(u32 size, u32 page_size, u32 protect, u32 min_address, u32 max_address,
                      u32 alignment) override;
 diff --git a/src/kernel/memory.cpp b/src/kernel/memory.cpp
-index 1be0a7474d6c6c3e78e039a1d8ebbe4fafd24a69..1646542af6db7ab747d1edc600bf6bae76ea0646 100644
+index d6baa2cc6836d3a39e7b29c2ce3ad10b036e6822..d41a593f821c87f2f66809544b5e7826be1f8d9f 100644
 --- a/src/kernel/memory.cpp
 +++ b/src/kernel/memory.cpp
-@@ -743,6 +743,18 @@ u32 GuestAddressSpace::AllocPhysical(u32 size, u32 page_size, u32 protect, u32 m
+@@ -752,6 +752,18 @@ u32 GuestAddressSpace::AllocPhysical(u32 size, u32 page_size, u32 protect, u32 m
    return base_address;
  }
  
@@ -92,10 +92,10 @@ index 077b7c08c72a88b12af3a83d3c248778e3d598d2..70700f077c83ce175b40318d9ca6e98f
    if (!address) {
      return;
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index fb08e2dac44cfcdfad840ac18b5b3e850641df6b..a1ad5205516b215e50c78212bb3699af12bc0327 100644
+index d1cf21d5939ced6b789fe412e0c661fb9f68f3c2..5f08908212b3509bef35283a18088b573e5a4c7c 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -256,3 +256,9 @@ REX_XAM_FORWARD(__imp__XamVoiceSetMicArrayIdleUsers)
+@@ -257,3 +257,9 @@ REX_XAM_FORWARD(__imp__XamVoiceSetMicArrayIdleUsers)
  REX_XAM_FORWARD(__imp__XCustomGetBannerImage)
  
  REX_XAM_FORWARD(__imp__XamInputGetDeviceStats)
@@ -106,7 +106,7 @@ index fb08e2dac44cfcdfad840ac18b5b3e850641df6b..a1ad5205516b215e50c78212bb3699af
 +
 +REX_XAM_FORWARD(__imp__XMemFree)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index ce51d77412c53b3f54e8daafe2fb249c6e6abef4..7aa25166ebae7b5af7560e93e47477fbd9ede576 100644
+index 59179de40978af77d0a75ed79301b37257b47ef7..32ef16a8cc7db6cbd01129d25d5bf4365ba86c53 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
 @@ -224,10 +224,10 @@ REX_EXPORT_STUB(__imp__XGetOverlappedExtendedError);
@@ -132,10 +132,10 @@ index ce51d77412c53b3f54e8daafe2fb249c6e6abef4..7aa25166ebae7b5af7560e93e47477fb
  REX_EXPORT_STUB(__imp__XamAppAllocateInterappWorkspace);
  REX_EXPORT_STUB(__imp__XamAppAllocateInterappWorkspaceEx);
 diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
-index af94bf99ca50ecfe1fadb2ac5f8fb29e674d8cec..02e08ffbca6bd0a2c7ba2b67eea9e66006517b34 100644
+index 2b4405c0aa99042f8a01fd0342a460830862f885..7b257c832e05c05a330143214a31e10dbad6da28 100644
 --- a/src/xam/xam_info.cpp
 +++ b/src/xam/xam_info.cpp
-@@ -341,11 +341,14 @@ u32 AllocHeapBlock(u32 flags, u32 size, MappedU32 out_ptr) {
+@@ -343,11 +343,14 @@ u32 AllocHeapBlock(u32 flags, u32 size, MappedU32 out_ptr) {
    }
    *out_ptr = 0;
    auto& xam = CurrentXAM();
@@ -154,7 +154,7 @@ index af94bf99ca50ecfe1fadb2ac5f8fb29e674d8cec..02e08ffbca6bd0a2c7ba2b67eea9e660
    if (flags & kXamAllocSystem) {
      const u32 address = xam.AllocHeap(size);
      if (!address) {
-@@ -405,21 +408,43 @@ u32 XamAllocEx_entry(u32 attributes, u32 flags, u32 size, MappedU32 out_ptr) {
+@@ -407,21 +410,43 @@ u32 XamAllocEx_entry(u32 attributes, u32 flags, u32 size, MappedU32 out_ptr) {
    return kernel::X_E_SUCCESS;
  }
  
@@ -203,7 +203,7 @@ index af94bf99ca50ecfe1fadb2ac5f8fb29e674d8cec..02e08ffbca6bd0a2c7ba2b67eea9e660
  }
  
  u32 XamQueryLiveHiveW_entry([[maybe_unused]] MappedWString name,
-@@ -478,3 +503,9 @@ REX_XAM_BODY(__imp__XamSwapDisc, rex::xam::XamSwapDisc_entry)
+@@ -540,3 +565,9 @@ REX_XAM_BODY(__imp__XamSwapCancel, rex::xam::XamSwapCancel_entry)
  REX_XAM_BODY(__imp__XamLookupCommonStringByIndex, rex::xam::XamLookupCommonStringByIndex_entry)
  
  REX_XAM_BODY(__imp__XCustomGetBannerImage, rex::xam::XCustomGetBannerImage_entry)

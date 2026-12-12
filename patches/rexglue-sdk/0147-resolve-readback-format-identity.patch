@@ -1,5 +1,5 @@
 diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
-index c16f02a6f892d2938e2e04d4b804f1299d50fa8d..cc5255428ed8d9ac458e7596e4732643a534b1cc 100644
+index 1b03ff7403db9ec418114f6a716c05eda9fb9cff..28c15b96f5f45edc21ba8eedfbb9872eb3676e49 100644
 --- a/src/gpu/xenos/d3d12/command_processor.cpp
 +++ b/src/gpu/xenos/d3d12/command_processor.cpp
 @@ -2807,7 +2807,7 @@ bool D3D12CommandProcessor::IssueCopyReadbackResolvePath() {
@@ -11,7 +11,7 @@ index c16f02a6f892d2938e2e04d4b804f1299d50fa8d..cc5255428ed8d9ac458e7596e4732643
    ReadbackBuffer& rb = readback_buffers_[resolve_key];
    rb.last_used_frame = frame_current_;
  
-@@ -4597,8 +4597,9 @@ bool D3D12CommandProcessor::UpdateBindings(const D3D12Shader* vertex_shader,
+@@ -4604,8 +4604,9 @@ bool D3D12CommandProcessor::UpdateBindings(const D3D12Shader* vertex_shader,
    return true;
  }
  
@@ -23,7 +23,7 @@ index c16f02a6f892d2938e2e04d4b804f1299d50fa8d..cc5255428ed8d9ac458e7596e4732643
      return;
    }
 diff --git a/src/gpu/xenos/d3d12/command_processor.h b/src/gpu/xenos/d3d12/command_processor.h
-index 3be0be738cbfc3548b050984e74f0afe8d1bf4ad..93f6ea14c1955e6d0c8407f989aaf17cabda0d4f 100644
+index 1de12de172b40abaa63ced7bef036101bb0386d0..66dc27aa224766e21e72f89666aa7f448c8c4586 100644
 --- a/src/gpu/xenos/d3d12/command_processor.h
 +++ b/src/gpu/xenos/d3d12/command_processor.h
 @@ -11,6 +11,7 @@
@@ -34,7 +34,7 @@ index 3be0be738cbfc3548b050984e74f0afe8d1bf4ad..93f6ea14c1955e6d0c8407f989aaf17c
  #include <algorithm>
  #include <array>
  #include <atomic>
-@@ -408,7 +409,8 @@ class D3D12CommandProcessor : public CommandProcessor {
+@@ -410,7 +411,8 @@ class D3D12CommandProcessor : public CommandProcessor {
      u32 current_index = 0;
      u64 last_used_frame = 0;
    };
@@ -44,7 +44,7 @@ index 3be0be738cbfc3548b050984e74f0afe8d1bf4ad..93f6ea14c1955e6d0c8407f989aaf17c
  
    bool InitializeOcclusionQueryResources();
    void ShutdownOcclusionQueryResources();
-@@ -637,7 +639,7 @@ class D3D12CommandProcessor : public CommandProcessor {
+@@ -639,7 +641,7 @@ class D3D12CommandProcessor : public CommandProcessor {
  
    ID3D12Resource* readback_buffer_ = nullptr;
    u32 readback_buffer_size_ = 0;

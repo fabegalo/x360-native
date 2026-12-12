@@ -134,7 +134,7 @@ index 89baa3f364ec3eb85751683759e59c839e3d367c..15926fd32604f039be5f1230ee42f76c
      std::lock_guard callback_lock(toast_mutex);
      if (toast) {
 diff --git a/tests/unit/ui/ui_system_test.cpp b/tests/unit/ui/ui_system_test.cpp
-index 245f9d47de93cb3d62fd62b4bb5a51fb7496168f..ff9fbd89fb345947ab630b366fe0943c57750a0e 100644
+index 03a37545ee4c4e5f23b2cd7e7f1a8d0e64e34712..0a8661b87b23a1e2a3fad2162f5565c2ff134164 100644
 --- a/tests/unit/ui/ui_system_test.cpp
 +++ b/tests/unit/ui/ui_system_test.cpp
 @@ -38,6 +38,9 @@
@@ -147,7 +147,7 @@ index 245f9d47de93cb3d62fd62b4bb5a51fb7496168f..ff9fbd89fb345947ab630b366fe0943c
  
  using rex::test_ui::g_ui;
  using rex::test_ui::UIApp;
-@@ -887,3 +890,47 @@ REX_TEST_CASE("embedded fullscreen shortcuts notify the persistent host without
+@@ -968,3 +971,47 @@ REX_TEST_CASE("embedded fullscreen shortcuts notify the persistent host without
    app.Shutdown();
  }
  #endif

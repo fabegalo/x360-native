@@ -11,7 +11,7 @@ index f0e1f57896e9df4348acb971c16766ae3b580038..7fc436a4a467dadd96fa4d486da55f55
  REX_EXPORT(xam,      0x00000AEA, XamUserIsPartialProfile,                                    kFunction),
  REX_EXPORT(xam,      0x00000AEB, XamLocateTitle,                                             kFunction),
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 4a69e6759f3b9e580210d1da8b2ee715a43abe59..9dd709ba009df29a2cc094c669eb36fc45163fc7 100644
+index 6b1750d021581cbfa3f2068995bb5a59606713d5..d9725b10611ed0f971f4b6d58e28015fe9284059 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
 @@ -15,6 +15,7 @@ REX_XAM_FORWARD(__imp__CompareFileTime)
@@ -60,10 +60,10 @@ index 15ddad8614675341789fa366678c3d62b53c7b69..b19d3ff63ece8b1ef2b97842074df81b
  REX_XAM_BODY(__imp__NetDll_listen, rex::xam::NetDll_listen_entry)
  REX_XAM_BODY(__imp__NetDll_accept, rex::xam::NetDll_accept_entry)
 diff --git a/src/xam/xam_state.h b/src/xam/xam_state.h
-index d525434ec62797425a3fcfa3b0a99b9e45fc3b27..e77116622727f60ea168050d9df13409bf495a48 100644
+index c7a853ece6cd56b06ac9eeb61694794a6c4d011d..ac1556cbff7955dd8bb018f039380d429d35b32e 100644
 --- a/src/xam/xam_state.h
 +++ b/src/xam/xam_state.h
-@@ -127,6 +127,9 @@ class XAMState : public rex::NonCopyable {
+@@ -128,6 +128,9 @@ class XAMState : public rex::NonCopyable {
    /** Returns the XNetStartup parameter bytes, all 0 until the title sets them. */
    std::array<u8, 13>& GetNetStartupParams() { return net_startup_params_; }
  
@@ -73,11 +73,11 @@ index d525434ec62797425a3fcfa3b0a99b9e45fc3b27..e77116622727f60ea168050d9df13409
    void IncrementShownPrompts() { ++shown_prompts_; }
  
    void DecrementShownPrompts() { --shown_prompts_; }
-@@ -206,6 +209,7 @@ class XAMState : public rex::NonCopyable {
+@@ -243,6 +246,7 @@ class XAMState : public rex::NonCopyable {
    XAMLoaderState loader_state_;
    SystemUIState system_ui_;
    std::array<u8, 13> net_startup_params_{};
 +  std::atomic<u32> curl_function_table_{0};
    std::atomic<int> shown_prompts_{0};
    std::atomic<int> input_state_calls_{0};
-   ScopeGuard pad_watch_;
+   mutable std::mutex disc_swap_mutex_;

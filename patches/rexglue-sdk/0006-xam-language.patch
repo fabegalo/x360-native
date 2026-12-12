@@ -1,18 +1,18 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 9c431c57d80395abc0546d755125d70bde870b66..38a9b43376d641d5ea74025fc61a996711169fcc 100644
+index a698da545ba2e1905385fbec3ad4912fb5df725d..c1efd41938633277817a4c1d8579f9f5dd28b97a 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -240,3 +240,5 @@ REX_XAM_FORWARD(rexshim_lstrcatA)
+@@ -241,3 +241,5 @@ REX_XAM_FORWARD(rexshim_lstrcatA)
  REX_XAM_FORWARD(rexshim_lstrcpyA)
  REX_XAM_FORWARD(rexshim_lstrcpynA)
  REX_XAM_FORWARD(rexshim_lstrlenA)
 +
 +REX_XAM_FORWARD(__imp__XamGetLanguageLocaleFallbackString)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 7413763bf6d859146f54daeb81f02fd7e537784a..c949b2854f6de61eb64f365c8635086372c83ebd 100644
+index 67509278a3636bd8a4178a2f7a796aaf282c4a72..679ae0d4f6a806eda8a61f6a63d3fe91cae9edb0 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1121,7 +1121,6 @@ REX_EXPORT_STUB(__imp__XamFormatMessage);
+@@ -1120,7 +1120,6 @@ REX_EXPORT_STUB(__imp__XamFormatMessage);
  REX_EXPORT_STUB(__imp__XamFormatSystemDateString);
  REX_EXPORT_STUB(__imp__XamGetCountry);
  REX_EXPORT_STUB(__imp__XamGetCurrencyFormat);
@@ -91,10 +91,10 @@ index 851e7b5e8e2ee3a0a3714c032a54091a43721764..3a4e42368cb0b617bfdb03ca6d1be9f9
    const u32 address = title_.heap.SystemHeapAlloc(size);
    if (address) {
 diff --git a/src/xam/xam_state.h b/src/xam/xam_state.h
-index 0f2f19c5a708374d8b1a3c10258404d7c45757bc..6dfbba92d2467a2470e3cca8c8946ffeca9b5225 100644
+index 92bfdc82226536130c655b3bad934318da4aef0d..01e7ff01d8632633879e96b486be7edb1ef42f7f 100644
 --- a/src/xam/xam_state.h
 +++ b/src/xam/xam_state.h
-@@ -146,6 +146,8 @@ class XAMState : public rex::NonCopyable {
+@@ -148,6 +148,8 @@ class XAMState : public rex::NonCopyable {
  
    rex::kernel::XLanguage GetUserLanguage() const { return user_language_; }
  
@@ -103,7 +103,7 @@ index 0f2f19c5a708374d8b1a3c10258404d7c45757bc..6dfbba92d2467a2470e3cca8c8946ffe
    const XAMTitle& GetTitle() const { return title_; }
  
    XAMLoaderState& GetLoaderState() { return loader_state_; }
-@@ -163,6 +165,8 @@ class XAMState : public rex::NonCopyable {
+@@ -201,6 +203,8 @@ class XAMState : public rex::NonCopyable {
    std::unique_ptr<rex::xam::UserProfile> user_profile_;
    std::unique_ptr<ContentManager> content_manager_;
    std::unique_ptr<AchievementManager> achievement_manager_;

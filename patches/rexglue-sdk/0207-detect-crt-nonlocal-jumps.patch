@@ -45,10 +45,10 @@ index 3ac8f59dcb91b04b7f1f1591cb253d75a00e4911..1cbe613775e6c8282f6f658e1464347e
    /** Guest address the image is loaded at, copied from the BinaryView base address. */
    u64 load_address = 0;
 diff --git a/src/codegen/codegen_writer.cpp b/src/codegen/codegen_writer.cpp
-index 75adff9a52a3758c8e75b0825e9a51c4c2187f76..6306d075e4f603cce87adc54ad24560cef4e0f5d 100644
+index fb0eb74ac8fe144f55aefc1f5c909c2d1b70e92f..85770f9f6f4a1a6408c51ba802b8e45b01d58c1c 100644
 --- a/src/codegen/codegen_writer.cpp
 +++ b/src/codegen/codegen_writer.cpp
-@@ -342,6 +342,8 @@ bool CodegenWriter::Write(bool force, u32 threads) {
+@@ -345,6 +345,8 @@ bool CodegenWriter::Write(bool force, u32 threads) {
  
    EmitContext emit_ctx{GetBinary(), GetConfig(), GetGraph(), ctx_.GetLimits(),
                         static_cast<u32>(GetAnalysisState().entry_point)};

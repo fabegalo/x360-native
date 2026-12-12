@@ -1,5 +1,5 @@
 diff --git a/src/gpu/xenos/vulkan/pipeline_cache.cpp b/src/gpu/xenos/vulkan/pipeline_cache.cpp
-index 86ee30808e11e81dac3649993cdb57ce06198d75..1feda50556bdb6817b78a01d07ec8e85437e608d 100644
+index 9c9de492fa9170023a23e6cfdeeef4aecd1c1b3f..5a6150cb6c2fe709506cc96ddee3cf470cbb5b88 100644
 --- a/src/gpu/xenos/vulkan/pipeline_cache.cpp
 +++ b/src/gpu/xenos/vulkan/pipeline_cache.cpp
 @@ -93,6 +93,20 @@ VulkanPipelineCache::~VulkanPipelineCache() {
@@ -39,7 +39,7 @@ index 86ee30808e11e81dac3649993cdb57ce06198d75..1feda50556bdb6817b78a01d07ec8e85
    ProcessDeferredPipelineDestructions(true);
  
    last_pipeline_ = nullptr;
-@@ -3125,7 +3148,7 @@ bool VulkanPipelineCache::CreatePipeline(const PipelineCreationArguments& creati
+@@ -3131,7 +3154,7 @@ bool VulkanPipelineCache::CreatePipeline(const PipelineCreationArguments& creati
    const gpu::vulkan::VulkanDevice::Functions& dfn = vulkan_device->GetFunctions();
    const VkDevice device = vulkan_device->GetDevice();
    VkPipeline pipeline;

@@ -1,8 +1,8 @@
 diff --git a/tests/unit/base/aliases_test.cpp b/tests/unit/base/aliases_test.cpp
-index e1a751798faa6ec5974fc59bee81b0f02b713859..2bec66c5b9b2880ab3690b7c96bd03a5df4746cd 100644
+index b57e3b68fa4ef3e0b72c3007e2f8ed6aa862b0ef..a0562ce425e21a681d1a8abe7f90d401b455ed4c 100644
 --- a/tests/unit/base/aliases_test.cpp
 +++ b/tests/unit/base/aliases_test.cpp
-@@ -149,7 +149,9 @@ constexpr OldName kOldCvars[] = {
+@@ -150,7 +150,9 @@ constexpr OldName kOldCvars[] = {
      {"xenos.depth_transfer_not_equal_test", "gpu.xenos.depth_transfer_not_equal_test"},
      {"xenos.direct_host_resolve", "gpu.xenos.direct_host_resolve"},
      {"xenos.draw_resolution_scaled_texture_offsets",
@@ -13,7 +13,7 @@ index e1a751798faa6ec5974fc59bee81b0f02b713859..2bec66c5b9b2880ab3690b7c96bd03a5
      {"xenos.dump_shaders", "gpu.xenos.dump_shaders"},
      {"xenos.dxbc_source_map", "gpu.d3d12.dxbc_source_map"},
      {"xenos.dxbc_switch", "gpu.d3d12.dxbc_switch"},
-@@ -263,11 +265,13 @@ struct Owners {
+@@ -264,11 +266,13 @@ struct Owners {
    }
  };
  
@@ -29,7 +29,7 @@ index e1a751798faa6ec5974fc59bee81b0f02b713859..2bec66c5b9b2880ab3690b7c96bd03a5
  }
  
  void CheckLanding(const OldName& old) {
-@@ -301,7 +305,7 @@ void CheckNotice(rex::log::LogCaptureSink& sink, const OldName& old) {
+@@ -302,7 +306,7 @@ void CheckNotice(rex::log::LogCaptureSink& sink, const OldName& old) {
    const std::string_view target = old.target;
    const std::string text = target.empty() ? name + " was removed and is ignored"
                                            : name + " is now " + std::string(target);
@@ -69,10 +69,10 @@ index de6327c010de1ee19a1f7b007005ebe215360e4c..39eb2e116808e8352294495e6181d1c0
 +  CHECK(next == lowest);
  }
 diff --git a/tests/unit/kernel/heap_allocation_test.cpp b/tests/unit/kernel/heap_allocation_test.cpp
-index 86122a15be9d02ba8b31500b27a9ea4b2f0e8a47..7196e14e762bc2dde221c279ead69fb387668dfe 100644
+index 108c60d356e8566bc5c05b8da14760385a4749f9..c635f5e06ae368f0a937d2ae74893a4b243e8df9 100644
 --- a/tests/unit/kernel/heap_allocation_test.cpp
 +++ b/tests/unit/kernel/heap_allocation_test.cpp
-@@ -606,7 +606,7 @@ REX_TEST_CASE("Heap queries reject the page past the heap end", "[kernel][heap]"
+@@ -805,7 +805,7 @@ REX_TEST_CASE("Heap queries reject the page past the heap end", "[kernel][heap]"
    CHECK_FALSE(heap->QueryRegionInfo(past_end, &info));
  }
  
@@ -81,7 +81,7 @@ index 86122a15be9d02ba8b31500b27a9ea4b2f0e8a47..7196e14e762bc2dde221c279ead69fb3
    auto& memory = GetTestMemory();
    constexpr u32 kFlags =
        rex::kernel::kMemoryAllocationReserve | rex::kernel::kMemoryAllocationCommit;
-@@ -617,8 +617,14 @@ REX_TEST_CASE("The title range of a virtual heap ends below its system range", "
+@@ -816,8 +816,14 @@ REX_TEST_CASE("The title range of a virtual heap ends below its system range", "
      u32 title = 0;
      u32 system = 0;
      REQUIRE(heap->Alloc(0x10000, 0x10000, kFlags, kProtect, true, &title));

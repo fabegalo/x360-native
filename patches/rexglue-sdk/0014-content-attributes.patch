@@ -105,20 +105,20 @@ index fcacf387683b41052fe18d43373675ef89a2a683..84d7de38825a49298c212e28e229cc12
  class HostFile : public NonCopyable {
    struct Key {};
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 5e00c7d65112fe46c3199513eccc76378e6a7d98..af548e384e90beeee4f5b2c566705578c0e75c1f 100644
+index 5e31f18b9277c6ce2675b4dbe1bc8657e31e5cbb..e4e62f06586a51b9dbe0df44c0e4e95ea2f538c9 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -357,3 +357,5 @@ REX_XAM_FORWARD(__imp__XamHudGetUserIndex)
+@@ -358,3 +358,5 @@ REX_XAM_FORWARD(__imp__XamHudGetUserIndex)
  REX_XAM_FORWARD(__imp__XamProfileCreate)
  
  REX_XAM_FORWARD(__imp__XamProfileGetCreationStatus)
 +
 +REX_XAM_FORWARD(__imp__XamContentGetAttributesInternal)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 8a7e259826d6e4234f29c1e3f8e349512da6449f..a79507bcce0579f906ca4a7d1358fd4b02923eef 100644
+index 32618eb4a3599118f2402e76edfe4dabd5d63461..bd136f28d604b3ebb64efd22eb5dee43452a0371 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1059,7 +1059,7 @@ REX_EXPORT_STUB(__imp__XamContentDuplicateFileHandle);
+@@ -1058,7 +1058,7 @@ REX_EXPORT_STUB(__imp__XamContentDuplicateFileHandle);
  REX_EXPORT_STUB(__imp__XamContentExistsOnDeviceInternal);
  REX_EXPORT_STUB(__imp__XamContentFlushPackage);
  REX_EXPORT_STUB(__imp__XamContentGetAttributes);
@@ -128,10 +128,10 @@ index 8a7e259826d6e4234f29c1e3f8e349512da6449f..a79507bcce0579f906ca4a7d1358fd4b
  REX_EXPORT_STUB(__imp__XamContentGetLocalizedString);
  REX_EXPORT_STUB(__imp__XamContentGetMetaDataInternal);
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
-index f411595669de64d10041aff6983a6b3cfade9310..c64b0b31c0a442056dd2f60d235f165652172f95 100644
+index 1cb7f1529578005183afc2476d38d8f194e5e2b5..e44920dc759287bf2f634318eea4a63319bd42a1 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
-@@ -288,6 +288,43 @@ std::unique_ptr<ContentPackage> ContentManager::ResolvePackage(
+@@ -289,6 +289,43 @@ std::unique_ptr<ContentPackage> ContentManager::ResolvePackage(
    return package;
  }
  

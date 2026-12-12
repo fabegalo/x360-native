@@ -1,5 +1,5 @@
 diff --git a/include/rex/kernel/kernel_settings.h b/include/rex/kernel/kernel_settings.h
-index a115761679f79ce464934b86a7813ab10e6a53ac..1113ec2fe1249fd6b30add3de5c18e563702a16d 100644
+index 3b197e25ad16ff739f2242d9f8572f68a22cd823..a7b915ab9c55687a4defc39dd5dbb6ecc5043465 100644
 --- a/include/rex/kernel/kernel_settings.h
 +++ b/include/rex/kernel/kernel_settings.h
 @@ -18,6 +18,11 @@
@@ -13,9 +13,9 @@ index a115761679f79ce464934b86a7813ab10e6a53ac..1113ec2fe1249fd6b30add3de5c18e56
 +
  class REX_KERNEL_API KernelSettings final : public SettingOwner {
   public:
-   REX_SETTING(bool, headless, false, "System dialogs answer at once without showing");
+   REX_SETTING(bool, headless, false, "System dialogs return immediately without showing");
 diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
-index c55b96a46fb2e57bff9fad7484e8c7bba7f6daff..a0d8c3241d0d733ed27ce9142ae704525aae65eb 100644
+index a65fde2578251254c3f687c4be81d1d39fcf6811..8771bf324c4f3409126651e91bc1cb272f3d04c1 100644
 --- a/src/kernel/title_state.cpp
 +++ b/src/kernel/title_state.cpp
 @@ -76,7 +76,8 @@ rex::kernel::XLanguage ResolveUserLanguage(u32 value, rex::ui::IUISystem* ui) {
@@ -29,10 +29,10 @@ index c55b96a46fb2e57bff9fad7484e8c7bba7f6daff..a0d8c3241d0d733ed27ce9142ae70452
      return rex::kernel::XLanguage::kEnglish;
    }
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 38a9b43376d641d5ea74025fc61a996711169fcc..3554da1d0d25e59fc9f4ae5877bbb5d336457f5b 100644
+index c1efd41938633277817a4c1d8579f9f5dd28b97a..9675f5a4489188b1f763d455c2f7ad34880c4217 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -242,3 +242,9 @@ REX_XAM_FORWARD(rexshim_lstrcpynA)
+@@ -243,3 +243,9 @@ REX_XAM_FORWARD(rexshim_lstrcpynA)
  REX_XAM_FORWARD(rexshim_lstrlenA)
  
  REX_XAM_FORWARD(__imp__XamGetLanguageLocaleFallbackString)
@@ -43,7 +43,7 @@ index 38a9b43376d641d5ea74025fc61a996711169fcc..3554da1d0d25e59fc9f4ae5877bbb5d3
 +
 +REX_XAM_FORWARD(__imp__XTLGetLanguageV2)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index c949b2854f6de61eb64f365c8635086372c83ebd..82d5539c2d95e16447b731ee0db0a62c59ae6f15 100644
+index 679ae0d4f6a806eda8a61f6a63d3fe91cae9edb0..a2769ace098de25c2d101a7a2fa217ef0c05c16c 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
 @@ -256,7 +256,6 @@ REX_EXPORT_STUB(__imp__XOnlinepFriendsAcceptRequest);
@@ -62,7 +62,7 @@ index c949b2854f6de61eb64f365c8635086372c83ebd..82d5539c2d95e16447b731ee0db0a62c
  REX_EXPORT_STUB(__imp__XamSetCurrentTitleDash);
  REX_EXPORT_STUB(__imp__XamSetDashBackstackData);
  REX_EXPORT_STUB(__imp__XamSetDashContext);
-@@ -1119,7 +1117,6 @@ REX_EXPORT_STUB(__imp__XamInputToggleKeyLocks);
+@@ -1118,7 +1116,6 @@ REX_EXPORT_STUB(__imp__XamInputToggleKeyLocks);
  REX_EXPORT_STUB(__imp__XamFormatCurrency);
  REX_EXPORT_STUB(__imp__XamFormatMessage);
  REX_EXPORT_STUB(__imp__XamFormatSystemDateString);
@@ -98,10 +98,10 @@ index 3bf72f981c8f375fae27ec4f5319edceaff62ade..cb91aa46cf419d6cf1706d6e4da863e3
 -REX_EXPORT_STUB(__imp__ExSetXConfigSetting);
 +REX_EXPORT(__imp__ExSetXConfigSetting, rex::kernel::xboxkrnl::ExSetXConfigSetting_entry)
 diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
-index d5bf7f7a2552b999dc4a2d6c4ffac34e453a485d..dab2bea201b610cd334b30cb112e8af28d3d647d 100644
+index 50eaab1b81a5c43c4c53ed419a9dbcd52ba8fb22..27e1be9753ce8ad262b43d83b3b06a7c0e0bc6c6 100644
 --- a/src/xam/xam_info.cpp
 +++ b/src/xam/xam_info.cpp
-@@ -207,9 +207,7 @@ u32 XGetGameRegion_entry() {
+@@ -209,9 +209,7 @@ u32 XGetGameRegion_entry() {
    return GetGameRegion();
  }
  

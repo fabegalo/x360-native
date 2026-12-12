@@ -1,8 +1,8 @@
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp
-index bd405e795175194cfb69d58f6f64e0104d28f270..34c194194c322d164855f33201905e97ee6698ae 100644
+index 9f861164fe6ec82a075e3025d6940fa1abaf457e..3dc4659e152d0ebff12df5a3964fdf21f9d99206 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp
-@@ -737,8 +737,38 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -755,8 +755,38 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
      }
      if (size_needed_components & 0b0111) {
        // Fetch constants store the size minus 1.
@@ -42,10 +42,10 @@ index bd405e795175194cfb69d58f6f64e0104d28f270..34c194194c322d164855f33201905e97
                  dxbc::Src::R(size_and_is_3d_temp));
      }
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp
-index a5bd36e8b705a1c7a65e5acaa20bd927ba8efad1..a78c22d2f4cb248192205f965ba5d5e90cecc361 100644
+index 511bacaeeca6b221b70d002424e77620b9f1fb59..654448399f28a6ea49f326c20b9dd58e78f587f6 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp
-@@ -758,14 +758,60 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -769,14 +769,60 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
            }
          } break;
        }

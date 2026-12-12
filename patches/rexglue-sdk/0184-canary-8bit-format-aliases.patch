@@ -41,10 +41,10 @@ index 6b7ac13e14154c667b11745b430e20f1dd19f53f..6c35d6f318f1e7c8e5fc2265dc854c63
      {DXGI_FORMAT_B4G4R4A4_UNORM, DXGI_FORMAT_B4G4R4A4_UNORM, kLoadShaderIndexRGBA4ToBGRA4,
       DXGI_FORMAT_UNKNOWN, kLoadShaderIndexUnknown, false, DXGI_FORMAT_UNKNOWN,
 diff --git a/src/gpu/xenos/draw_state.cpp b/src/gpu/xenos/draw_state.cpp
-index 05f3d154c932ddfdc36d42d50ee6d7d942bafeaa..98b99055148c075fc3f040cc9df76fba745ffe02 100644
+index e5e8baa816274494998e94d999f26f3b9f26928a..1eb1f0f1b7fad9266e53e91e9d959da9aca2b6c9 100644
 --- a/src/gpu/xenos/draw_state.cpp
 +++ b/src/gpu/xenos/draw_state.cpp
-@@ -367,18 +367,6 @@ void AddMemExportRanges(const xenos::RegisterFile& regs, const Shader& shader,
+@@ -426,18 +426,6 @@ void AddMemExportRanges(const xenos::RegisterFile& regs, const Shader& shader,
        REXGPU_ERROR("Unsupported memexport format {}", format_info.name);
        continue;
      }
@@ -63,7 +63,7 @@ index 05f3d154c932ddfdc36d42d50ee6d7d942bafeaa..98b99055148c075fc3f040cc9df76fba
      u32 stream_size_bytes = stream.index_count * (format_info.bits_per_pixel >> 3);
      bool range_reused = false;
      for (MemExportRange& range : ranges_out) {
-@@ -603,24 +591,16 @@ bool GetResolveInfo(const XenosSettings& settings, const xenos::RegisterFile& re
+@@ -662,24 +650,16 @@ bool GetResolveInfo(const XenosSettings& settings, const xenos::RegisterFile& re
      dest_format = DepthRenderTargetToTextureFormat(rb_depth_info.depth_format);
    } else {
      dest_format = static_cast<xenos::TextureFormat>(rb_copy_dest_info.copy_dest_format);

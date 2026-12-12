@@ -1,8 +1,8 @@
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
-index 7fa6cd26eef2c30a84dced7f62777561ccec632f..ec1e3060936613e92266a49fa2a593e2449e634f 100644
+index 79c9bcf4f542049d533d3b248492f682e21e6c0a..9646edeee5cd3c59b4c245a96aa47132aeb1cc42 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
-@@ -334,6 +334,30 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContentAllTypes
+@@ -335,6 +335,30 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContentAllTypes
    return result;
  }
  

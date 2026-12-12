@@ -100,10 +100,10 @@ index 8a3646aef559c70976942a544a7a9b3131df2bf2..926a24e3c5b47df7986db1cf96d69e96
    /** Returns the title ID of the executable, 0 when the executable has no execution info. */
    [[nodiscard]] virtual u32 GetTitleID() const = 0;
 diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
-index 71f1f232f85b002ab1cb1a11bde697ca773237d0..4ba9a7651dba215bfebaba88b454798734fa595a 100644
+index e25ca6f13a7fd48a3ecb07ef6fec7d4ffe1296c9..2ec4b302779a1944a1745ef346dcdd2eb5972c81 100644
 --- a/src/kernel/title_state.cpp
 +++ b/src/kernel/title_state.cpp
-@@ -805,6 +805,11 @@ void TitleState::LoadAchievements() {
+@@ -841,6 +841,11 @@ void TitleState::LoadAchievements() {
    }
  
    xam_managers_->GetAchievementManager().ReplaceAchievements(std::move(achievements));
@@ -610,10 +610,10 @@ index 47d3213b4f0194d2efa1b04fb0963862ce7b5226..72124762de9f2ecb4d13f7329f434ae6
    // Xenia Canary 2372a54105d9: English is an owned empty string, not a null pointer.
    static constexpr char16_t strings[18][8] = {
 diff --git a/src/xam/xam_state.h b/src/xam/xam_state.h
-index b804dd923a82e95a0fcd11aa10abf8be7e97a5ad..d5a1e762f9673c72b961942d8c8b58bf4e3e19fe 100644
+index 806f1baba7d0a53412a0889c47fe8fc8310c2103..a6f7bce332c99e3aada9fb4c5e6ea4d73e66cf99 100644
 --- a/src/xam/xam_state.h
 +++ b/src/xam/xam_state.h
-@@ -35,6 +35,7 @@
+@@ -36,6 +36,7 @@
  #include <rex/utility.h>
  
  #include "xam/achievement_manager.h"
@@ -621,7 +621,7 @@ index b804dd923a82e95a0fcd11aa10abf8be7e97a5ad..d5a1e762f9673c72b961942d8c8b58bf
  #include "xam/content_manager.h"
  
  namespace rex::ui {
-@@ -74,6 +75,8 @@ class XAMState : public rex::NonCopyable {
+@@ -75,6 +76,8 @@ class XAMState : public rex::NonCopyable {
    ContentManager& GetContentManager() { return *content_manager_; }
  
    AchievementManager& GetAchievementManager() { return *achievement_manager_; }
@@ -630,7 +630,7 @@ index b804dd923a82e95a0fcd11aa10abf8be7e97a5ad..d5a1e762f9673c72b961942d8c8b58bf
  
    rex::xam::UserProfile& GetUserProfile() { return *user_profile_; }
  
-@@ -138,7 +141,10 @@ class XAMState : public rex::NonCopyable {
+@@ -139,7 +142,10 @@ class XAMState : public rex::NonCopyable {
  
    const VideoMode& GetVideoMode() const { return video_mode_; }
  
@@ -642,7 +642,7 @@ index b804dd923a82e95a0fcd11aa10abf8be7e97a5ad..d5a1e762f9673c72b961942d8c8b58bf
  
    rex::kernel::XLanguage GetUserLanguage() const { return user_language_; }
  
-@@ -174,6 +180,7 @@ class XAMState : public rex::NonCopyable {
+@@ -211,6 +217,7 @@ class XAMState : public rex::NonCopyable {
  
   private:
    XAMTitle title_;

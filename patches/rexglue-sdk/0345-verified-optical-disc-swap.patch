@@ -1,8 +1,8 @@
 diff --git a/include/rex/filesystem/file_system.h b/include/rex/filesystem/file_system.h
-index a7463f48b37e2f232db667066188e91a3142cba8..b7453a2aeea1d793d0d6d4e920ff078416168f54 100644
+index 319a0a87fdffe19ac7bf821b47ec2ef992056ca7..8f73bb2980579097441e477667df15493e4c34af 100644
 --- a/include/rex/filesystem/file_system.h
 +++ b/include/rex/filesystem/file_system.h
-@@ -172,6 +172,16 @@ class IFileSystem : public NonCopyable {
+@@ -226,6 +226,16 @@ class IFileSystem : public NonCopyable {
  
    /** Returns the volume of the mount that owns a path, or kNoMount. */
    [[nodiscard]] virtual Result<VolumeStat> GetVolume(std::string_view path) = 0;
@@ -33,10 +33,10 @@ index 2342c3c21ce2db0266237e69194408d1db53f82a..dcdeb1129a1f52e74a86225a12e4304f
   * Creates an empty mount table.
   *
 diff --git a/include/rex/filesystem/mount.h b/include/rex/filesystem/mount.h
-index 679a505be32f7e1defa2195f1009cadceb9beae4..cf1216c68b3c7f18c2e8f4cedbd2893801a9f513 100644
+index fc7df2dbeb940dcdf59de9d7b09df05d77de4b3d..0cb15ffba8b28eb59be56df599fe6ceef7435f41 100644
 --- a/include/rex/filesystem/mount.h
 +++ b/include/rex/filesystem/mount.h
-@@ -59,6 +59,13 @@ struct MountEntry {
+@@ -117,6 +117,13 @@ struct MountEntry {
  
  };
  
@@ -51,24 +51,24 @@ index 679a505be32f7e1defa2195f1009cadceb9beae4..cf1216c68b3c7f18c2e8f4cedbd28938
  
  template <>
 diff --git a/include/rex/kernel/title_paths.h b/include/rex/kernel/title_paths.h
-index 4867f844ace675cdb446c286e3a5627b03d4f70e..4209bcc31ef2aa887e6d310c45697cad99629a03 100644
+index 4f95a8200457ae2b43149b6d822956dea9669c4d..5e0a780c2aa53049e44d05b338407557c2733b4d 100644
 --- a/include/rex/kernel/title_paths.h
 +++ b/include/rex/kernel/title_paths.h
-@@ -26,6 +26,8 @@ class REX_KERNEL_API TitlePaths final : public SettingOwner {
-               kLockedInGame);
-   REX_SETTING(bool, game_writable, false, "Mount game: read write instead of read only",
+@@ -28,6 +28,8 @@ class REX_KERNEL_API TitlePaths final : public SettingOwner {
+               "Host folder, package or disc image laid over game: as a VFS overlay. Its files win "
+               "over the game source, empty for none",
                kLockedInGame);
 +  REX_SETTING(std::string, optical_discs, "",
 +              "Supervisor-verified optical disc set, encoded as a TOML discs array", kLockedInGame);
    REX_SETTING(std::filesystem::path, content_root, "",
                "Console XContent hard drive, empty uses app.user_root", kLockedInGame);
-   REX_SETTING(std::filesystem::path, update_root, "", "Title update files, empty for none",
+   REX_SETTING(std::filesystem::path, game_vfs_write_overlay, "",
 diff --git a/src/filesystem/file_system.cpp b/src/filesystem/file_system.cpp
-index 4820039d38b46c25c2b205034d1ff863cd272e4b..fd7de31836fa2c09f40b83f192fd2bc102f84b2b 100644
+index f9470a87bc727761b8e3908b4d699ec3863b75dc..bc7edb750120e9fdfce229ee5b3f67032bdf8250 100644
 --- a/src/filesystem/file_system.cpp
 +++ b/src/filesystem/file_system.cpp
-@@ -19,6 +19,10 @@
- 
+@@ -21,6 +21,10 @@
+ #include "filesystem/memory_layer.h"
  #include "filesystem/node_file.h"
  #include "filesystem/host_provider.h"
 +#include "filesystem/xex_image.h"
@@ -78,9 +78,9 @@ index 4820039d38b46c25c2b205034d1ff863cd272e4b..fd7de31836fa2c09f40b83f192fd2bc1
  
  namespace rex::filesystem {
  
-@@ -28,6 +32,42 @@ constexpr std::string_view kGamePartition = "\\Device\\Harddisk0\\Partition1";
- constexpr std::string_view kUpdatePartition = "\\Device\\Harddisk0\\PartitionUpdate";
- constexpr std::string_view kHarddisk = "\\Device\\Harddisk0";
+@@ -38,6 +42,42 @@ constexpr u64 kHarddiskCapacity = 0x100000;
+ /** Size of each cache partition. */
+ constexpr u64 kCachePartitionSize = 0x80000000;
  constexpr size_t kMaxLinkDepth = 64;
 +constexpr std::string_view kOpticalDrive = "\\Device\\Cdrom0";
 +
@@ -121,7 +121,7 @@ index 4820039d38b46c25c2b205034d1ff863cd272e4b..fd7de31836fa2c09f40b83f192fd2bc1
  
  Access ExpandAccess(Access access) {
    if (HasFlags(access, Access::kReadAccess)) {
-@@ -295,6 +335,10 @@ Result<void> FileSystem::Unmount(std::string_view path) {
+@@ -348,6 +388,10 @@ Result<void> FileSystem::Unmount(std::string_view path) {
    const std::unique_lock provider_lock(provider->GetMutex());
    if (HasFlags(provider->GetEntry().flags, MountFlags::kRevokeOnUnmount)) provider->Revoke();
    providers_.erase(it);
@@ -132,8 +132,8 @@ index 4820039d38b46c25c2b205034d1ff863cd272e4b..fd7de31836fa2c09f40b83f192fd2bc1
    return Ok();
  }
  
-@@ -397,6 +441,81 @@ void FileSystem::Clear() {
-   std::lock_guard lock(mutex_);
+@@ -543,6 +587,81 @@ void FileSystem::Clear() {
+   }
    providers_.clear();
    links_.clear();
 +  optical_discs_.clear();
@@ -215,10 +215,10 @@ index 4820039d38b46c25c2b205034d1ff863cd272e4b..fd7de31836fa2c09f40b83f192fd2bc1
  
  Result<Opened> FileSystem::Open(std::string_view path, const OpenOptions& options) {
 diff --git a/src/filesystem/file_system.h b/src/filesystem/file_system.h
-index d42ac817b8e357fa9ddb0ed2e12b94d2058c5828..8dd0e1aac35f6e4fce30890d1b266fabbb6f7721 100644
+index d27c6f1bdd595ad62812a12a598442a8b84cce59..21744a5e45762ddb2ae08d20872131813da58d0e 100644
 --- a/src/filesystem/file_system.h
 +++ b/src/filesystem/file_system.h
-@@ -57,6 +57,10 @@ class FileSystem final : public IFileSystem {
+@@ -62,6 +62,10 @@ class FileSystem final : public IFileSystem {
    [[nodiscard]] Result<VolumeStat> GetVolume(std::string_view path) override;
  
    [[nodiscard]] Result<std::string> ResolveLinks(std::string_view path) const override;
@@ -229,7 +229,7 @@ index d42ac817b8e357fa9ddb0ed2e12b94d2058c5828..8dd0e1aac35f6e4fce30890d1b266fab
  
   private:
    [[nodiscard]] Result<void> Move(Node& node, std::string_view to, bool replace_existing,
-@@ -77,6 +81,8 @@ class FileSystem final : public IFileSystem {
+@@ -105,6 +109,8 @@ class FileSystem final : public IFileSystem {
    mutable std::recursive_mutex mutex_;
    std::vector<std::shared_ptr<Provider>> providers_;
    std::vector<std::pair<std::string, std::string>> links_;
@@ -239,7 +239,7 @@ index d42ac817b8e357fa9ddb0ed2e12b94d2058c5828..8dd0e1aac35f6e4fce30890d1b266fab
  
  }  // namespace rex::filesystem
 diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
-index cfc1418c4efbcdf210e6410122d53abf86be8afb..2727640acf95ee10000475a5ff813dfeeb15159c 100644
+index ae0c7be2ee366145be46439dd05e0a3cb44e8454..8d7e9dc6d058bef8852c91b16ed21bb6d3c74f40 100644
 --- a/src/kernel/title_state.cpp
 +++ b/src/kernel/title_state.cpp
 @@ -2,6 +2,7 @@
@@ -250,7 +250,7 @@ index cfc1418c4efbcdf210e6410122d53abf86be8afb..2727640acf95ee10000475a5ff813dfe
  
  #include <rex/chrono.h>
  #include <rex/platform/file.h>
-@@ -262,6 +263,31 @@ Result<void> TitleState::LoadKernel() {
+@@ -282,6 +283,31 @@ Result<void> TitleState::LoadKernel() {
      }
    }
  
@@ -283,11 +283,11 @@ index cfc1418c4efbcdf210e6410122d53abf86be8afb..2727640acf95ee10000475a5ff813dfe
    if (!tool_mode_) {
      auto cache_root = REX_PATHS().cache_root.Get();
 diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
-index 8c82b91ecbad007e48a111e61341afbcd25c1319..8494de12522eb9a03b9f840c731ef42738adb14a 100644
+index 0d2813e9c996a0830d1b00e8c28f76685c4641d8..6d7ce10ec439c5d08c470c64960befeb6eb7148d 100644
 --- a/src/xam/xam_info.cpp
 +++ b/src/xam/xam_info.cpp
-@@ -45,6 +45,9 @@
- #include <rex/kernel/types/xex.h>
+@@ -47,6 +47,9 @@
+ #include <rex/kernel/object/event_object.h>
  #include <rex/kernel/object/object_table.h>
  #include "xam/xam_bodies.h"
 +#include <rex/filesystem/file_system.h>
@@ -296,7 +296,7 @@ index 8c82b91ecbad007e48a111e61341afbcd25c1319..8494de12522eb9a03b9f840c731ef427
  
  namespace rex {
  namespace xam {
-@@ -481,16 +484,34 @@ u32 XamQueryLiveHiveW_entry([[maybe_unused]] MappedWString name,
+@@ -483,29 +486,45 @@ u32 XamQueryLiveHiveW_entry([[maybe_unused]] MappedWString name,
    return kernel::X_STATUS_INVALID_PARAMETER_1;
  }
  
@@ -305,39 +305,57 @@ index 8c82b91ecbad007e48a111e61341afbcd25c1319..8494de12522eb9a03b9f840c731ef427
 -  if (out_state)
 -    *out_state = 1;
 -  return kernel::X_STATUS_SUCCESS;
--}
--
--u32 XamSwapDisc_entry(u32 disc_number) {
--  REX_XAM_STUB("XamSwapDisc({})", static_cast<u32>(disc_number));
--  return kernel::X_STATUS_SUCCESS;
 +u32 XamLoaderGetDvdTrayState_entry() {
 +  // Retail 17559 export 0x1AA (8169CEB0) returns the state in r3, with no output
 +  // pointer. X_DVD_TRAY_STATE: UNKNOWN=1, CLOSED=2 (Canary kernel/smc.h).
 +  return CurrentTitle().file_system.GetOpticalDiscNumber() ? 2u : 1u;
-+}
-+
-+u32 XamSwapDisc_entry(u32 disc_number, GuestPtrT<X_KEVENT> completion_event,
-+                     MappedVoid error_message) {
-+  // Retail 17559 export 0xA28 (81778FE8) requires all three arguments.
-+  const auto& title = CurrentTitle();
-+  if (disc_number == 0 || disc_number > 255 || !completion_event || !error_message ||
-+      !title.heap.IsGuestRangeAccessible(completion_event.GetGuestAddress(), sizeof(X_KEVENT), kMemoryProtectRead | kMemoryProtectWrite) ||
-+      !title.heap.IsGuestRangeAccessible(error_message.GetGuestAddress(), 12, kMemoryProtectRead))
-+    return X_ERROR_INVALID_PARAMETER;
-+  auto event = title.objects.Resolve<EventObject>(completion_event.GetGuestAddress());
-+  if (!event) return X_ERROR_INVALID_PARAMETER;
-+  const auto swapped = title.file_system.SwapOpticalDisc(disc_number);
-+  if (!swapped) {
-+    REXLOG_WARN("XamSwapDisc({}) failed: {}", disc_number, swapped.error().message);
-+    switch (filesystem::CodeOf(swapped.error())) {
-+      case filesystem::FileSystemError::kNotFound:
-+      case filesystem::FileSystemError::kNoMount: return X_ERROR_FILE_NOT_FOUND;
-+      case filesystem::FileSystemError::kCorrupt: return XResultFromWin32(13); // ERROR_INVALID_DATA
-+      default: return X_ERROR_FUNCTION_FAILED;
-+    }
-+  }
-+  event->Set();
-+  return X_ERROR_SUCCESS;
  }
  
- // Original retail console mode has no data-center flag.
+-/**
+- * Asks for a disc of a multi disc title. The disc the title runs from is in the drive, so a request
+- * for it sets the completion event and finishes. A request for another disc cannot complete, so the
+- * swap stays in progress with the event clear until XamSwapCancel.
+- *
+- * @param disc_number The disc the title asks for, from 1.
+- * @param completion_event Guest address of the KEVENT set when the disc is in the drive.
+- * @param error_message Guest address of the message shown with the swap prompt.
+- * @return X_ERROR_INVALID_PARAMETER for a zero disc number, a null pointer or a disc past the disc
+- *         count, X_ERROR_FUNCTION_FAILED while a swap is in progress, X_ERROR_ACCESS_DENIED when
+- *         the title lacks the multi disc swap privilege, otherwise X_ERROR_SUCCESS.
+- */
+ u32 XamSwapDisc_entry(u32 disc_number, u32 completion_event, u32 error_message) {
+   if (!disc_number || !completion_event || !error_message) {
+     return kernel::X_ERROR_INVALID_PARAMETER;
+   }
++  if (CurrentTitle().file_system.GetOpticalDiscNumber()) {
++    const auto& title = CurrentTitle();
++    // Retail 17559 export 0x1AA (8169CEB0) returns the state in r3, with no output
++    // pointer. X_DVD_TRAY_STATE: UNKNOWN=1, CLOSED=2 (Canary kernel/smc.h).
++    return CurrentTitle().file_system.GetOpticalDiscNumber() ? 2u : 1u;
++  }
++  
++  u32 XamSwapDisc_entry(u32 disc_number, GuestPtrT<X_KEVENT> completion_event,
++                       MappedVoid error_message) {
++    // Retail 17559 export 0xA28 (81778FE8) requires all three arguments.
++    if (disc_number == 0 || disc_number > 255 || !completion_event || !error_message ||
++        !title.heap.IsGuestRangeAccessible(completion_event, sizeof(X_KEVENT), kMemoryProtectRead | kMemoryProtectWrite) ||
++        !title.heap.IsGuestRangeAccessible(error_message, 12, kMemoryProtectRead))
++      return X_ERROR_INVALID_PARAMETER;
++    auto event = title.objects.Resolve<EventObject>(completion_event);
++    if (!event) return X_ERROR_INVALID_PARAMETER;
++    const auto swapped = title.file_system.SwapOpticalDisc(disc_number);
++    if (!swapped) {
++      REXLOG_WARN("XamSwapDisc({}) failed: {}", disc_number, swapped.error().message);
++      switch (filesystem::CodeOf(swapped.error())) {
++        case filesystem::FileSystemError::kNotFound:
++        case filesystem::FileSystemError::kNoMount: return X_ERROR_FILE_NOT_FOUND;
++        case filesystem::FileSystemError::kCorrupt: return XResultFromWin32(13); // ERROR_INVALID_DATA
++        default: return X_ERROR_FUNCTION_FAILED;
++      }
++    }
++    event->Set();
++    return X_ERROR_SUCCESS;
++  }
+   XAMState& state = CurrentXAM();
+   if (state.IsDiscSwapInProgress()) {
+     return kernel::X_ERROR_FUNCTION_FAILED;

@@ -76,18 +76,18 @@ index 0000000000000000000000000000000000000000..c8e3e62c6e382e76a6cafd3e6644a5bc
 +REX_XAM_API u32 CurrentSystemTask();
 +}
 diff --git a/src/kernel/kernel_thread.cpp b/src/kernel/kernel_thread.cpp
-index 9fa8373c8a299c76e890366d66e1180164283e49..2ea5e4ce6a586876a0853cd2cf8cb19846a3ad7a 100644
+index 97f9826ff970979b11b23ee73850807325acbb80..6e5e5ec98216591bb165c16b9fcccd9abe650635 100644
 --- a/src/kernel/kernel_thread.cpp
 +++ b/src/kernel/kernel_thread.cpp
-@@ -583,6 +583,7 @@ void KernelThread::Exit(int exit_code) {
+@@ -584,6 +584,7 @@ void KernelThread::Exit(int exit_code) {
  }
  
  void KernelThread::Finish(int exit_code) {
 +  if (task_exit_) task_exit_(static_cast<u32>(exit_code));
    StateOf(*runtime_).Flush();
-   thread_state_->ClearStop();
-   if (!host_fn_ && !StateOf(*runtime_).IsTerminatingTitle()) {
-@@ -647,6 +648,7 @@ int KernelThread::Execute() {
+   if (filesystem::IFileSystem* file_system = StateOf(*runtime_).GetFileSystem()) {
+     for (const std::string& volume : StateOf(*runtime_).GetSTFSDevices().TakeLocks()) {
+@@ -656,6 +657,7 @@ int KernelThread::Execute() {
  
    DeliverAPCs();
    CallThreadNotifyRoutines(true);
@@ -140,10 +140,10 @@ index 568fedd464f8674e0f893dfafdecd650a4046f8e..b0f817b0919cb840feffe6980331886e
    [[nodiscard]] IObjectWaiter& GetObjectWaiter() override { return *this; }
    rex::platform::WaitResult WaitHostObject(rex::platform::WaitHandle* handle,
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index cd41c5529684923d77311d6c259df6b7ae18bfa4..ed6a372bbc552652deff574165df9f357ebfed4f 100644
+index 41eeb26d134171f93c5410a3fe47e77eb2016ea0..1be96244a803670064d1e5f779895f86445d2fba 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -287,3 +287,27 @@ REX_XAM_FORWARD(__imp__XMemCpy)
+@@ -288,3 +288,27 @@ REX_XAM_FORWARD(__imp__XMemCpy)
  REX_XAM_FORWARD(__imp__XMemSet)
  
  REX_XAM_FORWARD(__imp__lstrcpynW)
@@ -172,7 +172,7 @@ index cd41c5529684923d77311d6c259df6b7ae18bfa4..ed6a372bbc552652deff574165df9f35
 +
 +REX_XAM_FORWARD(__imp__XamUserGetUserFlags)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 1fd782a69acd39ccc7209bad3ed5e84ab0acdd9d..2c4c70daa910d5b8511319d814e188efba2f7508 100644
+index 2345c98135b781ba4ad27f40e4fcc8b1be026a72..e0a60f874b073df058859132e188ddf78da0d6d4 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
 @@ -122,7 +122,7 @@ REX_EXPORT_STUB(__imp__GetModuleHandleA);
@@ -211,7 +211,7 @@ index 1fd782a69acd39ccc7209bad3ed5e84ab0acdd9d..2c4c70daa910d5b8511319d814e188ef
  REX_EXPORT_STUB(__imp__XamIsCurrentTitleDatacenterClient);
  REX_EXPORT_STUB(__imp__XamIsCurrentTitleDatacenterDash);
  REX_EXPORT_STUB(__imp__XamIsCurrentTitleIptv);
-@@ -1325,19 +1325,19 @@ REX_EXPORT_STUB(__imp__XamPartySetConnectivityGraph);
+@@ -1324,19 +1324,19 @@ REX_EXPORT_STUB(__imp__XamPartySetConnectivityGraph);
  REX_EXPORT_STUB(__imp__XamPartySetJoinable);
  REX_EXPORT_STUB(__imp__XamPartySetTestDelay);
  REX_EXPORT_STUB(__imp__XamPartySetTestFlags);
@@ -238,7 +238,7 @@ index 1fd782a69acd39ccc7209bad3ed5e84ab0acdd9d..2c4c70daa910d5b8511319d814e188ef
  REX_EXPORT_STUB(__imp__XamIsGuideDisabled);
  REX_EXPORT_STUB(__imp__XamIsMessageBoxActive);
  REX_EXPORT_STUB(__imp__XamIsNuiUIActive);
-@@ -1478,7 +1478,7 @@ REX_EXPORT_STUB(__imp__XamUserGetOnlineXUIDFromOfflineXUID);
+@@ -1477,7 +1477,7 @@ REX_EXPORT_STUB(__imp__XamUserGetOnlineXUIDFromOfflineXUID);
  REX_EXPORT_STUB(__imp__XamUserGetReportingInfo);
  REX_EXPORT_STUB(__imp__XamUserGetRequestedUserIndexMask);
  REX_EXPORT_STUB(__imp__XamUserGetSubscriptionType);
@@ -248,10 +248,10 @@ index 1fd782a69acd39ccc7209bad3ed5e84ab0acdd9d..2c4c70daa910d5b8511319d814e188ef
  
  REX_EXPORT_STUB(__imp__XamUserGetUserTenure);
 diff --git a/src/xam/xam_task.cpp b/src/xam/xam_task.cpp
-index f338dd76643c7e1930389ec2b675de43f84cdabd..e51b75a9f54dbbf66bbd7d4ead40793ea24aeafa 100644
+index 0aaca59e143731dcd08626f4d05ffbe2e2bd4c83..e51b75a9f54dbbf66bbd7d4ead40793ea24aeafa 100644
 --- a/src/xam/xam_task.cpp
 +++ b/src/xam/xam_task.cpp
-@@ -10,94 +10,231 @@
+@@ -10,92 +10,231 @@
   */
  
  #include "xam/xam_state.h"
@@ -281,7 +281,6 @@ index f338dd76643c7e1930389ec2b675de43f84cdabd..e51b75a9f54dbbf66bbd7d4ead40793e
 -#include <rex/kernel/function_dispatcher.h>
 -#include <rex/kernel/object/module_object.h>
 -#include <rex/kernel/object/kernel_thread.h>
--#include "xam/stub_log.h"
 -
 -#if REX_PLATFORM_WIN32
 -#include <rex/platform.h>
@@ -299,15 +298,6 @@ index f338dd76643c7e1930389ec2b675de43f84cdabd..e51b75a9f54dbbf66bbd7d4ead40793e
  
 +namespace rex::xam {
  using namespace rex::kernel;
--
--struct XTASK_MESSAGE {
--  be_u32 unknown_00;
--  be_u32 unknown_04;
--  be_u32 unknown_08;
--  be_u32 callback_arg_ptr;
--  be_u32 event_handle;
--  be_u32 unknown_14;
--  be_u32 task_handle;
 +u32 XamTaskCloseHandle_entry(u32 handle);
 +struct TaskState {
 +  std::atomic<bool> cancelled{false};
@@ -319,7 +309,15 @@ index f338dd76643c7e1930389ec2b675de43f84cdabd..e51b75a9f54dbbf66bbd7d4ead40793e
 +  std::mutex attributes_mutex;
 +};
 +static thread_local TaskState* current_task = nullptr;
-+
+ 
+-struct XTASK_MESSAGE {
+-  be_u32 unknown_00;
+-  be_u32 unknown_04;
+-  be_u32 unknown_08;
+-  be_u32 callback_arg_ptr;
+-  be_u32 event_handle;
+-  be_u32 unknown_14;
+-  be_u32 task_handle;
 +class Task final : public kernel::IXAMObject {
 + public:
 +  static constexpr u32 kTag = 0x5441534B;
@@ -335,16 +333,18 @@ index f338dd76643c7e1930389ec2b675de43f84cdabd..e51b75a9f54dbbf66bbd7d4ead40793e
  
 -u32 XamTaskSchedule_entry(MappedVoid callback, GuestPtrT<XTASK_MESSAGE> message,
 -                          [[maybe_unused]] MappedU32 unknown, MappedU32 handle_ptr) {
--  *handle_ptr = 12345;
+-  auto launched = CurrentTitle().threads.CreateTaskThread(callback.GetGuestAddress(),
+-                                                          message.GetGuestAddress());
+-  if (!launched) {
+-    if (handle_ptr) {
+-      *handle_ptr = 0;
+-    }
+-    const kernel::X_STATUS result = kernel::ToXStatus(launched);
+-    REXXAM_FAIL(result, "XAM task creation failed: {:08X}", result);
 +static kernel::Pinned<Task> LookupTask(u32 handle) {
 +  return CurrentTitle().objects.Get<Task>(handle & ~1u);
 +}
- 
--  kernel::X_HANDLE task_thread = 0;
--  auto launched = CurrentTitle().threads.CreateTaskThread(callback.GetGuestAddress(),
--                                                          message.GetGuestAddress());
--  if (launched) {
--    task_thread = *launched;
++
 +// 17559 816BA440: context is opaque; attributes are two words, not a message.
 +u32 XamTaskSchedule_entry(MappedVoid callback, u32 context,
 +                          MappedU32 attributes, MappedU32 handle_ptr) {
@@ -360,10 +360,10 @@ index f338dd76643c7e1930389ec2b675de43f84cdabd..e51b75a9f54dbbf66bbd7d4ead40793e
 +    task->state->attributes[0] = attributes[0];
 +    task->state->attributes[1] = attributes[1];
    }
--  kernel::X_STATUS result = kernel::ToXStatus(launched);
--
--  if (kernel::XFAILED(result)) {
--    REXXAM_FAIL(result, "XAM task creation failed: {:08X}", result);
+-  if (handle_ptr) {
+-    *handle_ptr = *launched;
+-  } else {
+-    kernel::CloseOwned(CurrentTitle().objects, *launched);
 +  auto launched = CurrentTitle().threads.CreateTaskThread(callback.GetGuestAddress(), context, {
 +      [state = task->state] { current_task = state.get(); },
 +      [state = task->state](u32 result) {
@@ -379,7 +379,6 @@ index f338dd76643c7e1930389ec2b675de43f84cdabd..e51b75a9f54dbbf66bbd7d4ead40793e
 +    kernel::CloseOwned(objects, handle);
 +    return kernel::ToXStatus(launched);
    }
--  kernel::CloseOwned(CurrentTitle().objects, task_thread);
 +  REXXAM_DEBUG("XAM task {:08X} callback={:08X} attributes={:08X}/{:08X}",
 +      handle, callback.GetGuestAddress(), task->state->attributes[0], task->state->attributes[1]);
 +  return 0;
@@ -451,8 +450,7 @@ index f338dd76643c7e1930389ec2b675de43f84cdabd..e51b75a9f54dbbf66bbd7d4ead40793e
 +  return CurrentTitle().threads.GetObjectWaiter().WaitGuestObject(task->thread, 0, 0, 0, nullptr);
 +}
  u32 XamTaskCloseHandle_entry(u32 handle) {
--  REX_XAM_STUB("XamTaskCloseHandle({:#x})", static_cast<u32>(handle));
--  return kernel::X_STATUS_SUCCESS;
+-  return kernel::ToXStatus(CurrentTitle().objects.Close(handle));
 +  auto task = LookupTask(handle);
 +  if (!task) return X_E_INVALIDARG;
 +  bool close = false;

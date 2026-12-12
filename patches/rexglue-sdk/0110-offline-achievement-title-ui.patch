@@ -1,8 +1,8 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index ed0b4845a0f069c9eaae495625e1a931c3597712..9647fdfd7fbd73864776a99f91034320abf7a81e 100644
+index 8f262fc36972b50a0829dbc8c5745d7cb77f10ab..59325ade8fec04f81428babdea2b9ae80c643067 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -409,3 +409,7 @@ REX_XAM_FORWARD(__imp__XamShowAvatarMiniCreatorUI)
+@@ -410,3 +410,7 @@ REX_XAM_FORWARD(__imp__XamShowAvatarMiniCreatorUI)
  REX_XAM_FORWARD(__imp__XNotifyQueueUI)
  
  REX_XAM_FORWARD(__imp__XNotifyQueueUIEx)
@@ -11,7 +11,7 @@ index ed0b4845a0f069c9eaae495625e1a931c3597712..9647fdfd7fbd73864776a99f91034320
 +
 +REX_XAM_FORWARD(__imp__XamGetCachedTitleNameEx)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 2b0cc76f33c67440e204c516b443157a0b7f5705..0b8cd821478fd0ce7a7918c1cdace9d973d578bc 100644
+index ffa329725ac8d629ed0d686ab2c9ee1f4766fa12..d81eafa761b404e851b3b924a283aeb0bbf1e0f8 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
 @@ -432,8 +432,8 @@ REX_EXPORT_STUB(__imp__XamGetAdaptersCollection);

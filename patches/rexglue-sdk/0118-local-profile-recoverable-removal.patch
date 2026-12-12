@@ -12,17 +12,17 @@ index 2207d2c2bb6c8c6b95baa4a59e8dbc7d2a70589e..f1dd3904958fa44d087310162881c8cd
  
  
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 1593647422cf1d5a55a120964931577f6de9c8f6..bc9dfde95adeb95078c79883a83dad3cf16ff22c 100644
+index a19ee8119c6e287935e48be989a432156905682d..be5bd88bee2c68619280cf359423faa4b168a06f 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -387,3 +387,5 @@ REX_XAM_FORWARD(__imp__XamShowBrandedKeyboardUI)
+@@ -388,3 +388,5 @@ REX_XAM_FORWARD(__imp__XamShowBrandedKeyboardUI)
  REX_XAM_FORWARD(__imp__XamInputSetKeyboardTranslationHud)
  
  REX_XAM_FORWARD(__imp__XamLoaderRebootToDash)
 +
 +REX_XAM_FORWARD(__imp__XamProfileDelete)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 32933773712e8eff2f9abaeadaba24ea99f3af5a..33d1332abe5baff2c3bc5eeda3e59ddd11ef60cd 100644
+index 2855870d1d6ceab733fba4db0ba758272a218d70..d2be80a6a6cadfd0f99538e7d2376595e2494811 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
 @@ -647,7 +647,7 @@ REX_EXPORT_STUB(__imp__XamProfileClose);

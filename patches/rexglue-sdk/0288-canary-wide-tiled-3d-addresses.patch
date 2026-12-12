@@ -46,12 +46,12 @@ index b6445807c4c1007c9418d0272682fe7c9241b07b..90c8307c83419adc18f068a7e1cde533
  
  /**
 diff --git a/src/gpu/xenos/draw_state.cpp b/src/gpu/xenos/draw_state.cpp
-index b72912d0b1ab1e9f3f7c20a0e3e51cacdcc22e4e..05f3d154c932ddfdc36d42d50ee6d7d942bafeaa 100644
+index 4adfe1c33be2aeecd12d6e7cf0d03b002d5174f4..e5e8baa816274494998e94d999f26f3b9f26928a 100644
 --- a/src/gpu/xenos/draw_state.cpp
 +++ b/src/gpu/xenos/draw_state.cpp
-@@ -653,19 +653,19 @@ bool GetResolveInfo(const XenosSettings& settings, const xenos::RegisterFile& re
-     u32 dest_base_x = static_cast<u32>(x0) & ~dest_base_relative_x_mask;
-     u32 dest_base_y = static_cast<u32>(y0) & ~dest_base_relative_y_mask;
+@@ -725,19 +725,19 @@ bool GetResolveInfo(const XenosSettings& settings, const xenos::RegisterFile& re
+     u32 dest_base_x = dest_addr_x0 & ~dest_base_relative_x_mask;
+     u32 dest_base_y = dest_addr_y0 & ~dest_base_relative_y_mask;
      if (rb_copy_dest_info.copy_dest_array) {
 -      copy_dest_base_adjusted += xenos::GetTiledOffset3D(
 +      copy_dest_base_adjusted += static_cast<u32>(xenos::GetTiledOffset3D(
@@ -59,19 +59,19 @@ index b72912d0b1ab1e9f3f7c20a0e3e51cacdcc22e4e..05f3d154c932ddfdc36d42d50ee6d7d9
 -          rb_copy_dest_pitch.copy_dest_pitch, rb_copy_dest_pitch.copy_dest_height, bpp_log2);
 +          rb_copy_dest_pitch.copy_dest_pitch, rb_copy_dest_pitch.copy_dest_height, bpp_log2));
        copy_dest_extent_start =
-           rb_copy_dest_base +
--          xenos::GetTiledAddressLowerBound3D(
-+          static_cast<u32>(xenos::GetTiledAddressLowerBound3D(
-               static_cast<u32>(x0), static_cast<u32>(y0), rb_copy_dest_info.copy_dest_layer,
--              rb_copy_dest_pitch.copy_dest_pitch, rb_copy_dest_pitch.copy_dest_height, bpp_log2);
--      copy_dest_extent_end = rb_copy_dest_base + xenos::GetTiledAddressUpperBound3D(
-+              rb_copy_dest_pitch.copy_dest_pitch, rb_copy_dest_pitch.copy_dest_height, bpp_log2));
-+      copy_dest_extent_end = rb_copy_dest_base + static_cast<u32>(xenos::GetTiledAddressUpperBound3D(
-                                                      static_cast<u32>(x1), static_cast<u32>(y1),
-                                                      rb_copy_dest_info.copy_dest_layer + 1,
-                                                      rb_copy_dest_pitch.copy_dest_pitch,
--                                                     rb_copy_dest_pitch.copy_dest_height, bpp_log2);
-+                                                     rb_copy_dest_pitch.copy_dest_height, bpp_log2));
+-          dest_addr_base + xenos::GetTiledAddressLowerBound3D(
++          dest_addr_base + static_cast<u32>(xenos::GetTiledAddressLowerBound3D(
+                                dest_addr_x0, dest_addr_y0, rb_copy_dest_info.copy_dest_layer,
+                                rb_copy_dest_pitch.copy_dest_pitch,
+-                               rb_copy_dest_pitch.copy_dest_height, bpp_log2);
++                               rb_copy_dest_pitch.copy_dest_height, bpp_log2));
+       copy_dest_extent_end =
+-          dest_addr_base + xenos::GetTiledAddressUpperBound3D(
++          dest_addr_base + static_cast<u32>(xenos::GetTiledAddressUpperBound3D(
+                                dest_addr_x1, dest_addr_y1, rb_copy_dest_info.copy_dest_layer + 1,
+                                rb_copy_dest_pitch.copy_dest_pitch,
+-                               rb_copy_dest_pitch.copy_dest_height, bpp_log2);
++                               rb_copy_dest_pitch.copy_dest_height, bpp_log2));
      } else {
        copy_dest_base_adjusted +=
            xenos::GetTiledOffset2D(static_cast<i32>(dest_base_x), static_cast<i32>(dest_base_y),

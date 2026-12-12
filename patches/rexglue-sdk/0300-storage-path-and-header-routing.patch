@@ -1,8 +1,8 @@
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
-index 51fe4effe3e71454a8351b4b03c1cde1e9ae0ffa..a6bbc397060a5df2329c9c7cb81ebc5146954c50 100644
+index 37ac2365dac961074f726ff3535b3d1273ac2854..fa1b5caa9e1c7d0b9ada0d789241e530371bce75 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
-@@ -128,6 +128,19 @@ bool ContentManager::ValidName(std::string_view name) {
+@@ -129,6 +129,19 @@ bool ContentManager::ValidName(std::string_view name) {
    });
  }
  
@@ -22,7 +22,7 @@ index 51fe4effe3e71454a8351b4b03c1cde1e9ae0ffa..a6bbc397060a5df2329c9c7cb81ebc51
  u32 ContentManager::FlushContent(std::string_view root_name) {
    auto session_lock = user_profile_.LockSettings();
    std::lock_guard lock(mutex_);
-@@ -179,8 +192,12 @@ std::filesystem::path ContentManager::ResolvePackagePath(
+@@ -180,8 +193,12 @@ std::filesystem::path ContentManager::ResolvePackagePath(
      used_xuid = 0;
    }
  
@@ -36,7 +36,7 @@ index 51fe4effe3e71454a8351b4b03c1cde1e9ae0ffa..a6bbc397060a5df2329c9c7cb81ebc51
  }
  
  std::filesystem::path ContentManager::ResolvePackageHeaderPath(
-@@ -199,9 +216,12 @@ std::filesystem::path ContentManager::ResolvePackageHeaderPath(
+@@ -200,9 +217,12 @@ std::filesystem::path ContentManager::ResolvePackageHeaderPath(
    auto content_type_str = std::format("{:08X}", static_cast<u32>(content_type));
    std::string final_name = std::string(file_name) + ".header";
  
@@ -52,7 +52,7 @@ index 51fe4effe3e71454a8351b4b03c1cde1e9ae0ffa..a6bbc397060a5df2329c9c7cb81ebc51
  }
  
  std::filesystem::path ContentManager::ResolveHeaderPathFor(
-@@ -221,13 +241,15 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContent(
+@@ -222,13 +242,15 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContent(
  
    WaitForInstalls();
    auto package_root = ResolvePackageRoot(xuid, content_type, title_id);
@@ -69,7 +69,7 @@ index 51fe4effe3e71454a8351b4b03c1cde1e9ae0ffa..a6bbc397060a5df2329c9c7cb81ebc51
        continue;
      }
      const std::filesystem::path name = child.path().filename();
-@@ -238,7 +260,7 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContent(
+@@ -239,7 +261,7 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContent(
      kernel::XCONTENT_AGGREGATE_DATA content_data{};
      if (auto header =
              ReadContentHeaderFile(rex::string::PathToUTF8(name), xuid, title_id, content_type)) {
@@ -78,7 +78,7 @@ index 51fe4effe3e71454a8351b4b03c1cde1e9ae0ffa..a6bbc397060a5df2329c9c7cb81ebc51
      } else {
        content_data.device_id = device_id;
        content_data.content_type = content_type;
-@@ -246,8 +268,11 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContent(
+@@ -247,8 +269,11 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContent(
        content_data.SetFileName(rex::string::PathToUTF8(name));
        content_data.title_id = title_id;
        content_data.xuid = xuid;
@@ -91,7 +91,7 @@ index 51fe4effe3e71454a8351b4b03c1cde1e9ae0ffa..a6bbc397060a5df2329c9c7cb81ebc51
    }
    if (list_ec && list_ec != std::errc::no_such_file_or_directory &&
        list_ec != std::errc::not_a_directory) {
-@@ -325,7 +350,7 @@ std::unique_ptr<ContentPackage> ContentManager::ResolvePackage(
+@@ -326,7 +351,7 @@ std::unique_ptr<ContentPackage> ContentManager::ResolvePackage(
    return package;
  }
  
@@ -100,7 +100,7 @@ index 51fe4effe3e71454a8351b4b03c1cde1e9ae0ffa..a6bbc397060a5df2329c9c7cb81ebc51
    if (!output) return kernel::X_ERROR_INVALID_PARAMETER;
    const std::string name(data.file_name_raw, std::find(data.file_name_raw, data.file_name_raw + 42, '\0'));
    if (name.empty() || name == "." || name == ".." || name.find_first_of("/\\:") != std::string::npos)
-@@ -360,6 +385,8 @@ u32 ContentManager::GetContentAttributes(const kernel::XCONTENT_AGGREGATE_DATA&
+@@ -361,6 +386,8 @@ u32 ContentManager::GetContentAttributes(const kernel::XCONTENT_AGGREGATE_DATA&
    memory::store_and_swap<u64>(output + 20, info->write_time);
    memory::store_and_swap<u64>(output + 28, size);
    return kernel::X_ERROR_SUCCESS;
@@ -109,7 +109,7 @@ index 51fe4effe3e71454a8351b4b03c1cde1e9ae0ffa..a6bbc397060a5df2329c9c7cb81ebc51
  }
  
  bool ContentManager::HasContent(u64 xuid, const kernel::XCONTENT_AGGREGATE_DATA& data) {
-@@ -381,11 +408,11 @@ bool ContentManager::HasContent(u64 xuid, const kernel::XCONTENT_AGGREGATE_DATA&
+@@ -382,11 +409,11 @@ bool ContentManager::HasContent(u64 xuid, const kernel::XCONTENT_AGGREGATE_DATA&
  }
  
  Result<void> ContentManager::WriteContentHeaderFile(u64 xuid, kernel::XCONTENT_AGGREGATE_DATA data,
@@ -123,7 +123,7 @@ index 51fe4effe3e71454a8351b4b03c1cde1e9ae0ffa..a6bbc397060a5df2329c9c7cb81ebc51
      data.xuid = xuid;
    }
    auto header_path = ResolveHeaderPathFor(xuid, data);
-@@ -407,14 +434,16 @@ Result<void> ContentManager::WriteContentHeaderFile(u64 xuid, kernel::XCONTENT_A
+@@ -408,14 +435,16 @@ Result<void> ContentManager::WriteContentHeaderFile(u64 xuid, kernel::XCONTENT_A
                  sizeof(license_mask));
    }
    if (!platform::WriteHostFile(header_path, header, true)) {
@@ -142,7 +142,7 @@ index 51fe4effe3e71454a8351b4b03c1cde1e9ae0ffa..a6bbc397060a5df2329c9c7cb81ebc51
    WaitForInstalls();
    auto header_file_path = ResolvePackageHeaderPath(file_name, xuid, title_id, content_type);
    constexpr u32 kHeaderSize = sizeof(kernel::XCONTENT_AGGREGATE_DATA);
-@@ -440,10 +469,12 @@ Result<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ReadContentHeaderFile(
+@@ -441,10 +470,12 @@ Result<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ReadContentHeaderFile(
    kernel::XCONTENT_AGGREGATE_DATA data;
    std::memcpy(&data, buffer.data(), buffer.size());
    return data;
@@ -156,7 +156,7 @@ index 51fe4effe3e71454a8351b4b03c1cde1e9ae0ffa..a6bbc397060a5df2329c9c7cb81ebc51
    auto session_lock = user_profile_.LockSettings();
    WaitForInstall(ResolvePackagePath(xuid, data));
    {
-@@ -476,10 +507,12 @@ Result<void> ContentManager::CreateContent(const std::string_view root_name, u64
+@@ -477,10 +508,12 @@ Result<void> ContentManager::CreateContent(const std::string_view root_name, u64
      open_packages_.emplace(string::StringKeyIgnoreCase::Create(root_name), std::move(package));
    }
    return Ok();
@@ -170,7 +170,7 @@ index 51fe4effe3e71454a8351b4b03c1cde1e9ae0ffa..a6bbc397060a5df2329c9c7cb81ebc51
    auto session_lock = user_profile_.LockSettings();
    WaitForInstall(ResolvePackagePath(xuid, data));
    {
-@@ -512,6 +545,8 @@ Result<u32> ContentManager::OpenContent(const std::string_view root_name, u64 xu
+@@ -513,6 +546,8 @@ Result<u32> ContentManager::OpenContent(const std::string_view root_name, u64 xu
      open_packages_.emplace(string::StringKeyIgnoreCase::Create(root_name), std::move(package));
    }
    return license;
@@ -179,7 +179,7 @@ index 51fe4effe3e71454a8351b4b03c1cde1e9ae0ffa..a6bbc397060a5df2329c9c7cb81ebc51
  }
  
  Result<void> ContentManager::CloseContent(const std::string_view root_name) {
-@@ -534,7 +569,7 @@ Result<void> ContentManager::CloseContent(const std::string_view root_name) {
+@@ -535,7 +570,7 @@ Result<void> ContentManager::CloseContent(const std::string_view root_name) {
  }
  
  Result<std::vector<u8>> ContentManager::GetContentThumbnail(
@@ -188,7 +188,7 @@ index 51fe4effe3e71454a8351b4b03c1cde1e9ae0ffa..a6bbc397060a5df2329c9c7cb81ebc51
    auto package_path = ResolvePackagePath(xuid, data);
    auto thumb_path = package_path / detail::kThumbnailFileName;
    std::unique_lock lock(mutex_);
-@@ -545,11 +580,13 @@ Result<std::vector<u8>> ContentManager::GetContentThumbnail(
+@@ -546,11 +581,13 @@ Result<std::vector<u8>> ContentManager::GetContentThumbnail(
    } else {
      return Err<std::vector<u8>>(kernel::XResultError(kernel::X_ERROR_FILE_NOT_FOUND));
    }
@@ -203,7 +203,7 @@ index 51fe4effe3e71454a8351b4b03c1cde1e9ae0ffa..a6bbc397060a5df2329c9c7cb81ebc51
    auto package_path = ResolvePackagePath(xuid, data);
    std::unique_lock lock(mutex_);
    install_done_.wait(lock, [&] { return !IsInstalling(package_path); });
-@@ -567,9 +604,11 @@ Result<void> ContentManager::SetContentThumbnail(u64 xuid,
+@@ -568,9 +605,11 @@ Result<void> ContentManager::SetContentThumbnail(u64 xuid,
    } else {
      return Err(kernel::XResultError(kernel::X_ERROR_FILE_NOT_FOUND));
    }
@@ -216,7 +216,7 @@ index 51fe4effe3e71454a8351b4b03c1cde1e9ae0ffa..a6bbc397060a5df2329c9c7cb81ebc51
    auto package_path = ResolvePackagePath(xuid, data);
    u64 used_xuid =
        (data.xuid != static_cast<u64>(-1) && data.xuid != 0) ? static_cast<u64>(data.xuid) : xuid;
-@@ -615,6 +654,8 @@ Result<void> ContentManager::DeleteContent(u64 xuid, const kernel::XCONTENT_AGGR
+@@ -616,6 +655,8 @@ Result<void> ContentManager::DeleteContent(u64 xuid, const kernel::XCONTENT_AGGR
    }
    NotifyContentChanged();
    return Ok();

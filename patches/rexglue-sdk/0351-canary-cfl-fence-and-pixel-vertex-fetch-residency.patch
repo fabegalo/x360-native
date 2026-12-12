@@ -1,5 +1,5 @@
 diff --git a/src/gpu/xenos/command_processor.cpp b/src/gpu/xenos/command_processor.cpp
-index 4df21d7..cf155b8 100644
+index 4df21d78a5cbf0897dd48af037f80a43d8c97066..cf155b85b2e9e389bad6b9fa802152a8afcc7b9c 100644
 --- a/src/gpu/xenos/command_processor.cpp
 +++ b/src/gpu/xenos/command_processor.cpp
 @@ -827,6 +827,9 @@ bool CommandProcessor::ExecutePacketType3(memory::RingBuffer* reader, u32 packet
@@ -13,7 +13,7 @@ index 4df21d7..cf155b8 100644
        break;
      case PM4_EVENT_WRITE_EXT:
 diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
-index b94b032..50be14c 100644
+index a62ca019d5ee6115e5404c2b0cd176068d9602ad..c30fe9d4c7ce93235b9a39ca1453d625d471a8b1 100644
 --- a/src/gpu/xenos/d3d12/command_processor.cpp
 +++ b/src/gpu/xenos/d3d12/command_processor.cpp
 @@ -2548,10 +2548,13 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
@@ -43,7 +43,7 @@ index b94b032..50be14c 100644
          // Do not mark in-sync: new float/bool constants can activate this fetch
          // without a descriptor write. The GPU keeps the original predication.
 diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
-index 7b7127d..1d5eb40 100644
+index 7b7127d54b38745dcc89a2cf1175e71fb44eb91d..1d5eb405ef0c91e664c1dac683fadae8cd360f3f 100644
 --- a/src/gpu/xenos/vulkan/command_processor.cpp
 +++ b/src/gpu/xenos/vulkan/command_processor.cpp
 @@ -4208,10 +4208,13 @@ bool VulkanCommandProcessor::IssueDraw(xenos::PrimitiveType prim_type, u32 index

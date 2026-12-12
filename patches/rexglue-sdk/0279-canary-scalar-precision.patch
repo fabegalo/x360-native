@@ -1,5 +1,5 @@
 diff --git a/src/base/settings/aliases.cpp b/src/base/settings/aliases.cpp
-index afb0fcc662fbfc8a5cf6a0f6e2113d1c641cd1d4..f0234ce75ceadc8ebc640f1e65eaf60827b06183 100644
+index d681832194aeb45b4d3fadadea4fab084ce40631..5e5bd9855aeb6cd9a5bf81443007317ddf765a4a 100644
 --- a/src/base/settings/aliases.cpp
 +++ b/src/base/settings/aliases.cpp
 @@ -139,6 +139,8 @@ constexpr std::pair<const char*, const char*> kAliases[] = {
@@ -45,7 +45,7 @@ index 32b7f1720df67f3cfaca09c41873be3126383e7c..e244f0413d49936e59389d38834b308a
  }
  
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-index 423ab0b27c1e6017c57fb90fc632f761b6df55b3..1093076aadc87d3b1b428f8ef902eb26cdc154ed 100644
+index c018c3128d8ea1c570ad99c5cb8c0719cc390179..e791689ea1aa8d28cf758445313f616dc5cf1cbb 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 @@ -96,6 +96,7 @@ class DXBCShaderTranslator : public ShaderTranslator {
@@ -414,10 +414,10 @@ index 20153f81c45bfb623f11f9f7bd37299494a96c18..be177b26fef7c978ca9f025c67d4de3d
          a_.OpEq(dxbc::Dest::R(is_zero_temp, 0b0001), dxbc::Src::R(is_zero_temp, dxbc::Src::kXXXX),
                  dxbc::Src::LF(0.0f));
 diff --git a/src/gpu/xenos/pipeline/shader/interpreter.cpp b/src/gpu/xenos/pipeline/shader/interpreter.cpp
-index 9f079d195c67b2c271d969ff2eceacd9a4d23927..7e317460ac232ccaf4b54e4214e8b01f7c604e48 100644
+index a0e24fc63bd4224954653112a8ae3a07440230f7..6a0beee3bd2195af16f5002b5eedfb96ad691809 100644
 --- a/src/gpu/xenos/pipeline/shader/interpreter.cpp
 +++ b/src/gpu/xenos/pipeline/shader/interpreter.cpp
-@@ -281,6 +281,7 @@ f32 ShaderInterpreter::ReduceFloatPrecision(f32 value, u32 mantissa_bits) {
+@@ -276,6 +276,7 @@ f32 ShaderInterpreter::ReduceFloatPrecision(f32 value, u32 mantissa_bits) {
  }
  
  void ShaderInterpreter::ExecuteALUInstruction(xenos::ucode::AluInstruction instr) {
@@ -425,7 +425,7 @@ index 9f079d195c67b2c271d969ff2eceacd9a4d23927..7e317460ac232ccaf4b54e4214e8b01f
    f32 vector_result[4] = {};
    xenos::ucode::AluVectorOpcode vector_opcode = instr.GetVectorOpcode();
    const xenos::ucode::AluVectorOpcodeTraits& vector_opcode_info =
-@@ -297,23 +298,24 @@ void ShaderInterpreter::ExecuteALUInstruction(xenos::ucode::AluInstruction instr
+@@ -292,23 +293,24 @@ void ShaderInterpreter::ExecuteALUInstruction(xenos::ucode::AluInstruction instr
        bool vector_src_absolute = false;
        std::array<f32, 4> vector_src_float_constant;
        if (instr.IsSrcTemp(1 + i)) {
@@ -458,7 +458,7 @@ index 9f079d195c67b2c271d969ff2eceacd9a4d23927..7e317460ac232ccaf4b54e4214e8b01f
                  vector_src_swizzle, j)]);
          vector_src_component = std::bit_cast<f32>(
              (std::bit_cast<u32>(vector_src_component) & vector_src_absolute_mask) ^
-@@ -339,43 +341,48 @@ void ShaderInterpreter::ExecuteALUInstruction(xenos::ucode::AluInstruction instr
+@@ -334,43 +336,48 @@ void ShaderInterpreter::ExecuteALUInstruction(xenos::ucode::AluInstruction instr
        } break;
        case xenos::ucode::AluVectorOpcode::kMax: {
          for (u32 i = 0; i < 4; ++i) {
@@ -520,7 +520,7 @@ index 9f079d195c67b2c271d969ff2eceacd9a4d23927..7e317460ac232ccaf4b54e4214e8b01f
          }
        } break;
        case xenos::ucode::AluVectorOpcode::kTrunc: {
-@@ -399,8 +406,9 @@ void ShaderInterpreter::ExecuteALUInstruction(xenos::ucode::AluInstruction instr
+@@ -394,8 +401,9 @@ void ShaderInterpreter::ExecuteALUInstruction(xenos::ucode::AluInstruction instr
        } break;
        case xenos::ucode::AluVectorOpcode::kCndEq: {
          for (u32 i = 0; i < 4; ++i) {
@@ -532,7 +532,7 @@ index 9f079d195c67b2c271d969ff2eceacd9a4d23927..7e317460ac232ccaf4b54e4214e8b01f
          }
        } break;
        case xenos::ucode::AluVectorOpcode::kCndGe: {
-@@ -412,8 +420,9 @@ void ShaderInterpreter::ExecuteALUInstruction(xenos::ucode::AluInstruction instr
+@@ -407,8 +415,9 @@ void ShaderInterpreter::ExecuteALUInstruction(xenos::ucode::AluInstruction instr
        } break;
        case xenos::ucode::AluVectorOpcode::kCndGt: {
          for (u32 i = 0; i < 4; ++i) {
@@ -544,7 +544,7 @@ index 9f079d195c67b2c271d969ff2eceacd9a4d23927..7e317460ac232ccaf4b54e4214e8b01f
          }
        } break;
        case xenos::ucode::AluVectorOpcode::kDp4: {
-@@ -481,10 +490,13 @@ void ShaderInterpreter::ExecuteALUInstruction(xenos::ucode::AluInstruction instr
+@@ -476,10 +485,13 @@ void ShaderInterpreter::ExecuteALUInstruction(xenos::ucode::AluInstruction instr
              std::isgreaterequal(vector_operands[0][0], vector_operands[0][2]) &&
              std::isgreaterequal(vector_operands[0][0], vector_operands[0][3])) {
            vector_result[0] = vector_operands[0][0];
@@ -561,7 +561,7 @@ index 9f079d195c67b2c271d969ff2eceacd9a4d23927..7e317460ac232ccaf4b54e4214e8b01f
            vector_result[0] = vector_operands[0][2];
          } else {
            vector_result[0] = vector_operands[0][3];
-@@ -523,34 +535,38 @@ void ShaderInterpreter::ExecuteALUInstruction(xenos::ucode::AluInstruction instr
+@@ -518,34 +530,38 @@ void ShaderInterpreter::ExecuteALUInstruction(xenos::ucode::AluInstruction instr
                  : vector_operands[0][0] + 1.0f;
          replicate_vector_result_x = true;
        } break;
@@ -618,7 +618,7 @@ index 9f079d195c67b2c271d969ff2eceacd9a4d23927..7e317460ac232ccaf4b54e4214e8b01f
          replicate_vector_result_x = true;
        } break;
        case xenos::ucode::AluVectorOpcode::kDst: {
-@@ -563,12 +579,13 @@ void ShaderInterpreter::ExecuteALUInstruction(xenos::ucode::AluInstruction instr
+@@ -558,12 +574,13 @@ void ShaderInterpreter::ExecuteALUInstruction(xenos::ucode::AluInstruction instr
          vector_result[3] = vector_operands[1][3];
        } break;
        case xenos::ucode::AluVectorOpcode::kMaxA: {
@@ -637,7 +637,7 @@ index 9f079d195c67b2c271d969ff2eceacd9a4d23927..7e317460ac232ccaf4b54e4214e8b01f
          }
        } break;
        default: {
-@@ -590,16 +607,16 @@ void ShaderInterpreter::ExecuteALUInstruction(xenos::ucode::AluInstruction instr
+@@ -585,16 +602,16 @@ void ShaderInterpreter::ExecuteALUInstruction(xenos::ucode::AluInstruction instr
    bool scalar_src_absolute = false;
    switch (scalar_opcode_info.operand_count) {
      case 1: {
@@ -660,7 +660,7 @@ index 9f079d195c67b2c271d969ff2eceacd9a4d23927..7e317460ac232ccaf4b54e4214e8b01f
        } else {
          scalar_src_float_constant =
              GetFloatConstant(scalar_src_register, instr.IsSrcConstAddressed(3),
-@@ -607,10 +624,13 @@ void ShaderInterpreter::ExecuteALUInstruction(xenos::ucode::AluInstruction instr
+@@ -602,10 +619,13 @@ void ShaderInterpreter::ExecuteALUInstruction(xenos::ucode::AluInstruction instr
          scalar_src_ptr = scalar_src_float_constant.data();
        }
        u32 scalar_src_swizzle = instr.GetSrcSwizzle(3);
@@ -677,7 +677,7 @@ index 9f079d195c67b2c271d969ff2eceacd9a4d23927..7e317460ac232ccaf4b54e4214e8b01f
        }
      } break;
      case 2: {
-@@ -624,7 +644,8 @@ void ShaderInterpreter::ExecuteALUInstruction(xenos::ucode::AluInstruction instr
+@@ -619,7 +639,8 @@ void ShaderInterpreter::ExecuteALUInstruction(xenos::ucode::AluInstruction instr
        // r#.x.
        scalar_operands[1] = GetTempRegister(
            instr.GetScalarConstRegOpSrcTempReg(),
@@ -687,7 +687,7 @@ index 9f079d195c67b2c271d969ff2eceacd9a4d23927..7e317460ac232ccaf4b54e4214e8b01f
      } break;
      default:
        break;
-@@ -648,14 +669,30 @@ void ShaderInterpreter::ExecuteALUInstruction(xenos::ucode::AluInstruction instr
+@@ -643,14 +664,30 @@ void ShaderInterpreter::ExecuteALUInstruction(xenos::ucode::AluInstruction instr
      case xenos::ucode::AluScalarOpcode::kAddsPrev: {
        state_.previous_scalar = scalar_operands[0] + state_.previous_scalar;
      } break;
@@ -721,7 +721,7 @@ index 9f079d195c67b2c271d969ff2eceacd9a4d23927..7e317460ac232ccaf4b54e4214e8b01f
      case xenos::ucode::AluScalarOpcode::kMulsPrev: {
        // Direct3D 9 gives +0 for 0 or denormal * anything.
        state_.previous_scalar = (scalar_operands[0] != 0.0f && state_.previous_scalar != 0.0f)
-@@ -663,10 +700,13 @@ void ShaderInterpreter::ExecuteALUInstruction(xenos::ucode::AluInstruction instr
+@@ -658,10 +695,13 @@ void ShaderInterpreter::ExecuteALUInstruction(xenos::ucode::AluInstruction instr
                                     : 0.0f;
      } break;
      case xenos::ucode::AluScalarOpcode::kMulsPrev2: {
@@ -737,7 +737,7 @@ index 9f079d195c67b2c271d969ff2eceacd9a4d23927..7e317460ac232ccaf4b54e4214e8b01f
          // Direct3D 9 gives +0 for 0 or denormal * anything.
          state_.previous_scalar = (scalar_operands[0] != 0.0f && state_.previous_scalar != 0.0f)
                                       ? scalar_operands[0] * state_.previous_scalar
-@@ -674,14 +714,16 @@ void ShaderInterpreter::ExecuteALUInstruction(xenos::ucode::AluInstruction instr
+@@ -669,14 +709,16 @@ void ShaderInterpreter::ExecuteALUInstruction(xenos::ucode::AluInstruction instr
        }
      } break;
      case xenos::ucode::AluScalarOpcode::kMaxs: {
@@ -760,7 +760,7 @@ index 9f079d195c67b2c271d969ff2eceacd9a4d23927..7e317460ac232ccaf4b54e4214e8b01f
      } break;
      case xenos::ucode::AluScalarOpcode::kSeqs: {
        state_.previous_scalar = static_cast<f32>(scalar_operands[0] == 0.0f);
-@@ -690,13 +732,15 @@ void ShaderInterpreter::ExecuteALUInstruction(xenos::ucode::AluInstruction instr
+@@ -685,13 +727,15 @@ void ShaderInterpreter::ExecuteALUInstruction(xenos::ucode::AluInstruction instr
        state_.previous_scalar = static_cast<f32>(std::isgreater(scalar_operands[0], 0.0f));
      } break;
      case xenos::ucode::AluScalarOpcode::kSges: {
@@ -778,7 +778,7 @@ index 9f079d195c67b2c271d969ff2eceacd9a4d23927..7e317460ac232ccaf4b54e4214e8b01f
      } break;
      case xenos::ucode::AluScalarOpcode::kTruncs: {
        state_.previous_scalar = std::trunc(scalar_operands[0]);
-@@ -764,18 +808,20 @@ void ShaderInterpreter::ExecuteALUInstruction(xenos::ucode::AluInstruction instr
+@@ -759,18 +803,20 @@ void ShaderInterpreter::ExecuteALUInstruction(xenos::ucode::AluInstruction instr
            ReduceFloatPrecision(1.0f / std::sqrt(scalar_operands[0]), kTranscendentalMantissaBits);
      } break;
      case xenos::ucode::AluScalarOpcode::kMaxAs: {
@@ -809,7 +809,7 @@ index 9f079d195c67b2c271d969ff2eceacd9a4d23927..7e317460ac232ccaf4b54e4214e8b01f
      } break;
      case xenos::ucode::AluScalarOpcode::kSubs:
      case xenos::ucode::AluScalarOpcode::kSubsc0:
-@@ -804,7 +850,9 @@ void ShaderInterpreter::ExecuteALUInstruction(xenos::ucode::AluInstruction instr
+@@ -799,7 +845,9 @@ void ShaderInterpreter::ExecuteALUInstruction(xenos::ucode::AluInstruction instr
      case xenos::ucode::AluScalarOpcode::kSetpInv: {
        state_.predicate = scalar_operands[0] == 1.0f;
        state_.previous_scalar =
@@ -820,7 +820,7 @@ index 9f079d195c67b2c271d969ff2eceacd9a4d23927..7e317460ac232ccaf4b54e4214e8b01f
      } break;
      case xenos::ucode::AluScalarOpcode::kSetpPop: {
        f32 new_counter = scalar_operands[0] - 1.0f;
-@@ -826,7 +874,8 @@ void ShaderInterpreter::ExecuteALUInstruction(xenos::ucode::AluInstruction instr
+@@ -821,7 +869,8 @@ void ShaderInterpreter::ExecuteALUInstruction(xenos::ucode::AluInstruction instr
        state_.previous_scalar = static_cast<f32>(std::isgreater(scalar_operands[0], 0.0f));
      } break;
      case xenos::ucode::AluScalarOpcode::kKillsGe: {
@@ -830,7 +830,7 @@ index 9f079d195c67b2c271d969ff2eceacd9a4d23927..7e317460ac232ccaf4b54e4214e8b01f
      } break;
      case xenos::ucode::AluScalarOpcode::kKillsNe: {
        state_.previous_scalar = static_cast<f32>(scalar_operands[0] != 0.0f);
-@@ -864,8 +913,9 @@ void ShaderInterpreter::ExecuteALUInstruction(xenos::ucode::AluInstruction instr
+@@ -859,8 +908,9 @@ void ShaderInterpreter::ExecuteALUInstruction(xenos::ucode::AluInstruction instr
      if (export_sink_) {
        f32 export_value[4];
        u32 export_constant_1_mask = instr.GetConstant1WriteMask();
@@ -842,7 +842,7 @@ index 9f079d195c67b2c271d969ff2eceacd9a4d23927..7e317460ac232ccaf4b54e4214e8b01f
        for (u32 i = 0; i < 4; ++i) {
          u32 export_component_bit = UINT32_C(1) << i;
          f32 export_component = 0.0f;
-@@ -885,7 +935,8 @@ void ShaderInterpreter::ExecuteALUInstruction(xenos::ucode::AluInstruction instr
+@@ -880,7 +930,8 @@ void ShaderInterpreter::ExecuteALUInstruction(xenos::ucode::AluInstruction instr
      }
    } else {
      if (vector_result_write_mask) {
@@ -852,7 +852,7 @@ index 9f079d195c67b2c271d969ff2eceacd9a4d23927..7e317460ac232ccaf4b54e4214e8b01f
        for (u32 i = 0; i < 4; ++i) {
          if (vector_result_write_mask & (UINT32_C(1) << i)) {
            vector_dest[i] = vector_result[i];
-@@ -893,7 +944,8 @@ void ShaderInterpreter::ExecuteALUInstruction(xenos::ucode::AluInstruction instr
+@@ -888,7 +939,8 @@ void ShaderInterpreter::ExecuteALUInstruction(xenos::ucode::AluInstruction instr
        }
      }
      if (scalar_result_write_mask) {
@@ -863,7 +863,7 @@ index 9f079d195c67b2c271d969ff2eceacd9a4d23927..7e317460ac232ccaf4b54e4214e8b01f
          if (scalar_result_write_mask & (UINT32_C(1) << i)) {
            scalar_dest[i] = scalar_result;
 diff --git a/src/gpu/xenos/pipeline/shader/interpreter.h b/src/gpu/xenos/pipeline/shader/interpreter.h
-index 75eb3124dd248563607781072f71a1beb56707e2..c356f2661ded5e8e8481e37e702c3e217737d986 100644
+index cb4629ec4396e9eb402079dbf2f3bfbacd00cd92..88626c25ef822c7c6df3994e061b0a4e672357c3 100644
 --- a/src/gpu/xenos/pipeline/shader/interpreter.h
 +++ b/src/gpu/xenos/pipeline/shader/interpreter.h
 @@ -29,8 +29,9 @@ namespace rex::gpu {
@@ -878,7 +878,7 @@ index 75eb3124dd248563607781072f71a1beb56707e2..c356f2661ded5e8e8481e37e702c3e21
  
    class ExportSink {
     public:
-@@ -128,7 +129,9 @@ class ShaderInterpreter {
+@@ -129,7 +130,9 @@ class ShaderInterpreter {
      return temp_registers_[GetTempRegisterIndex(address, is_relative)];
    }
    const std::array<f32, 4> GetFloatConstant(u32 address, bool is_relative,
@@ -889,7 +889,7 @@ index 75eb3124dd248563607781072f71a1beb56707e2..c356f2661ded5e8e8481e37e702c3e21
  
    void ExecuteALUInstruction(xenos::ucode::AluInstruction instr);
    void StoreFetchResult(u32 dest, bool is_dest_relative, u32 swizzle, const f32* value);
-@@ -136,6 +139,7 @@ class ShaderInterpreter {
+@@ -137,6 +140,7 @@ class ShaderInterpreter {
  
    const xenos::RegisterFile& register_file_;
    IPhysicalMemory& physical_memory_;
@@ -898,7 +898,7 @@ index 75eb3124dd248563607781072f71a1beb56707e2..c356f2661ded5e8e8481e37e702c3e21
    ExportSink* export_sink_ = nullptr;
  
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
-index 0bda2432658ab97ed9b9d9c82c0593f02e06d9d8..b906a981b94ce97e464e5a0b9e59bd6b8a47d176 100644
+index 62c65a081800494715eb139bf572adc0e1025893..cf988cad71a3911f9b498d9556d7e488a25e7f55 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
 @@ -83,6 +83,7 @@ ShaderModificationKey SPIRVShaderTranslator::GetDefaultVertexShaderModification(
@@ -918,7 +918,7 @@ index 0bda2432658ab97ed9b9d9c82c0593f02e06d9d8..b906a981b94ce97e464e5a0b9e59bd6b
  }
  
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-index 3338ffff43f4969ab3fe5ab471869241158a5a96..4f486508e047200187a412a7b4babdfa333fe6e9 100644
+index c6e87f8bff33ec49509c752d6d8dbaa7482808b1..918ca3644543afc230a7a305420d42decb1068cc 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
 @@ -52,6 +52,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
@@ -929,7 +929,7 @@ index 3338ffff43f4969ab3fe5ab471869241158a5a96..4f486508e047200187a412a7b4babdfa
  
      enum class DepthStencilMode : u32 {
        kNoModifiers,
-@@ -423,14 +424,15 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -426,14 +427,15 @@ class SPIRVShaderTranslator : public ShaderTranslator {
    SPIRVShaderTranslator(const Features& features, bool native_2x_msaa_with_attachments,
                          bool native_2x_msaa_no_attachments, bool edram_fragment_shader_interlock,
                          u32 draw_resolution_scale_x = 1, u32 draw_resolution_scale_y = 1,
@@ -947,7 +947,7 @@ index 3338ffff43f4969ab3fe5ab471869241158a5a96..4f486508e047200187a412a7b4babdfa
  
    ShaderModificationKey GetDefaultVertexShaderModification(
        u32 dynamic_addressable_register_count,
-@@ -832,6 +834,11 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -835,6 +837,11 @@ class SPIRVShaderTranslator : public ShaderTranslator {
     * @param memexport_em_potentially_written_before Bit mask of eM# elements possibly written.
     * @param predicate_written Set when the operation writes the predicate.
     */
@@ -959,7 +959,7 @@ index 3338ffff43f4969ab3fe5ab471869241158a5a96..4f486508e047200187a412a7b4babdfa
    spv::Id ProcessScalarALUOperation(const ParsedALUInstruction& instr,
                                      u8 memexport_em_potentially_written_before,
                                      bool& predicate_written);
-@@ -1050,6 +1057,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -1053,6 +1060,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
    u32 draw_resolution_scale_x_;
    u32 draw_resolution_scale_y_;
    bool scaled_texture_offsets_;
@@ -968,7 +968,7 @@ index 3338ffff43f4969ab3fe5ab471869241158a5a96..4f486508e047200187a412a7b4babdfa
    bool is_depth_only_fragment_shader_ = false;
  
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_alu.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator_alu.cpp
-index 6044e1fda3b8cbc6682b939a10bfe1b136631768..dd920f09f78033d9501d039fcf06f21fb3b4b3c1 100644
+index 55bee6437bb5f5cdfcb1043251373da2ee972dd1..864cc5ff1524ad2218d567cb3edb1cf64c971c50 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator_alu.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator_alu.cpp
 @@ -748,10 +748,11 @@ spv::Id SPIRVShaderTranslator::ProcessScalarALUOperation(const ParsedALUInstruct
@@ -1256,21 +1256,7 @@ index 6044e1fda3b8cbc6682b939a10bfe1b136631768..dd920f09f78033d9501d039fcf06f21f
      }
  
      case xenos::ucode::AluScalarOpcode::kKillsEq:
-@@ -1081,25 +1137,61 @@ spv::Id SPIRVShaderTranslator::ProcessScalarALUOperation(const ParsedALUInstruct
-       KillPixel(
-           builder_->createBinOp(
-               static_cast<spv::Op>(kOps[static_cast<size_t>(instr.scalar_opcode)]), type_bool,
--              GetOperandComponents(operand_storage[0], instr.scalar_operands[0], 0b0001),
--              instr.scalar_opcode == xenos::ucode::AluScalarOpcode::kKillsOne ? const_float_1
--                                                                              : const_float_0),
-+              GetOperandComponents(operand_storage[0],
-+                                         instr.scalar_operands[0], 0b0001),
-+                    instr.scalar_opcode == xenos::ucode::AluScalarOpcode::kKillsOne
-+                        ? const_float_1
-+                        : const_float_0),
-           memexport_em_potentially_written_before);
-       return const_float_0;
-     }
+@@ -1090,16 +1146,50 @@ spv::Id SPIRVShaderTranslator::ProcessScalarALUOperation(const ParsedALUInstruct
  
      case xenos::ucode::AluScalarOpcode::kMulsc0:
      case xenos::ucode::AluScalarOpcode::kMulsc1: {
@@ -1331,7 +1317,7 @@ index 6044e1fda3b8cbc6682b939a10bfe1b136631768..dd920f09f78033d9501d039fcf06f21f
        }
        return result;
      }
-@@ -1109,8 +1201,10 @@ spv::Id SPIRVShaderTranslator::ProcessScalarALUOperation(const ParsedALUInstruct
+@@ -1109,8 +1199,10 @@ spv::Id SPIRVShaderTranslator::ProcessScalarALUOperation(const ParsedALUInstruct
      case xenos::ucode::AluScalarOpcode::kSubsc1: {
        return builder_->CreateNoContractionBinOp(
            static_cast<spv::Op>(kOps[static_cast<size_t>(instr.scalar_opcode)]), type_float,
@@ -1345,7 +1331,7 @@ index 6044e1fda3b8cbc6682b939a10bfe1b136631768..dd920f09f78033d9501d039fcf06f21f
  
      case xenos::ucode::AluScalarOpcode::kRetainPrev:
 diff --git a/src/gpu/xenos/vulkan/pipeline_cache.cpp b/src/gpu/xenos/vulkan/pipeline_cache.cpp
-index 3254384f6889b31c7c10fe8db3c6d14f43c4f56a..78c01a72c58c9a068ae561c26fa5c73e70aa95a7 100644
+index b0c747ae754fb9097f92e16950731fda2e30efed..6a42e022d4af5597548271936545e6e5197aff4f 100644
 --- a/src/gpu/xenos/vulkan/pipeline_cache.cpp
 +++ b/src/gpu/xenos/vulkan/pipeline_cache.cpp
 @@ -117,7 +117,8 @@ bool VulkanPipelineCache::Initialize() {
@@ -1359,7 +1345,7 @@ index 3254384f6889b31c7c10fe8db3c6d14f43c4f56a..78c01a72c58c9a068ae561c26fa5c73e
    if (edram_fragment_shader_interlock) {
      std::vector<u8> depth_only_fragment_shader_code =
 diff --git a/src/gpu/xenos/xenos_settings.h b/src/gpu/xenos/xenos_settings.h
-index 43a8728052955805b5a7c5f77e0d29a1c2a2a106..a1cb11bf149b9a51314c825ed7b07b9e74c2c186 100644
+index dedd40461ec9a08f8d622bfe0f2ea076a321239c..04f6934b2d8de944ec46b170303a18986666e716 100644
 --- a/src/gpu/xenos/xenos_settings.h
 +++ b/src/gpu/xenos/xenos_settings.h
 @@ -39,6 +39,8 @@ class XenosSettings : public SettingOwner {

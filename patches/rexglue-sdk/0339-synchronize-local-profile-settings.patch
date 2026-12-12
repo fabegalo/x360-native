@@ -12,10 +12,10 @@ index 0abf828df32003d2580e1d2a59c70a7d475e712d..5283a6765880ac999e9223ccf2257b19
     * Returns a setting, loading a title specific one from disk if the title has not loaded it, null
     * when the ID is unknown.
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 321d62816d8308780968bac54523ceaf58adfe5a..2469a8f457114276ab5cb89ae8c3197290eecb5e 100644
+index 67e32e9a5e47c3c7e3d577ddec66a0b013601df9..48de43cd1c8ef7390aaae7b40fb51865c1e5064a 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -207,6 +207,7 @@ REX_XAM_FORWARD(__imp__XamUserGetName)
+@@ -208,6 +208,7 @@ REX_XAM_FORWARD(__imp__XamUserGetName)
  REX_XAM_FORWARD(__imp__XamUserGetSigninInfo)
  REX_XAM_FORWARD(__imp__XamUserGetSigninState)
  REX_XAM_FORWARD(__imp__XamUserGetXUID)
@@ -24,10 +24,10 @@ index 321d62816d8308780968bac54523ceaf58adfe5a..2469a8f457114276ab5cb89ae8c31972
  REX_XAM_FORWARD(__imp__XamUserReadProfileSettings)
  REX_XAM_FORWARD(__imp__XamUserReadProfileSettingsEx)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index da59f1804565a6f1c6d86e4a4eeca73bee6fba36..e1df5e22b94f729eebcb6d1150653ab30dd8579d 100644
+index a2aa376e49842f90113e711a9c83bd22b3421a66..8ecbb0f62b7b82ad3557638ca694af13072e78a6 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1498,7 +1498,6 @@ REX_EXPORT_STUB(__imp__XamUserOverrideDeviceBindings);
+@@ -1497,7 +1497,6 @@ REX_EXPORT_STUB(__imp__XamUserOverrideDeviceBindings);
  REX_EXPORT_STUB(__imp__XamUserOverrideGlobalState);
  REX_EXPORT_STUB(__imp__XamUserOverrideUserInfo);
  REX_EXPORT_STUB(__imp__XamUserPrefetchProfileSettings);

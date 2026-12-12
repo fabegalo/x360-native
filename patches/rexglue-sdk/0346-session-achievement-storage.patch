@@ -1,8 +1,8 @@
 diff --git a/src/xam/xam_state.h b/src/xam/xam_state.h
-index 274d45df7a5b2181e562ad320da2fbbb6cbd62b0..296144a8c13a50cd45e4abd813fda02eba0133ed 100644
+index 1f921da8107bd21ef84a05a7b5619a7b290e5b5b..06059b6c15090c5ee67a7d41a1cba7bc32457084 100644
 --- a/src/xam/xam_state.h
 +++ b/src/xam/xam_state.h
-@@ -152,7 +152,9 @@ class XAMState : public rex::NonCopyable {
+@@ -153,7 +153,9 @@ class XAMState : public rex::NonCopyable {
  
    void SetUserLanguage(rex::kernel::XLanguage language) {
      user_language_ = language;

@@ -12,10 +12,10 @@ index 7747544fe4c0e0bc738adb77afeaae266c99933e..45b2cc72e2b18863406efcc82747fff9
     * @param allocation_type MemoryAllocationFlag bits.
     * @param protect MemoryProtectFlag bits.
 diff --git a/src/kernel/memory.cpp b/src/kernel/memory.cpp
-index 7f2a53536336d0c9f16b7ec04aa758ed8b0a1e66..05c7d093d7e6b451a46d01aec06242c4c3c44180 100644
+index cd982e6b93e42f7e799911f905ffe73a485d64bf..7497ff6558d75933e93efbfae6afd77d8c392b8d 100644
 --- a/src/kernel/memory.cpp
 +++ b/src/kernel/memory.cpp
-@@ -1213,9 +1213,7 @@ bool BaseHeap::AllocSystemHeap(u32 size, u32 alignment, u32 allocation_type, u32
+@@ -1222,9 +1222,7 @@ bool BaseHeap::AllocSystemHeap(u32 size, u32 alignment, u32 allocation_type, u32
    alignment = rex::RoundUpNonZero(alignment, page_size_);
  
    u32 low_address = heap_base_;

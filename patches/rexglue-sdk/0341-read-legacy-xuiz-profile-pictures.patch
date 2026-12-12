@@ -1,5 +1,5 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 2469a8f457114276ab5cb89ae8c3197290eecb5e..4a69e6759f3b9e580210d1da8b2ee715a43abe59 100644
+index 48de43cd1c8ef7390aaae7b40fb51865c1e5064a..6b1750d021581cbfa3f2068995bb5a59606713d5 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
 @@ -136,6 +136,7 @@ REX_XAM_FORWARD(__imp__XamFree)
@@ -11,7 +11,7 @@ index 2469a8f457114276ab5cb89ae8c3197290eecb5e..4a69e6759f3b9e580210d1da8b2ee715
  REX_XAM_FORWARD(__imp__XamGetLanguage)
  REX_XAM_FORWARD(__imp__XamGetLanguageFromOnlineLanguage)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index e1df5e22b94f729eebcb6d1150653ab30dd8579d..7b946f43251d1397c7762de2e00d952aae974e52 100644
+index 8ecbb0f62b7b82ad3557638ca694af13072e78a6..a3084126550ea7e742f150c9d5029526ae8a458b 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
 @@ -444,7 +444,6 @@ REX_EXPORT_STUB(__imp__XamGetDashBackstackNodesCount);
@@ -23,10 +23,10 @@ index e1df5e22b94f729eebcb6d1150653ab30dd8579d..7b946f43251d1397c7762de2e00d952a
  REX_EXPORT_STUB(__imp__XamGetErrorStringFromWebService);
  REX_EXPORT_STUB(__imp__XamGetGameRatings);
 diff --git a/src/xam/xam_state.h b/src/xam/xam_state.h
-index cc003caaefe113a5a3de57b15ff015abe294b934..d525434ec62797425a3fcfa3b0a99b9e45fc3b27 100644
+index 0d2b99783a24b362ed33c0f84bc0cc6ded7f3fc9..c7a853ece6cd56b06ac9eeb61694794a6c4d011d 100644
 --- a/src/xam/xam_state.h
 +++ b/src/xam/xam_state.h
-@@ -150,6 +150,8 @@ class XAMState : public rex::NonCopyable {
+@@ -151,6 +151,8 @@ class XAMState : public rex::NonCopyable {
  
    u32 GetLanguageLocaleFallback(u32 language);
  
@@ -35,7 +35,7 @@ index cc003caaefe113a5a3de57b15ff015abe294b934..d525434ec62797425a3fcfa3b0a99b9e
    void SetMicArrayIdleUsers(u32 mask, bool request_update) {
      std::lock_guard lock(mic_array_idle_mutex_);
      mic_array_idle_users_ = mask;
-@@ -191,6 +193,9 @@ class XAMState : public rex::NonCopyable {
+@@ -228,6 +230,9 @@ class XAMState : public rex::NonCopyable {
    bool mic_array_idle_update_pending_ = false;
    std::mutex language_fallback_mutex_;
    u32 language_fallback_table_ = 0;

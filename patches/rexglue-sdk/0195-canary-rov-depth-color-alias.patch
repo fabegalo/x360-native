@@ -1,8 +1,8 @@
 diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
-index cd34d4771ce22234bf6c5d67ea7cf17afe6191a2..f394395980651351f8ec5896f5d31f525f115d5e 100644
+index 2e6941e33c9dc1c07f9433201b3f6671f572daaa..50b36e8a6519212118593e133ddf340620bdd294 100644
 --- a/src/gpu/xenos/d3d12/command_processor.cpp
 +++ b/src/gpu/xenos/d3d12/command_processor.cpp
-@@ -3456,13 +3456,19 @@ void D3D12CommandProcessor::UpdateSystemConstantValues(
+@@ -3465,13 +3465,19 @@ void D3D12CommandProcessor::UpdateSystemConstantValues(
      }
    }
  

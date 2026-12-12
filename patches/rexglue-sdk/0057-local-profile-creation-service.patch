@@ -1,8 +1,8 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 231274371a6deb90351442976a7cd673bcca841c..5e00c7d65112fe46c3199513eccc76378e6a7d98 100644
+index 7428c36a5c96232094efbd56fc9606998f802cb8..5e31f18b9277c6ce2675b4dbe1bc8657e31e5cbb 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -353,3 +353,7 @@ REX_XAM_FORWARD(__imp__XamShowGuideUI)
+@@ -354,3 +354,7 @@ REX_XAM_FORWARD(__imp__XamShowGuideUI)
  REX_XAM_FORWARD(__imp__XamShowSigninUIp)
  
  REX_XAM_FORWARD(__imp__XamHudGetUserIndex)
@@ -11,7 +11,7 @@ index 231274371a6deb90351442976a7cd673bcca841c..5e00c7d65112fe46c3199513eccc7637
 +
 +REX_XAM_FORWARD(__imp__XamProfileGetCreationStatus)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 952c3f2b6566ff4df3da5c1950ec21de96a7b1a4..8a7e259826d6e4234f29c1e3f8e349512da6449f 100644
+index 59f0bae93154ac07b15dbbd6635465b66345e9a0..32618eb4a3599118f2402e76edfe4dabd5d63461 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
 @@ -645,13 +645,13 @@ REX_EXPORT_STUB(__imp__XamPngEncodeEx);

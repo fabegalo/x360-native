@@ -33,20 +33,20 @@ index 860407c3ec24ba089273e51861c2058387cc3585..0abf828df32003d2580e1d2a59c70a7d
    mutable std::mutex identity_mutex_;
    Identity identity_;
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 0189e5ee70dc927e461a32ce99875abe82a127e2..321d62816d8308780968bac54523ceaf58adfe5a 100644
+index 2cf7c3106387b8304f81cda5d9b03a6fd45d6cb2..67e32e9a5e47c3c7e3d577ddec66a0b013601df9 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -432,3 +432,5 @@ REX_XAM_FORWARD(__imp__XamContentGetLocalizedDeviceData)
+@@ -433,3 +433,5 @@ REX_XAM_FORWARD(__imp__XamContentGetLocalizedDeviceData)
  REX_XAM_FORWARD(__imp__XamContentCopyInternal)
  REX_XAM_FORWARD(__imp__XamContentMoveInternal)
  REX_XAM_FORWARD(__imp__XamContentRegisterChangeCallback)
 +
 +REX_XAM_FORWARD(__imp__XamWriteGamerTileEx)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 5380bad066f09fbc7148a607fbc8dd06275fb7e5..da59f1804565a6f1c6d86e4a4eeca73bee6fba36 100644
+index 29419efd4fb24b970f3870c51d5e42fca5b5cdbc..a2aa376e49842f90113e711a9c83bd22b3421a66 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -757,7 +757,6 @@ REX_EXPORT_STUB(__imp__XamWebInstrumentationSendReport);
+@@ -756,7 +756,6 @@ REX_EXPORT_STUB(__imp__XamWebInstrumentationSendReport);
  REX_EXPORT_STUB(__imp__XamWebInstrumentationSetUserVar);
  REX_EXPORT_STUB(__imp__XamWebInstrumentationSetUserVarNoEscape);
  REX_EXPORT_STUB(__imp__XamWriteBiometricData);

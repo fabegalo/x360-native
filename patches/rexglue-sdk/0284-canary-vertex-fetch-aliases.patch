@@ -1,5 +1,5 @@
 diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
-index 38967105b8f6b9f284cf3229f1905fced476e371..98f5e70b3fee6325deb5e53e975045c837d0d479 100644
+index 85d5ddebae347e8646e8798a2dd9fa1617e4946b..941fd92e4e7066379c0aceb17ffd6c1e8a355935 100644
 --- a/src/gpu/xenos/d3d12/command_processor.cpp
 +++ b/src/gpu/xenos/d3d12/command_processor.cpp
 @@ -2396,6 +2396,7 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
@@ -11,7 +11,7 @@ index 38967105b8f6b9f284cf3229f1905fced476e371..98f5e70b3fee6325deb5e53e975045c8
            IsVertexFetchInactive(vertex_shader->GetUcodeData(), regs, vfetch_index)) {
          // Do not mark in-sync: new float/bool constants can activate this fetch
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp
-index c157e9c84834f0628b2083fddb6e6753a98e1dda..c6b198e2f6bf534df6de7b6fda5c14aded55dc72 100644
+index 3dc4659e152d0ebff12df5a3964fdf21f9d99206..8fb94be7a45eed6e4916321ee77bcb48781d6cf6 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp
 @@ -78,13 +78,18 @@ void DXBCShaderTranslator::ProcessVertexFetchInstruction(
@@ -37,20 +37,20 @@ index c157e9c84834f0628b2083fddb6e6753a98e1dda..c6b198e2f6bf534df6de7b6fda5c14ad
      }
    }
  
-@@ -122,7 +127,7 @@ void DXBCShaderTranslator::ProcessVertexFetchInstruction(
-             fetch_constant_src.SelectFromSwizzled(1));
-   // bounds_temp.y = base address of the buffer in bytes.
-   a_.OpAnd(dxbc::Dest::R(bounds_temp, 0b0010), fetch_constant_src.SelectFromSwizzled(0),
--           dxbc::Src::LU(~static_cast<u32>(3)));
-+           dxbc::Src::LU(0x1FFFFFFC));
-   // bounds_temp.x = exclusive end of the buffer in bytes.
-   a_.OpUMAd(dxbc::Dest::R(bounds_temp, 0b0001), dxbc::Src::R(bounds_temp, dxbc::Src::kXXXX),
-             dxbc::Src::LU(4), dxbc::Src::R(bounds_temp, dxbc::Src::kYYYY));
+@@ -164,7 +169,7 @@ void DXBCShaderTranslator::ProcessVertexFetchInstruction(
+   {
+     u32 buffer_temp = PushSystemTemp();
+     a_.OpAnd(dxbc::Dest::R(buffer_temp, 0b0011), fetch_constant_src,
+-             dxbc::Src::LU(~UINT32_C(3), ((UINT32_C(1) << 24) - 1) << 2, 0, 0));
++             dxbc::Src::LU(0x1FFFFFFC, ((UINT32_C(1) << 24) - 1) << 2, 0, 0));
+     u32 bounds_temp = PushSystemTemp();
+     dxbc::Dest bounds_dest(dxbc::Dest::R(bounds_temp, needed_words));
+     dxbc::Src bounds_src(dxbc::Src::R(bounds_temp));
 diff --git a/src/gpu/xenos/pipeline/shader/interpreter.cpp b/src/gpu/xenos/pipeline/shader/interpreter.cpp
-index 23c9369021ca76788a8a609a452ec14bc6d5a92c..9f079d195c67b2c271d969ff2eceacd9a4d23927 100644
+index 14961f7862a00fa30e38086bd474f0726ccc21b3..a0e24fc63bd4224954653112a8ae3a07440230f7 100644
 --- a/src/gpu/xenos/pipeline/shader/interpreter.cpp
 +++ b/src/gpu/xenos/pipeline/shader/interpreter.cpp
-@@ -943,8 +943,10 @@ void ShaderInterpreter::ExecuteVertexFetchInstruction(xenos::ucode::VertexFetchI
+@@ -938,8 +938,10 @@ void ShaderInterpreter::ExecuteVertexFetchInstruction(xenos::ucode::VertexFetchI
  
    xenos::VertexFetch fetch_constant =
        register_file_.GetVertexFetch(state_.vfetch_full_last.GetFetchConstantIndex());
@@ -62,39 +62,35 @@ index 23c9369021ca76788a8a609a452ec14bc6d5a92c..9f079d195c67b2c271d969ff2eceacd9
          GetTempRegister(instr.GetSrcReg(), instr.IsSrcRelative())[instr.GetSrcSwizzle()] +
          (instr.IsIndexRounded() ? 0.5f : 0.0f)));
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp
-index f8682dd995d424d4d4cb14a6b54f1531f9616e69..4d5f30b28a6774f33297d33789b9de2f9082fa14 100644
+index 6be5ee2a6f9447c1cc6744de49b50eff80cf733f..3af6702f7e8b94ca3721d645385c3dd76d9047f8 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp
-@@ -66,8 +66,9 @@ void SPIRVShaderTranslator::ProcessVertexFetchInstruction(
-     address = builder_->createLoad(var_main_vfetch_address_, spv::NoPrecision);
-     fetch_end = builder_->createLoad(var_main_vfetch_bound_, spv::NoPrecision);
-   } else {
--    // Get the base address in dwords from the bits 2:31 of the first fetch
-+    // Bits 2:28 name physical dwords; upper writeback/XPS bits alias them.
+@@ -43,6 +43,7 @@ void SPIRVShaderTranslator::ProcessVertexFetchInstruction(
+   for (u32 i = 0; i < 2; ++i) {
+     u32 fetch_constant_word_index = fetch_constant_word_0_index + i;
      id_vector_temp_.clear();
 +    // The only element of the fetch constant buffer.
      id_vector_temp_.push_back(const_int_0_);
-     id_vector_temp_.push_back(builder_->makeIntConstant(int(fetch_constant_word_0_index >> 2)));
-     id_vector_temp_.push_back(builder_->makeIntConstant(int(fetch_constant_word_0_index & 3)));
-@@ -75,10 +76,16 @@ void SPIRVShaderTranslator::ProcessVertexFetchInstruction(
-         builder_->createLoad(builder_->createAccessChain(spv::StorageClassUniform,
+     id_vector_temp_.push_back(builder_->makeIntConstant(int(fetch_constant_word_index >> 2)));
+     id_vector_temp_.push_back(builder_->makeIntConstant(int(fetch_constant_word_index & 3)));
+@@ -51,12 +52,14 @@ void SPIRVShaderTranslator::ProcessVertexFetchInstruction(
                                                           uniform_fetch_constants_, id_vector_temp_),
                               spv::NoPrecision);
-+    // may be conditional, so fetch constants may also be used conditionally.
-     address = builder_->createUnaryOp(
-         spv::OpBitcast, type_int,
--        builder_->createBinOp(spv::OpShiftRightLogical, type_uint, fetch_constant_word_0,
--                              builder_->makeUintConstant(2)));
-+        builder_->createBinOp(spv::OpBitwiseAnd, type_uint,
-+            builder_->createBinOp(spv::OpShiftRightLogical, type_uint, fetch_constant_word_0,
-+                                  builder_->makeUintConstant(2)),
-+            builder_->makeUintConstant(0x07FFFFFF)));
-+    // address is the base now. The exclusive end is base + size (size in words
-+    // in bits 2:25 of the second word). Store it for the subsequent
-+    // vfetch_mini, which reuses this fetch constant.
-     // address is the base now. The exclusive end is base + size (size in words
-     // in bits 2:25 of the second word). Store it for the subsequent
-     // vfetch_mini, which reuses this fetch constant.
+   }
+-  // The buffer's base address in dwords is in bits 2:31 of word 0, its size in dwords in bits 2:25
++  // The physical buffer base in dwords is in bits 2:28 of word 0, its size in dwords in bits 2:25
+   // of word 1.
+   spv::Id buffer_base = builder_->createUnaryOp(
+       spv::OpBitcast, type_int,
+-      builder_->createBinOp(spv::OpShiftRightLogical, type_uint, fetch_constant_words[0],
+-                            builder_->makeUintConstant(2)));
++      builder_->createBinOp(spv::OpBitwiseAnd, type_uint,
++          builder_->createBinOp(spv::OpShiftRightLogical, type_uint, fetch_constant_words[0],
++                                builder_->makeUintConstant(2)),
++          builder_->makeUintConstant(0x07FFFFFF)));
+ 
+   spv::Id address;
+   if (instr.is_mini_fetch) {
 diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
 index 758e7ebaa9595e4d41dfd76bbb731ee355a5f3f0..c88084ba77df3989c89b9951914741bd6373a135 100644
 --- a/src/gpu/xenos/vulkan/command_processor.cpp

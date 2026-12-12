@@ -1,8 +1,8 @@
 diff --git a/include/rex/kernel/title_runtime.h b/include/rex/kernel/title_runtime.h
-index 983b404571d116b1e7739435435d3df93a30bc2e..331694bae61e56324801b6bb29712c0628769731 100644
+index 5b0cf950c70b64af276c4cab15be9bdd328ec54d..9894ce01baa2614c9e6f98b3c53207214c51fa1e 100644
 --- a/include/rex/kernel/title_runtime.h
 +++ b/include/rex/kernel/title_runtime.h
-@@ -21,6 +21,7 @@
+@@ -22,6 +22,7 @@
  #include <rex/kernel/types/content.h>
  #include <rex/types.h>
  #include <rex/result.h>
@@ -10,7 +10,7 @@ index 983b404571d116b1e7739435435d3df93a30bc2e..331694bae61e56324801b6bb29712c06
  #include <rex/kernel/title_exit.h>
  #include <rex/kernel/title_debug_output.h>
  
-@@ -190,6 +191,13 @@ class REX_KERNEL_API TitleRuntime final : public rex::NonCopyable {
+@@ -211,6 +212,13 @@ class REX_KERNEL_API TitleRuntime final : public rex::NonCopyable {
    kernel::IThreadRegistry& GetThreadRegistry();
  
    kernel::ISystemHeap& GetGuestHeap();
@@ -25,10 +25,10 @@ index 983b404571d116b1e7739435435d3df93a30bc2e..331694bae61e56324801b6bb29712c06
    kernel::ITitleWorkspace& GetGuestWorkspace();
  
 diff --git a/src/kernel/title_runtime.cpp b/src/kernel/title_runtime.cpp
-index 1abbde18c3c02f16bd899ff9c8c7e8078e7506c2..28233c24dea4b30b0bc854c2344509e03dc8f182 100644
+index 733e3907d0c64271e262cc2b987b916fc71679fb..43a924aa7622f3b65b3df0a4485547bc353d90a7 100644
 --- a/src/kernel/title_runtime.cpp
 +++ b/src/kernel/title_runtime.cpp
-@@ -146,6 +146,10 @@ kernel::ITitleWorkspace& TitleRuntime::GetGuestWorkspace() {
+@@ -154,6 +154,10 @@ kernel::ITitleWorkspace& TitleRuntime::GetGuestWorkspace() {
  kernel::ISystemHeap& TitleRuntime::GetGuestHeap() {
    return *state_->GetAddressSpace();
  }
@@ -40,10 +40,10 @@ index 1abbde18c3c02f16bd899ff9c8c7e8078e7506c2..28233c24dea4b30b0bc854c2344509e0
  rex::memory::GuestMembase TitleRuntime::GetMembase() {
    return state_->GetAddressSpace()->GetMembase();
 diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
-index 6932d83918898953b9982b461955c53b1c022ee0..ebbf7b5caa543b36c60c3bbb4a9bbe23b0b9ff06 100644
+index 21313882c5ccd6ce5d8121a83c78f8e1cbd1207b..9388dab68f63c40629cad538ffe66bb11c9ec315 100644
 --- a/src/kernel/title_state.cpp
 +++ b/src/kernel/title_state.cpp
-@@ -189,6 +189,19 @@ std::optional<std::filesystem::path> TitleState::FindMetadataPath(
+@@ -194,6 +194,19 @@ std::optional<std::filesystem::path> TitleState::FindMetadataPath(
    return std::nullopt;
  }
  
@@ -63,7 +63,7 @@ index 6932d83918898953b9982b461955c53b1c022ee0..ebbf7b5caa543b36c60c3bbb4a9bbe23
  Result<void> TitleState::LoadKernel() {
    if (GetActive() != nullptr) {
      return Err(SetupError(X_STATUS_UNSUCCESSFUL, "another runtime is active"));
-@@ -265,6 +278,7 @@ Result<void> TitleState::LoadKernel() {
+@@ -285,6 +298,7 @@ Result<void> TitleState::LoadKernel() {
        return fail(X_STATUS_UNSUCCESSFUL, linked.error().message);
    }
  
@@ -71,7 +71,7 @@ index 6932d83918898953b9982b461955c53b1c022ee0..ebbf7b5caa543b36c60c3bbb4a9bbe23
    setup_complete_ = true;
    g_active.store(&owner_, std::memory_order_release);
    if (tool_mode_) {
-@@ -304,7 +318,6 @@ Result<void> TitleState::AttachSystems(gpu::IGraphicsControl* graphics, rex::ui:
+@@ -324,7 +338,6 @@ Result<void> TitleState::AttachSystems(gpu::IGraphicsControl* graphics, rex::ui:
      apu_.reset();
    }
  
@@ -80,10 +80,10 @@ index 6932d83918898953b9982b461955c53b1c022ee0..ebbf7b5caa543b36c60c3bbb4a9bbe23
    if (graphics_) {
      if (auto status = graphics_->AttachTitle(GetTitleInfo(), *title_context_, *title_context_,
 diff --git a/src/kernel/title_state.h b/src/kernel/title_state.h
-index d61429bf41c1bb904bbb07ec6748ba7c2df7cc28..9a8a45f93c65ba51fa3104604d06ad93a01b03ec 100644
+index f46c7456f0d89227032216bc4045da5bf1a79263..a5f450b7136aab066c5c8bffa8842232ceb95187 100644
 --- a/src/kernel/title_state.h
 +++ b/src/kernel/title_state.h
-@@ -183,6 +183,10 @@ class TitleState : public ITitleExit,
+@@ -198,6 +198,10 @@ class TitleState : public ITitleExit,
    kernel::GuestAddressSpace* GetAddressSpace() const { return memory_.get(); }
  
    GuestMemory& GetGuestMemory() const { return *guest_memory_; }

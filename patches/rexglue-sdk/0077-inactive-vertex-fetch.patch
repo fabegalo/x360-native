@@ -1,5 +1,5 @@
 diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
-index 761538cda155abe6bbeeda6a2a3a279c51f01422..38967105b8f6b9f284cf3229f1905fced476e371 100644
+index 84033cc0e4215af3941e183a6385fb3bd4b0e7d3..85d5ddebae347e8646e8798a2dd9fa1617e4946b 100644
 --- a/src/gpu/xenos/d3d12/command_processor.cpp
 +++ b/src/gpu/xenos/d3d12/command_processor.cpp
 @@ -9,6 +9,7 @@

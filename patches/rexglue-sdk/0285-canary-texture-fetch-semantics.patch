@@ -27,7 +27,7 @@ index da546e326d70f595edadc35c97f0973eaa0690f7..b5ebae42a6543994388df8c36a7e61c5
 +
  }  // namespace rex::xenos
 diff --git a/src/base/settings/aliases.cpp b/src/base/settings/aliases.cpp
-index 46fec803b388685c0ed96b80761ef5d2a7dd79d6..1701ff8281e17ab9502f48dee3509225fd405581 100644
+index 0fe4daff0ec7d5482e2a12bc3d9e2f7530028022..f6b7fcf13dca44552f3969268fd71c02cbd11104 100644
 --- a/src/base/settings/aliases.cpp
 +++ b/src/base/settings/aliases.cpp
 @@ -139,6 +139,8 @@ constexpr std::pair<const char*, const char*> kAliases[] = {
@@ -40,10 +40,10 @@ index 46fec803b388685c0ed96b80761ef5d2a7dd79d6..1701ff8281e17ab9502f48dee3509225
      {"xenos.depth_bias_shader_offset", "gpu.xenos.depth_bias_shader_offset"},
      {"aliased_depth_read_only", "gpu.xenos.aliased_depth_read_only"},
 diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
-index 907072a96c765418d58b2e600b949144f9a8395c..35baa60476e264fc6e1a6388077f420fc6834591 100644
+index fa50e963c9081bd8639028c5568a765cbb6b9ccc..2d7b7ece6701e8ebe16ccbb79b0254fccabfe2f6 100644
 --- a/src/gpu/xenos/d3d12/command_processor.cpp
 +++ b/src/gpu/xenos/d3d12/command_processor.cpp
-@@ -3784,6 +3784,9 @@ void D3D12CommandProcessor::UpdateSystemConstantValues(
+@@ -3791,6 +3791,9 @@ void D3D12CommandProcessor::UpdateSystemConstantValues(
    u32 texture_index;
    while (rex::bit_scan_forward(textures_remaining, &texture_index)) {
      textures_remaining &= ~(static_cast<u32>(1) << texture_index);
@@ -54,7 +54,7 @@ index 907072a96c765418d58b2e600b949144f9a8395c..35baa60476e264fc6e1a6388077f420f
      u32 texture_signs_shift = (texture_index & 3) * 8;
      u8 texture_signs = texture_cache_->GetActiveTextureSwizzledSigns(texture_index);
 diff --git a/src/gpu/xenos/d3d12/pipeline_cache.cpp b/src/gpu/xenos/d3d12/pipeline_cache.cpp
-index a7a98c8e1bf0365e4488c6ded4ed27039283be14..1371a4a78b34bd52a448b1489301d16ac071f883 100644
+index ea977ad0fea6fc6ad591f0ba741b82bab48736ed..c3b156de4ef29274f798c2bf8fd4c97f0db4dc51 100644
 --- a/src/gpu/xenos/d3d12/pipeline_cache.cpp
 +++ b/src/gpu/xenos/d3d12/pipeline_cache.cpp
 @@ -82,6 +82,7 @@ DXBCOptions PipelineCache::GetDXBCOptions() const {
@@ -90,7 +90,7 @@ index 2b21b83743a7d725b87b5e57e51af55355f9ae0d..96e0bb3ea2695683d25e786f21b06c7c
      EmitAluOp(Opcode::kRoundNI, 0b0, dest, src, saturate);
      ++stat_.float_instruction_count;
 diff --git a/src/gpu/xenos/host/d3d12/d3d12_settings.h b/src/gpu/xenos/host/d3d12/d3d12_settings.h
-index 88816a4bc7689a5bfe20d459ec925626b81cb8d6..6b2d1a1d3d917b41010c43dc4f5aef5005324b62 100644
+index 23677134a38f9bfc26f9bc3975a62443eefc0638..0313db9e336001fc78ec13a74b56e1854727e0d4 100644
 --- a/src/gpu/xenos/host/d3d12/d3d12_settings.h
 +++ b/src/gpu/xenos/host/d3d12/d3d12_settings.h
 @@ -45,7 +45,7 @@ class D3D12Settings : public SettingOwner {
@@ -131,7 +131,7 @@ index 0b53d0e14cc42fbf5a49fb11ad403be93108a6e8..62bf13471ce1ae5ac38b2cbc092d2e9d
          {"xe_zpd_counter_index", ShaderRDEFTypeIndex::kUint, sizeof(u32), sizeof(u32)},
  
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-index 5d87459b12e2b6d00e1dd6d17e6016e291846e6d..c2f7274cb0c6f7f8f6d468b9a5d91545b329188c 100644
+index 99cd02724296116eac9fa340c28bd6a5442fd209..70d1b460664b1726d080b9a8f8dd97f61112cdf4 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 @@ -51,7 +51,8 @@ struct DXBCOptions {
@@ -152,7 +152,7 @@ index 5d87459b12e2b6d00e1dd6d17e6016e291846e6d..c2f7274cb0c6f7f8f6d468b9a5d91545
  
      enum class DepthStencilMode : u32 {
        kNoModifiers,
-@@ -400,6 +402,8 @@ class DXBCShaderTranslator : public ShaderTranslator {
+@@ -402,6 +404,8 @@ class DXBCShaderTranslator : public ShaderTranslator {
  
      // The constant blend factor for the respective modes.
      f32 edram_blend_constant[4];
@@ -161,7 +161,7 @@ index 5d87459b12e2b6d00e1dd6d17e6016e291846e6d..c2f7274cb0c6f7f8f6d468b9a5d91545
      f32 param_gen_window_offset[2];
      u32 zpd_counter_index;
      u32 param_gen_window_offset_padding;
-@@ -462,6 +466,7 @@ class DXBCShaderTranslator : public ShaderTranslator {
+@@ -464,6 +468,7 @@ class DXBCShaderTranslator : public ShaderTranslator {
        kEDRAMRTBlendFactorsOps,
  
        kEDRAMBlendConstant,
@@ -170,10 +170,10 @@ index 5d87459b12e2b6d00e1dd6d17e6016e291846e6d..c2f7274cb0c6f7f8f6d468b9a5d91545
        kZpdCounterIndex,
  
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp
-index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f881dd71cb 100644
+index 56314291e1afc579f810ce7df4e18a0c553517a6..50c60ab2976b51c729f2999e3c817cf45af671af 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp
-@@ -550,9 +550,9 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -530,9 +530,9 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
    switch (instr.opcode) {
      case FetchOpcode::kSetTextureLOD: {
        bool lod_operand_temp_pushed = false;
@@ -186,7 +186,7 @@ index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f8
        if (lod_operand_temp_pushed) {
          PopSystemTemp();
        }
-@@ -560,8 +560,9 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -540,8 +540,9 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
      }
      case FetchOpcode::kSetTextureGradientsHorz: {
        bool grad_operand_temp_pushed = false;
@@ -198,7 +198,7 @@ index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f8
        if (grad_operand_temp_pushed) {
          PopSystemTemp();
        }
-@@ -569,8 +570,9 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -549,8 +550,9 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
      }
      case FetchOpcode::kSetTextureGradientsVert: {
        bool grad_operand_temp_pushed = false;
@@ -210,7 +210,7 @@ index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f8
        if (grad_operand_temp_pushed) {
          PopSystemTemp();
        }
-@@ -592,20 +594,23 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -572,20 +574,23 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
    }
  
    if (instr.opcode == FetchOpcode::kGetTextureGradients) {
@@ -241,7 +241,7 @@ index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f8
            grad_operand.SwizzleSwizzled(0b01000000));
      }
      if (grad_operand_temp_pushed) {
-@@ -633,9 +638,20 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -613,9 +618,20 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
    }
  
    u32 tfetch_index = instr.operands[1].storage_index;
@@ -264,7 +264,7 @@ index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f8
    if (instr.opcode == FetchOpcode::kGetTextureComputedLOD &&
        (!use_computed_lod || instr.attributes.use_register_gradients)) {
      REX_ASSERT_ALWAYS();
-@@ -649,8 +665,11 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -629,8 +645,11 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
    f32 offsets[3] = {};
    // getCompTexLOD takes no offsets.
    if (instr.opcode != FetchOpcode::kGetTextureComputedLOD) {
@@ -278,7 +278,7 @@ index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f8
        case xenos::FetchOpDimension::k1D:
          offsets[0] = instr.attributes.offset_x + rounding_offset;
          if (instr.opcode == FetchOpcode::kGetTextureWeights) {
-@@ -693,14 +712,20 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -673,14 +692,20 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
        offsets_not_zero |= 1 << i;
      }
    }
@@ -302,7 +302,7 @@ index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f8
            size_needed_components |= 0b0001;
            break;
          case xenos::FetchOpDimension::k2D:
-@@ -713,15 +738,20 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -693,15 +718,20 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
        }
      }
    } else {
@@ -329,7 +329,7 @@ index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f8
            size_needed_components |= 0b0011;
          }
          break;
-@@ -742,36 +772,74 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -722,36 +752,74 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
          break;
      }
    }
@@ -412,7 +412,7 @@ index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f8
                      dxbc::Src::LU(13, 13, 6, 0), dxbc::Src::LU(0, 13, 26, 0),
                      RequestTextureFetchConstantWord(tfetch_index, 2));
            a_.OpEndIf();
-@@ -779,24 +847,29 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -759,24 +827,29 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
          break;
      }
      if (size_needed_components & 0b0111) {
@@ -451,7 +451,7 @@ index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f8
          a_.OpIEq(dxbc::Dest::R(selected_mip_temp, 0b0100),
                   dxbc::Src::R(selected_mip_temp, dxbc::Src::kXXXX),
                   dxbc::Src::R(selected_mip_temp, dxbc::Src::kYYYY));
-@@ -804,21 +877,23 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -784,21 +857,23 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
          a_.OpUShR(dxbc::Dest::R(selected_mip_temp, 0b1010),
                    dxbc::Src::R(size_and_is_3d_temp, 0b01000000),
                    dxbc::Src::R(selected_mip_temp, dxbc::Src::kXXXX));
@@ -481,7 +481,7 @@ index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f8
                                           : 0;
  
    if (instr.opcode == FetchOpcode::kGetTextureWeights) {
-@@ -826,85 +901,69 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -806,85 +881,69 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
  
      bool coord_operand_temp_pushed = false;
      dxbc::Src coord_operand =
@@ -596,7 +596,7 @@ index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f8
        case xenos::FetchOpDimension::k1D:
          normalized_components = 0b0001;
          break;
-@@ -916,22 +975,27 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -896,22 +955,27 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
          normalized_components = 0b0111;
          break;
      }
@@ -628,7 +628,7 @@ index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f8
          if (normalized_components_with_scaled_offsets) {
            a_.OpAnd(dxbc::Dest::R(coord_and_sampler_temp, 0b1000),
                     LoadSystemConstant(SystemConstants::Index::kTexturesResolutionScaled,
-@@ -945,22 +1009,26 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -925,22 +989,26 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
                dxbc::Src::LF(offsets[0] / static_cast<f32>(draw_resolution_scale_x_),
                              offsets[1] / static_cast<f32>(draw_resolution_scale_y_), 0.0f, 0.0f));
            a_.OpElse();
@@ -662,7 +662,7 @@ index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f8
          if (instr.dimension == xenos::FetchOpDimension::k3DOrStacked) {
            // Normalize if 3D or clamp to layer centers if stacked.
            REX_ASSERT((size_needed_components & 0b1100) == 0b1100);
-@@ -983,8 +1051,8 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -963,8 +1031,8 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
            a_.OpEndIf();
          }
        } else {
@@ -673,7 +673,7 @@ index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f8
          if (instr.dimension == xenos::FetchOpDimension::k3DOrStacked) {
            // Don't normalize if stacked and clamp to layer centers.
            REX_ASSERT((size_needed_components & 0b1100) == 0b1100);
-@@ -1006,38 +1074,46 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -986,38 +1054,46 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
          }
        }
      } else {
@@ -731,7 +731,7 @@ index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f8
        }
        if (instr.dimension == xenos::FetchOpDimension::k3DOrStacked) {
          REX_ASSERT((size_needed_components & 0b1100) == 0b1100);
-@@ -1045,7 +1121,8 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1025,7 +1101,8 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
            a_.OpIf(false, dxbc::Src::R(size_and_is_3d_temp, dxbc::Src::kWWWW));
            a_.OpMAd(dxbc::Dest::R(coord_and_sampler_temp, 0b0100),
                     coord_operand.SelectFromSwizzled(2),
@@ -741,7 +741,7 @@ index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f8
            {
              u32 layer_clamp_temp = PushSystemTemp();
              a_.OpMax(dxbc::Dest::R(coord_and_sampler_temp, 0b0100),
-@@ -1083,19 +1160,127 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1063,19 +1140,127 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
        }
      }
      switch (instr.dimension) {
@@ -875,7 +875,7 @@ index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f8
            a_.OpFToU(dxbc::Dest::R(coord_and_sampler_temp, 0b0100),
                      dxbc::Src::R(coord_and_sampler_temp, dxbc::Src::kZZZZ));
          } else {
-@@ -1103,11 +1288,18 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1083,11 +1268,18 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
                      coord_operand.SelectFromSwizzled(2));
          }
          a_.OpUMin(dxbc::Dest::R(coord_and_sampler_temp, 0b0100),
@@ -898,7 +898,7 @@ index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f8
          a_.OpSwitch(dxbc::Src::R(coord_and_sampler_temp, dxbc::Src::kZZZZ));
          a_.OpCase(dxbc::Src::LU(0));
          {
-@@ -1117,9 +1309,10 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1097,9 +1289,10 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
                      dxbc::Src::R(coord_and_sampler_temp, dxbc::Src::kWWWW),
                      dxbc::Src::R(coord_and_sampler_temp, dxbc::Src::kXXXX),
                      -dxbc::Src::R(coord_and_sampler_temp, dxbc::Src::kXXXX));
@@ -911,7 +911,7 @@ index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f8
          }
          a_.OpBreak();
          a_.OpCase(dxbc::Src::LU(1));
-@@ -1128,9 +1321,10 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1108,9 +1301,10 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
                      dxbc::Src::R(coord_and_sampler_temp, dxbc::Src::kWWWW),
                      -dxbc::Src::R(coord_and_sampler_temp, dxbc::Src::kYYYY),
                      dxbc::Src::R(coord_and_sampler_temp, dxbc::Src::kYYYY));
@@ -924,7 +924,7 @@ index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f8
          }
          a_.OpBreak();
          a_.OpDefault();
-@@ -1141,9 +1335,10 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1121,9 +1315,10 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
                      dxbc::Src::R(coord_and_sampler_temp, dxbc::Src::kXXXX));
            a_.OpMov(dxbc::Dest::R(coord_and_sampler_temp, 0b0010),
                     -dxbc::Src::R(coord_and_sampler_temp, dxbc::Src::kYYYY));
@@ -937,7 +937,7 @@ index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f8
          }
          a_.OpBreak();
          a_.OpEndSwitch();
-@@ -1156,11 +1351,17 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1136,11 +1331,17 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
      }
  
      if (instr.opcode == FetchOpcode::kGetTextureComputedLOD) {
@@ -958,7 +958,7 @@ index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f8
          if (cbuffer_index_descriptor_indices_ == kBindingIndexUnallocated) {
            cbuffer_index_descriptor_indices_ = cbuffer_count_++;
          }
-@@ -1177,16 +1378,21 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1157,16 +1358,21 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
        MarkSystemConstantUsed(SystemConstants::Index::kTextureSwizzledSigns);
        a_.OpUBFE(dxbc::Dest::R(is_unsigned_temp, 0b0001), dxbc::Src::LU(8),
                  dxbc::Src::LU(signs_shift), signs_uint_src);
@@ -984,7 +984,7 @@ index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f8
               ++is_stacked) {
            xenos::FetchOpDimension srv_dimension = instr.dimension;
            if (is_stacked) {
-@@ -1198,9 +1404,11 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1178,9 +1384,11 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
            u32 texture_binding_index_signed =
                FindOrAddTextureBinding(tfetch_index, srv_dimension, true);
            u32 texture_bindless_descriptor_index_unsigned =
@@ -998,7 +998,7 @@ index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f8
            if (cbuffer_index_descriptor_indices_ == kBindingIndexUnallocated) {
              cbuffer_index_descriptor_indices_ = cbuffer_count_++;
            }
-@@ -1234,8 +1442,10 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1214,8 +1422,10 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
              *bindless_srv_index = srv_count_++;
            }
            a_.OpLOD(
@@ -1011,7 +1011,7 @@ index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f8
                sampler);
          }
          if (instr.dimension == xenos::FetchOpDimension::k3DOrStacked) {
-@@ -1252,14 +1462,17 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1232,14 +1442,17 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
              a_.OpIf(true, dxbc::Src::R(size_and_is_3d_temp, dxbc::Src::kWWWW));
            }
            for (u32 is_stacked = 0;
@@ -1031,7 +1031,7 @@ index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f8
                  is_signed != 0);
              a_.OpLOD(dxbc::Dest::R(system_temp_result_, 0b0001),
                       dxbc::Src::R(coord_and_sampler_temp), 3,
-@@ -1294,7 +1507,8 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1274,7 +1487,8 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
            a_.OpMAd(lod_dest, lod_src, dxbc::Src::LF(1.0f / 32.0f),
                     dxbc::Src::R(system_temp_grad_h_lod_, dxbc::Src::kWWWW));
            if (instr.attributes.lod_bias != 0.0f) {
@@ -1041,7 +1041,7 @@ index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f8
            }
          } else {
            if (instr.attributes.lod_bias != 0.0f) {
-@@ -1306,9 +1520,11 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1286,9 +1500,11 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
          }
          if (use_computed_lod) {
            grad_v_temp = PushSystemTemp();
@@ -1055,7 +1055,7 @@ index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f8
                break;
              case xenos::FetchOpDimension::k2D:
                grad_component_count = 2;
-@@ -1320,26 +1536,56 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1300,26 +1516,56 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
            }
            REX_ASSERT(grad_component_count != 0);
            u32 grad_mask = (1 << grad_component_count) - 1;
@@ -1119,7 +1119,7 @@ index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f8
                a_.OpDiv(dxbc::Dest::R(grad_h_lod_temp, 0b0100),
                         dxbc::Src::R(grad_h_lod_temp, dxbc::Src::kZZZZ),
                         dxbc::Src::R(size_and_is_3d_temp, dxbc::Src::kZZZZ));
-@@ -1349,17 +1595,24 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1329,17 +1575,24 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
                a_.OpEndIf();
              }
            } else {
@@ -1150,7 +1150,7 @@ index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f8
              a_.OpMov(dxbc::Dest::R(grad_v_temp, 0b0010), dxbc::Src::LF(0.0f));
              grad_component_count = 2;
            }
-@@ -1367,12 +1620,18 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1347,12 +1600,18 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
        }
  
        // D3D12 disallows anisotropic with point filtering, so explicit LOD disables anisotropy.
@@ -1173,7 +1173,7 @@ index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f8
          if (cbuffer_index_descriptor_indices_ == kBindingIndexUnallocated) {
            cbuffer_index_descriptor_indices_ = cbuffer_count_++;
          }
-@@ -1385,22 +1644,83 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1365,22 +1624,83 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
                       .Select(sampler_bindless_descriptor_index & 3));
          sampler = dxbc::Src::S(0, dxbc::Index(coord_and_sampler_temp, 3));
        }
@@ -1262,7 +1262,7 @@ index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f8
          bool vol_mag_filter_is_linear =
              instr.attributes.vol_mag_filter == xenos::TextureFilter::kLinear;
          bool vol_min_filter_is_linear =
-@@ -1424,22 +1744,28 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1404,22 +1724,28 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
                       dxbc::Src::R(srv_selection_temp, dxbc::Src::kWWWW),
                       dxbc::Src::R(size_and_is_3d_temp, dxbc::Src::kZZZZ));
            }
@@ -1296,7 +1296,7 @@ index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f8
              } else {
                a_.OpMov(dxbc::Dest::R(srv_selection_temp, 0b1000),
                         dxbc::Src::LU(static_cast<u32>(vol_min_filter_is_linear)));
-@@ -1467,16 +1793,26 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1447,16 +1773,26 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
                srv_selection_temp = PushSystemTemp();
              }
              layer_lerp_factor_src = dxbc::Src::R(srv_selection_temp, dxbc::Src::kZZZZ);
@@ -1326,7 +1326,7 @@ index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f8
              a_.OpFrc(dxbc::Dest::R(srv_selection_temp, 0b0100),
                       dxbc::Src::R(coord_and_sampler_temp, dxbc::Src::kZZZZ));
              if (vol_mag_filter_is_fetch_const) {
-@@ -1486,27 +1822,40 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1466,27 +1802,40 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
            }
          }
        }
@@ -1376,7 +1376,7 @@ index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f8
          }
        }
  
-@@ -1523,8 +1872,11 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1503,8 +1852,11 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
          if (is_stacked) {
            srv_dimension = xenos::FetchOpDimension::k2D;
            srv_grad_component_count = 2;
@@ -1389,7 +1389,7 @@ index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f8
            // Floor the layer index, as D3D12 rounds to nearest even and Xenos addresses like 3D.
            a_.OpRoundNI(dxbc::Dest::R(coord_and_sampler_temp, 0b0100),
                         dxbc::Src::R(coord_and_sampler_temp, dxbc::Src::kZZZZ));
-@@ -1537,7 +1889,8 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1517,7 +1869,8 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
              texture_bindings_[texture_binding_index_unsigned];
          const TextureBinding& texture_binding_signed =
              texture_bindings_[texture_binding_index_signed];
@@ -1399,7 +1399,7 @@ index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f8
          if (bindless_resources_used_) {
            u32* bindless_srv_index = nullptr;
            switch (srv_dimension) {
-@@ -1557,7 +1910,8 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1537,7 +1890,8 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
              *bindless_srv_index = srv_count_++;
            }
            REX_ASSERT(srv_selection_temp != UINT32_MAX);
@@ -1409,7 +1409,7 @@ index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f8
            srv_signed = srv_unsigned;
          } else {
            srv_unsigned = dxbc::Src::T(texture_binding_unsigned.bindful_srv_index,
-@@ -1597,12 +1951,18 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1577,12 +1931,18 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
            u32 layer_value_temp = system_temp_result_;
            if (layer) {
              layer_value_temp = PushSystemTemp();
@@ -1431,7 +1431,7 @@ index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f8
            a_.OpIf(false, is_all_signed_src);
            {
              if (bindless_resources_used_) {
-@@ -1620,13 +1980,16 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1600,13 +1960,16 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
              }
              if (grad_v_temp != UINT32_MAX) {
                REX_ASSERT(grad_component_count != 0);
@@ -1454,7 +1454,7 @@ index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f8
              }
            }
            a_.OpEndIf();
-@@ -1648,17 +2011,22 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1628,17 +1991,22 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
              }
              if (grad_v_temp != UINT32_MAX) {
                REX_ASSERT(grad_component_count != 0);
@@ -1486,7 +1486,7 @@ index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f8
              PopSystemTemp();
            }
            a_.OpEndIf();
-@@ -1681,11 +2049,16 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1661,11 +2029,16 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
            }
            if (layer) {
              REX_ASSERT(layer_value_temp != system_temp_result_);
@@ -1506,7 +1506,7 @@ index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f8
              a_.OpEndIf();
              PopSystemTemp();
            }
-@@ -1715,32 +2088,40 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1695,32 +2068,40 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
      PopSystemTemp();
  
      // Gamma is applied after filtering as host sampler filtering is outside translator control.
@@ -1566,7 +1566,7 @@ index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f8
        for (u32 i = 0; i < 4; ++i) {
          if (!(used_result_nonzero_components & (1 << i))) {
            continue;
-@@ -1748,83 +2129,217 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1728,83 +2109,217 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
          dxbc::Dest component_dest(dxbc::Dest::R(system_temp_result_, 1 << i));
          dxbc::Src component_src(dxbc::Src::R(system_temp_result_).Select(i));
          a_.OpSwitch(dxbc::Src::R(signs_temp).Select(i));
@@ -1824,7 +1824,7 @@ index 7075da061cd92f0fb8c424cca9fdb81aefa426d2..9a6daabb427e2d087b5d1330cd8cb5f8
    StoreResult(instr.result, dxbc::Src::R(system_temp_result_));
  }
 diff --git a/src/gpu/xenos/pipeline/shader/shader.h b/src/gpu/xenos/pipeline/shader/shader.h
-index 4f082552b924445b223a7286f88402fd8001e8ce..c6e7161a3d9a8acacba3fe5e0d68267bad823363 100644
+index 6fceb4794a8a74919a0973be99ab3d2682f82810..5d54a5579bcb8282d446097d9868ecdd93837f28 100644
 --- a/src/gpu/xenos/pipeline/shader/shader.h
 +++ b/src/gpu/xenos/pipeline/shader/shader.h
 @@ -42,6 +42,8 @@ namespace rex::gpu {
@@ -1863,7 +1863,7 @@ index 4f082552b924445b223a7286f88402fd8001e8ce..c6e7161a3d9a8acacba3fe5e0d68267b
  };
  
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
-index 89642c7dc6ca59b03c374aeb6c72c2b930d19129..d5de89f832bbe2dd213e94a562547d354a303745 100644
+index 22032563bade5f1eab63027701299c7b07d5e983..311326ed21d6ec2e416b44c4fce39c4d3441d441 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
 @@ -86,6 +86,7 @@ ShaderModificationKey SPIRVShaderTranslator::GetDefaultVertexShaderModification(
@@ -1891,7 +1891,7 @@ index 89642c7dc6ca59b03c374aeb6c72c2b930d19129..d5de89f832bbe2dd213e94a562547d35
         offsetof(SystemConstants, param_gen_window_offset), type_float2},
        {"zpd_counter_index", offsetof(SystemConstants, zpd_counter_index), type_uint},
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-index b5b0242c6fa6797a44c355d69c08ad1267176560..c7be68a4d1272784826d8b470be5b93c5626c578 100644
+index 642610807c31bf55b7726d538f24aa8a32209bef..8bad9d3e735b950979d86ec29b993452fee42f50 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
 @@ -54,6 +54,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
@@ -1902,7 +1902,7 @@ index b5b0242c6fa6797a44c355d69c08ad1267176560..c7be68a4d1272784826d8b470be5b93c
  
      enum class DepthStencilMode : u32 {
        kNoModifiers,
-@@ -356,6 +357,8 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -359,6 +360,8 @@ class SPIRVShaderTranslator : public ShaderTranslator {
      u32 vertex_index_max;
      f32 tessellation_factor_range_min;
      f32 tessellation_factor_range_max;
@@ -1911,7 +1911,7 @@ index b5b0242c6fa6797a44c355d69c08ad1267176560..c7be68a4d1272784826d8b470be5b93c
      f32 param_gen_window_offset[2];
      u32 zpd_counter_index;
      u32 param_gen_window_offset_padding;
-@@ -435,12 +438,13 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -438,12 +441,13 @@ class SPIRVShaderTranslator : public ShaderTranslator {
    };
  
    void SetScaledTextureOffsets(bool enabled) { scaled_texture_offsets_ = enabled; }
@@ -1926,7 +1926,7 @@ index b5b0242c6fa6797a44c355d69c08ad1267176560..c7be68a4d1272784826d8b470be5b93c
        : features_(features),
          native_2x_msaa_with_attachments_(native_2x_msaa_with_attachments),
          native_2x_msaa_no_attachments_(native_2x_msaa_no_attachments),
-@@ -449,7 +453,8 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -452,7 +456,8 @@ class SPIRVShaderTranslator : public ShaderTranslator {
          draw_resolution_scale_y_(draw_resolution_scale_y ? draw_resolution_scale_y : 1),
          edram_tile_count_(edram_tile_count),
          scaled_texture_offsets_(scaled_texture_offsets),
@@ -1936,7 +1936,7 @@ index b5b0242c6fa6797a44c355d69c08ad1267176560..c7be68a4d1272784826d8b470be5b93c
      REX_ASSERT(edram_tile_count == xenos::kEDRAMTileCount ||
                 edram_tile_count == xenos::kEDRAMTileCountMax);
    }
-@@ -1080,6 +1085,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -1083,6 +1088,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
    // and stencil testing with fragment shader interlock.
    bool scaled_texture_offsets_;
    const bool mulsc_round_toward_zero_;
@@ -1944,7 +1944,7 @@ index b5b0242c6fa6797a44c355d69c08ad1267176560..c7be68a4d1272784826d8b470be5b93c
  
    bool is_depth_only_fragment_shader_ = false;
  
-@@ -1193,6 +1199,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -1196,6 +1202,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
      kSystemConstantEDRAMRTKeepMask,
      kSystemConstantEDRAMRTClamp,
      kSystemConstantEDRAMBlendConstant,
@@ -1953,10 +1953,10 @@ index b5b0242c6fa6797a44c355d69c08ad1267176560..c7be68a4d1272784826d8b470be5b93c
      kSystemConstantZpdCounterIndex,
      kSystemConstantTextureIntegerScaleBits,
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp
-index 1556482dadb25868b0920904f804b90132ac374c..9a961b7abcf4487aabea28b542ff6dc8d6088067 100644
+index 6ddc9949f9fca032a3b63f5d88bdb080f032a654..df25cc14944c2b4c7c8e8a8ffeab1c9d4777edbe 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp
-@@ -460,17 +460,20 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -428,17 +428,20 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
    switch (instr.opcode) {
      case xenos::ucode::FetchOpcode::kSetTextureLOD:
        builder_->createStore(
@@ -1980,7 +1980,7 @@ index 1556482dadb25868b0920904f804b90132ac374c..9a961b7abcf4487aabea28b542ff6dc8
            var_main_tfetch_gradients_v_);
        return;
      default:
-@@ -500,45 +503,64 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -468,45 +471,64 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
    }
    u32 used_result_component_count = rex::BitCount(used_result_components);
    if (!used_result_nonzero_components) {
@@ -2059,7 +2059,7 @@ index 1556482dadb25868b0920904f804b90132ac374c..9a961b7abcf4487aabea28b542ff6dc8
      if (instr.opcode == xenos::ucode::FetchOpcode::kGetTextureComputedLOD &&
          (!use_computed_lod || instr.attributes.use_register_gradients)) {
        REX_ASSERT_ALWAYS();
-@@ -546,12 +568,22 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -514,12 +536,22 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
            "getCompTexLOD used with explicit LOD or gradients - contradicts "
            "MSDN",
            false);
@@ -2083,7 +2083,7 @@ index 1556482dadb25868b0920904f804b90132ac374c..9a961b7abcf4487aabea28b542ff6dc8
  
      spv::Id sampler = spv::NoResult;
      spv::Id image_2d_array_or_cube_unsigned = spv::NoResult;
-@@ -560,20 +592,26 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -528,20 +560,26 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
      spv::Id image_3d_signed = spv::NoResult;
      if (instr.opcode != xenos::ucode::FetchOpcode::kGetTextureWeights) {
        bool bindings_set_up = true;
@@ -2119,7 +2119,7 @@ index 1556482dadb25868b0920904f804b90132ac374c..9a961b7abcf4487aabea28b542ff6dc8
            image_2d_array_or_cube_signed_index == SIZE_MAX) {
          bindings_set_up = false;
        }
-@@ -584,39 +622,45 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -552,39 +590,45 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
              fetch_constant_index, xenos::FetchOpDimension::k3DOrStacked, false);
          image_3d_signed_index = FindOrAddTextureBinding(
              fetch_constant_index, xenos::FetchOpDimension::k3DOrStacked, true);
@@ -2178,7 +2178,7 @@ index 1556482dadb25868b0920904f804b90132ac374c..9a961b7abcf4487aabea28b542ff6dc8
          case xenos::FetchOpDimension::k1D:
            offset_values[0] = instr.attributes.offset_x + kRoundingOffset;
            if (instr.opcode == xenos::ucode::FetchOpcode::kGetTextureWeights) {
-@@ -663,10 +707,13 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -631,10 +675,13 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
      u32 size_needed_components = 0b000;
      bool data_is_3d_needed = false;
      if (instr.opcode == xenos::ucode::FetchOpcode::kGetTextureWeights) {
@@ -2194,7 +2194,7 @@ index 1556482dadb25868b0920904f804b90132ac374c..9a961b7abcf4487aabea28b542ff6dc8
              break;
            case xenos::FetchOpDimension::k2D:
            case xenos::FetchOpDimension::kCube:
-@@ -678,15 +725,21 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -646,15 +693,21 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
          }
        }
      } else {
@@ -2221,7 +2221,7 @@ index 1556482dadb25868b0920904f804b90132ac374c..9a961b7abcf4487aabea28b542ff6dc8
              size_needed_components |= 0b0011;
            }
            break;
-@@ -706,46 +759,59 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -674,46 +727,59 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
            break;
        }
      }
@@ -2304,7 +2304,7 @@ index 1556482dadb25868b0920904f804b90132ac374c..9a961b7abcf4487aabea28b542ff6dc8
            }
            REX_ASSERT((size_needed_components & 0b110) == 0);
          } break;
-@@ -753,54 +819,97 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -721,54 +787,97 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
          case xenos::FetchOpDimension::kCube: {
            if (size_needed_components & 0b1) {
              size[0] = builder_->createTriOp(
@@ -2427,7 +2427,7 @@ index 1556482dadb25868b0920904f804b90132ac374c..9a961b7abcf4487aabea28b542ff6dc8
            }
          } break;
        }
-@@ -809,226 +918,370 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -777,226 +886,370 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
        // in the locked mip's grid, but the denominator below was always the
        // base level size, so each reduction after the first read garbage.
        // Limit this to 2D unnormalized fetches with a locked mip. This changes
@@ -2932,7 +2932,7 @@ index 1556482dadb25868b0920904f804b90132ac374c..9a961b7abcf4487aabea28b542ff6dc8
            spv::Block& block_dimension_head = *builder_->getBuildPoint();
            spv::Block& block_dimension_merge = builder_->makeNewBlock();
            spv::Block* block_dimension_3d =
-@@ -1038,44 +1291,51 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1006,44 +1259,51 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
                                           spv::SelectionControlDontFlattenMask);
            REX_ASSERT(data_is_3d != spv::NoResult);
            builder_->createConditionalBranch(
@@ -3000,7 +3000,7 @@ index 1556482dadb25868b0920904f804b90132ac374c..9a961b7abcf4487aabea28b542ff6dc8
              z_phi_op->addIdOperand(z_stacked);
              z_phi_op->addIdOperand(block_dimension_stacked.getId());
              z_coordinate_ref = z_phi_op->getResultId();
-@@ -1088,39 +1348,48 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1056,39 +1316,48 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
          for (u32 i = 0; i < 2; ++i) {
            coordinates[i] = builder_->CreateNoContractionBinOp(
                spv::OpFAdd, type_float,
@@ -3066,7 +3066,7 @@ index 1556482dadb25868b0920904f804b90132ac374c..9a961b7abcf4487aabea28b542ff6dc8
          {
            std::unique_ptr<spv::Instruction> ma_switch_op =
                std::make_unique<spv::Instruction>(spv::OpSwitch);
-@@ -1135,25 +1404,34 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1103,25 +1372,34 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
          block_ma_x.addPredecessor(&block_ma_head);
          block_ma_y.addPredecessor(&block_ma_head);
          block_ma_z.addPredecessor(&block_ma_head);
@@ -3108,7 +3108,7 @@ index 1556482dadb25868b0920904f804b90132ac374c..9a961b7abcf4487aabea28b542ff6dc8
            x_phi_op->addIdOperand(face_sign);
            x_phi_op->addIdOperand(block_ma_x.getId());
            x_phi_op->addIdOperand(ma_y_x);
-@@ -1165,7 +1443,8 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1133,7 +1411,8 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
          }
          {
            std::unique_ptr<spv::Instruction> y_phi_op =
@@ -3118,7 +3118,7 @@ index 1556482dadb25868b0920904f804b90132ac374c..9a961b7abcf4487aabea28b542ff6dc8
            y_phi_op->addIdOperand(ma_x_y);
            y_phi_op->addIdOperand(block_ma_x.getId());
            y_phi_op->addIdOperand(face_sign);
-@@ -1177,7 +1456,8 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1145,7 +1424,8 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
          }
          {
            std::unique_ptr<spv::Instruction> z_phi_op =
@@ -3128,7 +3128,7 @@ index 1556482dadb25868b0920904f804b90132ac374c..9a961b7abcf4487aabea28b542ff6dc8
            z_phi_op->addIdOperand(ma_x_z);
            z_phi_op->addIdOperand(block_ma_x.getId());
            z_phi_op->addIdOperand(ma_y_z);
-@@ -1195,38 +1475,50 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1163,38 +1443,50 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
            builder_->makeIntConstant(static_cast<int>(fetch_constant_index >> 4)));
        id_vector_temp_.push_back(
            builder_->makeIntConstant(static_cast<int>((fetch_constant_index >> 2) & 3)));
@@ -3192,7 +3192,7 @@ index 1556482dadb25868b0920904f804b90132ac374c..9a961b7abcf4487aabea28b542ff6dc8
            }
            if_data_is_3d.MakeBeginElse();
            spv::Id lod_stacked;
-@@ -1235,11 +1527,12 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1203,11 +1495,12 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
              for (u32 i = 0; i < 2; ++i) {
                id_vector_temp_.push_back(coordinates[i]);
              }
@@ -3210,7 +3210,7 @@ index 1556482dadb25868b0920904f804b90132ac374c..9a961b7abcf4487aabea28b542ff6dc8
            }
            if_data_is_3d.MakeEndIf();
            result[0] = if_data_is_3d.CreateMergePhi(lod_3d, lod_stacked);
-@@ -1251,12 +1544,15 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1219,12 +1512,15 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
              id_vector_temp_.push_back(coordinates[i]);
            }
            texture_parameters.coords = builder_->createCompositeConstruct(
@@ -3230,7 +3230,7 @@ index 1556482dadb25868b0920904f804b90132ac374c..9a961b7abcf4487aabea28b542ff6dc8
          REX_ASSERT(instr.opcode == xenos::ucode::FetchOpcode::kTextureFetch);
  
          spv::Id swizzled_signs[4] = {};
-@@ -1269,33 +1565,41 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1237,33 +1533,41 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
          {
            u32 result_remaining_components = used_result_nonzero_components;
            u32 result_component_index;
@@ -3282,7 +3282,7 @@ index 1556482dadb25868b0920904f804b90132ac374c..9a961b7abcf4487aabea28b542ff6dc8
          id_vector_temp_.clear();
          id_vector_temp_.push_back(const_int_0_);
          id_vector_temp_.push_back(
-@@ -1319,6 +1623,7 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1287,6 +1591,7 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
              builder_->createAccessChain(spv::StorageClassUniform, uniform_fetch_constants_,
                                          id_vector_temp_),
              spv::NoPrecision);
@@ -3290,7 +3290,7 @@ index 1556482dadb25868b0920904f804b90132ac374c..9a961b7abcf4487aabea28b542ff6dc8
  
          spv::Id lod = builder_->CreateNoContractionBinOp(
              spv::OpFMul, type_float,
-@@ -1329,68 +1634,136 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1297,68 +1602,136 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
              builder_->makeFloatConstant(1.0f / 32.0f));
          if (instr.attributes.use_register_lod) {
            lod = builder_->CreateNoContractionBinOp(
@@ -3472,7 +3472,7 @@ index 1556482dadb25868b0920904f804b90132ac374c..9a961b7abcf4487aabea28b542ff6dc8
                      REX_ASSERT(size[0] != spv::NoResult);
                      register_gradient_x = builder_->CreateNoContractionBinOp(
                          spv::OpFDiv, type_float, register_gradient_x, size[0]);
-@@ -1402,7 +1775,8 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1370,7 +1743,8 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
                    id_vector_temp_.push_back(register_gradient_x);
                    id_vector_temp_.push_back(register_gradient_y);
                    (i ? gradients_v : gradients_h) =
@@ -3482,7 +3482,7 @@ index 1556482dadb25868b0920904f804b90132ac374c..9a961b7abcf4487aabea28b542ff6dc8
                  }
                } else {
                  id_vector_temp_.clear();
-@@ -1410,33 +1784,45 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1378,33 +1752,45 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
                    id_vector_temp_.push_back(coordinates[i]);
                  }
                  spv::Id gradient_coordinate_vector =
@@ -3541,7 +3541,7 @@ index 1556482dadb25868b0920904f804b90132ac374c..9a961b7abcf4487aabea28b542ff6dc8
                    }
                  }
                } else {
-@@ -1453,47 +1839,96 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1421,47 +1807,96 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
                                                        gradient_coordinate_vector);
                }
                gradients_h = builder_->CreateNoContractionBinOp(
@@ -3662,7 +3662,7 @@ index 1556482dadb25868b0920904f804b90132ac374c..9a961b7abcf4487aabea28b542ff6dc8
              if (use_computed_lod) {
                texture_parameters.gradX = gradients_h;
                texture_parameters.gradY = gradients_v;
-@@ -1502,10 +1937,11 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1470,10 +1905,11 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
              for (u32 i = 0; i < 3; ++i) {
                id_vector_temp_.push_back(coordinates[i]);
              }
@@ -3678,7 +3678,7 @@ index 1556482dadb25868b0920904f804b90132ac374c..9a961b7abcf4487aabea28b542ff6dc8
                            sample_result_unsigned_3d, sample_result_signed_3d);
            }
            if_data_is_3d.MakeBeginElse();
-@@ -1515,62 +1951,80 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1483,62 +1919,80 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
                uint_vector_temp_.clear();
                uint_vector_temp_.push_back(0);
                uint_vector_temp_.push_back(1);
@@ -3785,7 +3785,7 @@ index 1556482dadb25868b0920904f804b90132ac374c..9a961b7abcf4487aabea28b542ff6dc8
                      const_uint_0_);
                }
              }
-@@ -1578,13 +2032,19 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1546,13 +2000,19 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
              if (vol_filter_is_linear != spv::NoResult) {
                layer_coordinate = builder_->createTriOp(
                    spv::OpSelect, type_float, vol_filter_is_linear,
@@ -3808,7 +3808,7 @@ index 1556482dadb25868b0920904f804b90132ac374c..9a961b7abcf4487aabea28b542ff6dc8
              spv::Id layer_0_coordinate = builder_->CreateUnaryBuiltinCall(
                  type_float, ext_inst_glsl_std_450_, GLSLstd450Floor, layer_coordinate);
              auto load_fetch_constant_word = [&](u32 word_offset) {
-@@ -1678,26 +2138,32 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1646,26 +2106,32 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
              if (vol_filter_is_linear != spv::NoResult || vol_mag_filter_is_linear) {
                spv::Block& block_z_head = *builder_->getBuildPoint();
                spv::Block& block_z_linear =
@@ -3851,7 +3851,7 @@ index 1556482dadb25868b0920904f804b90132ac374c..9a961b7abcf4487aabea28b542ff6dc8
                spv::Id sample_result_unsigned_stacked_filtered;
                spv::Id sample_result_signed_stacked_filtered;
                SampleTexture(texture_parameters, image_operands_mask,
-@@ -1717,46 +2183,54 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1685,46 +2151,54 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
                          layer_lerp_factor));
                }
                if (vol_filter_is_linear != spv::NoResult) {
@@ -3921,7 +3921,7 @@ index 1556482dadb25868b0920904f804b90132ac374c..9a961b7abcf4487aabea28b542ff6dc8
              texture_parameters.gradX = gradients_h;
              texture_parameters.gradY = gradients_v;
            }
-@@ -1766,11 +2240,15 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1734,11 +2208,15 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
            }
            texture_parameters.coords =
                builder_->createCompositeConstruct(type_float3, id_vector_temp_);
@@ -3940,7 +3940,7 @@ index 1556482dadb25868b0920904f804b90132ac374c..9a961b7abcf4487aabea28b542ff6dc8
          if (!features_.image_view_format_swizzle) {
            id_vector_temp_.clear();
            id_vector_temp_.push_back(builder_->makeIntConstant(kSystemConstantTextureSwizzles));
-@@ -1778,60 +2256,82 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1746,60 +2224,82 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
                builder_->makeIntConstant(static_cast<int>(fetch_constant_index >> 3)));
            id_vector_temp_.push_back(
                builder_->makeIntConstant(static_cast<int>((fetch_constant_index >> 1) & 3)));
@@ -4042,7 +4042,7 @@ index 1556482dadb25868b0920904f804b90132ac374c..9a961b7abcf4487aabea28b542ff6dc8
              result[result_component_index] = if_swizzle_constant.CreateMergePhi(
                  swizzle_result_constant, swizzle_result_component);
            }
-@@ -1842,24 +2342,34 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1810,24 +2310,34 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
          {
            u32 result_remaining_components = used_result_nonzero_components;
            u32 result_component_index;
@@ -4084,7 +4084,7 @@ index 1556482dadb25868b0920904f804b90132ac374c..9a961b7abcf4487aabea28b542ff6dc8
                sign_switch_op->addIdOperand(block_sign_merge.getId());
                if (block_sign_signed) {
                  sign_switch_op->addImmediateOperand(
-@@ -1869,9 +2379,11 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1837,9 +2347,11 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
                sign_switch_op->addImmediateOperand(
                    std::to_underlying(xenos::TextureSign::kUnsignedBiased));
                sign_switch_op->addIdOperand(block_sign_unsigned_biased.getId());
@@ -4098,7 +4098,7 @@ index 1556482dadb25868b0920904f804b90132ac374c..9a961b7abcf4487aabea28b542ff6dc8
              }
              if (block_sign_signed) {
                block_sign_signed->addPredecessor(&block_sign_head);
-@@ -1879,35 +2391,80 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1847,35 +2359,80 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
              block_sign_unsigned_biased.addPredecessor(&block_sign_head);
              block_sign_gamma_start.addPredecessor(&block_sign_head);
              block_sign_merge.addPredecessor(&block_sign_head);
@@ -4188,7 +4188,7 @@ index 1556482dadb25868b0920904f804b90132ac374c..9a961b7abcf4487aabea28b542ff6dc8
                sign_phi_op->addIdOperand(block_sign_unsigned_biased.getId());
                sign_phi_op->addIdOperand(sample_result_component_gamma);
                sign_phi_op->addIdOperand(block_sign_gamma_end.getId());
-@@ -1919,82 +2476,293 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1887,82 +2444,293 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
            }
          }
  
@@ -4542,7 +4542,7 @@ index 1556482dadb25868b0920904f804b90132ac374c..9a961b7abcf4487aabea28b542ff6dc8
            }
          }
        }
-@@ -2006,7 +2774,8 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1974,7 +2742,8 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
      id_vector_temp_.clear();
      u32 result_components_remaining = used_result_components;
      u32 result_component_index;
@@ -4553,10 +4553,10 @@ index 1556482dadb25868b0920904f804b90132ac374c..9a961b7abcf4487aabea28b542ff6dc8
        id_vector_temp_.push_back(result[result_component_index]);
      }
 diff --git a/src/gpu/xenos/pipeline/shader/translator.cpp b/src/gpu/xenos/pipeline/shader/translator.cpp
-index a5649f30afa33f5222c044734cf07a49490e24d2..2de544d23afd510592d48a24510a3a959ee1fc08 100644
+index 80e7050522da83ae2a85d30902e22b63947a1043..64d523b0803abbe91723151f3cfaddf7d424c9f2 100644
 --- a/src/gpu/xenos/pipeline/shader/translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/translator.cpp
-@@ -999,6 +999,18 @@ void ParseTextureFetchInstruction(const TextureFetchInstruction& op,
+@@ -1005,6 +1005,18 @@ bool ParseTextureFetchInstruction(const TextureFetchInstruction& op,
    src_op.component_count = opcode_info.override_component_count
                                 ? opcode_info.override_component_count
                                 : xenos::GetFetchOpDimensionComponentCount(op.GetDimension());
@@ -4671,7 +4671,7 @@ index 591000104c81be0d9ae93e39f98ddc7b11d6f30d..359f92c8ec9e7a3f530d991f93325539
        u32 texture_signs_shift = 8 * (texture_index & 3);
        u8 texture_signs = texture_cache_->GetActiveTextureSwizzledSigns(texture_index);
 diff --git a/src/gpu/xenos/vulkan/pipeline_cache.cpp b/src/gpu/xenos/vulkan/pipeline_cache.cpp
-index b698a6b1586582cdfee27432f9b35fb0c4b794dd..bd5dc56e713b86e86880099c71bc20e1da955e6e 100644
+index e63072368501d1c5312384fa1b3685d21d4162a0..462264eddb0040e19fdea697cde1debbe021f650 100644
 --- a/src/gpu/xenos/vulkan/pipeline_cache.cpp
 +++ b/src/gpu/xenos/vulkan/pipeline_cache.cpp
 @@ -119,7 +119,8 @@ bool VulkanPipelineCache::Initialize() {
@@ -4701,7 +4701,7 @@ index b698a6b1586582cdfee27432f9b35fb0c4b794dd..bd5dc56e713b86e86880099c71bc20e1
    REX_ASSERT(shader.IsUcodeAnalyzed());
    const auto& regs = register_file_;
 diff --git a/src/gpu/xenos/xenos_settings.h b/src/gpu/xenos/xenos_settings.h
-index 130793858970e9dab56642c198cc1aeb993f5fae..d82d196a9f94cab025e6f5c7cb6e308a3febbafc 100644
+index 4351013a92257b1f7c1aa43dda7f3be2efd00577..339e28ec707a63d4a0e15b4b36eb268253031650 100644
 --- a/src/gpu/xenos/xenos_settings.h
 +++ b/src/gpu/xenos/xenos_settings.h
 @@ -40,6 +40,8 @@ class XenosSettings : public SettingOwner {

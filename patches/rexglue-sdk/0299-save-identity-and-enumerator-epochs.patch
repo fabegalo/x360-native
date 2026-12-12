@@ -1,8 +1,8 @@
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
-index 036eb44144cd17287ff85297c50a8b20ba362c4d..51fe4effe3e71454a8351b4b03c1cde1e9ae0ffa 100644
+index 494ba79906b3fe113f3edcfcc56e7ff49853dfcd..37ac2365dac961074f726ff3535b3d1273ac2854 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
-@@ -121,6 +121,13 @@ ContentManager::ContentManager(const XAMTitle& title, rex::xam::UserProfile& use
+@@ -122,6 +122,13 @@ ContentManager::ContentManager(const XAMTitle& title, rex::xam::UserProfile& use
  
  ContentManager::~ContentManager() = default;
  
@@ -16,7 +16,7 @@ index 036eb44144cd17287ff85297c50a8b20ba362c4d..51fe4effe3e71454a8351b4b03c1cde1
  u32 ContentManager::FlushContent(std::string_view root_name) {
    auto session_lock = user_profile_.LockSettings();
    std::lock_guard lock(mutex_);
-@@ -685,7 +692,7 @@ Result<u32> ContentManager::GetContentDeviceID(const std::string_view root_name)
+@@ -686,7 +693,7 @@ Result<u32> ContentManager::GetContentDeviceID(const std::string_view root_name)
  u32 ContentManager::GetTitleID() const {
    auto module =
        title_.objects.Get<kernel::ILoadedModule>(title_.modules.GetExecutable().value_or(0));

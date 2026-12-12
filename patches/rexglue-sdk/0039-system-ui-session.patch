@@ -60,10 +60,10 @@ index fb00aa1667a132931191f1e38533c94b4c1768fa..e914f940cff17df91c11cc46909195ee
    std::unordered_map<u32, SystemApp> system_apps_;
  };
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index b8980de68e68b7d33deae5e6c7ba9afb09310c30..ca62f0de5537d28c07ace6997e7001a654c3966f 100644
+index fceddc7326a33d9ce5670747ba25d61963fc0354..c6875684042d6eef5c01fe038093f607a8e7c68e 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -331,3 +331,13 @@ REX_XAM_FORWARD(__imp__XamRegisterSysApp)
+@@ -332,3 +332,13 @@ REX_XAM_FORWARD(__imp__XamRegisterSysApp)
  REX_XAM_FORWARD(__imp__XamUnregisterSysApp)
  
  REX_XAM_FORWARD(__imp__XamShowGamerCardUI)
@@ -78,7 +78,7 @@ index b8980de68e68b7d33deae5e6c7ba9afb09310c30..ca62f0de5537d28c07ace6997e7001a6
 +
 +REX_XAM_FORWARD(__imp__XamEnableSystemAppInput)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 52ce71484527abff9f41639d80bce97807fade2c..64fec1cce9b50c730c28198515c2fbec3b842187 100644
+index c2f3c482d8e27399e2ba667864c4594f0205a328..cb6cd62aaddd8639e658cae0b33887e20de13019 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
 @@ -123,7 +123,7 @@ REX_EXPORT_STUB(__imp__GetOverlappedResult);
@@ -110,7 +110,7 @@ index 52ce71484527abff9f41639d80bce97807fade2c..64fec1cce9b50c730c28198515c2fbec
  REX_EXPORT_STUB(__imp__XamEtxFlushLogs);
  REX_EXPORT_STUB(__imp__XamExecuteChallenge);
  REX_EXPORT_STUB(__imp__XamExecutingOnBehalfOfTitle);
-@@ -1097,7 +1097,7 @@ REX_EXPORT_STUB(__imp__XamInputEnableAutobind);
+@@ -1096,7 +1096,7 @@ REX_EXPORT_STUB(__imp__XamInputEnableAutobind);
  
  REX_EXPORT_STUB(__imp__XamInputGetFailedConnectionOrBind);
  REX_EXPORT_STUB(__imp__XamInputGetKeyLocks);
@@ -120,7 +120,7 @@ index 52ce71484527abff9f41639d80bce97807fade2c..64fec1cce9b50c730c28198515c2fbec
  REX_EXPORT_STUB(__imp__XamInputGetUserVibrationLevel);
  REX_EXPORT_STUB(__imp__XamInputNonControllerGetRaw);
 diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
-index 06d6aaa0d9fb7ce82e27a810277b2f9bbc47a2e1..0b805460985e247cd93f9b8de7d6485c04f9fdec 100644
+index 87b8c7e0bb7031e0b5515c34992d3c3d6c18b973..1e2c628938a7b59a23f75d5f1006d655374f25dc 100644
 --- a/src/xam/xam_info.cpp
 +++ b/src/xam/xam_info.cpp
 @@ -22,6 +22,7 @@
@@ -131,7 +131,7 @@ index 06d6aaa0d9fb7ce82e27a810277b2f9bbc47a2e1..0b805460985e247cd93f9b8de7d6485c
  #include <rex/string/text.h>
  #include <rex/string/path.h>
  #include <rex/kernel/title_runtime.h>
-@@ -484,6 +485,16 @@ u32 XamUnregisterSysApp_entry(u32 module, u32 slot, [[maybe_unused]] u32 resourc
+@@ -545,6 +546,16 @@ u32 XamUnregisterSysApp_entry(u32 module, u32 slot, [[maybe_unused]] u32 resourc
    return CurrentXAM().GetSystemUI().UnregisterSystemApp(module, slot);
  }
  
@@ -148,7 +148,7 @@ index 06d6aaa0d9fb7ce82e27a810277b2f9bbc47a2e1..0b805460985e247cd93f9b8de7d6485c
  }  // namespace xam
  }  // namespace rex
  
-@@ -538,3 +549,11 @@ REX_XAM_BODY(__imp__XamUserIsPartialProfile, rex::xam::XamUserIsPartialProfile_e
+@@ -600,3 +611,11 @@ REX_XAM_BODY(__imp__XamUserIsPartialProfile, rex::xam::XamUserIsPartialProfile_e
  REX_XAM_BODY(__imp__XamRegisterSysApp, rex::xam::XamRegisterSysApp_entry)
  
  REX_XAM_BODY(__imp__XamUnregisterSysApp, rex::xam::XamUnregisterSysApp_entry)

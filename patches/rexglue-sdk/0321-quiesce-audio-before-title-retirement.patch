@@ -77,10 +77,10 @@ index 92ff5ecd19020316cbb5582ef9ebb261eff005ba..c6e4927b50ae6c54bc55b92678b8ee09
    void StopWorker();
  
 diff --git a/src/kernel/process.cpp b/src/kernel/process.cpp
-index 3d668c611a6728462ed17321b6471a66fb0aeb58..988263a44bff55d163fb5c0063758cf10d53fb04 100644
+index cc60863941c19377b6dd0d2e68fbbb1d8d3ef178..7c9a353f916b07cfc6875a673f13532dcfb391b4 100644
 --- a/src/kernel/process.cpp
 +++ b/src/kernel/process.cpp
-@@ -391,6 +391,7 @@ void kernel::TitleState::TerminateTitle() {
+@@ -390,6 +390,7 @@ void kernel::TitleState::TerminateTitle() {
      apu_->Silence();
    }
    const auto timeout = std::chrono::milliseconds(GetRuntimeSettings().terminate_timeout_ms.Get());
@@ -88,7 +88,7 @@ index 3d668c611a6728462ed17321b6471a66fb0aeb58..988263a44bff55d163fb5c0063758cf1
    const bool notification_overran = RunTitleTerminateNotifications(timeout);
    StopGuestThreads(timeout, notification_overran);
  
-@@ -437,6 +438,7 @@ void kernel::TitleState::StopGuestThreads(std::chrono::milliseconds timeout,
+@@ -436,6 +437,7 @@ void kernel::TitleState::StopGuestThreads(std::chrono::milliseconds timeout,
  void kernel::TitleState::StopThreads() {
    if (apu_) {
      apu_->Silence();

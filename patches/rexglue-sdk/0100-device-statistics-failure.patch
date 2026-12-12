@@ -1,18 +1,18 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 126733b6c64a16c4d45e67e5686d32fa1d98857e..fb08e2dac44cfcdfad840ac18b5b3e850641df6b 100644
+index dc1af3eb47b28bad901db045c320b55d54b04ddd..d1cf21d5939ced6b789fe412e0c661fb9f68f3c2 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -254,3 +254,5 @@ REX_XAM_FORWARD(__imp__XamLookupCommonStringByIndex)
+@@ -255,3 +255,5 @@ REX_XAM_FORWARD(__imp__XamLookupCommonStringByIndex)
  REX_XAM_FORWARD(__imp__XamVoiceSetMicArrayIdleUsers)
  
  REX_XAM_FORWARD(__imp__XCustomGetBannerImage)
 +
 +REX_XAM_FORWARD(__imp__XamInputGetDeviceStats)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 67617503169ededa8d09a009b2ca1a0c60d7d867..ce51d77412c53b3f54e8daafe2fb249c6e6abef4 100644
+index e7f5b9fae246e783d068e7120cf81dba4956bdaa..59179de40978af77d0a75ed79301b37257b47ef7 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1094,7 +1094,7 @@ REX_EXPORT_STUB(__imp__XamContentGetLocalizedDeviceData);
+@@ -1093,7 +1093,7 @@ REX_EXPORT_STUB(__imp__XamContentGetLocalizedDeviceData);
  REX_EXPORT_STUB(__imp__XamContentRemoveCacheDevice);
  REX_EXPORT_STUB(__imp__XamInputControl);
  REX_EXPORT_STUB(__imp__XamInputEnableAutobind);

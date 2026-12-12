@@ -1,18 +1,18 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 1f811abb66241cddbc057023f9a4708e903158cd..73f6ddbb8dfb78cb9a9a760e42c67cff1e778058 100644
+index 9b3fd06c495cf52d330f0c366a03f92eeb28dc1e..fc5a95ff2466bbf7b74d9eeaadf273e4f6aeeac0 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -403,3 +403,5 @@ REX_XAM_FORWARD(__imp__XamShowAvatarAwardGamesUI)
+@@ -404,3 +404,5 @@ REX_XAM_FORWARD(__imp__XamShowAvatarAwardGamesUI)
  REX_XAM_FORWARD(__imp__XamShowEditProfileUI)
  
  REX_XAM_FORWARD(__imp__XamProfileRenameAccount)
 +
 +REX_XAM_FORWARD(__imp__XamShowAvatarMiniCreatorUI)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index d4a3d43d864dc12b99d2dd3ca12567f5b769d7c3..6e2606ca5758f5c7fc7b79b9212a6a2e8436e85a 100644
+index 9df4e3eaee256aa62093353d261fab985e36577a..28a641960e07b3d94f2dd56d4a9e976874d89043 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1353,7 +1353,7 @@ REX_EXPORT_STUB(__imp__XamOverrideHudOpenType);
+@@ -1352,7 +1352,7 @@ REX_EXPORT_STUB(__imp__XamOverrideHudOpenType);
  REX_EXPORT_STUB(__imp__XamShowAndWaitForMessageBoxEx);
  
  REX_EXPORT_STUB(__imp__XamShowAvatarAwardsUI);

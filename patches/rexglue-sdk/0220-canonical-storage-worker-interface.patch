@@ -45,10 +45,10 @@ index 579c3d1fe3a56d9f03d316d6d09e4387750f415a..e5e685c048ac9a391bbcafc6533a5785
    [[nodiscard]] virtual ICallingThread* GetCallingThread() = 0;
  
 diff --git a/src/kernel/kernel_thread.cpp b/src/kernel/kernel_thread.cpp
-index 5284e78a4710abd7728cda688bec3c00e3f6082d..d87362101faae6ee6f5d48a72f5e7b3091f9c79f 100644
+index 7b1314885be72c601e75b38ad755a234d0baa19a..9123e826fef6c7fde22662a06c1de3f3003b1e96 100644
 --- a/src/kernel/kernel_thread.cpp
 +++ b/src/kernel/kernel_thread.cpp
-@@ -235,10 +235,11 @@ bool KernelThread::CanCallGuestFunction(u32 address) const {
+@@ -236,10 +236,11 @@ bool KernelThread::CanCallGuestFunction(u32 address) const {
    return functions && functions->GetFunction(address);
  }
  

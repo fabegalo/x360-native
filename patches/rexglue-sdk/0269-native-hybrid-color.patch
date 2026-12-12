@@ -71,7 +71,7 @@ index 2eaf2a5a25ebdd4829256a3b89d0afccb776f7c8..b0421e645954615021391da13280dfa4
                                          Modification::DepthStencilMode::kFloat24Truncating) {
            ao_.OpDclOutput(dxbc::Dest::ODepthLE());
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-index c1ed78dcfcc31e454e24170d9b33c329e111daed..0879d1ddd18fec0681a4b3a6293a98b3bb3ddecb 100644
+index d97ed308e9a2ca65b16b321d3f395617d00d1705..4d541923e6a95d44748a870e1d8e3778e4beef8c 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 @@ -81,6 +81,9 @@ class DXBCShaderTranslator : public ShaderTranslator {
@@ -84,7 +84,7 @@ index c1ed78dcfcc31e454e24170d9b33c329e111daed..0879d1ddd18fec0681a4b3a6293a98b3
      // Native opt-in for PA_SU_SC_MODE_CNTL.persp_corr_dis.
      static constexpr u64 kInterpolatorNoPerspective = static_cast<u64>(1) << 62;
  
-@@ -664,7 +667,12 @@ class DXBCShaderTranslator : public ShaderTranslator {
+@@ -667,7 +670,12 @@ class DXBCShaderTranslator : public ShaderTranslator {
    }
    bool IsDXBCDomainShader() const {
      return IsVertexShader() && Shader::IsHostVertexShaderTypeDomain(
@@ -99,10 +99,10 @@ index c1ed78dcfcc31e454e24170d9b33c329e111daed..0879d1ddd18fec0681a4b3a6293a98b3
  
    bool IsForceEarlyDepthStencilGlobalFlagEnabled() const {
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
-index 6618aa655fb9e19def20d214eeeb39d4c99016d2..35b4968e43540fe4d54fff4e7eb193c816763402 100644
+index 85bb3623707a5390d5188e8d65dcaf1c8c2fcd3c..80c22c28ddd5759eb96d3699ce0dfe41f857dc99 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
-@@ -1270,6 +1270,46 @@ void DXBCShaderTranslator::CompletePixelShaderWriteToROV() {
+@@ -1283,6 +1283,46 @@ void DXBCShaderTranslator::CompletePixelShaderWriteToROV() {
      a_.OpRetC(false, temp_x_src);
    }
  

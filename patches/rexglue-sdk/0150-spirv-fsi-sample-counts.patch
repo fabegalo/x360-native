@@ -1,5 +1,5 @@
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
-index 359d950484f2d7d12aa689427047c3efefd06f79..4a41712b7ed0c793017f785d6e4cab96e1b9d5cd 100644
+index b0a8caf5cf59671bc7e017367109ddca50b85c70..f39641cac2412c20d85cc1fe066ad485184be9d6 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
 @@ -93,13 +93,16 @@ u64 SPIRVShaderTranslator::GetDefaultPixelShaderModification(
@@ -21,22 +21,25 @@ index 359d950484f2d7d12aa689427047c3efefd06f79..4a41712b7ed0c793017f785d6e4cab96
    TranslateAnalyzedShader(translation);
    is_depth_only_fragment_shader_ = false;
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-index 812fe17ebeaffb43d7f536cdf3ba174f3f0bb558..7daae8556af03dca6874987c0ba4185bdf298dd8 100644
+index 7665538ea4cb0bfd31419d3be300787fcab56bbb..18c004590d3303ce1dc0c930994c2a07e8417ff7 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-@@ -77,7 +77,11 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -77,10 +77,14 @@ class SPIRVShaderTranslator : public ShaderTranslator {
        u32 param_gen_interpolator : 4;
        /** Set for point primitives and clear for others when param_gen_enable is set. */
        u32 param_gen_point : 1;
 +      // For host render targets - depth / stencil output mode.
        DepthStencilMode depth_stencil_mode : 3;
+       /** Host render targets, from draw_state::GetMinMaxSourceAlphaPremultiply. */
+       u32 rt0_premultiply_color_by_source_alpha : 1;
+       u32 rt0_premultiply_alpha_by_source_alpha : 1;
 +      // Optional guest counters in eight uint32 words after scaled EDRAM.
 +      // The backend supplies the enlarged SSBO and synchronizes snapshots.
 +      u32 fsi_sample_counts : 1;
      } pixel;
      u64 value = 0;
  
-@@ -393,8 +397,13 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -396,8 +400,13 @@ class SPIRVShaderTranslator : public ShaderTranslator {
    }
  
    /** Creates a fragment shader without color outputs and resets the translator state. */
@@ -52,7 +55,7 @@ index 812fe17ebeaffb43d7f536cdf3ba174f3f0bb558..7daae8556af03dca6874987c0ba4185b
  
    /**
     * Converts a color value clamped to [0, 31.875] to 7e3 float with zeros in bits 10:31,
-@@ -870,19 +879,11 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -873,19 +882,11 @@ class SPIRVShaderTranslator : public ShaderTranslator {
      return !is_depth_only_fragment_shader_ && !GetCurrentShader().IsDepthWritten() &&
             !GetCurrentShader().GetMemExportEMWritten();
    }
@@ -76,10 +79,10 @@ index 812fe17ebeaffb43d7f536cdf3ba174f3f0bb558..7daae8556af03dca6874987c0ba4185b
     * The address must be a signed int.
     *
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
-index 350d5d99f3fb78dcc6fa08a4d7a847dffed88afa..b0f55b47722599f22b31fe7ca9d62fe714fbfea3 100644
+index 684298397613538407ad11efa7b4934cff886518..7368d6dccece2dcb80f0eb9c47f7696efc06ceeb 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
-@@ -779,7 +779,22 @@ void SPIRVShaderTranslator::CompleteFragmentShaderInMain() {
+@@ -764,7 +764,22 @@ void SPIRVShaderTranslator::CompleteFragmentShaderInMain() {
        }
      }
  
@@ -102,7 +105,7 @@ index 350d5d99f3fb78dcc6fa08a4d7a847dffed88afa..b0f55b47722599f22b31fe7ca9d62fe7
        block_fsi_if_after_depth_stencil = &builder_->makeNewBlock();
        block_fsi_if_after_depth_stencil_merge = &builder_->makeNewBlock();
        builder_->createSelectionMerge(block_fsi_if_after_depth_stencil_merge,
-@@ -1285,6 +1300,26 @@ spv::Id SPIRVShaderTranslator::LoadMSAASamplesFromFlags() {
+@@ -1299,6 +1314,26 @@ spv::Id SPIRVShaderTranslator::LoadMSAASamplesFromFlags() {
                                 builder_->makeUintConstant(2));
  }
  
@@ -129,7 +132,7 @@ index 350d5d99f3fb78dcc6fa08a4d7a847dffed88afa..b0f55b47722599f22b31fe7ca9d62fe7
  void SPIRVShaderTranslator::FSILoadSampleMask(spv::Id msaa_samples) {
    // On the Xbox 360, 2x MSAA doubles the storage height, 4x MSAA doubles the
    // storage width.
-@@ -1980,8 +2015,21 @@ void SPIRVShaderTranslator::FSIDepthStencilTest(spv::Id msaa_samples,
+@@ -1994,8 +2029,21 @@ void SPIRVShaderTranslator::FSIDepthStencilTest(spv::Id msaa_samples,
      spv::Id new_stencil_and_old_depth =
          stencil_if.CreateMergePhi(new_stencil_and_old_depth_if_stencil_enabled, old_depth_stencil);
  

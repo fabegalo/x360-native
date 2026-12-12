@@ -1,8 +1,8 @@
 diff --git a/include/rex/filesystem/file_system.h b/include/rex/filesystem/file_system.h
-index cb4cd7c9cb3869497e166f1631d38c346a2150c8..c28a6a77f21e819f02f185c3a6a6b5fc52beaaef 100644
+index a132e1d0fa9c420d340b7746f9be2e0025c3c8d0..ad7a77a17259406b5bc9af1a4af3569ee4a22ce3 100644
 --- a/include/rex/filesystem/file_system.h
 +++ b/include/rex/filesystem/file_system.h
-@@ -75,6 +75,11 @@ class IFileSystem : public NonCopyable {
+@@ -76,6 +76,11 @@ class IFileSystem : public NonCopyable {
     */
    [[nodiscard]] virtual std::optional<std::string> FindLink(std::string_view path) const = 0;
  
@@ -12,7 +12,7 @@ index cb4cd7c9cb3869497e166f1631d38c346a2150c8..c28a6a77f21e819f02f185c3a6a6b5fc
 +  [[nodiscard]] virtual Result<std::string> ResolveLinks(std::string_view path) const = 0;
 +
    /**
-    * Replaces the table with the standard game, update and Harddisk0 mounts.
+    * Replaces the table with the standard game, update, Harddisk0 and cache partition mounts.
     *
 diff --git a/include/rex/filesystem/file_system_factory.h b/include/rex/filesystem/file_system_factory.h
 index a0e98872a383359d3d48c7f6697f705ae8635cc0..9fde6d1e8f580c938153c9a1c079c95ea4753109 100644
@@ -28,10 +28,10 @@ index a0e98872a383359d3d48c7f6697f705ae8635cc0..9fde6d1e8f580c938153c9a1c079c95e
   * Creates an empty mount table.
   *
 diff --git a/src/filesystem/file_system.cpp b/src/filesystem/file_system.cpp
-index eed5765542656b212856effe5b3647851d44b7d1..a10e54443ffe57b2a098162a5109a8453178579f 100644
+index e8664409e42dd2607205be6a7092a675f5185887..2c07c90f14094bbb25a65925343141b7751f9a21 100644
 --- a/src/filesystem/file_system.cpp
 +++ b/src/filesystem/file_system.cpp
-@@ -50,8 +50,8 @@ bool StartsWithComponents(std::string_view path, std::string_view prefix) {
+@@ -81,8 +81,8 @@ Result<ProviderType> DescribeSource(const std::filesystem::path& path,
  
  }  // namespace
  
@@ -41,8 +41,8 @@ index eed5765542656b212856effe5b3647851d44b7d1..a10e54443ffe57b2a098162a5109a845
 +  std::lock_guard lock(mutex_);
    std::string resolved = string::utf8_canonicalize_guest_path(path);
    for (size_t depth = 0;; ++depth) {
-     const auto link = std::ranges::find_if(
-@@ -60,11 +60,17 @@ Result<FileSystem::Resolved> FileSystem::ResolveMount(std::string_view path,
+     const auto link = FindLongest(
+@@ -91,11 +91,17 @@ Result<FileSystem::Resolved> FileSystem::ResolveMount(std::string_view path,
        break;
      }
      if (depth == kMaxLinkDepth) {
@@ -58,14 +58,14 @@ index eed5765542656b212856effe5b3647851d44b7d1..a10e54443ffe57b2a098162a5109a845
 +Result<FileSystem::Resolved> FileSystem::ResolveMount(std::string_view path,
 +                                                      bool log_missing) const {
 +  REX_TRY(std::string resolved, ResolveLinks(path));
-   const auto provider = std::ranges::find_if(providers_, [&](const auto& entry) {
-     return StartsWithComponents(resolved, entry->GetMountPath());
-   });
+   const auto provider =
+       FindLongest(providers_, resolved,
+                   [](const auto& entry) -> std::string_view { return entry->GetMountPath(); });
 diff --git a/src/filesystem/file_system.h b/src/filesystem/file_system.h
-index 700f4430acf7b1ba18381a8cfcec543b167bfacd..ef278364ae13eb86468f479110f03fc73f2d4177 100644
+index 142c82859893ed0f0fd4ee10e5d840ce7ab16b65..e0121352dcfe60312dd17385d81118f1935e714b 100644
 --- a/src/filesystem/file_system.h
 +++ b/src/filesystem/file_system.h
-@@ -55,6 +55,8 @@ class FileSystem final : public IFileSystem {
+@@ -60,6 +60,8 @@ class FileSystem final : public IFileSystem {
                                      IFile* root = nullptr) override;
    [[nodiscard]] Result<VolumeStat> GetVolume(std::string_view path) override;
  

@@ -1,5 +1,5 @@
 diff --git a/src/base/settings/aliases.cpp b/src/base/settings/aliases.cpp
-index 8538067b74736087b14ff7e25e40cf4f6181c0c7..d7476b2975020ce9488363f203c0eaba9568bb88 100644
+index 9fb0ed18029bbe66f8cf24bd9fae4bfb1c9c874c..9d007da98ed092e6bf25b8c6617ffc810bad6caa 100644
 --- a/src/base/settings/aliases.cpp
 +++ b/src/base/settings/aliases.cpp
 @@ -139,6 +139,8 @@ constexpr std::pair<const char*, const char*> kAliases[] = {
@@ -512,7 +512,7 @@ index fa556421806c56b022a5ef64d2586410ffaf0469..2c532e2b9cf64cea968d59fe3d359927
    /** May hold null after a failed creation, to prevent attempting to create it twice. */
    std::unordered_map<RenderTargetKey, std::unique_ptr<RenderTarget>, RenderTargetKey::Hasher>
 diff --git a/src/gpu/xenos/xenos_settings.h b/src/gpu/xenos/xenos_settings.h
-index c561105f51ba8d4a58cb8f8eb39235b24f3e4132..1c767720dc9505bd97a12a7450baf4464a463da5 100644
+index 53e1ab3da5b1c09b9aba41d06dcb45299ff205a4..64730264699495180e93c05c0985cdbab1a4feef 100644
 --- a/src/gpu/xenos/xenos_settings.h
 +++ b/src/gpu/xenos/xenos_settings.h
 @@ -40,6 +40,8 @@ class XenosSettings : public SettingOwner {

@@ -1,15 +1,15 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index fecff02d5a8f6e63b045f1004d535a0c5203abc0..1593647422cf1d5a55a120964931577f6de9c8f6 100644
+index 6d08352dc09ab0d69eb5d0769a8839c6b613626b..a19ee8119c6e287935e48be989a432156905682d 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -385,3 +385,5 @@ REX_XAM_FORWARD(__imp__XamNetworkStorageDeviceHasCacheFile)
+@@ -386,3 +386,5 @@ REX_XAM_FORWARD(__imp__XamNetworkStorageDeviceHasCacheFile)
  REX_XAM_FORWARD(__imp__XamShowBrandedKeyboardUI)
  
  REX_XAM_FORWARD(__imp__XamInputSetKeyboardTranslationHud)
 +
 +REX_XAM_FORWARD(__imp__XamLoaderRebootToDash)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index f120b5ea83e7c8459503fd7c4f4eba7597aaf5f8..32933773712e8eff2f9abaeadaba24ea99f3af5a 100644
+index 9a96e688ded081f50f7c1e0a7e620c97e93d2ff5..2855870d1d6ceab733fba4db0ba758272a218d70 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
 @@ -533,7 +533,7 @@ REX_EXPORT_STUB(__imp__XamLoaderIsTitleTerminatePending);
@@ -22,10 +22,10 @@ index f120b5ea83e7c8459503fd7c4f4eba7597aaf5f8..32933773712e8eff2f9abaeadaba24ea
  REX_EXPORT_STUB(__imp__XamLoaderRegisterLaunchRequestCallback);
  REX_EXPORT_STUB(__imp__XamLoaderSetClearCache);
 diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
-index bd14fa9048f91a8a46ae680a8fc63c1879d09175..8c82b91ecbad007e48a111e61341afbcd25c1319 100644
+index a866f28d5d0bc241266f8419c344b5c53a4b3371..0d2813e9c996a0830d1b00e8c28f76685c4641d8 100644
 --- a/src/xam/xam_info.cpp
 +++ b/src/xam/xam_info.cpp
-@@ -321,6 +321,26 @@ void XamLoaderLaunchTitle_entry(MappedString raw_name_ptr, u32 flags) {
+@@ -323,6 +323,26 @@ void XamLoaderLaunchTitle_entry(MappedString raw_name_ptr, u32 flags) {
    CurrentTitle().exit.TerminateTitle();
  }
  
@@ -52,7 +52,7 @@ index bd14fa9048f91a8a46ae680a8fc63c1879d09175..8c82b91ecbad007e48a111e61341afbc
  void XamLoaderTerminateTitle_entry() {
    auto& loader_data = CurrentXAM().GetLoaderState();
    loader_data.launch_path.clear();
-@@ -598,3 +618,5 @@ REX_XAM_BODY(__imp__XamEnableSystemAppInput, rex::xam::XamEnableSystemAppInput_e
+@@ -660,3 +680,5 @@ REX_XAM_BODY(__imp__XamEnableSystemAppInput, rex::xam::XamEnableSystemAppInput_e
  
  REX_XAM_BODY(__imp__XamAppLoad, rex::xam::XamAppLoad_entry)
  REX_XAM_BODY(__imp__XamAppRequestLoad, rex::xam::XamAppRequestLoad_entry)

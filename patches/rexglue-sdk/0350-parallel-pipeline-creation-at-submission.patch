@@ -1,5 +1,5 @@
 diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
-index 50620a3..b94b032 100644
+index 982488def0e11a806e79c5d0f79af551dbe06679..a62ca019d5ee6115e5404c2b0cd176068d9602ad 100644
 --- a/src/gpu/xenos/d3d12/command_processor.cpp
 +++ b/src/gpu/xenos/d3d12/command_processor.cpp
 @@ -2436,7 +2436,8 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
@@ -13,7 +13,7 @@ index 50620a3..b94b032 100644
      return false;
    }
 diff --git a/src/gpu/xenos/d3d12/command_processor.h b/src/gpu/xenos/d3d12/command_processor.h
-index 80460e4..fd4a096 100644
+index 7af5b3f4a8a7a04d5bcdfe3fc7c14d1629f98bf4..f07079e90e78aea3134e7208de9be15ef1f0337c 100644
 --- a/src/gpu/xenos/d3d12/command_processor.h
 +++ b/src/gpu/xenos/d3d12/command_processor.h
 @@ -208,8 +208,12 @@ class D3D12CommandProcessor : public CommandProcessor {
@@ -31,10 +31,10 @@ index 80460e4..fd4a096 100644
  
    /**
 diff --git a/src/gpu/xenos/d3d12/pipeline_cache.cpp b/src/gpu/xenos/d3d12/pipeline_cache.cpp
-index 7098f23..f490cc8 100644
+index ef533ffa0558e76b349a0fc6d9b02aa3ca4bc18e..6fed41382f600c22b0384c13d284936fa61570a2 100644
 --- a/src/gpu/xenos/d3d12/pipeline_cache.cpp
 +++ b/src/gpu/xenos/d3d12/pipeline_cache.cpp
-@@ -902,7 +902,7 @@ bool PipelineCache::ConfigurePipeline(
+@@ -908,7 +908,7 @@ bool PipelineCache::ConfigurePipeline(
    REX_ASSERT(root_signature_out != nullptr);
  
    bool use_async = command_processor_.GetXenosSettings().async_shader_compilation.Get() &&
@@ -43,7 +43,7 @@ index 7098f23..f490cc8 100644
  
    // Edge flags are not supported as polygon primitives are not.
    REX_ASSERT(register_file_.Get<xenos::reg::SQ_PROGRAM_CNTL>().vs_export_mode !=
-@@ -910,12 +910,13 @@ bool PipelineCache::ConfigurePipeline(
+@@ -916,12 +916,13 @@ bool PipelineCache::ConfigurePipeline(
               register_file_.Get<xenos::reg::SQ_PROGRAM_CNTL>().vs_export_mode !=
                   xenos::VertexShaderExportMode::kPosition2VectorsEdgeKill);
    REX_ASSERT(!(register_file_.Get<xenos::reg::SQ_PROGRAM_CNTL>().gen_index_vtx));
@@ -59,7 +59,7 @@ index 7098f23..f490cc8 100644
      std::lock_guard<std::mutex> lock(translation_request_lock_);
      if (!vertex_shader->IsTranslated()) {
        if (!TranslateAnalyzedShader(*shader_translator_, *vertex_shader, dxbc_converter_, dxc_utils_,
-@@ -935,11 +936,11 @@ bool PipelineCache::ConfigurePipeline(
+@@ -941,11 +942,11 @@ bool PipelineCache::ConfigurePipeline(
        }
      }
    }
@@ -73,7 +73,7 @@ index 7098f23..f490cc8 100644
        std::lock_guard<std::mutex> lock(translation_request_lock_);
        if (!pixel_shader->IsTranslated()) {
          pixel_shader->GetShader().AnalyzeUcode(
-@@ -970,7 +971,7 @@ bool PipelineCache::ConfigurePipeline(
+@@ -976,7 +977,7 @@ bool PipelineCache::ConfigurePipeline(
    if (!GetCurrentStateDescription(
            vertex_shader, pixel_shader, primitive_processing_result, normalized_depth_control,
            normalized_color_mask, bound_depth_and_color_render_target_bits,
@@ -82,7 +82,7 @@ index 7098f23..f490cc8 100644
      return false;
    }
    PipelineDescription& description = runtime_description.description;
-@@ -1011,8 +1012,6 @@ bool PipelineCache::ConfigurePipeline(
+@@ -1017,8 +1018,6 @@ bool PipelineCache::ConfigurePipeline(
                                              : normalized_depth_control.z_write_enable != 0;
      new_pipeline->priority = pipeline_priority::CalculatePipelinePriority(
          bound_rts, shader_writes_color_targets, shader_writes_depth);
@@ -92,7 +92,7 @@ index 7098f23..f490cc8 100644
        std::lock_guard<std::mutex> lock(creation_request_lock_);
        creation_queue_.push(new_pipeline);
 diff --git a/src/gpu/xenos/d3d12/pipeline_cache.h b/src/gpu/xenos/d3d12/pipeline_cache.h
-index e86aa3c..fa0009f 100644
+index 83de91cfc6911997121770d1bb2bdd0e1fdb9876..d961b52f7f4a2bffde82669c3383d31e6d304c8a 100644
 --- a/src/gpu/xenos/d3d12/pipeline_cache.h
 +++ b/src/gpu/xenos/d3d12/pipeline_cache.h
 @@ -121,6 +121,12 @@ class PipelineCache {

@@ -1,5 +1,5 @@
 diff --git a/src/hid/sdl3/sdl3_input_driver.cpp b/src/hid/sdl3/sdl3_input_driver.cpp
-index c7395cd98c12e5ddce6e38c61b56ddb898d78df1..4ca70a0f499b906635f569369910fc390949a32b 100644
+index 1f85181a4a1761899ca0853812ce3efa13cac330..20fbe197d4509298aa853e73914d4c67a7083f3a 100644
 --- a/src/hid/sdl3/sdl3_input_driver.cpp
 +++ b/src/hid/sdl3/sdl3_input_driver.cpp
 @@ -163,6 +163,7 @@ i32 GetXInputSlot([[maybe_unused]] SDL_Gamepad* gamepad) {
@@ -62,7 +62,7 @@ index c7395cd98c12e5ddce6e38c61b56ddb898d78df1..4ca70a0f499b906635f569369910fc39
  }
  
  SDL3InputDriver::SDL3InputDriver() : SettingOwner("hid.sdl") {}
-@@ -482,19 +488,22 @@ void SDL3InputDriver::Shutdown() {
+@@ -479,19 +485,22 @@ void SDL3InputDriver::Shutdown() {
    state_->context->GetSettingsRegistry().Unregister(*this);
    std::shared_ptr<State> state = std::move(state_);
    const Result<void> ran = state->context->RunOnUIThread([state]() {
@@ -87,10 +87,10 @@ index c7395cd98c12e5ddce6e38c61b56ddb898d78df1..4ca70a0f499b906635f569369910fc39
        state->events_up = false;
      }
 diff --git a/tests/unit/app/app_test.cpp b/tests/unit/app/app_test.cpp
-index 72b65552ad993eeeb2dd32ba341eea3fc11ae68a..0626b126e0049c31a04930d91133e6dfbb9a5e1c 100644
+index 6c8ce175da24ce510e34e735961eb661774a6f43..15aa270841a787f7ec7a9dcf360b5b95847f430c 100644
 --- a/tests/unit/app/app_test.cpp
 +++ b/tests/unit/app/app_test.cpp
-@@ -542,6 +542,7 @@ REX_TEST_CASE_METHOD(Fixture,
+@@ -556,6 +556,7 @@ REX_TEST_CASE_METHOD(Fixture,
                       "[app][app][restart]") {
    rex::log::LogCaptureSink sink;
    auto sink_guard = REX_LOGGER().AddSink(sink);
@@ -98,7 +98,7 @@ index 72b65552ad993eeeb2dd32ba341eea3fc11ae68a..0626b126e0049c31a04930d91133e6df
    RestartApp app(RequestIn::kConfigure);
    REQUIRE(app.Init(Args()));
    CHECK(rex::app::IsShutdownRequested());
-@@ -549,7 +550,7 @@ REX_TEST_CASE_METHOD(Fixture,
+@@ -563,7 +564,7 @@ REX_TEST_CASE_METHOD(Fixture,
    REQUIRE(app.Shutdown() == 0);
    sink_guard.Reset();
    std::vector<rex::log::CapturedMessage> entries;
@@ -107,7 +107,7 @@ index 72b65552ad993eeeb2dd32ba341eea3fc11ae68a..0626b126e0049c31a04930d91133e6df
    CHECK(std::ranges::none_of(entries, [](const rex::log::CapturedMessage& entry) {
      return entry.level >= rex::log::Level::kWarn;
    }));
-@@ -565,6 +566,7 @@ REX_TEST_CASE_METHOD(Fixture,
+@@ -579,6 +580,7 @@ REX_TEST_CASE_METHOD(Fixture,
                       "[app][app][restart]") {
    rex::log::LogCaptureSink sink;
    auto sink_guard = REX_LOGGER().AddSink(sink);
@@ -115,7 +115,7 @@ index 72b65552ad993eeeb2dd32ba341eea3fc11ae68a..0626b126e0049c31a04930d91133e6df
    RestartApp app(RequestIn::kAction);
    REQUIRE(app.Init(Args({"--repair"})));
    CHECK(rex::app::IsShutdownRequested());
-@@ -572,7 +574,7 @@ REX_TEST_CASE_METHOD(Fixture,
+@@ -586,7 +588,7 @@ REX_TEST_CASE_METHOD(Fixture,
    REQUIRE(app.Shutdown() == 0);
    sink_guard.Reset();
    std::vector<rex::log::CapturedMessage> entries;
@@ -125,7 +125,7 @@ index 72b65552ad993eeeb2dd32ba341eea3fc11ae68a..0626b126e0049c31a04930d91133e6df
      return entry.level >= rex::log::Level::kWarn;
    }));
 diff --git a/tests/unit/hid/sdl3_input_test.cpp b/tests/unit/hid/sdl3_input_test.cpp
-index c9c235182d5b4d31b28230f522aa2d617ec1bba3..a2d69bf1464c04015d66e4f95e603ab7fb82c77f 100644
+index 82347405fd73f79785a9f577e4f74033ae8c7c43..51e8d82ff0b33f290716f124231f9f79cf040007 100644
 --- a/tests/unit/hid/sdl3_input_test.cpp
 +++ b/tests/unit/hid/sdl3_input_test.cpp
 @@ -11,6 +11,9 @@
@@ -137,12 +137,11 @@ index c9c235182d5b4d31b28230f522aa2d617ec1bba3..a2d69bf1464c04015d66e4f95e603ab7
 +#include <SDL3/SDL.h>
  
  #include <SDL3/SDL_gamepad.h>
- #include <SDL3/SDL_hints.h>
-@@ -219,3 +222,64 @@ REX_TEST_CASE_METHOD(Fixture, "hid.sdl.background_events sets SDL's background j
+ #include <SDL3/SDL_joystick.h>
+@@ -194,3 +197,63 @@ REX_TEST_CASE_METHOD(Fixture, "sdl3 a press and release between two reads is a p
    driver->Shutdown();
    context.RunPosted();
  }
-+
 +
 +REX_TEST_CASE_METHOD(Fixture, "SDL virtual hotplug ignores duplicate arrivals and retires detached state", "[hid][sdl3][sdl-lifetime]") {
 +  auto driver = Create();

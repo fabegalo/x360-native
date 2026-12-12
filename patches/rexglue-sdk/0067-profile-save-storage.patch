@@ -12,10 +12,10 @@ index cda25d02c99ad07bc9ededfdca6f980f00a94db3..0f2dc62e36351a08b2bbd3e5906bff8b
      padding[0] = padding[1] = 0;
      xuid = 0;
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
-index a6bbc397060a5df2329c9c7cb81ebc5146954c50..dfd5a1de4d7e1631ac8c85a67a99dadc01ab01c4 100644
+index fa1b5caa9e1c7d0b9ada0d789241e530371bce75..27dce3058af9da0e813460381976708fdd3a8018 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
-@@ -67,19 +67,23 @@ ContentPackage::ContentPackage(filesystem::IFileSystem& file_system, u32 device_
+@@ -68,19 +68,23 @@ ContentPackage::ContentPackage(filesystem::IFileSystem& file_system, u32 device_
    if (auto mounted = fs->Mount(entry); !mounted) {
      REXSYS_WARN("content package '{}' is not mounted, {}", rex::string::PathToUTF8(package_path),
                  mounted.error().message);
@@ -41,7 +41,7 @@ index a6bbc397060a5df2329c9c7cb81ebc5146954c50..dfd5a1de4d7e1631ac8c85a67a99dadc
        REXSYS_DEBUG("{}", unmounted.error().message);
      }
    });
-@@ -123,8 +127,10 @@ ContentManager::~ContentManager() = default;
+@@ -124,8 +128,10 @@ ContentManager::~ContentManager() = default;
  
  bool ContentManager::ValidName(std::string_view name) {
    if (name.empty() || name == "." || name == ".." || name.back() == '.' || name.back() == ' ') return false;
@@ -53,7 +53,7 @@ index a6bbc397060a5df2329c9c7cb81ebc5146954c50..dfd5a1de4d7e1631ac8c85a67a99dadc
    });
  }
  
-@@ -143,13 +149,16 @@ void ContentManager::CheckStoragePath(const std::filesystem::path& path) const {
+@@ -144,13 +150,16 @@ void ContentManager::CheckStoragePath(const std::filesystem::path& path) const {
  
  u32 ContentManager::FlushContent(std::string_view root_name) {
    auto session_lock = user_profile_.LockSettings();
@@ -71,7 +71,7 @@ index a6bbc397060a5df2329c9c7cb81ebc5146954c50..dfd5a1de4d7e1631ac8c85a67a99dadc
    for (const auto& file : title_.objects.All<kernel::IOpenedFile>()) {
      const auto path = file->GetAbsolutePath();
      if (!rex::string::utf8_starts_with_case(path, *root)) continue;
-@@ -345,9 +354,14 @@ std::unique_ptr<ContentPackage> ContentManager::ResolvePackage(
+@@ -346,9 +355,14 @@ std::unique_ptr<ContentPackage> ContentManager::ResolvePackage(
      }
      package_path = *source;
    }
@@ -88,7 +88,7 @@ index a6bbc397060a5df2329c9c7cb81ebc5146954c50..dfd5a1de4d7e1631ac8c85a67a99dadc
  }
  
  u32 ContentManager::GetContentAttributes(const kernel::XCONTENT_AGGREGATE_DATA& data, u8* output) try {
-@@ -476,6 +490,8 @@ Result<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ReadContentHeaderFile(
+@@ -477,6 +491,8 @@ Result<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ReadContentHeaderFile(
  Result<void> ContentManager::CreateContent(const std::string_view root_name, u64 xuid,
                                             const kernel::XCONTENT_AGGREGATE_DATA& data) try {
    auto session_lock = user_profile_.LockSettings();
@@ -97,7 +97,7 @@ index a6bbc397060a5df2329c9c7cb81ebc5146954c50..dfd5a1de4d7e1631ac8c85a67a99dadc
    WaitForInstall(ResolvePackagePath(xuid, data));
    {
      std::lock_guard lock(mutex_);
-@@ -496,8 +512,14 @@ Result<void> ContentManager::CreateContent(const std::string_view root_name, u64
+@@ -497,8 +513,14 @@ Result<void> ContentManager::CreateContent(const std::string_view root_name, u64
    if (!std::filesystem::create_directories(package_path, ec) || ec) {
      return Err(kernel::XResultError(kernel::X_ERROR_ACCESS_DENIED));
    }
@@ -113,7 +113,7 @@ index a6bbc397060a5df2329c9c7cb81ebc5146954c50..dfd5a1de4d7e1631ac8c85a67a99dadc
  
    {
      std::lock_guard lock(mutex_);
-@@ -514,6 +536,8 @@ Result<void> ContentManager::CreateContent(const std::string_view root_name, u64
+@@ -515,6 +537,8 @@ Result<void> ContentManager::CreateContent(const std::string_view root_name, u64
  Result<u32> ContentManager::OpenContent(const std::string_view root_name, u64 xuid,
                                          const kernel::XCONTENT_AGGREGATE_DATA& data) try {
    auto session_lock = user_profile_.LockSettings();
@@ -122,7 +122,7 @@ index a6bbc397060a5df2329c9c7cb81ebc5146954c50..dfd5a1de4d7e1631ac8c85a67a99dadc
    WaitForInstall(ResolvePackagePath(xuid, data));
    {
      std::lock_guard lock(mutex_);
-@@ -550,6 +574,7 @@ Result<u32> ContentManager::OpenContent(const std::string_view root_name, u64 xu
+@@ -551,6 +575,7 @@ Result<u32> ContentManager::OpenContent(const std::string_view root_name, u64 xu
  }
  
  Result<void> ContentManager::CloseContent(const std::string_view root_name) {
@@ -130,7 +130,7 @@ index a6bbc397060a5df2329c9c7cb81ebc5146954c50..dfd5a1de4d7e1631ac8c85a67a99dadc
    std::string open_root_name;
    bool saved = false;
    {
-@@ -576,7 +601,9 @@ Result<std::vector<u8>> ContentManager::GetContentThumbnail(
+@@ -577,7 +602,9 @@ Result<std::vector<u8>> ContentManager::GetContentThumbnail(
    install_done_.wait(lock, [&] { return !IsInstalling(package_path); });
    std::error_code ec;
    if (std::filesystem::exists(thumb_path, ec)) {
@@ -141,7 +141,7 @@ index a6bbc397060a5df2329c9c7cb81ebc5146954c50..dfd5a1de4d7e1631ac8c85a67a99dadc
    } else {
      return Err<std::vector<u8>>(kernel::XResultError(kernel::X_ERROR_FILE_NOT_FOUND));
    }
-@@ -591,13 +618,9 @@ Result<void> ContentManager::SetContentThumbnail(u64 xuid,
+@@ -592,13 +619,9 @@ Result<void> ContentManager::SetContentThumbnail(u64 xuid,
    std::unique_lock lock(mutex_);
    install_done_.wait(lock, [&] { return !IsInstalling(package_path); });
    std::error_code ec;
@@ -156,7 +156,7 @@ index a6bbc397060a5df2329c9c7cb81ebc5146954c50..dfd5a1de4d7e1631ac8c85a67a99dadc
        return Err(kernel::XResultError(kernel::X_ERROR_ACCESS_DENIED));
      }
      return Ok();
-@@ -624,7 +647,11 @@ Result<void> ContentManager::DeleteContent(u64 xuid, const kernel::XCONTENT_AGGR
+@@ -625,7 +648,11 @@ Result<void> ContentManager::DeleteContent(u64 xuid, const kernel::XCONTENT_AGGR
      std::unique_lock lock(mutex_);
      install_done_.wait(lock, [&] { return !IsInstalling(package_path); });
  
@@ -169,7 +169,7 @@ index a6bbc397060a5df2329c9c7cb81ebc5146954c50..dfd5a1de4d7e1631ac8c85a67a99dadc
        return Err(kernel::XResultError(kernel::X_ERROR_ACCESS_DENIED));
      }
  
-@@ -637,6 +664,7 @@ Result<void> ContentManager::DeleteContent(u64 xuid, const kernel::XCONTENT_AGGR
+@@ -638,6 +665,7 @@ Result<void> ContentManager::DeleteContent(u64 xuid, const kernel::XCONTENT_AGGR
  
      std::error_code ec2;
      bool header_removed = std::filesystem::remove(header_path, ec2);
@@ -177,7 +177,7 @@ index a6bbc397060a5df2329c9c7cb81ebc5146954c50..dfd5a1de4d7e1631ac8c85a67a99dadc
      std::filesystem::remove(manifest_path, ec2);
  
      std::vector<EnableEntry>& entries = LoadEnableEntriesLocked(warnings);
-@@ -691,8 +719,13 @@ bool ContentManager::IsInstalling(const std::filesystem::path& install_path) con
+@@ -692,8 +720,13 @@ bool ContentManager::IsInstalling(const std::filesystem::path& install_path) con
  }
  
  bool ContentManager::IsContentOpen(const kernel::XCONTENT_AGGREGATE_DATA& data) const {

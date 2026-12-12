@@ -1,5 +1,5 @@
 diff --git a/include/rex/kernel/runtime_settings.h b/include/rex/kernel/runtime_settings.h
-index 8da7ec3fb11f0de5390bebd01fa5534f0c8da63b..6fdcc77c20ff8e671e83e6e499dee3cd051975a7 100644
+index e41556639c356a99ac615bc564bed6884db74e22..2bd58b39cbd5b613104f329ce11ff483f6b81a6b 100644
 --- a/include/rex/kernel/runtime_settings.h
 +++ b/include/rex/kernel/runtime_settings.h
 @@ -33,6 +33,8 @@ class REX_KERNEL_API RuntimeSettings final : public SettingOwner {

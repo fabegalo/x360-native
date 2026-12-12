@@ -1,18 +1,18 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index af548e384e90beeee4f5b2c566705578c0e75c1f..871fc309bd8f0b3f031db2b2f5cc3a741eb7c62c 100644
+index e4e62f06586a51b9dbe0df44c0e4e95ea2f538c9..d2dc5701012a922575a1b1412e47c83a258980aa 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -359,3 +359,5 @@ REX_XAM_FORWARD(__imp__XamProfileCreate)
+@@ -360,3 +360,5 @@ REX_XAM_FORWARD(__imp__XamProfileCreate)
  REX_XAM_FORWARD(__imp__XamProfileGetCreationStatus)
  
  REX_XAM_FORWARD(__imp__XamContentGetAttributesInternal)
 +
 +REX_XAM_FORWARD(__imp__XamContentLaunchImageInternalEx)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index a79507bcce0579f906ca4a7d1358fd4b02923eef..131662fecfc665a867c7f225cd250b0a2810d391 100644
+index bd136f28d604b3ebb64efd22eb5dee43452a0371..64f148c81fcc02646fe3a6e75f864f197d6d4840 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1071,7 +1071,7 @@ REX_EXPORT_STUB(__imp__XamContentIsGameInstalledToHDD);
+@@ -1070,7 +1070,7 @@ REX_EXPORT_STUB(__imp__XamContentIsGameInstalledToHDD);
  REX_EXPORT_STUB(__imp__XamContentLaunchImage);
  REX_EXPORT_STUB(__imp__XamContentLaunchImageFromFileInternal);
  REX_EXPORT_STUB(__imp__XamContentLaunchImageInternal);

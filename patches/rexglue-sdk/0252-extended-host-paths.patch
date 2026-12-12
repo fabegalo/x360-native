@@ -16,18 +16,18 @@ index 00b673c421cfe7cf82f7d170197ed8c91d003fce..fe3639b0baaf39d60046254daba652ae
   * @return The absolute path, or empty when the host does not report it.
   */
 diff --git a/src/app/title_app.cpp b/src/app/title_app.cpp
-index a9357c44a88d3981ec4fd41509f9a6b285ae1051..a62133b5100c130153c0d8a374be92baeef22e19 100644
+index 26572853984b8bfd309c116d0630adbeaf59f987..8318aa4ff3746c95d31f9981c3adc87f5c53eab2 100644
 --- a/src/app/title_app.cpp
 +++ b/src/app/title_app.cpp
-@@ -126,7 +126,7 @@ Result<void> TitleApp::LaunchTitle() {
-   }
-   // A folder with the game files, or a disc image file.
-   std::error_code exists_ec;
--  if (!std::filesystem::exists(game_root, exists_ec)) {
-+  if (!std::filesystem::exists(platform::HostPath(game_root), exists_ec)) {
-     if (exists_ec) {
-       return failure(std::format("--game_data_root {} cannot be checked, {}",
-                                  rex::string::PathToUTF8(game_root), exists_ec.message()));
+@@ -144,7 +144,7 @@ Result<void> TitleApp::LaunchTitle() {
+     }
+     // A folder with the game files, or a package or disc image file.
+     std::error_code exists_ec;
+-    if (!std::filesystem::exists(game_root, exists_ec)) {
++    if (!std::filesystem::exists(platform::HostPath(game_root), exists_ec)) {
+       if (exists_ec) {
+         return failure(std::format("--game_data_root {} cannot be checked, {}",
+                                    rex::string::PathToUTF8(game_root), exists_ec.message()));
 diff --git a/src/base/log_file.cpp b/src/base/log_file.cpp
 index 764172267b153247e94a2ee1ece4df2433cf4a87..f695329c2ebc637b25066b99270513cd0e9ec2fd 100644
 --- a/src/base/log_file.cpp
@@ -112,36 +112,21 @@ index 34dfd6b7cb28c8f4580b9033a93d54c6e405c99b..3cd8f79df0fb351b9f7f19b336f21a94
    return file;
  #else
    return std::fopen(path.c_str(), mode);
-diff --git a/src/filesystem/host_provider.cpp b/src/filesystem/host_provider.cpp
-index 8169a89e8a5d696100fd607ec50838625b6c218f..ecf568da2fb2406ea999a362f4107d0bd198e5a8 100644
---- a/src/filesystem/host_provider.cpp
-+++ b/src/filesystem/host_provider.cpp
-@@ -96,17 +96,19 @@ class HostStream final : public NodeStream {
- HostProvider::HostProvider(Key, MountEntry entry) : Provider(std::move(entry)) {}
+diff --git a/src/filesystem/host_layer.cpp b/src/filesystem/host_layer.cpp
+index 025c4b390c728975b986e2e021f8c5681e44548f..500fa7c8ee9a5fcf5b895e3a47c55cda1643d18d 100644
+--- a/src/filesystem/host_layer.cpp
++++ b/src/filesystem/host_layer.cpp
+@@ -94,7 +94,7 @@ class HostStream final : public NodeStream {
+ }  // namespace
  
- Result<std::unique_ptr<Provider>> HostProvider::Create(const MountEntry& entry) {
--  auto provider = std::make_unique<HostProvider>(Key{}, entry);
-+  auto mounted = entry;
-+  mounted.source = platform::HostPath(mounted.source);
-+  auto provider = std::make_unique<HostProvider>(Key{}, mounted);
-   std::error_code ec;
--  if (!std::filesystem::exists(entry.source, ec)) {
-+  if (!std::filesystem::exists(mounted.source, ec)) {
-     if (provider->IsReadOnly()) {
-       return Err<std::unique_ptr<Provider>>(BuildError(
-           FileSystemError::kNotFound,
-           std::format("host folder '{}' does not exist", string::PathToUTF8(entry.source))));
-     }
--    std::filesystem::create_directories(entry.source, ec);
-+    std::filesystem::create_directories(mounted.source, ec);
-   }
--  auto root = std::make_unique<HostNode>(*provider, nullptr, std::string(), entry.source);
-+  auto root = std::make_unique<HostNode>(*provider, nullptr, std::string(), mounted.source);
-   root->Populate();
-   provider->root_ = std::move(root);
-   return std::unique_ptr<Provider>(std::move(provider));
+ HostLayer::HostLayer(std::filesystem::path root, bool writable, bool hides_bookkeeping)
+-    : root_(std::move(root)), writable_(writable), hides_bookkeeping_(hides_bookkeeping) {}
++    : root_(platform::HostPath(root)), writable_(writable), hides_bookkeeping_(hides_bookkeeping) {}
+ 
+ VolumeStat HostLayer::GetVolume() const {
+   return {"STFS", 0, 255, kAllocationUnits, kAllocationUnits, 1, kBytesPerSector};
 diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
-index a5f33a90144c37c17cf49c7e693fcb53634f7d44..71f1f232f85b002ab1cb1a11bde697ca773237d0 100644
+index 7b9175de85ace65f1979b61bec83aa2293cf8056..e25ca6f13a7fd48a3ecb07ef6fec7d4ffe1296c9 100644
 --- a/src/kernel/title_state.cpp
 +++ b/src/kernel/title_state.cpp
 @@ -4,6 +4,7 @@
@@ -152,7 +137,7 @@ index a5f33a90144c37c17cf49c7e693fcb53634f7d44..71f1f232f85b002ab1cb1a11bde697ca
  #include <rex/chrono/frame_timing.h>
  #include <rex/filesystem/mount.h>
  #include <rex/filesystem/file_system.h>
-@@ -105,12 +106,12 @@ TitleState::~TitleState() {
+@@ -105,14 +106,14 @@ TitleState::~TitleState() {
  
  void TitleState::ResolveRoots() {
    const TitlePaths& paths = GetTitlePaths();
@@ -160,16 +145,20 @@ index a5f33a90144c37c17cf49c7e693fcb53634f7d44..71f1f232f85b002ab1cb1a11bde697ca
 +  game_data_root_ = platform::HostPath(paths.game_root.Get());
    game_flags_ =
        paths.game_writable.Get() ? filesystem::MountFlags::kWritable : filesystem::MountFlags::kNone;
+-  game_vfs_overlay_root_ = paths.game_vfs_overlay.Get();
+-  game_vfs_write_overlay_root_ = paths.game_vfs_write_overlay.Get();
 -  user_data_root_ = REX_PATHS().user_root.Get();
 -  update_data_root_ = paths.update_root.Get();
 -  metadata_root_ = paths.metadata_root.Get();
++  game_vfs_overlay_root_ = platform::HostPath(paths.game_vfs_overlay.Get());
++  game_vfs_write_overlay_root_ = platform::HostPath(paths.game_vfs_write_overlay.Get());
 +  user_data_root_ = platform::HostPath(REX_PATHS().user_root.Get());
 +  update_data_root_ = platform::HostPath(paths.update_root.Get());
 +  metadata_root_ = platform::HostPath(paths.metadata_root.Get());
  }
  
  filesystem::IFileSystem* TitleState::GetFileSystem() const {
-@@ -830,7 +831,7 @@ Result<void> TitleState::CreateXAM() {
+@@ -866,7 +867,7 @@ Result<void> TitleState::CreateXAM() {
      }
    }
    auto content_root = GetTitlePaths().content_root.Get();
@@ -179,10 +168,10 @@ index a5f33a90144c37c17cf49c7e693fcb53634f7d44..71f1f232f85b002ab1cb1a11bde697ca
    xam_managers_ = GetKernelServices()->managers;
    if (auto attached = xam_->AttachTitle(rex::xam::XAMKernelInterfaces{
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
-index e395120f5760aabfdb3456f1ff6cc4d85466d5f2..5129a928e3baeb6edf6957b914b5a99cd803af00 100644
+index e6cd150fa349a502ca6c82517a0be0b41f81f42c..0cabf78eca4eeba379f528a0694adb4e05cd7504 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
-@@ -123,7 +123,7 @@ constexpr std::string_view kGameUserContentDirName = "profile";
+@@ -124,7 +124,7 @@ constexpr std::string_view kGameUserContentDirName = "profile";
  
  ContentManager::ContentManager(const XAMTitle& title, rex::xam::UserProfile& user_profile)
      : title_(title),
@@ -261,10 +250,10 @@ index a8c8664177560ba4d3b958bcfa608ace1bec3f5a..af1f27dbccc3115e8f3533b5bb5520c9
 +  CHECK(std::filesystem::is_regular_file(HostPath(log)));
 +}
 diff --git a/tests/unit/kernel/title_runtime_test.cpp b/tests/unit/kernel/title_runtime_test.cpp
-index 8ed60d8938d11b43a15682d02b10d73f301ab5b0..04a57c70c15d9b7cebb8230982a39b67bebf3858 100644
+index fc9f87e4d53cc5f70874d2f2e0f1a9e4310e4022..2dc8fd76f906867b8ebed6d49bf7f4790467660d 100644
 --- a/tests/unit/kernel/title_runtime_test.cpp
 +++ b/tests/unit/kernel/title_runtime_test.cpp
-@@ -819,3 +819,19 @@ REX_TEST_CASE("successive runtimes use the same console hard drive without movin
+@@ -842,3 +842,19 @@ REX_TEST_CASE("successive runtimes use the same console hard drive without movin
    }
    CHECK(std::filesystem::is_directory(disk.path / "0000000000000000/12345678/000D0000/shared-package"));
  }

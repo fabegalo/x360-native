@@ -88,10 +88,10 @@ index cd90f9a206a7db2162f6a85defeabb9c817ea98e..52bcaed953107ef608099f4d2b6baa77
     * @return The manager, valid between AttachTitle and DetachTitle.
     */
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 864df98aa793f15f4e92e2c98706ae17651babab..f0df260669d40701cb5d6f779c8db8edd9d85d30 100644
+index 4df58433a67982cd3ff014fb7212e0e34d58803f..91edaf3091857ce67b48af943a6557de17efaaf4 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -325,3 +325,7 @@ REX_XAM_FORWARD(__imp__XamIsNuiAutomationEnabled)
+@@ -326,3 +326,7 @@ REX_XAM_FORWARD(__imp__XamIsNuiAutomationEnabled)
  REX_XAM_FORWARD(__imp__XamUserIsPartialProfile)
  
  REX_XAM_FORWARD(__imp__XamUserFlushLogonQueue)
@@ -100,7 +100,7 @@ index 864df98aa793f15f4e92e2c98706ae17651babab..f0df260669d40701cb5d6f779c8db8ed
 +
 +REX_XAM_FORWARD(__imp__XamUnregisterSysApp)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 8bd9f2e773dbc8022c0cf0149ed65a9094b21f9a..01cd93edd537d403fa48737abe98f2041d6fce32 100644
+index 6f8bd1782f3c43a4e495513770db541f5beb990e..5eb21e582a4653432e9386709ab803a141d27259 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
 @@ -680,7 +680,7 @@ REX_EXPORT_STUB(__imp__XamReadTileEx);
@@ -112,7 +112,7 @@ index 8bd9f2e773dbc8022c0cf0149ed65a9094b21f9a..01cd93edd537d403fa48737abe98f204
  REX_EXPORT_STUB(__imp__XamReleaseCameraPreviewStuff);
  REX_EXPORT_STUB(__imp__XamReloadSysApp);
  REX_EXPORT_STUB(__imp__XamReminderClearCache);
-@@ -733,7 +733,7 @@ REX_EXPORT_STUB(__imp__XamTestShowNuiTroubleshooterUI);
+@@ -732,7 +732,7 @@ REX_EXPORT_STUB(__imp__XamTestShowNuiTroubleshooterUI);
  REX_EXPORT_STUB(__imp__XamUIThreadDisableFontPatching);
  REX_EXPORT_STUB(__imp__XamUIThreadEnableFontPatching);
  REX_EXPORT_STUB(__imp__XamUnloadSysApp);
@@ -139,10 +139,10 @@ index a0fdb085bf9737b9f2a3d0ed271342ab5208398a..f0359691f1a3c19166b29ece7faf0a83
        struct MessageData {
          be_u32 user_index;
 diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
-index 4df45c2220f50368db5e97c5b6c07a66353b1c53..06d6aaa0d9fb7ce82e27a810277b2f9bbc47a2e1 100644
+index cf61280cf8216bac5a7e6c23d27b1a8a4cfd9aed..87b8c7e0bb7031e0b5515c34992d3c3d6c18b973 100644
 --- a/src/xam/xam_info.cpp
 +++ b/src/xam/xam_info.cpp
-@@ -474,6 +474,16 @@ u32 XamIsNuiAutomationEnabled_entry() { return 0; }
+@@ -535,6 +535,16 @@ u32 XamIsNuiAutomationEnabled_entry() { return 0; }
  // Local account flags contain neither Live nor the partial-profile flag.
  u32 XamUserIsPartialProfile_entry() { return 0; }
  
@@ -159,7 +159,7 @@ index 4df45c2220f50368db5e97c5b6c07a66353b1c53..06d6aaa0d9fb7ce82e27a810277b2f9b
  }  // namespace xam
  }  // namespace rex
  
-@@ -524,3 +534,7 @@ REX_XAM_BODY(__imp__XamIsDataCenterMode, rex::xam::XamIsDataCenterMode_entry)
+@@ -586,3 +596,7 @@ REX_XAM_BODY(__imp__XamIsDataCenterMode, rex::xam::XamIsDataCenterMode_entry)
  REX_XAM_BODY(__imp__XamIsNuiAutomationEnabled, rex::xam::XamIsNuiAutomationEnabled_entry)
  
  REX_XAM_BODY(__imp__XamUserIsPartialProfile, rex::xam::XamUserIsPartialProfile_entry)
@@ -168,10 +168,10 @@ index 4df45c2220f50368db5e97c5b6c07a66353b1c53..06d6aaa0d9fb7ce82e27a810277b2f9b
 +
 +REX_XAM_BODY(__imp__XamUnregisterSysApp, rex::xam::XamUnregisterSysApp_entry)
 diff --git a/src/xam/xam_state.h b/src/xam/xam_state.h
-index 836f48fef32c52c065d92f17b341bffcc94dfa9b..d5fba867664e294b15b0fa7b2b092304e268c9f4 100644
+index ff148588a1a48fa9992a5d82d7ffe5eea332c3b3..d1d014e0bc9f2f5dabf0aff3814eda8ac78bbf4a 100644
 --- a/src/xam/xam_state.h
 +++ b/src/xam/xam_state.h
-@@ -28,6 +28,7 @@
+@@ -29,6 +29,7 @@
  #include <rex/xam/title_lifecycle.h>
  #include "xam/xam_title.h"
  #include <rex/xam/user_profile.h>
@@ -179,7 +179,7 @@ index 836f48fef32c52c065d92f17b341bffcc94dfa9b..d5fba867664e294b15b0fa7b2b092304
  #include <rex/kernel/heap.h>
  #include <rex/types.h>
  #include <rex/utility.h>
-@@ -168,6 +169,7 @@ class XAMState : public rex::NonCopyable {
+@@ -169,6 +170,7 @@ class XAMState : public rex::NonCopyable {
    const XAMTitle& GetTitle() const { return title_; }
  
    XAMLoaderState& GetLoaderState() { return loader_state_; }
@@ -187,7 +187,7 @@ index 836f48fef32c52c065d92f17b341bffcc94dfa9b..d5fba867664e294b15b0fa7b2b092304
  
    /**
     * Counts XamInputGetState calls so the log can stop after the first few.
-@@ -195,6 +197,7 @@ class XAMState : public rex::NonCopyable {
+@@ -232,6 +234,7 @@ class XAMState : public rex::NonCopyable {
    VideoMode video_mode_;
    rex::kernel::XLanguage user_language_ = rex::kernel::XLanguage::kEnglish;
    XAMLoaderState loader_state_;

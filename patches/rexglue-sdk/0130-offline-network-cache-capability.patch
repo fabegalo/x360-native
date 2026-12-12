@@ -1,15 +1,15 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 6b48a486764d2565df3f2e4bece60882c0d1de73..3ca9d7bdd2d6a006bf0c7911d9336ec508122d2d 100644
+index a2f7e333e706eadef0a1a3167816ffed4cb1d731..81a9b34cd849f1124eecb2fec4fc5ab267f9ac00 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -379,3 +379,5 @@ REX_XAM_FORWARD(__imp__XamAppRequestLoad)
+@@ -380,3 +380,5 @@ REX_XAM_FORWARD(__imp__XamAppRequestLoad)
  REX_XAM_FORWARD(__imp__XamUserReadUserPreference)
  
  REX_XAM_FORWARD(__imp__XamContentGetMetaDataInternal)
 +
 +REX_XAM_FORWARD(__imp__XamNetworkStorageDeviceHasCacheFile)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 654095d0c6a3658bafb0dfe3366a80398fe04d9e..8a5b1e3b7dcce41287e89cafb68ceb93e7a8d603 100644
+index 71d7d930383b4341b41b0a993c7a6ae7cede9b66..736c0eb4dd175596ca9757be5421e86dd29869e9 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
 @@ -572,7 +572,7 @@ REX_EXPORT_STUB(__imp__XamNetworkStorageAppLauncherLaunchIfRunning);

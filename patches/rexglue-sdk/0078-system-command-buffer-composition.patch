@@ -138,10 +138,10 @@ index 37654bed4b82ed5961957bb181fc3bf465cf60e6..790d21254633396ce9f065cd2340e32f
    Shader* active_pixel_shader_ = nullptr;
  
 diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
-index a0d8c3241d0d733ed27ce9142ae704525aae65eb..a4dc37099806d20e3ba289a6917a80dbbcf9c2b6 100644
+index 8771bf324c4f3409126651e91bc1cb272f3d04c1..7829b67613accf14bf16f82be9ff025ee0df055b 100644
 --- a/src/kernel/title_state.cpp
 +++ b/src/kernel/title_state.cpp
-@@ -440,6 +440,7 @@ void TitleState::Shutdown() {
+@@ -460,6 +460,7 @@ void TitleState::Shutdown() {
      return;
    }
    StopThreads();
@@ -150,19 +150,19 @@ index a0d8c3241d0d733ed27ce9142ae704525aae65eb..a4dc37099806d20e3ba289a6917a80db
    DestroySubsystems();
    EndServing();
 diff --git a/src/kernel/title_state.h b/src/kernel/title_state.h
-index da8e3ead5ea13f95c14231249f6ec701cd56a7ae..231424db9b8374368d0a5da35865d09021116edb 100644
+index 63eddae9e8b577ae27a53124483b4d15d9551f4d..aa0717b527378f70f25235f8abfbc3f38472566a 100644
 --- a/src/kernel/title_state.h
 +++ b/src/kernel/title_state.h
-@@ -52,6 +52,8 @@
- 
+@@ -53,6 +53,8 @@
  #include "kernel/shim/heap.h"
+ #include "kernel/stfs_device_registry.h"
  
 +namespace rex::kernel::xboxkrnl { struct SystemSwapFrame; }
 +
  struct PPCFuncMapping;
  
  namespace rex {
-@@ -215,6 +217,15 @@ class TitleState : public ITitleExit,
+@@ -233,6 +235,15 @@ class TitleState : public ITitleExit,
  
    bool IsAudioPaused() const;
  
@@ -178,7 +178,7 @@ index da8e3ead5ea13f95c14231249f6ec701cd56a7ae..231424db9b8374368d0a5da35865d090
    const VideoMode& GetVideoMode() const { return video_mode_; }
  
    kernel::FunctionDispatcher* GetFunctionDispatcher() const { return function_dispatcher_.get(); }
-@@ -444,6 +455,7 @@ class TitleState : public ITitleExit,
+@@ -466,6 +477,7 @@ class TitleState : public ITitleExit,
    rex::kernel::XLanguage user_language_ = rex::kernel::XLanguage::kEnglish;
    bool tool_mode_ = false;
    VideoMode video_mode_;

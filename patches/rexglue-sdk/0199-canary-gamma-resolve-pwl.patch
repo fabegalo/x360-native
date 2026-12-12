@@ -1,5 +1,5 @@
 diff --git a/src/gpu/xenos/d3d12/render_target_cache.cpp b/src/gpu/xenos/d3d12/render_target_cache.cpp
-index 996a942ff2de67bc3cb0e516372a11718df1ada8..0eab19d386bd0f98c6c31ea79b60b57ad07233c9 100644
+index 55454a3bea83b769c3df2a38478ea90fa6ca033e..39cce0c79997a04837e854ae10b081fb07cf4af6 100644
 --- a/src/gpu/xenos/d3d12/render_target_cache.cpp
 +++ b/src/gpu/xenos/d3d12/render_target_cache.cpp
 @@ -69,11 +69,20 @@ namespace shaders {
@@ -113,10 +113,10 @@ index f4f0bc7933390f916914d4b7f9d44f347f7721f1..c07a41ddf6d609ca4f8d5e3e0a07c4c2
    class D3D12RenderTarget final : public RenderTarget {
     public:
 diff --git a/src/gpu/xenos/draw_state.cpp b/src/gpu/xenos/draw_state.cpp
-index fb36d7c37ffe0865fcb089b4c2a9cd2f87dd6d36..5a459d04ecbcb9003cdbf2fd7a4b18f704e55f1b 100644
+index 1b02017b31403a82353ed946730caed66ae359a5..50aa7df4770863256d28d13080ffe01a4d643bba 100644
 --- a/src/gpu/xenos/draw_state.cpp
 +++ b/src/gpu/xenos/draw_state.cpp
-@@ -798,8 +798,9 @@ bool GetResolveInfo(const XenosSettings& settings, const xenos::RegisterFile& re
+@@ -839,8 +839,9 @@ bool GetResolveInfo(const XenosSettings& settings, const xenos::RegisterFile& re
  ResolveCopyShaderIndex ResolveRequest::GetCopyShader(u32 draw_resolution_scale_x,
                                                       u32 draw_resolution_scale_y,
                                                       ResolveCopyShaderConstants& constants_out,
@@ -128,7 +128,7 @@ index fb36d7c37ffe0865fcb089b4c2a9cd2f87dd6d36..5a459d04ecbcb9003cdbf2fd7a4b18f7
    ResolveCopyShaderIndex shader = ResolveCopyShaderIndex::kUnknown;
    bool is_depth = IsCopyingDepth();
    ResolveEDRAMLayout edram_info = is_depth ? depth_edram_info : color_edram_info;
-@@ -814,7 +815,8 @@ ResolveCopyShaderIndex ResolveRequest::GetCopyShader(u32 draw_resolution_scale_x
+@@ -855,7 +856,8 @@ ResolveCopyShaderIndex ResolveRequest::GetCopyShader(u32 draw_resolution_scale_x
         (source_format == xenos::ColorRenderTargetFormat::k_16_16_16_16 &&
          copy_dest_info.copy_dest_format == xenos::ColorFormat::k_16_16_16_16));
    if (is_depth || fixed16_raw_integer_copy ||
@@ -139,10 +139,10 @@ index fb36d7c37ffe0865fcb089b4c2a9cd2f87dd6d36..5a459d04ecbcb9003cdbf2fd7a4b18f7
         xenos::IsColorResolveFormatBitwiseEquivalent(
             static_cast<xenos::ColorRenderTargetFormat>(color_edram_info.format),
 diff --git a/src/gpu/xenos/draw_state.h b/src/gpu/xenos/draw_state.h
-index f4a9e248f11c3e9aa9adddfbb1bd235c9600e246..564bac1a7bb61da9525b56b85595f58eac1e781a 100644
+index e28990c8cc0c34bb3778825627efff827ed7cd01..563e28bb4dc2aa5637644bd506a8b18df7fd0e96 100644
 --- a/src/gpu/xenos/draw_state.h
 +++ b/src/gpu/xenos/draw_state.h
-@@ -496,9 +496,13 @@ struct REX_GPU_XENOS_API ResolveRequest {
+@@ -513,9 +513,13 @@ struct REX_GPU_XENOS_API ResolveRequest {
      pitch_out = edram_info.pitch_tiles;
    }
  
@@ -159,7 +159,7 @@ index f4a9e248f11c3e9aa9adddfbb1bd235c9600e246..564bac1a7bb61da9525b56b85595f58e
    bool IsClearingDepth() const { return rb_copy_control.depth_clear_enable != 0; }
  
 diff --git a/src/gpu/xenos/vulkan/render_target_cache.cpp b/src/gpu/xenos/vulkan/render_target_cache.cpp
-index 65df69e91fdd4fccaa7c8e35ab049797a32552df..3aa85364e0d01deb2d75007f4ba6d0571e15932d 100644
+index 2baa3e412af3834458eedb29df9785f4ef1a16e3..d0ea5f0eea3d2ef46618f9b7b3b548bec6b2504a 100644
 --- a/src/gpu/xenos/vulkan/render_target_cache.cpp
 +++ b/src/gpu/xenos/vulkan/render_target_cache.cpp
 @@ -70,11 +70,20 @@ namespace shaders {

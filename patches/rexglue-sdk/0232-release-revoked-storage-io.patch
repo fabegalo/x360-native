@@ -1,25 +1,25 @@
-diff --git a/src/filesystem/host_provider.cpp b/src/filesystem/host_provider.cpp
-index 6129c0f18bb89b453c608bc7131d8b42998a442c..ddc5c1b468810f17166cb069c2faeaefe55a3846 100644
---- a/src/filesystem/host_provider.cpp
-+++ b/src/filesystem/host_provider.cpp
-@@ -89,6 +89,12 @@ class HostStream final : public NodeStream {
+diff --git a/src/filesystem/host_layer.cpp b/src/filesystem/host_layer.cpp
+index ac82837bd7681016c95ff00e9dce2c1dedbcbdae..c47fc88839853b9bf07df53944ad2a914faa02a1 100644
+--- a/src/filesystem/host_layer.cpp
++++ b/src/filesystem/host_layer.cpp
+@@ -94,6 +94,12 @@ class HostStream final : public NodeStream {
  
    [[nodiscard]] Result<void> Flush() override { return file_->Flush(); }
  
 +  void Revoke() override {
-+    // A stale inaccessible IFile must not pin a save directory against rename on Windows.
 +    // Keep map_ alive: View() borrows its bytes until this stream is destroyed.
++    // Revoked handles must not pin a save directory against rename on Windows.
 +    file_.reset();
 +  }
 +
    [[nodiscard]] Result<std::span<const u8>> View() override {
      if (!map_) {
-       const std::filesystem::path host_path = node_.GetHostPath();
+       map_ = memory::MappedMemory::Open(file_->GetPath(), memory::MappedMemory::Mode::kRead);
 diff --git a/src/filesystem/node.h b/src/filesystem/node.h
-index d7acc15cc9bdc0e2bf534e10445118e55a368f21..288c59b3ab65905b17d1d3d3b2ad685b6add1e41 100644
+index 19be0460c964f11f01c9cc68a00425c9a804a420..053ea0b9957d294453b03f1473358b6fd1cfd6a9 100644
 --- a/src/filesystem/node.h
 +++ b/src/filesystem/node.h
-@@ -55,6 +55,9 @@ class NodeStream {
+@@ -66,6 +66,9 @@ class NodeStream {
   public:
    virtual ~NodeStream() = default;
  
@@ -30,10 +30,10 @@ index d7acc15cc9bdc0e2bf534e10445118e55a368f21..288c59b3ab65905b17d1d3d3b2ad685b
     * @param buffer Destination.
     * @return The bytes copied, or the error.
 diff --git a/src/filesystem/node_file.cpp b/src/filesystem/node_file.cpp
-index 4c2ff7a36769f38cbfe9e779377835d946be1939..17786adc4b9836d9b355638d1b7aa734af612248 100644
+index a96d33e2581b07ae729f305507fafc245711af80..7221ff725884db38279de974187783690a2f94a0 100644
 --- a/src/filesystem/node_file.cpp
 +++ b/src/filesystem/node_file.cpp
-@@ -16,10 +16,13 @@ NodeFile::NodeFile(Node& node, Access access, std::unique_ptr<NodeStream> stream
+@@ -17,10 +17,13 @@ NodeFile::NodeFile(Node& node, Access access, std::unique_ptr<NodeStream> stream
        node_(&node),
        access_(access),
        stream_(std::move(stream)) {
@@ -48,12 +48,12 @@ index 4c2ff7a36769f38cbfe9e779377835d946be1939..17786adc4b9836d9b355638d1b7aa734
    node_->ReleaseOpen();
  }
 diff --git a/src/filesystem/provider.cpp b/src/filesystem/provider.cpp
-index 72cc218d965812adc283dd0a3158e730928b11ed..f8c998496c6f7324d161ff4eebcbee337e98fb11 100644
+index 781bf140a49bc4f8fbb957abebe84c07546f4bff..23f44161cb0a50c9969b9d4726de218ada384d01 100644
 --- a/src/filesystem/provider.cpp
 +++ b/src/filesystem/provider.cpp
-@@ -17,6 +17,25 @@ Provider::Provider(MountEntry entry) : entry_(std::move(entry)) {}
- 
- Provider::~Provider() = default;
+@@ -405,6 +405,25 @@ VolumeStat Provider::GetVolume() const {
+   return volume;
+ }
  
 +void Provider::Revoke() {
 +  std::lock_guard lock(mutex_);
@@ -75,13 +75,13 @@ index 72cc218d965812adc283dd0a3158e730928b11ed..f8c998496c6f7324d161ff4eebcbee33
 +}
 +
  Node* Provider::Resolve(std::string_view path) {
-   return root_->ResolvePath(path);
- }
+   if (Node* resolved = root_->ResolvePath(path)) {
+     return resolved;
 diff --git a/src/filesystem/provider.h b/src/filesystem/provider.h
-index 1b39f4b0f4efe3f194767a27237974597c37df90..6d7a4796266776310e2973eb6309723db614b39a 100644
+index bd69bd4363c1880de77e04313f70ffca9a80d9c5..073b84b2377e3255ea44a4a42ea49eea18f36877 100644
 --- a/src/filesystem/provider.h
 +++ b/src/filesystem/provider.h
-@@ -41,7 +41,9 @@ class Provider : public NonCopyable, public std::enable_shared_from_this<Provide
+@@ -83,7 +83,9 @@ class Provider final : public NonCopyable, public std::enable_shared_from_this<P
  
    [[nodiscard]] const MountEntry& GetEntry() const { return entry_; }
    [[nodiscard]] bool IsAccessible() const { return !revoked_.load(std::memory_order_acquire) && (!entry_.is_accessible || entry_.is_accessible()); }
@@ -92,11 +92,11 @@ index 1b39f4b0f4efe3f194767a27237974597c37df90..6d7a4796266776310e2973eb6309723d
    [[nodiscard]] std::unique_lock<std::recursive_mutex> LockAccess() const {
      if (HasFlags(entry_.flags, MountFlags::kRevokeOnUnmount) || entry_.is_accessible || entry_.check_growth) return std::unique_lock(mutex_);
      return {};
-@@ -90,6 +92,7 @@ class Provider : public NonCopyable, public std::enable_shared_from_this<Provide
-  private:
+@@ -224,6 +226,7 @@ class Provider final : public NonCopyable, public std::enable_shared_from_this<P
+ 
    MountEntry entry_;
    std::atomic<bool> revoked_{false};
 +  std::vector<NodeStream*> open_streams_;
    mutable std::recursive_mutex mutex_;
-   std::vector<std::unique_ptr<Node>> detached_;
- };
+   std::vector<std::unique_ptr<Layer>> layers_; /**< Top first. */
+   u32 write_layer_ = kNoLayer;

@@ -1,5 +1,5 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 4335da7234cfc69ea0c3fa1b4e8662e1aa26ff31..6370742f1f0bc6d824e2e92cc2c6bd9e34a1dce1 100644
+index 34f4bdce6b7e9429475595bd9353f42894ae6888..8273849dfa74a9e06776672d04875352d696e95e 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
 @@ -44,6 +44,8 @@ if (PROJECT_IS_TOP_LEVEL)
@@ -11,7 +11,7 @@ index 4335da7234cfc69ea0c3fa1b4e8662e1aa26ff31..6370742f1f0bc6d824e2e92cc2c6bd9e
  option(REXGLUE_BUILD_TESTS "Build unit tests" ${PROJECT_IS_TOP_LEVEL})
  option(REXGLUE_BUILD_PPC_TESTS "Build PPC instruction tests" OFF)
  option(REXGLUE_ENABLE_SANITIZERS "Enable UndefinedBehaviorSanitizer" OFF)
-@@ -288,6 +290,11 @@ if (REXGLUE_BUILD_TESTS)
+@@ -297,6 +299,11 @@ if (REXGLUE_BUILD_TESTS)
    list(APPEND CMAKE_MODULE_PATH "${REXGLUE_ROOT}/thirdparty/catch2/extras")
  endif ()
  
@@ -23,7 +23,7 @@ index 4335da7234cfc69ea0c3fa1b4e8662e1aa26ff31..6370742f1f0bc6d824e2e92cc2c6bd9e
  # Third party dependencies (vendored sources only)
  add_subdirectory(thirdparty)
  
-@@ -303,6 +310,10 @@ add_compile_options(
+@@ -312,6 +319,10 @@ add_compile_options(
  )
  
  add_subdirectory(src/base)
@@ -65,10 +65,10 @@ index 6ea8272b913d0fbc9d74ca3d5d77d450e83cdd56..c5be4fe00057d5cecc044ef5d3d90947
  # Each group below names the target it moves to when the library splits.
  
 diff --git a/src/filesystem/CMakeLists.txt b/src/filesystem/CMakeLists.txt
-index 36e71a16e028cc0037ec928ad786bd69dbf4d2b4..8df1fabb25cfc23da585c86f5f55aa8932a2405d 100644
+index 4f04205deba3bedaaf0ebecc0f5d1ddc3c9bd326..977476a43434e485b9e1423be38e3daab2776c55 100644
 --- a/src/filesystem/CMakeLists.txt
 +++ b/src/filesystem/CMakeLists.txt
-@@ -37,7 +37,12 @@ target_link_libraries(
+@@ -39,7 +39,12 @@ target_link_libraries(
    PRIVATE excrypt mspack
  )
  

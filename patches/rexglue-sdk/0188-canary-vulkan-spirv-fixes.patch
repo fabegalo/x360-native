@@ -1,8 +1,8 @@
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp
-index f3e33cc4220825c72ba37ebd54385d55b8b79665..a5bd36e8b705a1c7a65e5acaa20bd927ba8efad1 100644
+index d06b009db56b7fee1c294a459941679aafb3f1d8..511bacaeeca6b221b70d002424e77620b9f1fb59 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp
-@@ -965,7 +965,14 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -976,7 +976,14 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
              z_stacked =
                  builder_->CreateNoContractionBinOp(spv::OpFAdd, type_float, z_stacked, z_offset);
            }
@@ -18,10 +18,10 @@ index f3e33cc4220825c72ba37ebd54385d55b8b79665..a5bd36e8b705a1c7a65e5acaa20bd927
            {
              std::unique_ptr<spv::Instruction> z_phi_op =
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
-index bd3429550e068662970c6782cb1df1928fa6e8ef..b92d60ea9c5036e92684f1360f13a40e507a2167 100644
+index b2116dac019dbce153b41d94e01ce28e35a9a963..5f3eb07404cc332c876ce792607c7edf4eb11dc7 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
-@@ -1308,10 +1308,12 @@ void SPIRVShaderTranslator::FSILoadSampleMask(spv::Id msaa_samples) {
+@@ -1349,6 +1349,8 @@ void SPIRVShaderTranslator::FSILoadSampleMask(spv::Id msaa_samples) {
          builder_->createUnaryOp(spv::OpBitReverse, type_uint, input_sample_mask_value),
          builder_->makeUintConstant(32 - 2));
    } else {
@@ -30,11 +30,6 @@ index bd3429550e068662970c6782cb1df1928fa6e8ef..b92d60ea9c5036e92684f1360f13a40e
      sample_mask_2x = builder_->CreateQuadOp(
          spv::OpBitFieldInsert, type_uint, input_sample_mask_value,
          builder_->createTriOp(spv::OpBitFieldUExtract, type_uint, input_sample_mask_value,
--                              const_uint_2, const_uint_1),
-+                              builder_->makeUintConstant(3), const_uint_1),
-         const_uint_1, builder_->makeUintConstant(32 - 1));
-   }
-   builder_->createBranch(&block_msaa_merge);
 diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
 index 5b0d02712e2a36eeb375962e11b4e4bd9542e7c9..673cf07222305cf53b180ebe2d3143f2e274d867 100644
 --- a/src/gpu/xenos/vulkan/command_processor.cpp

@@ -1,8 +1,8 @@
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_alu.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator_alu.cpp
-index dd920f09f78033d9501d039fcf06f21fb3b4b3c1..670ef33e90f7f7e8e8c09160e6742722cc2b0774 100644
+index 864cc5ff1524ad2218d567cb3edb1cf64c971c50..52badab558c18a0e8a6ef5b0059f49655e68ae63 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator_alu.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator_alu.cpp
-@@ -1159,31 +1159,78 @@ spv::Id SPIRVShaderTranslator::ProcessScalarALUOperation(const ParsedALUInstruct
+@@ -1157,31 +1157,78 @@ spv::Id SPIRVShaderTranslator::ProcessScalarALUOperation(const ParsedALUInstruct
        // vertex explosions with the default round-to-nearest behavior.
        // Real hardware rounding behavior needs to be verified.
        if (static_cast<bool>(GetSPIRVShaderModification().value & Modification::kMulscRTZ)) {

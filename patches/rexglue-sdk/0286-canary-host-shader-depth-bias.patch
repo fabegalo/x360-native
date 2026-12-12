@@ -1,5 +1,5 @@
 diff --git a/src/base/settings/aliases.cpp b/src/base/settings/aliases.cpp
-index d7476b2975020ce9488363f203c0eaba9568bb88..46fec803b388685c0ed96b80761ef5d2a7dd79d6 100644
+index 9d007da98ed092e6bf25b8c6617ffc810bad6caa..0fe4daff0ec7d5482e2a12bc3d9e2f7530028022 100644
 --- a/src/base/settings/aliases.cpp
 +++ b/src/base/settings/aliases.cpp
 @@ -139,6 +139,8 @@ constexpr std::pair<const char*, const char*> kAliases[] = {
@@ -12,7 +12,7 @@ index d7476b2975020ce9488363f203c0eaba9568bb88..46fec803b388685c0ed96b80761ef5d2
      {"xenos.aliased_depth_read_only", "gpu.xenos.aliased_depth_read_only"},
      {"edram_tile_count", "gpu.xenos.edram_tile_count"},
 diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
-index 4c6d6fdef25a7d7dd7b8b8feafcbf77b25122cba..907072a96c765418d58b2e600b949144f9a8395c 100644
+index 7900154d301d49cbc934cc3f43a5d42324dfc721..fa50e963c9081bd8639028c5568a765cbb6b9ccc 100644
 --- a/src/gpu/xenos/d3d12/command_processor.cpp
 +++ b/src/gpu/xenos/d3d12/command_processor.cpp
 @@ -2202,6 +2202,16 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
@@ -74,7 +74,7 @@ index 4c6d6fdef25a7d7dd7b8b8feafcbf77b25122cba..907072a96c765418d58b2e600b949144
  
    // Update constant buffers, descriptors and root parameters.
    if (!UpdateBindings(vertex_shader, pixel_shader, root_signature, memexport_used)) {
-@@ -3537,11 +3544,11 @@ void D3D12CommandProcessor::UpdateFixedFunctionState(
+@@ -3544,11 +3551,11 @@ void D3D12CommandProcessor::UpdateFixedFunctionState(
  }
  
  void D3D12CommandProcessor::UpdateSystemConstantValues(
@@ -91,7 +91,7 @@ index 4c6d6fdef25a7d7dd7b8b8feafcbf77b25122cba..907072a96c765418d58b2e600b949144
  #if REXGPU_FINE_GRAINED_DRAW_SCOPES
    REX_PROFILE_SCOPE("gpu");
  #endif  // REXGPU_FINE_GRAINED_DRAW_SCOPES
-@@ -3862,6 +3869,23 @@ void D3D12CommandProcessor::UpdateSystemConstantValues(
+@@ -3869,6 +3876,23 @@ void D3D12CommandProcessor::UpdateSystemConstantValues(
      }
    }
  
@@ -116,29 +116,21 @@ index 4c6d6fdef25a7d7dd7b8b8feafcbf77b25122cba..907072a96c765418d58b2e600b949144
      u32 depth_base_dwords_scaled =
          draw_state::AddWindowOffsetToEdramBase(rb_depth_info.depth_base,
 diff --git a/src/gpu/xenos/d3d12/command_processor.h b/src/gpu/xenos/d3d12/command_processor.h
-index 68fdee5eb489cfa4f3dd2df1b0aa72e2c0fbc7c5..6de2b318cb9c3248c94ea302b1d2d0ae79a46e26 100644
+index ba7fecb9f61e5918c010bcf70d6aeaaebe9d2c66..2feb96d4c605346f91c41ec413be8cd775759d38 100644
 --- a/src/gpu/xenos/d3d12/command_processor.h
 +++ b/src/gpu/xenos/d3d12/command_processor.h
-@@ -394,12 +394,11 @@ class D3D12CommandProcessor : public CommandProcessor {
-   void UpdateFixedFunctionState(const draw_state::HostViewport& host_viewport,
-                                 const draw_state::Scissor& scissor, bool primitive_polygonal,
-                                 xenos::reg::RB_DEPTHCONTROL normalized_depth_control);
--  void UpdateSystemConstantValues(bool shared_memory_is_uav, bool primitive_polygonal,
--                                  u32 line_loop_closing_index, xenos::Endian index_endian,
--                                  const draw_state::HostViewport& host_viewport,
--                                  u32 used_texture_mask,
--                                  xenos::reg::RB_DEPTHCONTROL normalized_depth_control,
+@@ -401,7 +401,8 @@ class D3D12CommandProcessor : public CommandProcessor {
+                                   const draw_state::HostViewport& host_viewport,
+                                   u32 used_texture_mask,
+                                   xenos::reg::RB_DEPTHCONTROL normalized_depth_control,
 -                                  u32 normalized_color_mask, i32 window_offset_tiles);
-+  void UpdateSystemConstantValues(bool shared_memory_is_uav, bool primitive_polygonal, u32 line_loop_closing_index,
-+      xenos::Endian index_endian, const draw_state::HostViewport& viewport_info,
-+      u32 used_texture_mask, xenos::reg::RB_DEPTHCONTROL normalized_depth_control,
-+      u32 normalized_color_mask, i32 window_offset_tiles,
-+      const draw_state::HostDepthPolygonOffset* host_depth_polygon_offset);
++                                  u32 normalized_color_mask, i32 window_offset_tiles,
++                                  const draw_state::HostDepthPolygonOffset* host_depth_polygon_offset);
    bool UpdateBindings(const D3D12Shader* vertex_shader, const D3D12Shader* pixel_shader,
                        ID3D12RootSignature* root_signature, bool shared_memory_is_uav);
    bool IssueCopyReadbackResolvePath();
 diff --git a/src/gpu/xenos/d3d12/pipeline_cache.cpp b/src/gpu/xenos/d3d12/pipeline_cache.cpp
-index 83409627cb5d2f5dc87da875b6890c812d3b093c..a7a98c8e1bf0365e4488c6ded4ed27039283be14 100644
+index 42a2fcc30f0ddd60e98759aecdf129acfeea8107..ea977ad0fea6fc6ad591f0ba741b82bab48736ed 100644
 --- a/src/gpu/xenos/d3d12/pipeline_cache.cpp
 +++ b/src/gpu/xenos/d3d12/pipeline_cache.cpp
 @@ -803,7 +803,7 @@ DXBCShaderTranslator::Modification PipelineCache::GetCurrentVertexShaderModifica
@@ -171,7 +163,7 @@ index 83409627cb5d2f5dc87da875b6890c812d3b093c..a7a98c8e1bf0365e4488c6ded4ed2703
      } else {
        if (shader.IsImplicitEarlyZWriteAllowed() &&
            (!shader.IsColorTargetWritten(0) ||
-@@ -1358,11 +1362,14 @@ bool PipelineCache::GetCurrentStateDescription(
+@@ -1364,11 +1368,14 @@ bool PipelineCache::GetCurrentStateDescription(
      cull_front = false;
      cull_back = false;
    }
@@ -190,7 +182,7 @@ index 83409627cb5d2f5dc87da875b6890c812d3b093c..a7a98c8e1bf0365e4488c6ded4ed2703
          regs.Get<xenos::reg::RB_DEPTH_INFO>().depth_format, polygon_offset);
      description_out.depth_bias_slope_scaled =
 diff --git a/src/gpu/xenos/d3d12/pipeline_cache.h b/src/gpu/xenos/d3d12/pipeline_cache.h
-index 37569aae76cf5263c8c0a76c46e24f80e83308c7..e86aa3c335954cae727bed4f280dc0b3d1a65e32 100644
+index 1ae98de8b15f3345146e65706b67ba83df766659..83de91cfc6911997121770d1bb2bdd0e1fdb9876 100644
 --- a/src/gpu/xenos/d3d12/pipeline_cache.h
 +++ b/src/gpu/xenos/d3d12/pipeline_cache.h
 @@ -81,7 +81,10 @@ class PipelineCache {
@@ -206,10 +198,10 @@ index 37569aae76cf5263c8c0a76c46e24f80e83308c7..e86aa3c335954cae727bed4f280dc0b3
    /**
     * Configures the pipeline for the current state. When draw_state::IsRasterizationDone is false,
 diff --git a/src/gpu/xenos/draw_state.cpp b/src/gpu/xenos/draw_state.cpp
-index 825aaa6d4bf961f77ae6062ce94586ca3f5e3aa3..0d8b506c0fddb451362a0c576d08e5a0b6aa2ee0 100644
+index 0f22900d3a228cd129ace8ac68134c421978031b..6679ce9afbc41f9adacf8ad2c123af6f8115915c 100644
 --- a/src/gpu/xenos/draw_state.cpp
 +++ b/src/gpu/xenos/draw_state.cpp
-@@ -1141,3 +1141,50 @@ f32 GetColorExpBiasScale(xenos::ColorRenderTargetFormat format, i32 exp_bias,
+@@ -1182,3 +1182,50 @@ f32 GetColorExpBiasScale(xenos::ColorRenderTargetFormat format, i32 exp_bias,
  }
  
  }  // namespace rex::gpu::draw_state
@@ -261,10 +253,10 @@ index 825aaa6d4bf961f77ae6062ce94586ca3f5e3aa3..0d8b506c0fddb451362a0c576d08e5a0
 +}
 +}  // namespace rex::gpu::draw_util
 diff --git a/src/gpu/xenos/draw_state.h b/src/gpu/xenos/draw_state.h
-index 9ec2ac34580ef9ef823ec5b6796096349ac23179..811146ee5fae0b6977a38a33a4b10052823c1c4b 100644
+index 55e68f1d77498fd1e75b9bb4b8cee951360fe40a..7be2e4ea15e852e50266dcc81fe7edf824be8a1f 100644
 --- a/src/gpu/xenos/draw_state.h
 +++ b/src/gpu/xenos/draw_state.h
-@@ -651,4 +651,17 @@ REX_GPU_XENOS_API bool GetResolveInfo(const XenosSettings& settings,
+@@ -686,4 +686,17 @@ REX_GPU_XENOS_API bool GetResolveInfo(const XenosSettings& settings,
  REX_GPU_XENOS_API f32 GetColorExpBiasScale(xenos::ColorRenderTargetFormat format, i32 exp_bias,
                                           bool fixed16_as_full_range_snorm);
  
@@ -338,7 +330,7 @@ index 5e8f9969a8e8e19b4976b4c24b77b1c6bde34c7b..0b53d0e14cc42fbf5a49fb11ad403be9
                                          Modification::DepthStencilMode::kFloat24Truncating) {
            ao_.OpDclOutput(dxbc::Dest::ODepthLE());
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-index 0e8e6d6eeb00fbfc028cf8e2d8da1b44d9a9706d..5d87459b12e2b6d00e1dd6d17e6016e291846e6d 100644
+index 08541c3c1a96ab2e3cd6d898492c7d9f5d46e1cf..99cd02724296116eac9fa340c28bd6a5442fd209 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 @@ -119,7 +119,16 @@ class DXBCShaderTranslator : public ShaderTranslator {
@@ -358,7 +350,7 @@ index 0e8e6d6eeb00fbfc028cf8e2d8da1b44d9a9706d..5d87459b12e2b6d00e1dd6d17e6016e2
      };
  
      ShaderModificationKey value;
-@@ -766,10 +775,18 @@ class DXBCShaderTranslator : public ShaderTranslator {
+@@ -768,10 +777,18 @@ class DXBCShaderTranslator : public ShaderTranslator {
        return true;
      }
      if (GetCurrentShader().IsDepthWritten()) {
@@ -377,7 +369,7 @@ index 0e8e6d6eeb00fbfc028cf8e2d8da1b44d9a9706d..5d87459b12e2b6d00e1dd6d17e6016e2
    bool IsDSVWritingFloat24Depth() const {
      if (edram_rov_used_) {
        return false;
-@@ -777,8 +794,22 @@ class DXBCShaderTranslator : public ShaderTranslator {
+@@ -779,8 +796,22 @@ class DXBCShaderTranslator : public ShaderTranslator {
      Modification::DepthStencilMode depth_stencil_mode =
          GetDXBCShaderModification().pixel.depth_stencil_mode;
      return depth_stencil_mode == Modification::DepthStencilMode::kFloat24Truncating ||
@@ -402,10 +394,10 @@ index 0e8e6d6eeb00fbfc028cf8e2d8da1b44d9a9706d..5d87459b12e2b6d00e1dd6d17e6016e2
    bool IsROVDepthStencilEarly() const {
      REX_ASSERT(edram_rov_used_);
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
-index 424f7f03fc0b908d6c5a17d449d49c2fc5963cc9..54e58b5f5df2a5219f3b31368b8b7fbc750a6d26 100644
+index 52c039328fb35c480aee4f597962421ca39bbe05..6a95ee66624f0b9b3bd66a577827783e2ad2d1a0 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
-@@ -1464,6 +1464,34 @@ void DXBCShaderTranslator::CompletePixelShaderWriteToRTVs() {
+@@ -1468,6 +1468,34 @@ void DXBCShaderTranslator::CompletePixelShaderWriteToRTVs() {
  
  void DXBCShaderTranslator::CompletePixelShaderDSVDepthTo24Bit() {
    bool shader_writes_depth = GetCurrentShader().IsDepthWritten();
@@ -440,7 +432,7 @@ index 424f7f03fc0b908d6c5a17d449d49c2fc5963cc9..54e58b5f5df2a5219f3b31368b8b7fbc
  
    if (!IsDSVWritingFloat24Depth()) {
      if (shader_writes_depth) {
-@@ -1474,7 +1502,17 @@ void DXBCShaderTranslator::CompletePixelShaderDSVDepthTo24Bit() {
+@@ -1478,7 +1506,17 @@ void DXBCShaderTranslator::CompletePixelShaderDSVDepthTo24Bit() {
        a_.OpMul(dxbc::Dest::R(system_temp_depth_stencil_, 0b0001),
                 dxbc::Src::R(system_temp_depth_stencil_, dxbc::Src::kXXXX), dxbc::Src::LF(0.5f));
        a_.OpEndIf();
@@ -458,7 +450,7 @@ index 424f7f03fc0b908d6c5a17d449d49c2fc5963cc9..54e58b5f5df2a5219f3b31368b8b7fbc
      }
      return;
    }
-@@ -1484,10 +1522,20 @@ void DXBCShaderTranslator::CompletePixelShaderDSVDepthTo24Bit() {
+@@ -1488,10 +1526,20 @@ void DXBCShaderTranslator::CompletePixelShaderDSVDepthTo24Bit() {
      temp = system_temp_depth_stencil_;
    } else {
      // Remap the sample depth from host 0...0.5 back to 0...1 and saturate it for the conversion.
@@ -481,7 +473,7 @@ index 424f7f03fc0b908d6c5a17d449d49c2fc5963cc9..54e58b5f5df2a5219f3b31368b8b7fbc
    }
  
    dxbc::Dest temp_x_dest(dxbc::Dest::R(temp, 0b0001));
-@@ -1495,10 +1543,24 @@ void DXBCShaderTranslator::CompletePixelShaderDSVDepthTo24Bit() {
+@@ -1499,10 +1547,24 @@ void DXBCShaderTranslator::CompletePixelShaderDSVDepthTo24Bit() {
    dxbc::Dest temp_y_dest(dxbc::Dest::R(temp, 0b0010));
    dxbc::Src temp_y_src(dxbc::Src::R(temp, dxbc::Src::kYYYY));
  
@@ -510,7 +502,7 @@ index 424f7f03fc0b908d6c5a17d449d49c2fc5963cc9..54e58b5f5df2a5219f3b31368b8b7fbc
      a_.OpIf(true, temp_y_src);
      {
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
-index 7d44f798da60fcccefb2f8f6c7c0364c5a0e6bd5..89642c7dc6ca59b03c374aeb6c72c2b930d19129 100644
+index 6f137ab2bf1fb27305af7c94a5a1aed38f993927..22032563bade5f1eab63027701299c7b07d5e983 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
 @@ -147,6 +147,8 @@ void SPIRVShaderTranslator::Reset() {
@@ -522,7 +514,7 @@ index 7d44f798da60fcccefb2f8f6c7c0364c5a0e6bd5..89642c7dc6ca59b03c374aeb6c72c2b9
    output_fragment_sample_mask_ = spv::NoResult;
  
    sampler_bindings_.clear();
-@@ -2769,7 +2771,8 @@ void SPIRVShaderTranslator::StartFragmentShaderBeforeMain() {
+@@ -2780,7 +2782,8 @@ void SPIRVShaderTranslator::StartFragmentShaderBeforeMain() {
    bool memexport_resolution_scaled = GetCurrentShader().GetMemExportEMWritten() &&
                                       (draw_resolution_scale_x_ > 1 || draw_resolution_scale_y_ > 1);
    if (edram_fragment_shader_interlock_ || param_gen_needed || memexport_resolution_scaled ||
@@ -532,7 +524,7 @@ index 7d44f798da60fcccefb2f8f6c7c0364c5a0e6bd5..89642c7dc6ca59b03c374aeb6c72c2b9
      input_fragment_coordinates_ = builder_->createVariable(spv::NoPrecision, spv::StorageClassInput,
                                                             type_float4, "gl_FragCoord");
      builder_->addDecoration(input_fragment_coordinates_, spv::DecorationBuiltIn,
-@@ -2777,7 +2780,8 @@ void SPIRVShaderTranslator::StartFragmentShaderBeforeMain() {
+@@ -2788,7 +2791,8 @@ void SPIRVShaderTranslator::StartFragmentShaderBeforeMain() {
      main_interface_.push_back(input_fragment_coordinates_);
    }
  
@@ -542,7 +534,7 @@ index 7d44f798da60fcccefb2f8f6c7c0364c5a0e6bd5..89642c7dc6ca59b03c374aeb6c72c2b9
        (param_gen_needed && !GetSPIRVShaderModification().pixel.param_gen_point)) {
      input_front_facing_ = builder_->createVariable(spv::NoPrecision, spv::StorageClassInput,
                                                     type_bool, "gl_FrontFacing");
-@@ -2833,7 +2837,8 @@ void SPIRVShaderTranslator::StartFragmentShaderBeforeMain() {
+@@ -2844,7 +2848,8 @@ void SPIRVShaderTranslator::StartFragmentShaderBeforeMain() {
      }
      output_fragment_depth_ = spv::NoResult;
      output_fragment_sample_mask_ = spv::NoResult;
@@ -552,7 +544,7 @@ index 7d44f798da60fcccefb2f8f6c7c0364c5a0e6bd5..89642c7dc6ca59b03c374aeb6c72c2b9
        output_fragment_depth_ = builder_->createVariable(spv::NoPrecision, spv::StorageClassOutput,
                                                          type_float, "gl_FragDepth");
        builder_->addDecoration(output_fragment_depth_, spv::DecorationBuiltIn,
-@@ -2921,6 +2926,23 @@ void SPIRVShaderTranslator::StartFragmentShaderInMain() {
+@@ -2932,6 +2937,23 @@ void SPIRVShaderTranslator::StartFragmentShaderInMain() {
      }
    }
  
@@ -577,7 +569,7 @@ index 7d44f798da60fcccefb2f8f6c7c0364c5a0e6bd5..89642c7dc6ca59b03c374aeb6c72c2b9
      spv::Id msaa_samples = LoadMSAASamplesFromFlags();
      FSILoadSampleMask(msaa_samples);
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-index 2eae5a23648a5eddb05327415ff8237c5376b063..b5b0242c6fa6797a44c355d69c08ad1267176560 100644
+index 14b9c595f0524c0446c0c2a156a189a94e134387..642610807c31bf55b7726d538f24aa8a32209bef 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
 @@ -61,13 +61,27 @@ class SPIRVShaderTranslator : public ShaderTranslator {
@@ -612,7 +604,7 @@ index 2eae5a23648a5eddb05327415ff8237c5376b063..b5b0242c6fa6797a44c355d69c08ad12
      };
  
      struct {
-@@ -630,14 +644,25 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -633,14 +647,25 @@ class SPIRVShaderTranslator : public ShaderTranslator {
             GetCurrentShader().IsImplicitEarlyZWriteAllowed();
    }
    bool IsWritingFloat24Depth() const {
@@ -640,7 +632,7 @@ index 2eae5a23648a5eddb05327415ff8237c5376b063..b5b0242c6fa6797a44c355d69c08ad12
    }
    bool IsSampleRate() const {
      REX_ASSERT(IsPixelShader());
-@@ -683,25 +708,12 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -686,25 +711,12 @@ class SPIRVShaderTranslator : public ShaderTranslator {
    void CompleteVertexOrTessEvalShaderInMain();
  
    void StartFragmentShaderBeforeMain();
@@ -670,7 +662,7 @@ index 2eae5a23648a5eddb05327415ff8237c5376b063..b5b0242c6fa6797a44c355d69c08ad12
  
    /**
     * Updates the current flow control condition at the start of exec and in jumps, closing the
-@@ -1252,9 +1264,11 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -1255,9 +1267,11 @@ class SPIRVShaderTranslator : public ShaderTranslator {
     * otherwise.
     */
    std::array<spv::Id, xenos::kMaxColorRenderTargets> output_or_var_fragment_data_;
@@ -685,10 +677,10 @@ index 2eae5a23648a5eddb05327415ff8237c5376b063..b5b0242c6fa6797a44c355d69c08ad12
  
    std::vector<spv::Id> main_interface_;
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
-index 3ef6116339ce47f418be5ac35a6ecef2ed1746d1..996f95073ff8626f0d43418fd64b8c9f9653cb74 100644
+index 448e73805f9dd46430b52ebc8c6dbab90171f71f..136fe90aa4669998cd6a73ecf5913663979bf100 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
-@@ -1417,40 +1417,7 @@ void SPIRVShaderTranslator::CompleteFragmentShaderInMain() {
+@@ -1406,40 +1406,7 @@ void SPIRVShaderTranslator::CompleteFragmentShaderInMain() {
      }
    }
  
@@ -730,7 +722,7 @@ index 3ef6116339ce47f418be5ac35a6ecef2ed1746d1..996f95073ff8626f0d43418fd64b8c9f
  
    if (edram_fragment_shader_interlock_) {
      if (block_fsi_if_after_depth_stencil_merge) {
-@@ -1621,6 +1588,154 @@ void SPIRVShaderTranslator::FSI_AccumulateSampleCount(spv::Id category, spv::Id
+@@ -1610,6 +1577,154 @@ void SPIRVShaderTranslator::FSI_AccumulateSampleCount(spv::Id category, spv::Id
    if (scale_guard) scale_guard->MakeEndIf();
  }
  
@@ -1076,7 +1068,7 @@ index a8bea2952f814688fb6d3ee5606ddf39c4fb3ad6..f71075cd00143b7e5bbaf4c2ce32ee70
    // Allocates a descriptor set and fills one or two VkWriteDescriptorSet
    // structure instances (for images and samplers).
 diff --git a/src/gpu/xenos/vulkan/pipeline_cache.cpp b/src/gpu/xenos/vulkan/pipeline_cache.cpp
-index d95c2c766bdc5c00f5f74a262aa449facd83c770..b698a6b1586582cdfee27432f9b35fb0c4b794dd 100644
+index 52e7b26e9ec2ae605d36bcbfaabad2cd16ba22bc..e63072368501d1c5312384fa1b3685d21d4162a0 100644
 --- a/src/gpu/xenos/vulkan/pipeline_cache.cpp
 +++ b/src/gpu/xenos/vulkan/pipeline_cache.cpp
 @@ -777,7 +777,7 @@ SPIRVShaderTranslator::Modification VulkanPipelineCache::GetCurrentVertexShaderM
@@ -1107,7 +1099,7 @@ index d95c2c766bdc5c00f5f74a262aa449facd83c770..b698a6b1586582cdfee27432f9b35fb0
      } else {
        if (shader.IsImplicitEarlyZWriteAllowed() &&
            (!shader.IsColorTargetWritten(0) ||
-@@ -1243,7 +1249,11 @@ bool VulkanPipelineCache::GetCurrentStateDescription(
+@@ -1249,7 +1255,11 @@ bool VulkanPipelineCache::GetCurrentStateDescription(
          !pixel_shader->GetShader().IsDepthWritten() &&
          (pixel_shader_modification.pixel.depth_stencil_mode ==
               DepthStencilMode::kFloat24Truncating ||
@@ -1120,7 +1112,7 @@ index d95c2c766bdc5c00f5f74a262aa449facd83c770..b698a6b1586582cdfee27432f9b35fb0
    }
    description_out.render_pass_key = render_pass_key;
  
-@@ -2978,10 +2988,17 @@ bool VulkanPipelineCache::CreatePipeline(const PipelineCreationArguments& creati
+@@ -2984,10 +2994,17 @@ bool VulkanPipelineCache::CreatePipeline(const PipelineCreationArguments& creati
    rasterization_state.frontFace =
        description.front_face_clockwise ? VK_FRONT_FACE_CLOCKWISE : VK_FRONT_FACE_COUNTER_CLOCKWISE;
    // Depth bias is enabled only with a depth attachment, r is undefined in the formula without one.
@@ -1153,7 +1145,7 @@ index 02e6eb54aa3233b120dcd031b2b183b2de1d8b6b..20fe1df35739b53dec87b7ceed2414a9
    bool TranslateShaders(VulkanShader::VulkanTranslation* vertex_shader,
                          VulkanShader::VulkanTranslation* pixel_shader);
 diff --git a/src/gpu/xenos/xenos_settings.h b/src/gpu/xenos/xenos_settings.h
-index 1c767720dc9505bd97a12a7450baf4464a463da5..130793858970e9dab56642c198cc1aeb993f5fae 100644
+index 64730264699495180e93c05c0985cdbab1a4feef..4351013a92257b1f7c1aa43dda7f3be2efd00577 100644
 --- a/src/gpu/xenos/xenos_settings.h
 +++ b/src/gpu/xenos/xenos_settings.h
 @@ -40,6 +40,8 @@ class XenosSettings : public SettingOwner {

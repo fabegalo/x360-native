@@ -26,41 +26,52 @@ index 97a385be1a9f5442eee4f49bc4cc7351564c46d6..5b2528f678abe26e07faca1dc13e37de
   * Creates an empty mount table.
   *
 diff --git a/include/rex/filesystem/mount.h b/include/rex/filesystem/mount.h
-index 9b4c7f059b9f4d8ef6d385dfb677cc5d523a87bd..402a8ff55249f7fc30d0d2c7ca19ed64f19445f3 100644
+index e83b221af40de97ddee98f4ee45a98a93d36e47c..817f0a8d85f362a13c5cb02066302511fe560314 100644
 --- a/include/rex/filesystem/mount.h
 +++ b/include/rex/filesystem/mount.h
-@@ -38,6 +38,7 @@ enum class ProviderType : u8 {
- enum class MountFlags : u8 {
-   kNone = 0,     /**< Read only. */
-   kWritable = 1, /**< Writes, creation and deletion are allowed. */
-+  kRevokeOnUnmount = 2, /**< Outstanding files become inaccessible when the mount is removed. */
+@@ -47,6 +47,7 @@ enum class MountFlags : u8 {
+    * package sets it for STFS and clears it for SVOD and GDFX.
+    */
+   kSTFS = 2,
++  kRevokeOnUnmount = 4, /**< Outstanding files become inaccessible when the mount is removed. */
  };
  
- struct MountEntry {
+ /**
 diff --git a/src/filesystem/file_system.cpp b/src/filesystem/file_system.cpp
-index f8b8041be6f0f9d2e01d51c06efc1cae7354e063..3112b316f509b9dcdcae89d3e4079db379515537 100644
+index f560e1469914e90d62fadbccc34b9ff07f752727..3750b6a1cf6a9dad83bf4f9400182df3360dd416 100644
 --- a/src/filesystem/file_system.cpp
 +++ b/src/filesystem/file_system.cpp
-@@ -136,6 +136,8 @@ Result<Opened> FileSystem::OpenFrom(Node* root, std::string_view requested,
+@@ -167,6 +167,8 @@ Result<Opened> FileSystem::OpenFrom(Node* root, std::string_view requested,
    const std::string canonical = string::utf8_canonicalize_guest_path(requested);
    const std::string_view path = canonical;
-   const auto mount_lock = root ? std::unique_lock(root->GetProvider().GetMutex()) : LockMount(path);
+   const auto mount_lock = root ? std::unique_lock(root->GetProvider().GetMutex()) : LockTree(path);
 +  if (root && !root->GetProvider().IsAccessible())
 +    return Err<Opened>(BuildError(FileSystemError::kAccessDenied, "the root mount was revoked"));
    Access access = ExpandAccess(options.access);
    auto not_found = [&] {
      return Err<Opened>(
-@@ -282,6 +284,9 @@ Result<void> FileSystem::Unmount(std::string_view path) {
+@@ -334,7 +336,10 @@ Result<void> FileSystem::Unmount(std::string_view path) {
      return Err(BuildError(FileSystemError::kNoMount, std::format("'{}' is not mounted", path)));
    }
    REXFS_DEBUG("unmounted '{}'", path);
+-  (*it)->ReleaseLocks();
 +  const auto provider = *it;
++  provider->ReleaseLocks();
 +  const std::unique_lock provider_lock(provider->GetMutex());
 +  if (HasFlags(provider->GetEntry().flags, MountFlags::kRevokeOnUnmount)) provider->Revoke();
    providers_.erase(it);
    return Ok();
  }
-@@ -457,6 +462,8 @@ Result<void> FileSystem::Rename(IFile& file, std::string_view to, bool replace_e
+@@ -526,6 +531,8 @@ void FileSystem::Clear() {
+   std::lock_guard lock(mutex_);
+   for (const std::shared_ptr<Provider>& provider : providers_) {
+     provider->ReleaseLocks();
++    const std::unique_lock provider_lock(provider->GetMutex());
++    if (HasFlags(provider->GetEntry().flags, MountFlags::kRevokeOnUnmount)) provider->Revoke();
+   }
+   providers_.clear();
+   links_.clear();
+@@ -616,6 +623,8 @@ Result<void> FileSystem::Rename(IFile& file, std::string_view to, bool replace_e
  }
  
  Result<void> FileSystem::Move(Node& node, std::string_view to, bool replace_existing, Node* root) {
@@ -70,10 +81,10 @@ index f8b8041be6f0f9d2e01d51c06efc1cae7354e063..3112b316f509b9dcdcae89d3e4079db3
    const std::string base = string::utf8_find_base_guest_path(target);
    const std::string name(string::utf8_find_name_from_guest_path(target));
 diff --git a/src/filesystem/node.cpp b/src/filesystem/node.cpp
-index 3d9969d7c0ea04da8f74cc50fcc7bc6aa76d55b3..746c48d0e6ea0c4ad6e45b2db3a56a43f5b0719b 100644
+index a87d1ee6d6f50b9f22d5baa32b1d3ab017917532..a8735341b4b4eb76e413cbe8016baa7ade66564a 100644
 --- a/src/filesystem/node.cpp
 +++ b/src/filesystem/node.cpp
-@@ -143,7 +143,7 @@ void Node::ReleaseOpen() {
+@@ -232,7 +232,7 @@ void Node::ReleaseOpen() {
    for (Node* node = this; node; node = node->parent_) {
      --node->open_count_;
    }
@@ -83,90 +94,99 @@ index 3d9969d7c0ea04da8f74cc50fcc7bc6aa76d55b3..746c48d0e6ea0c4ad6e45b2db3a56a43
        REXFS_WARN("delete on close of '{}' failed, {}", info_.absolute_path,
                   deleted.error().message);
 diff --git a/src/filesystem/node_file.cpp b/src/filesystem/node_file.cpp
-index 743c16a74de8f69b8a76ee6a503e44451e3f24c6..c28de89721eff9a9b7ae1029e2d6d9c93a62a597 100644
+index 9aadb9a6930f71d96883c02623060c365121c4a5..282e3b8c92c396f87ab81457e828abbe8fb85d91 100644
 --- a/src/filesystem/node_file.cpp
 +++ b/src/filesystem/node_file.cpp
-@@ -24,12 +24,15 @@ NodeFile::~NodeFile() {
+@@ -25,6 +25,8 @@ NodeFile::~NodeFile() {
    node_->ReleaseOpen();
  }
  
 +bool NodeFile::IsAccessible() const { return provider_->IsAccessible(); }
 +
  FileStat NodeFile::GetInfo() const {
+   const std::shared_lock operation(*provider_);
    return node_->GetInfo();
- }
+@@ -32,7 +34,8 @@ FileStat NodeFile::GetInfo() const {
  
  void NodeFile::Refresh() {
+   const std::shared_lock operation(*provider_);
 -  node_->Refresh();
 +  const auto access_lock = provider_->LockAccess();
 +  if (IsAccessible()) node_->Refresh();
  }
  
  VolumeStat NodeFile::GetVolume() const {
-@@ -37,34 +40,49 @@ VolumeStat NodeFile::GetVolume() const {
- }
+@@ -42,41 +45,56 @@ VolumeStat NodeFile::GetVolume() const {
  
  Result<size_t> NodeFile::Read(std::span<u8> buffer, u64 offset) {
+   const std::shared_lock operation(*provider_);
 +  const auto access_lock = provider_->LockAccess();
 +  if (!IsAccessible()) return Err<size_t>(BuildError(FileSystemError::kAccessDenied, "the mount was revoked"));
    return stream_->Read(buffer, offset);
  }
  
  Result<size_t> NodeFile::Write(std::span<const u8> buffer, u64 offset) {
+   const std::shared_lock operation(*provider_);
 +  const auto access_lock = provider_->LockAccess();
 +  if (!IsAccessible()) return Err<size_t>(BuildError(FileSystemError::kAccessDenied, "the mount was revoked"));
    return stream_->Write(buffer, offset);
  }
  
  Result<void> NodeFile::SetLength(u64 length) {
+   const std::shared_lock operation(*provider_);
 +  const auto access_lock = provider_->LockAccess();
 +  if (!IsAccessible()) return Err<void>(BuildError(FileSystemError::kAccessDenied, "the mount was revoked"));
    return stream_->SetLength(length);
  }
  
  Result<void> NodeFile::Flush() {
+   const std::shared_lock operation(*provider_);
 +  const auto access_lock = provider_->LockAccess();
 +  if (!IsAccessible()) return Err<void>(BuildError(FileSystemError::kAccessDenied, "the mount was revoked"));
    return stream_->Flush();
  }
  
  Result<void> NodeFile::SetAttributes(FileAttributes attributes) {
+   const std::shared_lock operation(*provider_);
 +  const auto access_lock = provider_->LockAccess();
 +  if (!IsAccessible()) return Err<void>(BuildError(FileSystemError::kAccessDenied, "the mount was revoked"));
    return node_->SetAttributes(attributes);
  }
  
  Result<void> NodeFile::SetTimes(const FileTimes& times) {
+   const std::shared_lock operation(*provider_);
 +  const auto access_lock = provider_->LockAccess();
 +  if (!IsAccessible()) return Err<void>(BuildError(FileSystemError::kAccessDenied, "the mount was revoked"));
    return node_->SetTimes(times);
  }
  
  void NodeFile::SetDeleteOnClose(bool delete_on_close) {
+   const std::shared_lock operation(*provider_);
 -  node_->SetDeleteOnClose(delete_on_close);
 +  const auto access_lock = provider_->LockAccess();
 +  if (IsAccessible()) node_->SetDeleteOnClose(delete_on_close);
  }
  
  Result<std::unique_ptr<IDirectory>> NodeFile::List(std::string_view pattern) {
+   const std::shared_lock operation(*provider_);
 +  const auto access_lock = provider_->LockAccess();
 +  if (!IsAccessible()) return Err<std::unique_ptr<IDirectory>>(BuildError(FileSystemError::kAccessDenied, "the mount was revoked"));
    if (!node_->IsDirectory()) {
      return Err<std::unique_ptr<IDirectory>>(
          BuildError(FileSystemError::kNotDirectory,
-@@ -74,6 +92,8 @@ Result<std::unique_ptr<IDirectory>> NodeFile::List(std::string_view pattern) {
- }
+@@ -87,6 +105,8 @@ Result<std::unique_ptr<IDirectory>> NodeFile::List(std::string_view pattern) {
  
  Result<std::span<const u8>> NodeFile::View() {
+   const std::shared_lock operation(*provider_);
 +  const auto access_lock = provider_->LockAccess();
 +  if (!IsAccessible()) return Err<std::span<const u8>>(BuildError(FileSystemError::kAccessDenied, "the mount was revoked"));
    return stream_->View();
  }
  
-@@ -87,6 +107,8 @@ NodeDirectory::~NodeDirectory() {
- }
+@@ -101,6 +121,8 @@ NodeDirectory::~NodeDirectory() {
  
  std::optional<FileStat> NodeDirectory::Next() {
+   const std::shared_lock operation(*provider_);
 +  const auto access_lock = provider_->LockAccess();
 +  if (!provider_->IsAccessible()) return std::nullopt;
    Node* child = node_->IterateChildren(matcher_, &index_);
@@ -185,19 +205,19 @@ index 57fbdc1417f39769d681f86f8d9f2a5957a8a5ad..fc08e6b7a38cd2a046865cd4fa648a4e
    [[nodiscard]] FileStat GetInfo() const override;
    void Refresh() override;
 diff --git a/src/filesystem/provider.h b/src/filesystem/provider.h
-index 847ebaf672d29ac14c8addfdae5c61d43862770c..972321bf8c7737a36d7d505b464de5842e54fe7a 100644
+index fd6e749137cf1368dce4c900c266ac5d5e43f790..142af0a832fec2c26dfc912c1cdfdbf3405e7618 100644
 --- a/src/filesystem/provider.h
 +++ b/src/filesystem/provider.h
-@@ -14,6 +14,7 @@
- #pragma once
- 
+@@ -16,6 +16,7 @@
+ #include <condition_variable>
+ #include <filesystem>
  #include <memory>
 +#include <atomic>
  #include <mutex>
  #include <string>
  #include <string_view>
-@@ -38,6 +39,12 @@ class Provider : public NonCopyable, public std::enable_shared_from_this<Provide
-   virtual ~Provider();
+@@ -80,6 +81,12 @@ class Provider final : public NonCopyable, public std::enable_shared_from_this<P
+       const MountEntry& entry, std::unique_ptr<Layer> base);
  
    [[nodiscard]] const MountEntry& GetEntry() const { return entry_; }
 +  [[nodiscard]] bool IsAccessible() const { return !revoked_.load(std::memory_order_acquire); }
@@ -209,14 +229,14 @@ index 847ebaf672d29ac14c8addfdae5c61d43862770c..972321bf8c7737a36d7d505b464de584
  
    [[nodiscard]] const std::string& GetMountPath() const { return entry_.path; }
  
-@@ -76,6 +83,7 @@ class Provider : public NonCopyable, public std::enable_shared_from_this<Provide
+@@ -210,6 +217,7 @@ class Provider final : public NonCopyable, public std::enable_shared_from_this<P
+   [[nodiscard]] Node* LookupMissing(Node& folder, std::string_view name);
  
-  private:
    MountEntry entry_;
 +  std::atomic<bool> revoked_{false};
    mutable std::recursive_mutex mutex_;
-   std::vector<std::unique_ptr<Node>> detached_;
- };
+   std::vector<std::unique_ptr<Layer>> layers_; /**< Top first. */
+   u32 write_layer_ = kNoLayer;
 diff --git a/src/kernel/object/file_object.cpp b/src/kernel/object/file_object.cpp
 index 337f68e52248746072d2fc87d8e14efe0e0e882d..6a22a56f295f1f60a69056f579a31f2cfa65e44b 100644
 --- a/src/kernel/object/file_object.cpp
@@ -230,10 +250,10 @@ index 337f68e52248746072d2fc87d8e14efe0e0e882d..6a22a56f295f1f60a69056f579a31f2c
    REX_ASSERT(out_info != nullptr);
  
 diff --git a/src/kernel/xboxkrnl/xboxkrnl_io.cpp b/src/kernel/xboxkrnl/xboxkrnl_io.cpp
-index b47c0993a37548c378ec11fb368ebddb8982a352..ea2cf2bab1e74199f61be9d8ee3446ef28fa6cad 100644
+index b670ad676ce9512e7e512982b65ace7d90581f74..5593951578e258925bf369f36abcb4c150007ba8 100644
 --- a/src/kernel/xboxkrnl/xboxkrnl_io.cpp
 +++ b/src/kernel/xboxkrnl/xboxkrnl_io.cpp
-@@ -132,7 +132,7 @@ u32 NtCreateFile_entry(MappedU32 handle_out, u32 desired_access,
+@@ -191,7 +191,7 @@ u32 NtCreateFile_entry(MappedU32 handle_out, u32 desired_access,
    // 0xFFFFFFFD is ObDosDevices.
    if (object_attrs->root_directory != 0xFFFFFFFD && object_attrs->root_directory != 0) {
      root_file = kernel::GetCurrent().GetObjectTable().Get<FileObject>(object_attrs->root_directory);
@@ -242,7 +262,7 @@ index b47c0993a37548c378ec11fb368ebddb8982a352..ea2cf2bab1e74199f61be9d8ee3446ef
        return X_STATUS_INVALID_HANDLE;
      }
    }
-@@ -478,7 +478,7 @@ u32 NtQueryFullAttributesFile_entry(GuestPtrT<X_OBJECT_ATTRIBUTES> object_attrs,
+@@ -554,7 +554,7 @@ u32 NtQueryFullAttributesFile_entry(GuestPtrT<X_OBJECT_ATTRIBUTES> object_attrs,
    // 0xFFFFFFFD is ObDosDevices.
    if (object_attrs->root_directory != 0xFFFFFFFD && object_attrs->root_directory != 0) {
      root_file = kernel::GetCurrent().GetObjectTable().Get<FileObject>(object_attrs->root_directory);
@@ -280,11 +300,11 @@ index ed26790671e7c69e60f95d48bb28119ef85aab55..4fe4876ec478f4c41f79419e1a439ffe
    info_ptr.Zero(info_length);
  
 diff --git a/tests/unit/filesystem/file_system_test.cpp b/tests/unit/filesystem/file_system_test.cpp
-index ccbcb387f93e2aa58da99b23fc2de10a380ac524..1c0bb7f7ddc2fd308039ad6b95bfa3c147aeb147 100644
+index 7bcaace30c30e4576bd3998a7fe0d6372f02bba4..3f1680e9a35054f1c56a458b1b65219ab1b02bf0 100644
 --- a/tests/unit/filesystem/file_system_test.cpp
 +++ b/tests/unit/filesystem/file_system_test.cpp
-@@ -421,3 +421,35 @@ REX_TEST_CASE("Standard mounts refuse a game file that is not a container",
-   CHECK(mounted.error().message.find("game_data_root") != std::string::npos);
+@@ -693,3 +693,35 @@ REX_TEST_CASE("Standard mounts refuse a game file that is not a container",
+   CHECK(mounted.error().message.find("STFS, SVOD or GDFX") != std::string::npos);
    CHECK(fixture.GetFileSystem().GetMounts().empty());
  }
 +
@@ -320,10 +340,10 @@ index ccbcb387f93e2aa58da99b23fc2de10a380ac524..1c0bb7f7ddc2fd308039ad6b95bfa3c1
 +  CHECK(fresh.file->IsAccessible()); CHECK(ReadText(*fresh.file) == "original");
 +}
 diff --git a/tests/unit/kernel/files_test.cpp b/tests/unit/kernel/files_test.cpp
-index 73d62aae152b41ac01d30bf3c7ccd3601e2a44e1..fe9abb9d929a31156ce4898f95df3b58f66df560 100644
+index b8d64613d6daf7dff95e5e558d0ec4a3ef6ec96f..b410c338617cfbaec65a20c667b81a339e57128f 100644
 --- a/tests/unit/kernel/files_test.cpp
 +++ b/tests/unit/kernel/files_test.cpp
-@@ -71,14 +71,14 @@ bool ObjectAlive(Caller& c, u32 address) {
+@@ -76,14 +76,14 @@ bool ObjectAlive(Caller& c, u32 address) {
    return static_cast<bool>(c.GetRuntime().GetObjectTable().GetByAddress(address));
  }
  
@@ -337,14 +357,13 @@ index 73d62aae152b41ac01d30bf3c7ccd3601e2a44e1..fe9abb9d929a31156ce4898f95df3b58
                                fixture.GetRoot() / "scratch",
 -                              fs::MountFlags::kWritable,
 +                              flags,
-                               {}}));
-   REQUIRE(file_system->Link("scratch:", "\\Device\\Scratch"));
- }
-@@ -1498,3 +1498,44 @@ REX_TEST_CASE("files: setting basic information keeps the attributes", "[kernel]
-     CHECK(c.Kernel("NtClose", {handle}) == 0);
+                               {},
+                               {},
+                               {},
+@@ -2223,3 +2223,43 @@ REX_TEST_CASE("files: MoveFileA and RemoveDirectoryA set the last error when the
    });
+   CHECK(std::filesystem::exists(fixture.GetRoot() / "scratch" / "n.bin"));
  }
-+
 +
 +REX_TEST_CASE("revoked mount handles retain NT error codes and never revive after remount", "[kernel][files][filesystem][mount-revocation]") {
 +  KernelFixture fixture([](const std::filesystem::path& root) {

@@ -58,10 +58,10 @@ index 52bcaed953107ef608099f4d2b6baa77fb9bc2e8..a9ecc712a2b16152181d377ed2e5ee11
    /**
     * @return The manager, valid between AttachTitle and DetachTitle.
 diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
-index 0b805460985e247cd93f9b8de7d6485c04f9fdec..6dee02b067373d3f39e461895ea052e1ea6fe6c6 100644
+index 1e2c628938a7b59a23f75d5f1006d655374f25dc..f1ced8a6a29b8cced1d9c02bc9a4286aec8f3674 100644
 --- a/src/xam/xam_info.cpp
 +++ b/src/xam/xam_info.cpp
-@@ -295,6 +295,7 @@ void XamLoaderLaunchTitle_entry(MappedString raw_name_ptr, u32 flags) {
+@@ -297,6 +297,7 @@ void XamLoaderLaunchTitle_entry(MappedString raw_name_ptr, u32 flags) {
    {
      auto& loader_data = CurrentXAM().GetLoaderState();
      loader_data.launch_flags = flags;
@@ -69,7 +69,7 @@ index 0b805460985e247cd93f9b8de7d6485c04f9fdec..6dee02b067373d3f39e461895ea052e1
  
      if (raw_name_ptr) {
        std::string path(raw_name_ptr.GetValue());
-@@ -310,6 +311,8 @@ void XamLoaderLaunchTitle_entry(MappedString raw_name_ptr, u32 flags) {
+@@ -312,6 +313,8 @@ void XamLoaderLaunchTitle_entry(MappedString raw_name_ptr, u32 flags) {
          loader_data.launch_path = path;
        }
      } else {
@@ -78,7 +78,7 @@ index 0b805460985e247cd93f9b8de7d6485c04f9fdec..6dee02b067373d3f39e461895ea052e1
        REXXAM_INFO("The title exits to the dashboard");
      }
    }
-@@ -319,6 +322,10 @@ void XamLoaderLaunchTitle_entry(MappedString raw_name_ptr, u32 flags) {
+@@ -321,6 +324,10 @@ void XamLoaderLaunchTitle_entry(MappedString raw_name_ptr, u32 flags) {
  }
  
  void XamLoaderTerminateTitle_entry() {
@@ -90,10 +90,10 @@ index 0b805460985e247cd93f9b8de7d6485c04f9fdec..6dee02b067373d3f39e461895ea052e1
    CurrentTitle().exit.TerminateTitle();
  }
 diff --git a/src/xam/xam_state.h b/src/xam/xam_state.h
-index d5fba867664e294b15b0fa7b2b092304e268c9f4..b804dd923a82e95a0fcd11aa10abf8be7e97a5ad 100644
+index d1d014e0bc9f2f5dabf0aff3814eda8ac78bbf4a..806f1baba7d0a53412a0889c47fe8fc8310c2103 100644
 --- a/src/xam/xam_state.h
 +++ b/src/xam/xam_state.h
-@@ -26,6 +26,7 @@
+@@ -27,6 +27,7 @@
  #include <rex/kernel/title_runtime.h>
  #include <rex/xam/app_manager.h>
  #include <rex/xam/title_lifecycle.h>
@@ -101,7 +101,7 @@ index d5fba867664e294b15b0fa7b2b092304e268c9f4..b804dd923a82e95a0fcd11aa10abf8be
  #include "xam/xam_title.h"
  #include <rex/xam/user_profile.h>
  #include <rex/xam/system_ui.h>
-@@ -42,13 +43,6 @@ class IUISystem;
+@@ -43,13 +44,6 @@ class IUISystem;
  
  namespace rex::xam {
  

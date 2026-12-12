@@ -1,15 +1,15 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 7b3ff1a25585d34d23f7f3f41f536f38c01735a6..126733b6c64a16c4d45e67e5686d32fa1d98857e 100644
+index ba285cca27c1af1837a82db54a56cb0d02f93e27..dc1af3eb47b28bad901db045c320b55d54b04ddd 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -252,3 +252,5 @@ REX_XAM_FORWARD(__imp__XTLGetLanguageV2)
+@@ -253,3 +253,5 @@ REX_XAM_FORWARD(__imp__XTLGetLanguageV2)
  REX_XAM_FORWARD(__imp__XamLookupCommonStringByIndex)
  
  REX_XAM_FORWARD(__imp__XamVoiceSetMicArrayIdleUsers)
 +
 +REX_XAM_FORWARD(__imp__XCustomGetBannerImage)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index aa8813fb88e83d02103f015d31102cdb831072bf..67617503169ededa8d09a009b2ca1a0c60d7d867 100644
+index 124425bf8e732a63a3424a974f49b75538a1adf1..e7f5b9fae246e783d068e7120cf81dba4956bdaa 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
 @@ -203,7 +203,7 @@ REX_EXPORT_STUB(__imp__XAutomationpInputXenonButton);
@@ -22,10 +22,10 @@ index aa8813fb88e83d02103f015d31102cdb831072bf..67617503169ededa8d09a009b2ca1a0c
  REX_EXPORT_STUB(__imp__XCustomGetLastActionPress);
  REX_EXPORT_STUB(__imp__XCustomGetLastActionPressEx);
 diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
-index 8afb564ab711cebd26bfefd177744da8a6e2c95e..af94bf99ca50ecfe1fadb2ac5f8fb29e674d8cec 100644
+index 76bf4446619961bbd2df6425eccd269c7358559c..2b4405c0aa99042f8a01fd0342a460830862f885 100644
 --- a/src/xam/xam_info.cpp
 +++ b/src/xam/xam_info.cpp
-@@ -55,6 +55,11 @@ u32 XamLookupCommonStringByIndex_entry([[maybe_unused]] u32 index) {
+@@ -57,6 +57,11 @@ u32 XamLookupCommonStringByIndex_entry([[maybe_unused]] u32 index) {
    return 0;
  }
  
@@ -37,8 +37,8 @@ index 8afb564ab711cebd26bfefd177744da8a6e2c95e..af94bf99ca50ecfe1fadb2ac5f8fb29e
  u32 XamFeatureEnabled_entry([[maybe_unused]] u32 unk) {
    return 0;
  }
-@@ -471,3 +476,5 @@ REX_XAM_BODY(__imp__XamLoaderGetDvdTrayState, rex::xam::XamLoaderGetDvdTrayState
- REX_XAM_BODY(__imp__XamSwapDisc, rex::xam::XamSwapDisc_entry)
+@@ -533,3 +538,5 @@ REX_XAM_BODY(__imp__XamSwapDisc, rex::xam::XamSwapDisc_entry)
+ REX_XAM_BODY(__imp__XamSwapCancel, rex::xam::XamSwapCancel_entry)
  
  REX_XAM_BODY(__imp__XamLookupCommonStringByIndex, rex::xam::XamLookupCommonStringByIndex_entry)
 +

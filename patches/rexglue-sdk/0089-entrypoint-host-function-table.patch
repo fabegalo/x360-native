@@ -1,8 +1,8 @@
 diff --git a/include/rex/app/title_app.h b/include/rex/app/title_app.h
-index 1d68204502679a358ef59cbfdbaa9dcb8d05e257..a44c9c2fa71c7007f103a5184338c2c21e129ec7 100644
+index e7305495ce6f3da2e6fad66979dae5eaa23d7827..f6c43db3f36f07ef892572f0f014b7e5fdf91719 100644
 --- a/include/rex/app/title_app.h
 +++ b/include/rex/app/title_app.h
-@@ -40,6 +40,7 @@ class REX_APP_API TitleApp : public App {
+@@ -41,6 +41,7 @@ class REX_APP_API TitleApp : public App {
     * @param image The recompiled image the codegen header declares.
     */
    TitleApp(std::string_view app_name, const ppc::PPCImage& image);
@@ -11,10 +11,10 @@ index 1d68204502679a358ef59cbfdbaa9dcb8d05e257..a44c9c2fa71c7007f103a5184338c2c2
  
    /**
 diff --git a/include/rex/kernel/title_runtime.h b/include/rex/kernel/title_runtime.h
-index 5f8aabcefc36235c69d9fbb219e5829563876dd1..3059d70c98a9b9d0b798bc173c861174f3fbc4df 100644
+index 5b50ee2701fed817815e8e7a3c92babdd180a198..24f67443fba6332189f096529654861960912f02 100644
 --- a/include/rex/kernel/title_runtime.h
 +++ b/include/rex/kernel/title_runtime.h
-@@ -91,6 +91,8 @@ class REX_KERNEL_API TitleRuntime final : public rex::NonCopyable {
+@@ -94,6 +94,8 @@ class REX_KERNEL_API TitleRuntime final : public rex::NonCopyable {
     * @param image The recompiled image the codegen header declares.
     */
    explicit TitleRuntime(const ppc::PPCImage& image);
@@ -24,10 +24,10 @@ index 5f8aabcefc36235c69d9fbb219e5829563876dd1..3059d70c98a9b9d0b798bc173c861174
    /** Unloads the title when it is loaded. */
    ~TitleRuntime();
 diff --git a/src/app/title_app.cpp b/src/app/title_app.cpp
-index 9fea968b47d583e3aa73703880168ac788c1222c..a9357c44a88d3981ec4fd41509f9a6b285ae1051 100644
+index 3a8f50e957f2334bd34ce60f2acbf4bdac852afb..26572853984b8bfd309c116d0630adbeaf59f987 100644
 --- a/src/app/title_app.cpp
 +++ b/src/app/title_app.cpp
-@@ -69,7 +69,7 @@ std::string ExitMessage(rex::kernel::TitleExitReason reason) {
+@@ -82,7 +82,7 @@ std::string ExitMessage(rex::kernel::TitleExitReason reason) {
  }  // namespace
  
  struct TitleApp::State {
@@ -36,7 +36,7 @@ index 9fea968b47d583e3aa73703880168ac788c1222c..a9357c44a88d3981ec4fd41509f9a6b2
  
    rex::kernel::TitleRuntime runtime;
    ScopeGuard exit_guard;
-@@ -79,7 +79,10 @@ struct TitleApp::State {
+@@ -92,7 +92,10 @@ struct TitleApp::State {
  };
  
  TitleApp::TitleApp(std::string_view app_name, const ppc::PPCImage& image)
@@ -49,7 +49,7 @@ index 9fea968b47d583e3aa73703880168ac788c1222c..a9357c44a88d3981ec4fd41509f9a6b2
  }
  
 diff --git a/src/kernel/title_runtime.cpp b/src/kernel/title_runtime.cpp
-index 418e62a582fe628935d6fffaf6a758991484e845..f9d2cdc6d078ed6e8a135f8f62fced2e3c9a0018 100644
+index 4e1148d582e5519cd3d535d07340ccb084332d83..c0cbdc824c535ca58030a6662bdf347359528835 100644
 --- a/src/kernel/title_runtime.cpp
 +++ b/src/kernel/title_runtime.cpp
 @@ -49,8 +49,10 @@ RuntimeSettings& GetRuntimeSettings() {
@@ -66,7 +66,7 @@ index 418e62a582fe628935d6fffaf6a758991484e845..f9d2cdc6d078ed6e8a135f8f62fced2e
  TitleRuntime::~TitleRuntime() {
    state_->Unload();
 diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
-index c90ac733483333f8c0ca93ccb15c0b82d567263c..c55b96a46fb2e57bff9fad7484e8c7bba7f6daff 100644
+index ff132fe1d158e4a564088c7df67180623dd52026..a65fde2578251254c3f687c4be81d1d39fcf6811 100644
 --- a/src/kernel/title_state.cpp
 +++ b/src/kernel/title_state.cpp
 @@ -91,7 +91,8 @@ std::atomic<ui::IUIControl*> g_ui_control{nullptr};
@@ -79,7 +79,7 @@ index c90ac733483333f8c0ca93ccb15c0b82d567263c..c55b96a46fb2e57bff9fad7484e8c7bb
    image_ = image;
    has_image_ = true;
  }
-@@ -332,9 +333,10 @@ Result<void> TitleState::InstallImage() {
+@@ -352,9 +353,10 @@ Result<void> TitleState::InstallImage() {
      function_dispatcher_->AddRecompiledCode(image_info.recompiled_code());
    }
  
@@ -94,10 +94,10 @@ index c90ac733483333f8c0ca93ccb15c0b82d567263c..c55b96a46fb2e57bff9fad7484e8c7bb
      return Err(SetupError(X_STATUS_UNSUCCESSFUL, "the function table cannot be initialized"));
    }
 diff --git a/src/kernel/title_state.h b/src/kernel/title_state.h
-index 5e81b66a1e39ec976241ee06d4c45a648dcef4d6..da8e3ead5ea13f95c14231249f6ec701cd56a7ae 100644
+index 23e276ebab806cd2fd24f77e07e7d2968c1f8407..63eddae9e8b577ae27a53124483b4d15d9551f4d 100644
 --- a/src/kernel/title_state.h
 +++ b/src/kernel/title_state.h
-@@ -119,7 +119,7 @@ class TitleState : public ITitleExit,
+@@ -120,7 +120,7 @@ class TitleState : public ITitleExit,
     * @param owner The public object that owns this state.
     * @param image The recompiled image the codegen header declares.
     */
@@ -106,7 +106,7 @@ index 5e81b66a1e39ec976241ee06d4c45a648dcef4d6..da8e3ead5ea13f95c14231249f6ec701
  
    /** Unloads the title when it is loaded. */
    ~TitleState();
-@@ -386,6 +386,7 @@ class TitleState : public ITitleExit,
+@@ -404,6 +404,7 @@ class TitleState : public ITitleExit,
  
   private:
    TitleRuntime& owner_;

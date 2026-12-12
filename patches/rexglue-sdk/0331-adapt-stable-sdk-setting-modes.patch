@@ -1,5 +1,5 @@
 diff --git a/src/gpu/xenos/xenos_settings.h b/src/gpu/xenos/xenos_settings.h
-index 25b157ff797988a0ae3ebe3f2955b621c899a164..311b6eb825bdd86c802151a5fc912894f770a8a3 100644
+index c70d9aa894de8c31091cf2f7552bf488bfc8f57c..c58e63f8641e2422a1752bcb8f48dea95435ec53 100644
 --- a/src/gpu/xenos/xenos_settings.h
 +++ b/src/gpu/xenos/xenos_settings.h
 @@ -60,12 +60,12 @@ class XenosSettings : public SettingOwner {

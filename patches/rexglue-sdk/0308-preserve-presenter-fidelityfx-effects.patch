@@ -1,5 +1,5 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index f563c4adc6e61fef2e07d58938eb4852a9fface0..4335da7234cfc69ea0c3fa1b4e8662e1aa26ff31 100644
+index 2d360519d2fdb5554a6cd021c0c52ac0002ec3bc..34f4bdce6b7e9429475595bd9353f42894ae6888 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
 @@ -48,6 +48,7 @@ option(REXGLUE_BUILD_TESTS "Build unit tests" ${PROJECT_IS_TOP_LEVEL})
@@ -156,7 +156,7 @@ index 0000000000000000000000000000000000000000..8170bf8d47f2ddb70ca91afbe538c0e2
 +  endif()
 +endforeach()
 diff --git a/src/base/settings/aliases.cpp b/src/base/settings/aliases.cpp
-index d5562f3b0423b85bf3d2d13d53fee360b00c3c17..98ed5b7018f05d578dbd6fcc1245cbba8425a20f 100644
+index abaf6a7a47b51ece380a53cf4e786194966a2557..9c4403e5f7e509d8f3fedba5e258358a924028ce 100644
 --- a/src/base/settings/aliases.cpp
 +++ b/src/base/settings/aliases.cpp
 @@ -23,6 +23,13 @@ constexpr std::pair<const char*, const char*> kAliases[] = {
@@ -12738,7 +12738,7 @@ index a7156ec1a2c75826c1e97e0a9c066905ddb584ad..9182c21bb230b36e26474e1f10356d50
  
  }  // namespace vulkan
 diff --git a/src/gpu/xenos/xenos_settings.h b/src/gpu/xenos/xenos_settings.h
-index d82d196a9f94cab025e6f5c7cb6e308a3febbafc..25b157ff797988a0ae3ebe3f2955b621c899a164 100644
+index 339e28ec707a63d4a0e15b4b36eb268253031650..c70d9aa894de8c31091cf2f7552bf488bfc8f57c 100644
 --- a/src/gpu/xenos/xenos_settings.h
 +++ b/src/gpu/xenos/xenos_settings.h
 @@ -21,6 +21,18 @@ namespace rex::gpu {
@@ -12759,7 +12759,7 @@ index d82d196a9f94cab025e6f5c7cb6e308a3febbafc..25b157ff797988a0ae3ebe3f2955b621
 +              Allowed("auto", "nativeaa", "native_aa", "native", "quality", "balanced", "performance", "ultra_performance", "ultra"));
    REX_SETTING(bool, present_letterbox, true, "Keep the title's aspect ratio when presenting");
    REX_SETTING(std::string, present_aspect, "",
-               "Aspect ratio to present at as W:H, such as 16:9, instead of the video mode's. "
+               "Aspect ratio to present at as W:H, such as 16:9. When empty, the image has the "
 diff --git a/thirdparty/CMakeLists.txt b/thirdparty/CMakeLists.txt
 index e90cd21cdad04606fe61d97eef7a0cfa672490e8..b6ed64b89ae50d75deb1e96335bc9e6e5e6cf27c 100644
 --- a/thirdparty/CMakeLists.txt

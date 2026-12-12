@@ -1,5 +1,5 @@
 diff --git a/src/gpu/xenos/d3d12/pipeline_cache.cpp b/src/gpu/xenos/d3d12/pipeline_cache.cpp
-index 60d00ab86e541f4bf93c1195e59f27482dfcb04e..83409627cb5d2f5dc87da875b6890c812d3b093c 100644
+index 23fa5f7ceedf3ccbcf7731ff34bd021b10a31905..42a2fcc30f0ddd60e98759aecdf129acfeea8107 100644
 --- a/src/gpu/xenos/d3d12/pipeline_cache.cpp
 +++ b/src/gpu/xenos/d3d12/pipeline_cache.cpp
 @@ -382,7 +382,8 @@ void PipelineCache::InitializeShaderStorage(const std::filesystem::path& cache_r

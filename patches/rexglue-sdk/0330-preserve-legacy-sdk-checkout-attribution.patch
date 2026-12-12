@@ -1,10 +1,10 @@
 diff --git a/docs/site/pages/appendix/third-party.md b/docs/site/pages/appendix/third-party.md
-index f7da63b006d1acba9f1f6d07d3e164fb76490dbc..578c1b6435d5bbb74ffd6cbf293df93a5c9c77d8 100644
+index b9390472ce9e3f478b3d5cf5ebf29d5468e0f4b6..6f9965c1f76d2f1e833d7aaab64fafa4073da2c1 100644
 --- a/docs/site/pages/appendix/third-party.md
 +++ b/docs/site/pages/appendix/third-party.md
-@@ -34,6 +34,18 @@ The configure fails when a folder or submodule in `thirdparty` has no row in the
- | renderdoc | vendored | [baldurk/renderdoc](https://github.com/baldurk/renderdoc) `renderdoc_app.h`, API 1.0.1 | MIT | `docs/licenses/renderdoc/LICENSE` | Xenos GPU modules | attribution |
- | stb | vendored | [nothings/stb](https://github.com/nothings/stb) `stb_image.h` v2.29 | MIT OR Unlicense | `docs/licenses/stb/LICENSE` | `rexbase`, `rexui` | none under the Unlicense |
+@@ -40,6 +40,18 @@ The license file of a part is in its folder under `thirdparty`. Where the Licens
+ | renderdoc | vendored | [baldurk/renderdoc](https://github.com/baldurk/renderdoc) `renderdoc_app.h`, API 1.0.1 | MIT, text in `docs/licenses` | Xenos graphics driver modules | attribution |
+ | stb | vendored | [nothings/stb](https://github.com/nothings/stb) `stb_image.h` v2.29 | MIT OR Unlicense, text in `docs/licenses` | `rexbase`, `rexui` | none under the Unlicense |
  
 +| fmt | preserved legacy checkout | [fmt](https://github.com/fmtlib/fmt.git) at SDK v0.10.0's Git pin | MIT | `fmt/LICENSE` | not compiled or installed | retained notices; see x360-native's historical source inventory |
 +| moltenvk | preserved legacy checkout | [moltenvk](https://github.com/KhronosGroup/MoltenVK.git) at SDK v0.10.0's Git pin | Apache-2.0 | `moltenvk/LICENSE` | not compiled or installed | retained notices; see x360-native's historical source inventory |

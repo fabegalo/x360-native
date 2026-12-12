@@ -1,15 +1,15 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index ed6a372bbc552652deff574165df9f357ebfed4f..c3df2b247802ac89c91b5f75bc146120e684938b 100644
+index 1be96244a803670064d1e5f779895f86445d2fba..50a8b35fffe6b14cc3627effe0ee91e60f7efc6b 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -311,3 +311,5 @@ REX_XAM_FORWARD(__imp__XamIsCurrentTitleDash)
+@@ -312,3 +312,5 @@ REX_XAM_FORWARD(__imp__XamIsCurrentTitleDash)
  REX_XAM_FORWARD(__imp__XamGetUserNeedTFA)
  
  REX_XAM_FORWARD(__imp__XamUserGetUserFlags)
 +
 +REX_XAM_FORWARD(__imp__XamGetCurrentDemand)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 2c4c70daa910d5b8511319d814e188efba2f7508..4a9d34e3ac89e10df8f56c0ca7fea71789e46fd6 100644
+index e0a60f874b073df058859132e188ddf78da0d6d4..bf30c1c101aadf15001602b2f9b6175954c9d8d3 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
 @@ -437,7 +437,7 @@ REX_EXPORT_STUB(__imp__XamGetCachedTitleNameEx);

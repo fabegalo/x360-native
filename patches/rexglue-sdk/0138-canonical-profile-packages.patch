@@ -93,10 +93,10 @@ index b3fcc9135870a9f34a5fe66cefd5f0ffcd4aefbc..860407c3ec24ba089273e51861c20583
    std::function<void()> profile_changed_;
    std::recursive_mutex settings_mutex_;
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
-index d209f21dfb3823e195021421c663d9ee1022d54e..6ab4e71f1c4c907107944c71c9984ca152685c06 100644
+index 9937838912160bfed522918846b2dc438bf48745..f883c7375e368f29cb429b054cd140b8b67fd02c 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
-@@ -1031,7 +1031,7 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContentAllTypes
+@@ -1032,7 +1032,7 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContentAllTypes
  
  std::vector<u64> ContentManager::ListContentOwners(u32 device_id) {
    std::vector<u64> owners;
@@ -925,10 +925,10 @@ index 6db6cac20c29243dab66fb434b944d988c9e1449..0e38148f0962c308216c6bc42c52f8d1
      content_manager_->RetireStaleSaves();
      title_.notifier.BroadcastNotification(0xA, 1);
 diff --git a/src/xam/xam_state.h b/src/xam/xam_state.h
-index d5a1e762f9673c72b961942d8c8b58bf4e3e19fe..cc003caaefe113a5a3de57b15ff015abe294b934 100644
+index a6f7bce332c99e3aada9fb4c5e6ea4d73e66cf99..0d2b99783a24b362ed33c0f84bc0cc6ded7f3fc9 100644
 --- a/src/xam/xam_state.h
 +++ b/src/xam/xam_state.h
-@@ -184,6 +184,7 @@ class XAMState : public rex::NonCopyable {
+@@ -221,6 +221,7 @@ class XAMState : public rex::NonCopyable {
    std::unique_ptr<rex::xam::AppManager> app_manager_;
    std::unique_ptr<rex::xam::UserProfile> user_profile_;
    std::unique_ptr<ContentManager> content_manager_;

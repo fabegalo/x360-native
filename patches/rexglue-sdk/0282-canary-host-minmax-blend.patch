@@ -1,10 +1,10 @@
 diff --git a/src/gpu/xenos/d3d12/pipeline_cache.cpp b/src/gpu/xenos/d3d12/pipeline_cache.cpp
-index 72409a85684809fa66b302de648541e9bcf88f1c..ef6ad5acd646c6eb08dfa4dd0f2b010ca00b2f63 100644
+index e3c73e86db36aae68405c06e94fe19ff457c8c97..9e9304773e96f1675c4b1555142c4dab9dc1cc07 100644
 --- a/src/gpu/xenos/d3d12/pipeline_cache.cpp
 +++ b/src/gpu/xenos/d3d12/pipeline_cache.cpp
-@@ -848,6 +848,32 @@ DXBCShaderTranslator::Modification PipelineCache::GetCurrentPixelShaderModificat
-         modification.pixel.depth_stencil_mode = DepthStencilMode::kNoModifiers;
-       }
+@@ -854,6 +854,32 @@ DXBCShaderTranslator::Modification PipelineCache::GetCurrentPixelShaderModificat
+       modification.pixel.rt0_premultiply_color_by_source_alpha = premultiply.color;
+       modification.pixel.rt0_premultiply_alpha_by_source_alpha = premultiply.alpha;
      }
 +    modification.pixel.rt0_blend_rgb_factor_for_premult =
 +        xenos::BlendFactor::kOne;
@@ -49,7 +49,7 @@ index fcbb025cded948f8bbac6a6674c39f45c0acda05..32b7f1720df67f3cfaca09c41873be31
  }
  
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-index 8420a969001739cae55d9562569cb74627506cf1..423ab0b27c1e6017c57fb90fc632f761b6df55b3 100644
+index 0ff1bb7f463d16472ce76267fc242c95c4036a97..c018c3128d8ea1c570ad99c5cb8c0719cc390179 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 @@ -128,13 +128,22 @@ class DXBCShaderTranslator : public ShaderTranslator {
@@ -78,12 +78,15 @@ index 8420a969001739cae55d9562569cb74627506cf1..423ab0b27c1e6017c57fb90fc632f761
        u32 interpolator_mask : xenos::kMaxInterpolators;
        u32 interpolators_centroid : xenos::kMaxInterpolators;
        u32 param_gen_enable : 1;
-@@ -146,10 +155,24 @@ class DXBCShaderTranslator : public ShaderTranslator {
+@@ -146,13 +155,26 @@ class DXBCShaderTranslator : public ShaderTranslator {
        u32 param_gen_point : 1;
        u32 dynamic_addressable_register_count : 8;
        // Non-ROV - depth / stencil output mode.
 -      DepthStencilMode depth_stencil_mode : 2;
+-      /** Without ROV, from draw_state::GetMinMaxSourceAlphaPremultiply. */
 +      DepthStencilMode depth_stencil_mode : 3;
+       u32 rt0_premultiply_color_by_source_alpha : 1;
+       u32 rt0_premultiply_alpha_by_source_alpha : 1;
 +      // For host render targets with MIN/MAX blend op - the source blend factor
 +      // to pre-multiply the shader output by (since D3D12 MIN/MAX ignores blend
 +      // factors, but Xbox 360 applies them). kOne means no pre-multiply.
@@ -99,15 +102,15 @@ index 8420a969001739cae55d9562569cb74627506cf1..423ab0b27c1e6017c57fb90fc632f761
 +      // (RTV + occlusion_query_full_counters)
 +      // Count coverage before the depth/stencil test in the ZPD counter.
        u32 zpd_total : 1;
--      u32 : 15;
+-      u32 : 13;
 -      // Local counters occupy high-word bit 16, independently of Canary fields.
-+      u32 : 3;
++      u32 : 1;
 +      // Local counters are independent of the complete Canary low word.
        u32 : 16;
        u32 rov_sample_counts : 1;
      } pixel;
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
-index 705f169a2ab826a2511f1175b86e373e1a13f316..102ae56639129e8543d8116410143e7f5777673f 100644
+index b45537053c2a4ae4309e9aa1ae2ae2ad7c86824f..d858693708cd5a9eaea52e6b79d282a7745adbc6 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
 @@ -1175,7 +1175,8 @@ void DXBCShaderTranslator::ROVHandleAlphaBlendFactorCases(u32 src_temp, u32 dst_
@@ -120,7 +123,7 @@ index 705f169a2ab826a2511f1175b86e373e1a13f316..102ae56639129e8543d8116410143e7f
    if (!shader_writes_color_targets) {
      return;
    }
-@@ -1186,21 +1187,167 @@ void DXBCShaderTranslator::CompletePixelShaderWriteToRTVs() {
+@@ -1186,34 +1187,171 @@ void DXBCShaderTranslator::CompletePixelShaderWriteToRTVs() {
        continue;
      }
      u32 system_temp_color = system_temps_color_[i];
@@ -152,13 +155,28 @@ index 705f169a2ab826a2511f1175b86e373e1a13f316..102ae56639129e8543d8116410143e7f
        }
        a_.OpEndIf();
      }
+-    if (i == 0) {
+-      const Modification::PixelShaderModification pixel_modification =
+-          GetDXBCShaderModification().pixel;
+-      if (pixel_modification.rt0_premultiply_color_by_source_alpha) {
+-        a_.OpMul(dxbc::Dest::R(system_temp_color, 0b0111), dxbc::Src::R(system_temp_color),
+-                 dxbc::Src::R(system_temp_color, dxbc::Src::kWWWW));
+-      }
+-      if (pixel_modification.rt0_premultiply_alpha_by_source_alpha) {
+-        a_.OpMul(dxbc::Dest::R(system_temp_color, 0b1000),
+-                 dxbc::Src::R(system_temp_color, dxbc::Src::kWWWW),
+-                 dxbc::Src::R(system_temp_color, dxbc::Src::kWWWW));
 +    // For RT0 with MIN/MAX blend op, pre-multiply by the source blend factor
 +    // (since D3D12 MIN/MAX ignores blend factors, but Xbox 360 applies them).
 +    if (i == 0 && !edram_rov_used_) {
 +      xenos::BlendFactor rgb_factor_for_premult =
-+          GetDXBCShaderModification().pixel.rt0_blend_rgb_factor_for_premult;
++          GetDXBCShaderModification().pixel.rt0_premultiply_color_by_source_alpha
++              ? xenos::BlendFactor::kSrcAlpha
++              : GetDXBCShaderModification().pixel.rt0_blend_rgb_factor_for_premult;
 +      xenos::BlendFactor a_factor_for_premult =
-+          GetDXBCShaderModification().pixel.rt0_blend_a_factor_for_premult;
++          GetDXBCShaderModification().pixel.rt0_premultiply_alpha_by_source_alpha
++              ? xenos::BlendFactor::kSrcAlpha
++              : GetDXBCShaderModification().pixel.rt0_blend_a_factor_for_premult;
 +      bool premult_rgb = rgb_factor_for_premult != xenos::BlendFactor::kOne;
 +      bool premult_a = a_factor_for_premult != xenos::BlendFactor::kOne;
 +      if (premult_rgb || premult_a) {
@@ -287,13 +305,13 @@ index 705f169a2ab826a2511f1175b86e373e1a13f316..102ae56639129e8543d8116410143e7f
 +          }
 +        }
 +        PopSystemTemp();  // premult_temp
-+      }
-+    }
+       }
+     }
 +    // Copy the color from a readable temp register to an output register.
      a_.OpMov(dxbc::Dest::O(i), dxbc::Src::R(system_temp_color));
    }
    PopSystemTemp();
-@@ -1716,14 +1863,123 @@ void DXBCShaderTranslator::CompletePixelShaderWriteToROV() {
+@@ -1729,14 +1867,123 @@ void DXBCShaderTranslator::CompletePixelShaderWriteToROV() {
              a_.OpMax(color_temp_rgb_dest, color_temp_src, rt_clamp_vec_src.Select(0));
              a_.OpMin(color_temp_rgb_dest, color_temp_src, rt_clamp_vec_src.Select(2));
            }
@@ -357,7 +375,8 @@ index 705f169a2ab826a2511f1175b86e373e1a13f316..102ae56639129e8543d8116410143e7f
 +            // Extract the destination color factor to temp.x.
 +            a_.OpUBFE(temp_x_dest, dxbc::Src::LU(5), dxbc::Src::LU(8),
 +                      rt_blend_factors_ops_src);
-+            a_.OpIf(true, temp_x_src);
+             a_.OpIf(true, temp_x_src);
+-            { a_.OpMax(color_temp_rgb_dest, dxbc::Src::R(system_temps_color_[i]), color_temp_src); }
 +            {
 +              a_.OpSwitch(temp_x_src);
 +              ROVHandleColorBlendFactorCases(system_temps_color_[i],
@@ -389,38 +408,37 @@ index 705f169a2ab826a2511f1175b86e373e1a13f316..102ae56639129e8543d8116410143e7f
 +              }
 +              a_.OpEndIf();
 +            }
-+            a_.OpElse();
+             a_.OpElse();
+-            { a_.OpMin(color_temp_rgb_dest, dxbc::Src::R(system_temps_color_[i]), color_temp_src); }
 +            {
 +              a_.OpMov(blend_dest_temp_rgb_dest, dxbc::Src::LF(0.0f));
 +            }
-+            a_.OpEndIf();
+             a_.OpEndIf();
 +
 +            // Now do min or max on the factored values.
 +            // Extract the color min (0) or max (1) bit to temp.x.
 +            a_.OpAnd(temp_x_dest, rt_blend_factors_ops_src,
 +                     dxbc::Src::LU(1 << 5));
-             a_.OpIf(true, temp_x_src);
--            { a_.OpMax(color_temp_rgb_dest, dxbc::Src::R(system_temps_color_[i]), color_temp_src); }
++            a_.OpIf(true, temp_x_src);
 +            {
 +              // MAX: color_temp.xyz = max(src * srcFactor, dst * dstFactor)
 +              a_.OpMax(color_temp_rgb_dest, blend_src_temp_src,
 +                       blend_dest_temp_src);
 +            }
-             a_.OpElse();
--            { a_.OpMin(color_temp_rgb_dest, dxbc::Src::R(system_temps_color_[i]), color_temp_src); }
++            a_.OpElse();
 +            {
 +              // MIN: color_temp.xyz = min(src * srcFactor, dst * dstFactor)
 +              a_.OpMin(color_temp_rgb_dest, blend_src_temp_src,
 +                       blend_dest_temp_src);
 +            }
-             a_.OpEndIf();
++            a_.OpEndIf();
 +
 +            PopSystemTemp();  // blend_dest_temp
 +            PopSystemTemp();  // blend_src_temp
            }
            a_.OpEndIf();
  
-@@ -1793,18 +2049,111 @@ void DXBCShaderTranslator::CompletePixelShaderWriteToROV() {
+@@ -1806,18 +2053,111 @@ void DXBCShaderTranslator::CompletePixelShaderWriteToROV() {
              a_.OpMax(color_temp_a_dest, color_temp_a_src, rt_clamp_vec_src.Select(1));
              a_.OpMin(color_temp_a_dest, color_temp_a_src, rt_clamp_vec_src.Select(3));
            }
@@ -538,7 +556,7 @@ index 705f169a2ab826a2511f1175b86e373e1a13f316..102ae56639129e8543d8116410143e7f
              a_.OpEndIf();
            }
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
-index 75bb0f863f0a8d2ee0d285e1132da6dc334c4bc7..0bda2432658ab97ed9b9d9c82c0593f02e06d9d8 100644
+index 2c8f65fe12fe7c6ede74a9c4f750a9a5641c64b0..62c65a081800494715eb139bf572adc0e1025893 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
 @@ -91,6 +91,8 @@ ShaderModificationKey SPIRVShaderTranslator::GetDefaultPixelShaderModification(
@@ -551,7 +569,7 @@ index 75bb0f863f0a8d2ee0d285e1132da6dc334c4bc7..0bda2432658ab97ed9b9d9c82c0593f0
  }
  
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-index 44d3a3d9bbe73601f9fb7e029888717c4623d2b4..3338ffff43f4969ab3fe5ab471869241158a5a96 100644
+index d1c6d88d1949aac07184af80091cb0236ff1857d..c6e87f8bff33ec49509c752d6d8dbaa7482808b1 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
 @@ -75,18 +75,33 @@ class SPIRVShaderTranslator : public ShaderTranslator {
@@ -593,10 +611,10 @@ index 44d3a3d9bbe73601f9fb7e029888717c4623d2b4..3338ffff43f4969ab3fe5ab471869241
        u32 interpolator_mask : xenos::kMaxInterpolators;
        u32 interpolators_centroid : xenos::kMaxInterpolators;
        /** From SQ_PROGRAM_CNTL. */
-@@ -97,9 +112,23 @@ class SPIRVShaderTranslator : public ShaderTranslator {
-       u32 param_gen_point : 1;
-       // For host render targets - depth / stencil output mode.
-       DepthStencilMode depth_stencil_mode : 3;
+@@ -100,9 +115,23 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+       /** Host render targets, from draw_state::GetMinMaxSourceAlphaPremultiply. */
+       u32 rt0_premultiply_color_by_source_alpha : 1;
+       u32 rt0_premultiply_alpha_by_source_alpha : 1;
 +      // For host render targets with MIN/MAX blend op - the source blend factor
 +      // to pre-multiply the shader output by (since Vulkan/D3D12 MIN/MAX
 +      // ignores blend factors, but Xbox 360 applies them). kOne means no
@@ -612,26 +630,50 @@ index 44d3a3d9bbe73601f9fb7e029888717c4623d2b4..3338ffff43f4969ab3fe5ab471869241
 +      // (FBO + occlusion_query_full_counters)
 +      // Count coverage before the depth/stencil test in the ZPD counter.
        u32 zpd_total : 1;
--      u32 : 14;
+-      u32 : 12;
 -      // Local counters occupy high-word bit 16, independently of Canary fields.
-+      u32 : 3;
++      u32 : 1;
 +      // Local counters are independent of the complete Canary low word.
        u32 : 16;
        u32 fsi_sample_counts : 1;
      } pixel;
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
-index cb05adcb0f1308ef04322b420d077917d304b426..c38b850d8651b1c3463364316b1b4848d7e886ad 100644
+index 375220a7a5ec999b07c5265e1d65b3aa1f948230..da0e359d830ba0a17d9e2dca4f79cbff7723a722 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
-@@ -1244,6 +1244,174 @@ void SPIRVShaderTranslator::CompleteFragmentShaderInMain() {
+@@ -1229,35 +1229,178 @@ void SPIRVShaderTranslator::CompleteFragmentShaderInMain() {
            builder_->getBuildPoint()->addInstruction(std::move(color_rgba_shuffle_op));
          }
  
+-        if (color_target_index == 0) {
+-          const Modification::PixelShaderModification pixel_modification =
+-              GetSPIRVShaderModification().pixel;
+-          spv::Id source_alpha = builder_->createCompositeExtract(color, type_float, 3);
+-          if (pixel_modification.rt0_premultiply_color_by_source_alpha) {
+-            color = builder_->createCompositeInsert(
+-                builder_->CreateNoContractionBinOp(
+-                    spv::OpFMul, type_float, builder_->createCompositeExtract(color, type_float, 0),
+-                    source_alpha),
+-                color, type_float4, 0);
+-            color = builder_->createCompositeInsert(
+-                builder_->CreateNoContractionBinOp(
+-                    spv::OpFMul, type_float, builder_->createCompositeExtract(color, type_float, 1),
+-                    source_alpha),
+-                color, type_float4, 1);
+-            color = builder_->createCompositeInsert(
+-                builder_->CreateNoContractionBinOp(
+-                    spv::OpFMul, type_float, builder_->createCompositeExtract(color, type_float, 2),
+-                    source_alpha),
+-                color, type_float4, 2);
 +        Modification shader_modification = GetSPIRVShaderModification();
 +        xenos::BlendFactor rt0_rgb_premult_factor =
-+            shader_modification.pixel.rt0_blend_rgb_factor_for_premult;
++            shader_modification.pixel.rt0_premultiply_color_by_source_alpha
++                ? xenos::BlendFactor::kSrcAlpha
++                : shader_modification.pixel.rt0_blend_rgb_factor_for_premult;
 +        xenos::BlendFactor rt0_a_premult_factor =
-+            shader_modification.pixel.rt0_blend_a_factor_for_premult;
++            shader_modification.pixel.rt0_premultiply_alpha_by_source_alpha
++                ? xenos::BlendFactor::kSrcAlpha
++                : shader_modification.pixel.rt0_blend_a_factor_for_premult;
 +
 +        if (color_target_index == 0 &&
 +            (rt0_rgb_premult_factor != xenos::BlendFactor::kOne ||
@@ -758,7 +800,7 @@ index cb05adcb0f1308ef04322b420d077917d304b426..c38b850d8651b1c3463364316b1b4848
 +            spv::Id rgb_factor =
 +                get_factor_value(rt0_rgb_premult_factor, false);
 +            spv::Id rgb = extract_rgb(color);
-+            rgb = builder_->createBinOp(spv::OpFMul, type_float3, rgb,
++            rgb = builder_->CreateNoContractionBinOp(spv::OpFMul, type_float3, rgb,
 +                                        rgb_factor);
 +            // Reconstruct float4 with new RGB and original alpha.
 +            spv::Id alpha =
@@ -773,14 +815,19 @@ index cb05adcb0f1308ef04322b420d077917d304b426..c38b850d8651b1c3463364316b1b4848
 +            id_vector_temp_.push_back(alpha);
 +            color = builder_->createCompositeConstruct(type_float4,
 +                                                       id_vector_temp_);
-+          }
+           }
+-          if (pixel_modification.rt0_premultiply_alpha_by_source_alpha) {
+-            color = builder_->createCompositeInsert(
+-                builder_->CreateNoContractionBinOp(spv::OpFMul, type_float, source_alpha,
+-                                                   source_alpha),
+-                color, type_float4, 3);
 +
 +          // Apply alpha pre-multiply.
 +          if (rt0_a_premult_factor != xenos::BlendFactor::kOne) {
 +            spv::Id a_factor = get_factor_value(rt0_a_premult_factor, true);
 +            spv::Id alpha =
 +                builder_->createCompositeExtract(color, type_float, 3);
-+            alpha = builder_->createBinOp(spv::OpFMul, type_float, alpha,
++            alpha = builder_->CreateNoContractionBinOp(spv::OpFMul, type_float, alpha,
 +                                          a_factor);
 +            // Replace alpha in color (extract RGB, reconstruct with new alpha).
 +            id_vector_temp_.clear();
@@ -793,12 +840,13 @@ index cb05adcb0f1308ef04322b420d077917d304b426..c38b850d8651b1c3463364316b1b4848
 +            id_vector_temp_.push_back(alpha);
 +            color = builder_->createCompositeConstruct(type_float4,
 +                                                       id_vector_temp_);
-+          }
-+        }
+           }
+         }
+-
          builder_->createStore(color, color_variable);
        }
      }
-@@ -3241,9 +3409,10 @@ spv::Id SPIRVShaderTranslator::FSIApplyAlphaBlendFactor(spv::Id value, spv::Id i
+@@ -3255,9 +3398,10 @@ spv::Id SPIRVShaderTranslator::FSIApplyAlphaBlendFactor(spv::Id value, spv::Id i
  
  spv::Id SPIRVShaderTranslator::FSIBlendColorOrAlphaWithUnclampedResult(
      spv::Id is_fixed_point, spv::Id clamp_min_value, spv::Id clamp_max_value,
@@ -812,242 +860,24 @@ index cb05adcb0f1308ef04322b420d077917d304b426..c38b850d8651b1c3463364316b1b4848
    bool is_alpha = source_color_clamped == spv::NoResult;
    REX_ASSERT(
        !(!is_alpha && (dest_color == spv::NoResult || constant_color_clamped == spv::NoResult)));
-@@ -3251,122 +3420,117 @@ spv::Id SPIRVShaderTranslator::FSIBlendColorOrAlphaWithUnclampedResult(
-       !(is_alpha && (dest_color != spv::NoResult || constant_color_clamped != spv::NoResult)));
-   spv::Id value_type = is_alpha ? type_float : type_float3;
- 
--  spv::Block& block_min_max_head = *builder_->getBuildPoint();
--  spv::Block& block_min_max_min = builder_->makeNewBlock();
--  spv::Block& block_min_max_max = builder_->makeNewBlock();
--  spv::Block& block_min_max_default = builder_->makeNewBlock();
--  spv::Block& block_min_max_merge = builder_->makeNewBlock();
--  builder_->createSelectionMerge(&block_min_max_merge, spv::SelectionControlDontFlattenMask);
-+  // Apply blend factors to source and destination first.
-+  // Note: Unlike Vulkan's VK_BLEND_OP_MIN/MAX which ignore blend factors,
-+  // the Xbox 360 applies blend factors before the min/max operation.
-+  // So we apply factors unconditionally, then switch on the equation.
-+  spv::Id term_source, term_dest;
-+  if (is_alpha) {
-+    term_source = FSIApplyAlphaBlendFactor(
-+        source_alpha_clamped, is_fixed_point, clamp_min_value, clamp_max_value,
-+        source_factor, source_alpha_clamped, dest_alpha,
-+        constant_alpha_clamped);
-+    term_dest = FSIApplyAlphaBlendFactor(
-+        dest_alpha, is_fixed_point, clamp_min_value, clamp_max_value,
-+        dest_factor, source_alpha_clamped, dest_alpha, constant_alpha_clamped);
-+  } else {
-+    term_source = FSIApplyColorBlendFactor(
-+        source_color_clamped, is_fixed_point, clamp_min_value, clamp_max_value,
-+        source_factor, source_color_clamped, source_alpha_clamped, dest_color,
-+        dest_alpha, constant_color_clamped, constant_alpha_clamped);
-+    term_dest = FSIApplyColorBlendFactor(
-+        dest_color, is_fixed_point, clamp_min_value, clamp_max_value,
-+        dest_factor, source_color_clamped, source_alpha_clamped, dest_color,
-+        dest_alpha, constant_color_clamped, constant_alpha_clamped);
-+  }
-+
-+  // Now switch on the blend equation to combine the factored terms.
-+  spv::Block& block_equation_head = *builder_->getBuildPoint();
-+  spv::Block& block_equation_add = builder_->makeNewBlock();
-+  spv::Block& block_equation_subtract = builder_->makeNewBlock();
-+  spv::Block& block_equation_rev_subtract = builder_->makeNewBlock();
-+  spv::Block& block_equation_min = builder_->makeNewBlock();
-+  spv::Block& block_equation_max = builder_->makeNewBlock();
-+  spv::Block& block_equation_merge = builder_->makeNewBlock();
-+  builder_->createSelectionMerge(&block_equation_merge,
-+                                 spv::SelectionControlDontFlattenMask);
-   {
--    std::unique_ptr<spv::Instruction> min_max_switch_op =
-+    std::unique_ptr<spv::Instruction> equation_switch_op =
-         std::make_unique<spv::Instruction>(spv::OpSwitch);
--    min_max_switch_op->addIdOperand(equation);
--    min_max_switch_op->addIdOperand(block_min_max_default.getId());
--    min_max_switch_op->addImmediateOperand(static_cast<i32>(xenos::BlendOp::kMin));
--    min_max_switch_op->addIdOperand(block_min_max_min.getId());
--    min_max_switch_op->addImmediateOperand(static_cast<i32>(xenos::BlendOp::kMax));
--    min_max_switch_op->addIdOperand(block_min_max_max.getId());
--    builder_->getBuildPoint()->addInstruction(std::move(min_max_switch_op));
--  }
--  block_min_max_default.addPredecessor(&block_min_max_head);
--  block_min_max_min.addPredecessor(&block_min_max_head);
--  block_min_max_max.addPredecessor(&block_min_max_head);
--
--  builder_->setBuildPoint(&block_min_max_min);
--  spv::Id result_min = builder_->CreateBinBuiltinCall(
--      value_type, ext_inst_glsl_std_450_, GLSLstd450FMin,
--      is_alpha ? source_alpha_clamped : source_color_clamped, is_alpha ? dest_alpha : dest_color);
--  builder_->createBranch(&block_min_max_merge);
--
--  builder_->setBuildPoint(&block_min_max_max);
--  spv::Id result_max = builder_->CreateBinBuiltinCall(
--      value_type, ext_inst_glsl_std_450_, GLSLstd450FMax,
--      is_alpha ? source_alpha_clamped : source_color_clamped, is_alpha ? dest_alpha : dest_color);
--  builder_->createBranch(&block_min_max_merge);
--
--  spv::Id result_factors;
--  {
--    builder_->setBuildPoint(&block_min_max_default);
--
--    spv::Id term_source, term_dest;
--    if (is_alpha) {
--      term_source = FSIApplyAlphaBlendFactor(source_alpha_clamped, is_fixed_point, clamp_min_value,
--                                             clamp_max_value, source_factor, source_alpha_clamped,
--                                             dest_alpha, constant_alpha_clamped);
--      term_dest = FSIApplyAlphaBlendFactor(dest_alpha, is_fixed_point, clamp_min_value,
--                                           clamp_max_value, dest_factor, source_alpha_clamped,
--                                           dest_alpha, constant_alpha_clamped);
--    } else {
--      term_source = FSIApplyColorBlendFactor(source_color_clamped, is_fixed_point, clamp_min_value,
--                                             clamp_max_value, source_factor, source_color_clamped,
--                                             source_alpha_clamped, dest_color, dest_alpha,
--                                             constant_color_clamped, constant_alpha_clamped);
--      term_dest = FSIApplyColorBlendFactor(dest_color, is_fixed_point, clamp_min_value,
--                                           clamp_max_value, dest_factor, source_color_clamped,
--                                           source_alpha_clamped, dest_color, dest_alpha,
--                                           constant_color_clamped, constant_alpha_clamped);
--    }
--
--    spv::Block& block_signs_head = *builder_->getBuildPoint();
--    spv::Block& block_signs_add = builder_->makeNewBlock();
--    spv::Block& block_signs_subtract = builder_->makeNewBlock();
--    spv::Block& block_signs_reverse_subtract = builder_->makeNewBlock();
--    spv::Block& block_signs_merge = builder_->makeNewBlock();
--    builder_->createSelectionMerge(&block_signs_merge, spv::SelectionControlDontFlattenMask);
--    {
--      std::unique_ptr<spv::Instruction> signs_switch_op =
--          std::make_unique<spv::Instruction>(spv::OpSwitch);
--      signs_switch_op->addIdOperand(equation);
--      signs_switch_op->addIdOperand(block_signs_add.getId());
--      signs_switch_op->addImmediateOperand(static_cast<i32>(xenos::BlendOp::kSubtract));
--      signs_switch_op->addIdOperand(block_signs_subtract.getId());
--      signs_switch_op->addImmediateOperand(static_cast<i32>(xenos::BlendOp::kRevSubtract));
--      signs_switch_op->addIdOperand(block_signs_reverse_subtract.getId());
--      builder_->getBuildPoint()->addInstruction(std::move(signs_switch_op));
--    }
--    block_signs_add.addPredecessor(&block_signs_head);
--    block_signs_subtract.addPredecessor(&block_signs_head);
--    block_signs_reverse_subtract.addPredecessor(&block_signs_head);
--
--    builder_->setBuildPoint(&block_signs_add);
--    spv::Id result_add =
--        builder_->CreateNoContractionBinOp(spv::OpFAdd, value_type, term_source, term_dest);
--    builder_->createBranch(&block_signs_merge);
--
--    builder_->setBuildPoint(&block_signs_subtract);
--    spv::Id result_subtract =
--        builder_->CreateNoContractionBinOp(spv::OpFSub, value_type, term_source, term_dest);
--    builder_->createBranch(&block_signs_merge);
--
--    builder_->setBuildPoint(&block_signs_reverse_subtract);
--    spv::Id result_reverse_subtract =
--        builder_->CreateNoContractionBinOp(spv::OpFSub, value_type, term_dest, term_source);
--    builder_->createBranch(&block_signs_merge);
--
--    builder_->setBuildPoint(&block_signs_merge);
--    id_vector_temp_.clear();
--    id_vector_temp_.reserve(size_t{2} * 3);
--    id_vector_temp_.push_back(result_add);
--    id_vector_temp_.push_back(block_signs_add.getId());
--    id_vector_temp_.push_back(result_subtract);
--    id_vector_temp_.push_back(block_signs_subtract.getId());
--    id_vector_temp_.push_back(result_reverse_subtract);
--    id_vector_temp_.push_back(block_signs_reverse_subtract.getId());
--    result_factors = builder_->createOp(spv::OpPhi, value_type, id_vector_temp_);
--    builder_->createBranch(&block_min_max_merge);
--  }
--  spv::Block& block_min_max_default_end = *builder_->getBuildPoint();
--
--  builder_->setBuildPoint(&block_min_max_merge);
-+    equation_switch_op->addIdOperand(equation);
-+    // Make addition the default.
-+    equation_switch_op->addIdOperand(block_equation_add.getId());
-+    equation_switch_op->addImmediateOperand(static_cast<i32>(xenos::BlendOp::kSubtract));
-+    equation_switch_op->addIdOperand(block_equation_subtract.getId());
-+    equation_switch_op->addImmediateOperand(
-+        static_cast<i32>(xenos::BlendOp::kRevSubtract));
-+    equation_switch_op->addIdOperand(block_equation_rev_subtract.getId());
-+    equation_switch_op->addImmediateOperand(static_cast<i32>(xenos::BlendOp::kMin));
-+    equation_switch_op->addIdOperand(block_equation_min.getId());
-+    equation_switch_op->addImmediateOperand(static_cast<i32>(xenos::BlendOp::kMax));
-+    equation_switch_op->addIdOperand(block_equation_max.getId());
-+    builder_->getBuildPoint()->addInstruction(std::move(equation_switch_op));
-+  }
-+  block_equation_add.addPredecessor(&block_equation_head);
-+  block_equation_subtract.addPredecessor(&block_equation_head);
-+  block_equation_rev_subtract.addPredecessor(&block_equation_head);
-+  block_equation_min.addPredecessor(&block_equation_head);
-+  block_equation_max.addPredecessor(&block_equation_head);
-+
-+  // Addition case (default).
-+  builder_->setBuildPoint(&block_equation_add);
-+  spv::Id result_add = builder_->CreateNoContractionBinOp(
-+      spv::OpFAdd, value_type, term_source, term_dest);
-+  builder_->createBranch(&block_equation_merge);
-+
-+  // Subtraction case.
-+  builder_->setBuildPoint(&block_equation_subtract);
-+  spv::Id result_subtract = builder_->CreateNoContractionBinOp(
-+      spv::OpFSub, value_type, term_source, term_dest);
-+  builder_->createBranch(&block_equation_merge);
-+
-+  // Reverse subtraction case.
-+  builder_->setBuildPoint(&block_equation_rev_subtract);
-+  spv::Id result_rev_subtract = builder_->CreateNoContractionBinOp(
-+      spv::OpFSub, value_type, term_dest, term_source);
-+  builder_->createBranch(&block_equation_merge);
-+
-+  // Min case.
-+
-+  // Min case.
-+  builder_->setBuildPoint(&block_equation_min);
-+  spv::Id result_min =
-+      builder_->CreateBinBuiltinCall(value_type, ext_inst_glsl_std_450_,
-+                                     GLSLstd450FMin, term_source, term_dest);
-+  builder_->createBranch(&block_equation_merge);
-+
-+  // Max case.
-+
-+  // Max case.
-+  builder_->setBuildPoint(&block_equation_max);
-+  spv::Id result_max =
-+      builder_->CreateBinBuiltinCall(value_type, ext_inst_glsl_std_450_,
-+                                     GLSLstd450FMax, term_source, term_dest);
-+  builder_->createBranch(&block_equation_merge);
-+
-+  // Merge and create phi for the result.
-+  builder_->setBuildPoint(&block_equation_merge);
-   id_vector_temp_.clear();
--  id_vector_temp_.reserve(size_t{2} * 3);
-+  id_vector_temp_.push_back(result_add);
-+  id_vector_temp_.push_back(block_equation_add.getId());
-+  id_vector_temp_.push_back(result_subtract);
-+  id_vector_temp_.push_back(block_equation_subtract.getId());
-+  id_vector_temp_.push_back(result_rev_subtract);
-+  id_vector_temp_.push_back(block_equation_rev_subtract.getId());
-   id_vector_temp_.push_back(result_min);
--  id_vector_temp_.push_back(block_min_max_min.getId());
-+  id_vector_temp_.push_back(block_equation_min.getId());
+@@ -3352,7 +3496,9 @@ spv::Id SPIRVShaderTranslator::FSIBlendColorOrAlphaWithUnclampedResult(
+   id_vector_temp_.push_back(block_equation_min.getId());
    id_vector_temp_.push_back(result_max);
--  id_vector_temp_.push_back(block_min_max_max.getId());
--  id_vector_temp_.push_back(result_factors);
--  id_vector_temp_.push_back(block_min_max_default_end.getId());
+   id_vector_temp_.push_back(block_equation_max.getId());
 -  return builder_->createOp(spv::OpPhi, value_type, id_vector_temp_);
-+  id_vector_temp_.push_back(block_equation_max.getId());
-+  spv::Id result_unclamped =
-+      builder_->createOp(spv::OpPhi, value_type, id_vector_temp_);
-+
++  spv::Id result_unclamped = builder_->createOp(spv::OpPhi, value_type, id_vector_temp_);
 +  return FSIFlushNaNAndClampForBlending(result_unclamped, is_fixed_point,
-+                                        clamp_min_value, clamp_max_value);
++                                     clamp_min_value, clamp_max_value);
  }
  
  }  // namespace rex::gpu
 diff --git a/src/gpu/xenos/vulkan/pipeline_cache.cpp b/src/gpu/xenos/vulkan/pipeline_cache.cpp
-index dfc9375fe1c5d7ce038d24f8515b935a44c17e75..3254384f6889b31c7c10fe8db3c6d14f43c4f56a 100644
+index 9f17ea7432e2ccefab98800f194ca6278a563885..b0c747ae754fb9097f92e16950731fda2e30efed 100644
 --- a/src/gpu/xenos/vulkan/pipeline_cache.cpp
 +++ b/src/gpu/xenos/vulkan/pipeline_cache.cpp
-@@ -822,6 +822,32 @@ SPIRVShaderTranslator::Modification VulkanPipelineCache::GetCurrentPixelShaderMo
-         modification.pixel.depth_stencil_mode = DepthStencilMode::kNoModifiers;
-       }
+@@ -828,6 +828,32 @@ SPIRVShaderTranslator::Modification VulkanPipelineCache::GetCurrentPixelShaderMo
+       modification.pixel.rt0_premultiply_color_by_source_alpha = premultiply.color;
+       modification.pixel.rt0_premultiply_alpha_by_source_alpha = premultiply.alpha;
      }
 +    modification.pixel.rt0_blend_rgb_factor_for_premult =
 +        xenos::BlendFactor::kOne;

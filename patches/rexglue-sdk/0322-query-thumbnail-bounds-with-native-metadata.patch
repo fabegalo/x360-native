@@ -1,8 +1,8 @@
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
-index 82bd3c830768d20ce8f6e81a4646187241251f53..6b4695b94dc872497bf500920a4d8295316f6fdc 100644
+index 5fb8b246e173e3e5b2a8692214e3caefca035cd7..19a94c5007265504f57825d72ca14c55f84cb1e2 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
-@@ -1134,13 +1134,16 @@ u32 ContentManager::GetContentMetadata(const kernel::XCONTENT_AGGREGATE_DATA& da
+@@ -1135,13 +1135,16 @@ u32 ContentManager::GetContentMetadata(const kernel::XCONTENT_AGGREGATE_DATA& da
      if (stored->xuid != data.xuid || stored->title_id != data.title_id ||
          stored->content_type != data.content_type || stored->GetFileName() != data.GetFileName()) return 13;
      const auto thumbnail_path = ResolvePackagePath(data.xuid, data) / detail::kThumbnailFileName;

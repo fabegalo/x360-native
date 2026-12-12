@@ -1,5 +1,5 @@
 diff --git a/src/gpu/xenos/d3d12/render_target_cache.cpp b/src/gpu/xenos/d3d12/render_target_cache.cpp
-index c2109ba56b2653eca3588bc8b04e2d33777fa8c6..6ca935b139dc2494f966d58a70d5bd94acd6ce84 100644
+index e7216c8abb77945b07d81f6e9189d4de95f260a8..daf791e58aa4aee9b9e580028676e5da40f0688b 100644
 --- a/src/gpu/xenos/d3d12/render_target_cache.cpp
 +++ b/src/gpu/xenos/d3d12/render_target_cache.cpp
 @@ -9,6 +9,7 @@
@@ -86,7 +86,7 @@ index 0000000000000000000000000000000000000000..9d11dba8ef5e61eaade2e6ebd7ec1ffd
 +}
 +}  // namespace rex::gpu
 diff --git a/src/gpu/xenos/vulkan/render_target_cache.cpp b/src/gpu/xenos/vulkan/render_target_cache.cpp
-index 3bfa8326fd31cf229b0c3a809230f391d1548946..a3525d94d2091ec0cbfde9e9f023f8bd5073f43e 100644
+index bdde456fcbff4842210e13faeedac9dcd24da120..d2605ff98b682aedf2c87b48b9c98acde6d92d10 100644
 --- a/src/gpu/xenos/vulkan/render_target_cache.cpp
 +++ b/src/gpu/xenos/vulkan/render_target_cache.cpp
 @@ -9,6 +9,7 @@

@@ -12,10 +12,10 @@ index f424dd9f55949f10e193b5b1740520ec56e51104..f4d038acef2f610c77fee105b17c86ac
    REX_XAM_API std::vector<Identity> local_profiles() const;
    REX_XAM_API Identity FindLocal(u64 xuid) const;
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 9647fdfd7fbd73864776a99f91034320abf7a81e..4f67f83aa8b35206654d8c1b5830c7e715aa45bc 100644
+index 59325ade8fec04f81428babdea2b9ae80c643067..3acf515931ce3c3e7eb4b195f31c1dca35368d71 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -413,3 +413,7 @@ REX_XAM_FORWARD(__imp__XNotifyQueueUIEx)
+@@ -414,3 +414,7 @@ REX_XAM_FORWARD(__imp__XNotifyQueueUIEx)
  REX_XAM_FORWARD(__imp__XamGetCachedTitleName)
  
  REX_XAM_FORWARD(__imp__XamGetCachedTitleNameEx)
@@ -24,10 +24,10 @@ index 9647fdfd7fbd73864776a99f91034320abf7a81e..4f67f83aa8b35206654d8c1b5830c7e7
 +
 +REX_XAM_FORWARD(__imp__XamUserGetCachedUserFlags)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 0b8cd821478fd0ce7a7918c1cdace9d973d578bc..8316ccacd5e88812044dad4ca2883ea39b2d5a4d 100644
+index d81eafa761b404e851b3b924a283aeb0bbf1e0f8..41e5f3a7d4b1cf9b37b67e8cf808c14fcb9c1621 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1468,7 +1468,6 @@ REX_EXPORT_STUB(__imp__XamUserCreateTitlesPlayedEnumerator);
+@@ -1467,7 +1467,6 @@ REX_EXPORT_STUB(__imp__XamUserCreateTitlesPlayedEnumerator);
  
  REX_EXPORT_STUB(__imp__XamUserGetAge);
  REX_EXPORT_STUB_RETURN(__imp__XamUserGetAgeGroup, rex::kernel::X_ERROR_FUNCTION_FAILED);
@@ -35,7 +35,7 @@ index 0b8cd821478fd0ce7a7918c1cdace9d973d578bc..8316ccacd5e88812044dad4ca2883ea3
  
  
  REX_EXPORT_STUB(__imp__XamUserGetMembershipTierFromXUID);
-@@ -1485,7 +1484,6 @@ REX_EXPORT_STUB(__imp__XamUserGetUserTenure);
+@@ -1484,7 +1483,6 @@ REX_EXPORT_STUB(__imp__XamUserGetUserTenure);
  REX_EXPORT_STUB(__imp__XamUserGetUsersMissingAvatars);
  REX_EXPORT_STUB(__imp__XamUserGetXUIDForTFA);
  REX_EXPORT_STUB(__imp__XamUserInvalidateProfileSetting);

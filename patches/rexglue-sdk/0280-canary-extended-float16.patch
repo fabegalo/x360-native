@@ -48,10 +48,10 @@ index a597758948535373eba8035c95e5e7ac53dfe400..50e4c70cbf1fa32f84eb5fd46f19699b
        if (!(write_mask & 0b0001)) {
          keep_mask_low = ~static_cast<u32>(0);
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-index 042f788abee3627bcc87e982fd7250da5606e76f..8420a969001739cae55d9562569cb74627506cf1 100644
+index f98b0fb5fb6ccd3387d1edbab6c172055e4d98a6..0ff1bb7f463d16472ce76267fc242c95c4036a97 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-@@ -787,8 +787,11 @@ class DXBCShaderTranslator : public ShaderTranslator {
+@@ -790,8 +790,11 @@ class DXBCShaderTranslator : public ShaderTranslator {
    bool ROV_BeginSampleCountScaleGuard();
    // Unpacks a 32bpp or a 64bpp color in packed_temp.packed_temp_components to
    // color_temp, using 2 temporary VGPRs.
@@ -556,7 +556,7 @@ index dc9435684d67b33eea211f83388e82c19692b369..26044b4b3660e657a03c6c8c123874d7
        a_.OpEndIf();
      }
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
-index 8acddcbd715cc03f08a35b4c4ecd5a83c013ede8..705f169a2ab826a2511f1175b86e373e1a13f316 100644
+index dc1546c4e8c928820f7a303cf2d019940be9d6a1..b45537053c2a4ae4309e9aa1ae2ae2ad7c86824f 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
 @@ -671,46 +671,129 @@ void DXBCShaderTranslator::ROVDepthStencilTest() {
@@ -999,10 +999,10 @@ index 8acddcbd715cc03f08a35b4c4ecd5a83c013ede8..705f169a2ab826a2511f1175b86e373e
      }
      a_.OpBreak();
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-index 180547bbd871905dbb4c54ed3ef2b354bfc5918e..44d3a3d9bbe73601f9fb7e029888717c4623d2b4 100644
+index 6901c078107f9af6f8c719fbdc88322b7f3b0373..d1c6d88d1949aac07184af80091cb0236ff1857d 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-@@ -943,9 +943,12 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -946,9 +946,12 @@ class SPIRVShaderTranslator : public ShaderTranslator {
     *
     * @param format_with_flags Uint ID of the color format with flags.
     */
@@ -1017,10 +1017,10 @@ index 180547bbd871905dbb4c54ed3ef2b354bfc5918e..44d3a3d9bbe73601f9fb7e029888717c
     * The bounds must have the same component count as the color or alpha.
     *
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_memexport.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator_memexport.cpp
-index 9fee0ba361fb609e627004ac20198f57bc88dd20..8933d2853c5bfa6ad0f5c0c7c0c4f76982493ad1 100644
+index 99b3af3839010095f9db81ab50e4ce00d2c5a120..4d8f019e6736b13cc6af8078edcf072be2d4c0b7 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator_memexport.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator_memexport.cpp
-@@ -519,6 +519,7 @@ void SPIRVShaderTranslator::ExportToMemory(u8 export_em) {
+@@ -520,6 +520,7 @@ void SPIRVShaderTranslator::ExportToMemory(u8 export_em) {
      add_format_case(fixed16_packed, 3);
    }
  
@@ -1028,7 +1028,7 @@ index 9fee0ba361fb609e627004ac20198f57bc88dd20..8933d2853c5bfa6ad0f5c0c7c0c4f769
    format_switch.MakeBeginCase(static_cast<unsigned int>(xenos::ColorFormat::k_16_FLOAT));
    {
      EMIdArray format_packed_16_float;
-@@ -527,9 +528,7 @@ void SPIRVShaderTranslator::ExportToMemory(u8 export_em) {
+@@ -528,9 +529,7 @@ void SPIRVShaderTranslator::ExportToMemory(u8 export_em) {
        id_vector_temp_.push_back(
            builder_->createCompositeExtract(em_swapped[em_index], type_float, 0));
        id_vector_temp_.push_back(const_float_0);
@@ -1039,7 +1039,7 @@ index 9fee0ba361fb609e627004ac20198f57bc88dd20..8933d2853c5bfa6ad0f5c0c7c0c4f769
        id_vector_temp_.clear();
        id_vector_temp_.resize(4, const_uint_0_);
        id_vector_temp_.front() = format_packed_16_float_x;
-@@ -546,9 +545,7 @@ void SPIRVShaderTranslator::ExportToMemory(u8 export_em) {
+@@ -547,9 +546,7 @@ void SPIRVShaderTranslator::ExportToMemory(u8 export_em) {
        uint_vector_temp_.clear();
        uint_vector_temp_.push_back(0);
        uint_vector_temp_.push_back(1);
@@ -1050,7 +1050,7 @@ index 9fee0ba361fb609e627004ac20198f57bc88dd20..8933d2853c5bfa6ad0f5c0c7c0c4f769
                                          uint_vector_temp_));
        id_vector_temp_.clear();
        id_vector_temp_.resize(4, const_uint_0_);
-@@ -568,9 +565,7 @@ void SPIRVShaderTranslator::ExportToMemory(u8 export_em) {
+@@ -569,9 +566,7 @@ void SPIRVShaderTranslator::ExportToMemory(u8 export_em) {
          uint_vector_temp_.clear();
          uint_vector_temp_.push_back(2 * component_index);
          uint_vector_temp_.push_back(2 * component_index + 1);
@@ -1062,10 +1062,10 @@ index 9fee0ba361fb609e627004ac20198f57bc88dd20..8933d2853c5bfa6ad0f5c0c7c0c4f769
        }
        id_vector_temp_.clear();
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
-index 9105eb747ed833620e33b818738776ef490ceb0a..cb05adcb0f1308ef04322b420d077917d304b426 100644
+index a0e08008f4f254a3d93ff7a86a1d1117a1d4beec..375220a7a5ec999b07c5265e1d65b3aa1f948230 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
-@@ -2486,28 +2486,14 @@ std::array<spv::Id, 2> SPIRVShaderTranslator::FSIClampAndPackColor(spv::Id color
+@@ -2500,28 +2500,14 @@ std::array<spv::Id, 2> SPIRVShaderTranslator::FSIClampAndPackColor(spv::Id color
    std::array<spv::Id, 2> packed_16_float;
    {
      builder_->setBuildPoint(&block_format_16_float);
@@ -1098,7 +1098,7 @@ index 9105eb747ed833620e33b818738776ef490ceb0a..cb05adcb0f1308ef04322b420d077917
      }
      builder_->createBranch(&block_format_merge);
    }
-@@ -2562,6 +2548,132 @@ std::array<spv::Id, 2> SPIRVShaderTranslator::FSIClampAndPackColor(spv::Id color
+@@ -2576,6 +2562,132 @@ std::array<spv::Id, 2> SPIRVShaderTranslator::FSIClampAndPackColor(spv::Id color
    return packed;
  }
  
@@ -1231,7 +1231,7 @@ index 9105eb747ed833620e33b818738776ef490ceb0a..cb05adcb0f1308ef04322b420d077917
  std::array<spv::Id, 4> SPIRVShaderTranslator::FSIUnpackColor(std::array<spv::Id, 2> color_packed,
                                                               spv::Id format_with_flags) {
    spv::Block& block_format_head = *builder_->getBuildPoint();
-@@ -2738,9 +2850,9 @@ std::array<spv::Id, 4> SPIRVShaderTranslator::FSIUnpackColor(std::array<spv::Id,
+@@ -2752,9 +2864,9 @@ std::array<spv::Id, 4> SPIRVShaderTranslator::FSIUnpackColor(std::array<spv::Id,
    {
      for (u32 i = 0; i < 2; ++i) {
        builder_->setBuildPoint(i ? &block_format_16_16_16_16_float : &block_format_16_16_float);

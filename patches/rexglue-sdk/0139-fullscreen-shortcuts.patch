@@ -78,7 +78,7 @@ index 666d1a5ef37ad04482006d47fb728ad2fbdf9f30..b2435fc01f7115739ab77f77dab7da8a
      window.type = rex::NativeWindow::Type::kX11;
      window.window = reinterpret_cast<void*>(0x1234);
 diff --git a/tests/unit/ui/ui_system_test.cpp b/tests/unit/ui/ui_system_test.cpp
-index 8492229a7e9cf3e7dcb6734300ae941cde2dc5c4..245f9d47de93cb3d62fd62b4bb5a51fb7496168f 100644
+index 77c11feb1732c25f21f82e2b1b042292e3d34e6e..03a37545ee4c4e5f23b2cd7e7f1a8d0e64e34712 100644
 --- a/tests/unit/ui/ui_system_test.cpp
 +++ b/tests/unit/ui/ui_system_test.cpp
 @@ -9,6 +9,9 @@
@@ -91,7 +91,7 @@ index 8492229a7e9cf3e7dcb6734300ae941cde2dc5c4..245f9d47de93cb3d62fd62b4bb5a51fb
  
  #include <atomic>
  #include <chrono>
-@@ -830,3 +833,57 @@ REX_TEST_CASE("RunSynchronous inside a setting change function returns without r
+@@ -911,3 +914,57 @@ REX_TEST_CASE("RunSynchronous inside a setting change function returns without r
    CHECK(ui.RunSynchronous([&] { ran = true; }));
    CHECK(ran);
  }

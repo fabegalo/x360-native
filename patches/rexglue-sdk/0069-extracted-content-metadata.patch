@@ -1,18 +1,18 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 7d010f30f8c1fade4cb33896caddd8fd1db5c5e1..6b48a486764d2565df3f2e4bece60882c0d1de73 100644
+index bbddd1b50a871f2dc45334723907a2b5bb07f34e..a2f7e333e706eadef0a1a3167816ffed4cb1d731 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -377,3 +377,5 @@ REX_XAM_FORWARD(__imp__XamAppLoad)
+@@ -378,3 +378,5 @@ REX_XAM_FORWARD(__imp__XamAppLoad)
  REX_XAM_FORWARD(__imp__XamAppRequestLoad)
  
  REX_XAM_FORWARD(__imp__XamUserReadUserPreference)
 +
 +REX_XAM_FORWARD(__imp__XamContentGetMetaDataInternal)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 8f387c2a645f35af9a56bb6d61f4d360fafb7947..654095d0c6a3658bafb0dfe3366a80398fe04d9e 100644
+index 736010bdc3a886f09199e8dcd884d1955da1c033..71d7d930383b4341b41b0a993c7a6ae7cede9b66 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1062,7 +1062,7 @@ REX_EXPORT_STUB(__imp__XamContentGetAttributes);
+@@ -1061,7 +1061,7 @@ REX_EXPORT_STUB(__imp__XamContentGetAttributes);
  
  REX_EXPORT_STUB(__imp__XamContentGetHeaderInternal);
  REX_EXPORT_STUB(__imp__XamContentGetLocalizedString);
@@ -22,7 +22,7 @@ index 8f387c2a645f35af9a56bb6d61f4d360fafb7947..654095d0c6a3658bafb0dfe3366a8039
  REX_EXPORT_STUB(__imp__XamContentGetOnlineCreator);
  REX_EXPORT_STUB(__imp__XamContentInstall);
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
-index dfd5a1de4d7e1631ac8c85a67a99dadc01ab01c4..7fa6cd26eef2c30a84dced7f62777561ccec632f 100644
+index 27dce3058af9da0e813460381976708fdd3a8018..79c9bcf4f542049d533d3b248492f682e21e6c0a 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
 @@ -43,6 +43,7 @@
@@ -33,7 +33,7 @@ index dfd5a1de4d7e1631ac8c85a67a99dadc01ab01c4..7fa6cd26eef2c30a84dced7f62777561
  
  namespace rex::xam {
  
-@@ -403,6 +404,49 @@ u32 ContentManager::GetContentAttributes(const kernel::XCONTENT_AGGREGATE_DATA&
+@@ -404,6 +405,49 @@ u32 ContentManager::GetContentAttributes(const kernel::XCONTENT_AGGREGATE_DATA&
    return kernel::X_ERROR_ACCESS_DENIED;
  }
  

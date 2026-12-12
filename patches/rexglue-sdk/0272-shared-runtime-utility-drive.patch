@@ -1,8 +1,8 @@
 diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
-index a4dc37099806d20e3ba289a6917a80dbbcf9c2b6..8c46a5af0d429deab3d8709e70be0fff4e88ed4c 100644
+index 7829b67613accf14bf16f82be9ff025ee0df055b..dcb6e38ced4a28283022e9e7dbed28f29d4cc7f2 100644
 --- a/src/kernel/title_state.cpp
 +++ b/src/kernel/title_state.cpp
-@@ -247,6 +247,22 @@ Result<void> TitleState::LoadKernel() {
+@@ -267,6 +267,22 @@ Result<void> TitleState::LoadKernel() {
      }
    }
  
@@ -26,7 +26,7 @@ index a4dc37099806d20e3ba289a6917a80dbbcf9c2b6..8c46a5af0d429deab3d8709e70be0fff
    g_active.store(&owner_, std::memory_order_release);
    if (tool_mode_) {
 diff --git a/tests/unit/kernel/title_runtime_test.cpp b/tests/unit/kernel/title_runtime_test.cpp
-index eb2ec9a147857b96937deb6ab6180003fbfc7575..8c77c7e9d08a67af1ee90f622e49fba7c3fa20c8 100644
+index 50aea8c2a6d2a1dacb843e2c922f0edddf6e7c50..b49dd80bb91703c961f035fddf7ce1f28b8cd497 100644
 --- a/tests/unit/kernel/title_runtime_test.cpp
 +++ b/tests/unit/kernel/title_runtime_test.cpp
 @@ -35,6 +35,7 @@
@@ -49,7 +49,7 @@ index eb2ec9a147857b96937deb6ab6180003fbfc7575..8c77c7e9d08a67af1ee90f622e49fba7
  };
  
  rex::ppc::PPCImage MakeImage() {
-@@ -717,3 +721,75 @@ REX_TEST_CASE("codegen loads without launching", "[codegen][tool]") {
+@@ -740,3 +744,75 @@ REX_TEST_CASE("codegen loads without launching", "[codegen][tool]") {
  }
  
  }  // namespace tool_runtime_tests

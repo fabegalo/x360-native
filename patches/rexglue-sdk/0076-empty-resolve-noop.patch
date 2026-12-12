@@ -1,8 +1,8 @@
 diff --git a/src/gpu/xenos/draw_state.cpp b/src/gpu/xenos/draw_state.cpp
-index 3bb19c14b9de93bf77b113aa3b7f7547ceac5500..7af4f3c547647cd37ccf8af615640fca289fcd6f 100644
+index 4e54d4734d3a61675f68cb4f855ccd771ad38080..2d0fc6a37f5ae1477128e93cd0fe6c9d0aeed961 100644
 --- a/src/gpu/xenos/draw_state.cpp
 +++ b/src/gpu/xenos/draw_state.cpp
-@@ -745,13 +745,9 @@ bool GetResolveInfo(const XenosSettings& settings, const xenos::RegisterFile& re
+@@ -791,13 +791,9 @@ bool GetResolveInfo(const XenosSettings& settings, const xenos::RegisterFile& re
  
    REX_ASSERT(x0 <= x1 && y0 <= y1);
  
@@ -17,7 +17,7 @@ index 3bb19c14b9de93bf77b113aa3b7f7547ceac5500..7af4f3c547647cd37ccf8af615640fca
      REX_ASSERT_ALWAYS();
      REXGPU_FAIL(false,
                  "{}x MSAA requested by the guest in a resolve, Xenos only supports up "
-@@ -759,6 +755,25 @@ bool GetResolveInfo(const XenosSettings& settings, const xenos::RegisterFile& re
+@@ -805,6 +801,25 @@ bool GetResolveInfo(const XenosSettings& settings, const xenos::RegisterFile& re
                  static_cast<u32>(1) << static_cast<u32>(rb_surface_info.msaa_samples));
    }
  
@@ -43,7 +43,7 @@ index 3bb19c14b9de93bf77b113aa3b7f7547ceac5500..7af4f3c547647cd37ccf8af615640fca
    // The maximum surface pitch is assumed to be the largest resolvable size.
    i32 surface_pitch_aligned = static_cast<i32>(
        rb_surface_info.surface_pitch & ~static_cast<u32>(xenos::kResolveAlignmentPixels - 1));
-@@ -776,9 +791,9 @@ bool GetResolveInfo(const XenosSettings& settings, const xenos::RegisterFile& re
+@@ -822,9 +837,9 @@ bool GetResolveInfo(const XenosSettings& settings, const xenos::RegisterFile& re
      y1 = y0 + static_cast<i32>(xenos::kMaxResolveSize);
    }
  

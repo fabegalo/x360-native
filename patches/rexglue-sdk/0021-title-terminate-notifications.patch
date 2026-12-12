@@ -1,8 +1,8 @@
 diff --git a/src/kernel/process.cpp b/src/kernel/process.cpp
-index 719013d7e63ef27644ceca3cf8ff6c56dd94e428..3d668c611a6728462ed17321b6471a66fb0aeb58 100644
+index 4f007e65a9bcdb17d2c1d953018f5e6179dea6af..cc60863941c19377b6dd0d2e68fbbb1d8d3ef178 100644
 --- a/src/kernel/process.cpp
 +++ b/src/kernel/process.cpp
-@@ -261,30 +261,36 @@ void kernel::TitleState::RemoveTitleTerminateNotification(u32 registration) {
+@@ -261,29 +261,35 @@ void kernel::TitleState::RemoveTitleTerminateNotification(u32 registration) {
  }
  
  bool kernel::TitleState::RunTitleTerminateNotifications(std::chrono::milliseconds timeout) {
@@ -24,10 +24,9 @@ index 719013d7e63ef27644ceca3cf8ff6c56dd94e428..3d668c611a6728462ed17321b6471a66
 -  });
    struct Progress {
      std::atomic<u32> routine{0};
-     std::promise<void> done;
+     std::binary_semaphore done{0};
    };
    auto progress = std::make_shared<Progress>();
-   std::future<void> done = progress->done.get_future();
 -  auto run = [memory, functions = function_dispatcher_.get(), registrations, progress] {
 +  auto run = [this, memory, functions = function_dispatcher_.get(), progress] {
      kernel::ThreadState* state = kernel::ThreadState::Get();

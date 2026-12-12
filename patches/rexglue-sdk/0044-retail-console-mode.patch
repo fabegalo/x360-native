@@ -1,15 +1,15 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 5918ca4d07585a8294356b4b0c941fff3fca8d5a..dbe1078cf7a111adab1b10adba56cc334f2168ef 100644
+index f4bad09f4c573be523d20a1232fe9adff0f6dfcf..d06b0da274cf377a102bc7893b8780766c4a84b6 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -317,3 +317,5 @@ REX_XAM_FORWARD(__imp__XamGetCurrentDemand)
+@@ -318,3 +318,5 @@ REX_XAM_FORWARD(__imp__XamGetCurrentDemand)
  REX_XAM_FORWARD(__imp__XGetOverlappedExtendedError)
  
  REX_XAM_FORWARD(__imp__XGetOverlappedResult)
 +
 +REX_XAM_FORWARD(__imp__XamIsDataCenterMode)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 8233052e28351f518a6ce9a0842b635293d3a43a..68f1f51a700445c98b2f5cdf7357851f40b83264 100644
+index 870659ecef8831ce6308a84fb625404b5882089b..9e5d190c4b4fad410619708e2bff7a99d953c154 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
 @@ -502,7 +502,7 @@ REX_EXPORT_STUB(__imp__XamIsCounterMeasureActivated);
@@ -22,11 +22,11 @@ index 8233052e28351f518a6ce9a0842b635293d3a43a..68f1f51a700445c98b2f5cdf7357851f
  REX_EXPORT_STUB(__imp__XamIsIptvEnabled);
  REX_EXPORT_STUB(__imp__XamIsNatalPlaybackEnabled);
 diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
-index a1403a1fc4f2b179ca17982beac3ebcb2757a459..71d4b683d5dd3ce0f2843461f07c8100835b3283 100644
+index ce5dc52c69a0abe7e5de515c8f5f12f1a2072996..9593a9fea6d451ca6e5d07fef1cb3e3afe206950 100644
 --- a/src/xam/xam_info.cpp
 +++ b/src/xam/xam_info.cpp
-@@ -465,6 +465,9 @@ u32 XamSwapDisc_entry(u32 disc_number) {
-   return kernel::X_STATUS_SUCCESS;
+@@ -526,6 +526,9 @@ u32 XamSwapCancel_entry() {
+   return 1;
  }
  
 +// Original retail console mode has no data-center flag.
@@ -35,7 +35,7 @@ index a1403a1fc4f2b179ca17982beac3ebcb2757a459..71d4b683d5dd3ce0f2843461f07c8100
  }  // namespace xam
  }  // namespace rex
  
-@@ -509,3 +512,5 @@ REX_XAM_BODY(__imp__XamAllocSize, rex::xam::XamAllocSize_entry)
+@@ -571,3 +574,5 @@ REX_XAM_BODY(__imp__XamAllocSize, rex::xam::XamAllocSize_entry)
  REX_XAM_BODY(__imp__XMemAlloc, rex::xam::XMemAlloc_entry)
  
  REX_XAM_BODY(__imp__XMemFree, rex::xam::XMemFree_entry)

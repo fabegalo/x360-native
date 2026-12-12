@@ -60,15 +60,15 @@ index 0000000000000000000000000000000000000000..f9f403e58322fed111f6b7c53b82f096
 +};
 +}
 diff --git a/src/app/command_line.cpp b/src/app/command_line.cpp
-index e56096a2043159fdd38dd5b1bab0eabe1b895ee7..d021fc3b40ab265fd4bf4a8933943bc80af3ad53 100644
+index ed12c89206a29c4278295e6df4d0bf9d925e14a9..0db7a5cbb6cfeb7e877727f57c9c1a7e15b43465 100644
 --- a/src/app/command_line.cpp
 +++ b/src/app/command_line.cpp
-@@ -19,8 +19,12 @@ struct Flag {
+@@ -23,8 +23,12 @@ struct Flag {
    std::string_view setting;
  };
  
--constexpr std::array<Flag, 8> kFlags = {{
-+constexpr std::array<Flag, 12> kFlags = {{
+-constexpr std::array<Flag, 10> kFlags = {{
++constexpr std::array<Flag, 14> kFlags = {{
      {"modules", ""},
 +    {"native_enhanced", "gpu.native.enhanced"},
 +    {"native_framerate", "gpu.native.framerate"},
@@ -76,7 +76,7 @@ index e56096a2043159fdd38dd5b1bab0eabe1b895ee7..d021fc3b40ab265fd4bf4a8933943bc8
 +    {"native_ultrawide", "gpu.native.ultrawide"},
      {"game_data_root", "title.game_root"},
      {"user_data_root", "app.user_root"},
-     {"content_data_root", "title.content_root"},
+     {"game_vfs_overlay", "title.game_vfs_overlay"},
 diff --git a/src/base/CMakeLists.txt b/src/base/CMakeLists.txt
 index 91d0546c53bcaabd40b4df4fb85165f52d84add8..633a3cb98e9a0237c25ed84802c6a548b43839c7 100644
 --- a/src/base/CMakeLists.txt
@@ -258,7 +258,7 @@ index 0a70a47c3da78ac7d10c67e0f8c7e05a9ac52093..1d76b2609a9cb3edaab91dad2f35b1c0
                            interval_ticks);
        DeliverVblanks(
 diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
-index 487c90fa17ec6bf8a59668c4215f77bcaa47dda5..a5f33a90144c37c17cf49c7e693fcb53634f7d44 100644
+index cf26a9db645e4c5ef5a287a5e002c441c6f6f0b1..7b9175de85ace65f1979b61bec83aa2293cf8056 100644
 --- a/src/kernel/title_state.cpp
 +++ b/src/kernel/title_state.cpp
 @@ -4,6 +4,7 @@
@@ -269,7 +269,7 @@ index 487c90fa17ec6bf8a59668c4215f77bcaa47dda5..a5f33a90144c37c17cf49c7e693fcb53
  #include <rex/filesystem/mount.h>
  #include <rex/filesystem/file_system.h>
  #include "gpu/graphics_control.h"
-@@ -456,6 +457,7 @@ void TitleState::Shutdown() {
+@@ -476,6 +477,7 @@ void TitleState::Shutdown() {
      return;
    }
    StopThreads();

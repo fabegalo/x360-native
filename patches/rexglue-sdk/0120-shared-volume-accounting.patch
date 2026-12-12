@@ -40,11 +40,11 @@ index 5b2528f678abe26e07faca1dc13e37de629577d6..a0e98872a383359d3d48c7f6697f705a
   * Creates an empty mount table.
   *
 diff --git a/include/rex/filesystem/mount.h b/include/rex/filesystem/mount.h
-index 402a8ff55249f7fc30d0d2c7ca19ed64f19445f3..679a505be32f7e1defa2195f1009cadceb9beae4 100644
+index 817f0a8d85f362a13c5cb02066302511fe560314..fc7df2dbeb940dcdf59de9d7b09df05d77de4b3d 100644
 --- a/include/rex/filesystem/mount.h
 +++ b/include/rex/filesystem/mount.h
-@@ -13,6 +13,11 @@
- #include <filesystem>
+@@ -14,6 +14,11 @@
+ #include <memory>
  #include <string>
  #include <vector>
 +#include <functional>
@@ -54,11 +54,11 @@ index 402a8ff55249f7fc30d0d2c7ca19ed64f19445f3..679a505be32f7e1defa2195f1009cadc
 +#include <rex/filesystem/file_stat.h>
  
  #include <rex/bit.h>
- #include <rex/types.h>
-@@ -47,6 +52,11 @@ struct MountEntry {
-   std::filesystem::path source; /**< Host folder or container file, empty for kNull. */
-   MountFlags flags = MountFlags::kNone;
-   std::vector<std::string> null_paths; /**< Paths the null provider answers. */
+ #include <rex/filesystem/file_system_provider.h>
+@@ -105,6 +110,11 @@ struct MountEntry {
+    * ignores it and takes its writes in place when flags holds kWritable.
+    */
+   std::filesystem::path vfs_write_overlay;
 +  std::function<bool()> is_accessible{};
 +  std::function<Result<VolumeStat>()> query_volume{};
 +  std::function<Result<void>(u64)> check_growth{};
@@ -81,69 +81,69 @@ index 7922bcb396bb8e355d7a02e198628c3148a71bf7..a075c527d13d75361740109092067735
    /** Returns the folder of the running title's user content for the signed in profile. */
    [[nodiscard]] virtual std::filesystem::path ResolveGameUserContentPath() = 0;
 diff --git a/src/filesystem/file_system.cpp b/src/filesystem/file_system.cpp
-index 3112b316f509b9dcdcae89d3e4079db379515537..eed5765542656b212856effe5b3647851d44b7d1 100644
+index 3750b6a1cf6a9dad83bf4f9400182df3360dd416..e8664409e42dd2607205be6a7092a675f5185887 100644
 --- a/src/filesystem/file_system.cpp
 +++ b/src/filesystem/file_system.cpp
-@@ -502,7 +502,7 @@ Result<void> FileSystem::Move(Node& node, std::string_view to, bool replace_exis
- Result<VolumeStat> FileSystem::GetVolume(std::string_view path) {
+@@ -665,7 +665,7 @@ Result<VolumeStat> FileSystem::GetVolume(std::string_view path) {
    std::lock_guard lock(mutex_);
+   REX_TRY_VOID(CheckMounted(operation, path));
    REX_TRY(Resolved resolved, ResolveMount(path));
 -  return resolved.provider->GetVolume();
 +  return resolved.provider->QueryVolume();
  }
  
  }  // namespace rex::filesystem
-diff --git a/src/filesystem/host_provider.cpp b/src/filesystem/host_provider.cpp
-index ecf568da2fb2406ea999a362f4107d0bd198e5a8..6129c0f18bb89b453c608bc7131d8b42998a442c 100644
---- a/src/filesystem/host_provider.cpp
-+++ b/src/filesystem/host_provider.cpp
-@@ -56,10 +56,17 @@ class HostStream final : public NodeStream {
+diff --git a/src/filesystem/host_layer.cpp b/src/filesystem/host_layer.cpp
+index 500fa7c8ee9a5fcf5b895e3a47c55cda1643d18d..ac82837bd7681016c95ff00e9dce2c1dedbcbdae 100644
+--- a/src/filesystem/host_layer.cpp
++++ b/src/filesystem/host_layer.cpp
+@@ -53,6 +53,17 @@ class HostStream final : public NodeStream {
        return Err<size_t>(
            BuildError(FileSystemError::kAccessDenied, "the file was opened without write"));
      }
--    REX_TRY(const size_t count, file_->Write(offset, buffer));
--    if (count != 0) {
--      node_.GrowSize(offset + count);
-+    const auto& mount = node_.GetProvider().GetEntry();
 +    std::unique_lock<std::recursive_mutex> quota_lock;
-+    if (mount.growth_mutex) quota_lock = std::unique_lock(*mount.growth_mutex);
-+    if (mount.check_growth && !buffer.empty()) {
-+      if (buffer.size() > UINT64_MAX - offset) return Err<size_t>(BuildError(FileSystemError::kInvalidPath, "file length overflow"));
-+      node_.Refresh();
-+      const u64 size = node_.GetInfo().size;
-+      if (offset + buffer.size() > size) REX_TRY_VOID(mount.check_growth(offset + buffer.size() - size));
-     }
-+    REX_TRY(const size_t count, file_->Write(offset, buffer));
-+    if (count != 0) node_.GrowSize(offset + count);
-     return count;
-   }
- 
-@@ -67,6 +74,14 @@ class HostStream final : public NodeStream {
++    if (node_) {
++      const auto& mount = node_->GetProvider().GetEntry();
++      if (mount.growth_mutex) quota_lock = std::unique_lock(*mount.growth_mutex);
++      if (mount.check_growth && !buffer.empty()) {
++        if (buffer.size() > UINT64_MAX - offset) return Err<size_t>(BuildError(FileSystemError::kInvalidPath, "file length overflow"));
++        node_->Refresh();
++        const u64 size = node_->GetInfo().size;
++        if (offset + buffer.size() > size) REX_TRY_VOID(mount.check_growth(offset + buffer.size() - size));
++      }
++    }
+     REX_TRY(const size_t count, file_->Write(offset, buffer));
+     if (count != 0 && node_) {
+       node_->GrowSize(offset + count);
+@@ -64,6 +75,16 @@ class HostStream final : public NodeStream {
      if (!CanSetLength(access_)) {
        return Err(BuildError(FileSystemError::kAccessDenied, "the file was opened without write"));
      }
-+    const auto& mount = node_.GetProvider().GetEntry();
 +    std::unique_lock<std::recursive_mutex> quota_lock;
-+    if (mount.growth_mutex) quota_lock = std::unique_lock(*mount.growth_mutex);
-+    if (mount.check_growth) {
-+      node_.Refresh();
-+      const u64 size = node_.GetInfo().size;
-+      if (length > size) REX_TRY_VOID(mount.check_growth(length - size));
++    if (node_) {
++      const auto& mount = node_->GetProvider().GetEntry();
++      if (mount.growth_mutex) quota_lock = std::unique_lock(*mount.growth_mutex);
++      if (mount.check_growth) {
++        node_->Refresh();
++        const u64 size = node_->GetInfo().size;
++        if (length > size) REX_TRY_VOID(mount.check_growth(length - size));
++      }
 +    }
      REX_TRY_VOID(file_->SetLength(length));
-     node_.SetSize(length);
-     return Ok();
+     if (node_) {
+       node_->SetSize(length);
 diff --git a/src/filesystem/node_file.cpp b/src/filesystem/node_file.cpp
-index c28de89721eff9a9b7ae1029e2d6d9c93a62a597..4c2ff7a36769f38cbfe9e779377835d946be1939 100644
+index 282e3b8c92c396f87ab81457e828abbe8fb85d91..a96d33e2581b07ae729f305507fafc245711af80 100644
 --- a/src/filesystem/node_file.cpp
 +++ b/src/filesystem/node_file.cpp
-@@ -35,8 +35,10 @@ void NodeFile::Refresh() {
+@@ -38,9 +38,11 @@ void NodeFile::Refresh() {
    if (IsAccessible()) node_->Refresh();
  }
  
 +Result<VolumeStat> NodeFile::QueryVolume() const { return provider_->QueryVolume(); }
 +
  VolumeStat NodeFile::GetVolume() const {
+   const std::shared_lock operation(*provider_);
 -  return node_->GetProvider().GetVolume();
 +  return QueryVolume().value_or(VolumeStat{});
  }
@@ -162,19 +162,19 @@ index fc08e6b7a38cd2a046865cd4fa648a4e91b5e666..23975565efa9c5046773688a78785be5
    [[nodiscard]] Result<size_t> Write(std::span<const u8> buffer, u64 offset) override;
    [[nodiscard]] Result<void> SetLength(u64 length) override;
 diff --git a/src/filesystem/provider.h b/src/filesystem/provider.h
-index 972321bf8c7737a36d7d505b464de5842e54fe7a..1b39f4b0f4efe3f194767a27237974597c37df90 100644
+index 142af0a832fec2c26dfc912c1cdfdbf3405e7618..bd69bd4363c1880de77e04313f70ffca9a80d9c5 100644
 --- a/src/filesystem/provider.h
 +++ b/src/filesystem/provider.h
-@@ -24,6 +24,7 @@
+@@ -29,6 +29,7 @@
  #include <rex/filesystem/mount.h>
  #include <rex/result.h>
  #include <rex/types.h>
 +#include <rex/filesystem/file_system_error.h>
  #include <rex/utility.h>
  
- #include "filesystem/node.h"
-@@ -39,10 +40,10 @@ class Provider : public NonCopyable, public std::enable_shared_from_this<Provide
-   virtual ~Provider();
+ #include "filesystem/layer.h"
+@@ -81,10 +82,10 @@ class Provider final : public NonCopyable, public std::enable_shared_from_this<P
+       const MountEntry& entry, std::unique_ptr<Layer> base);
  
    [[nodiscard]] const MountEntry& GetEntry() const { return entry_; }
 -  [[nodiscard]] bool IsAccessible() const { return !revoked_.load(std::memory_order_acquire); }
@@ -186,10 +186,10 @@ index 972321bf8c7737a36d7d505b464de5842e54fe7a..1b39f4b0f4efe3f194767a2723797459
      return {};
    }
  
-@@ -53,6 +54,11 @@ class Provider : public NonCopyable, public std::enable_shared_from_this<Provide
+@@ -95,6 +96,11 @@ class Provider final : public NonCopyable, public std::enable_shared_from_this<P
  
    /** Returns the volume information titles see. */
-   [[nodiscard]] virtual VolumeStat GetVolume() const = 0;
+   [[nodiscard]] VolumeStat GetVolume() const;
 +  [[nodiscard]] Result<VolumeStat> QueryVolume() const {
 +    const auto access = LockAccess();
 +    if (!IsAccessible()) return Err<VolumeStat>(BuildError(FileSystemError::kAccessDenied, "the volume is disconnected"));
@@ -197,12 +197,12 @@ index 972321bf8c7737a36d7d505b464de5842e54fe7a..1b39f4b0f4efe3f194767a2723797459
 +  }
  
    /**
-    * Returns the node at a path relative to the mount, or null.
+    * Returns the node at a path relative to the mount, or null. A path the tree lacks is looked up
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index bb444cc16a112be48059f86868db5d5d017cafdf..71b207c8a51c67c530e3290c58b3d1db85357a50 100644
+index cb6895019a44e1655a08c480b63fb0a174d3da9d..860d5fd1a60f0d6c19e86227de11f906df0badd8 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -425,3 +425,6 @@ REX_XAM_FORWARD(__imp__XamReadTileEx)
+@@ -426,3 +426,6 @@ REX_XAM_FORWARD(__imp__XamReadTileEx)
  REX_XAM_FORWARD(__imp__XamUserCreateTitlesPlayedEnumerator)
  
  REX_XAM_FORWARD(__imp__XamLoaderRegisterLaunchRequestCallback)
@@ -210,10 +210,10 @@ index bb444cc16a112be48059f86868db5d5d017cafdf..71b207c8a51c67c530e3290c58b3d1db
 +REX_XAM_FORWARD(__imp__XamContentGetDefaultDevice)
 +REX_XAM_FORWARD(__imp__XamContentGetLocalizedDeviceData)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 5bc9db72d1b03348f835cbb861b417e8796d3e66..599fd9f65d2641f6040122a01c1e18db11092916 100644
+index a37d4ac3fce55a5b430a350710c7eb1b80ff45c4..d06419107e5e56705797df1a041220a5ef459f51 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1084,10 +1084,10 @@ REX_EXPORT_STUB(__imp__XamContentSetThumbnailInternal);
+@@ -1083,10 +1083,10 @@ REX_EXPORT_STUB(__imp__XamContentSetThumbnailInternal);
  REX_EXPORT_STUB(__imp__XamContentWritePackageHeader);
  REX_EXPORT_STUB(__imp__XamContentAddCacheDevice);
  REX_EXPORT_STUB(__imp__XamContentDeviceCheckUpdates);
@@ -253,7 +253,7 @@ index 4fe4876ec478f4c41f79419e1a439ffe08d3fccb..61463cb77379b95c95b1b8b4170b117f
        auto info = info_ptr.As<X_FILE_FS_ATTRIBUTE_INFORMATION*>();
        info->attributes = volume.attributes;
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
-index c790d871f4fec079134553e1d1620b104db2cc35..d7dbf1038d9fd51e101393b0da6e82b5e83f76c3 100644
+index 4106e3208131000b37b00ee6dd799367e5e728f0..804e2de7789081a5991c8ebdbba5a2bcbbce359c 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
 @@ -106,7 +106,8 @@ u32 QueryContentDeviceSpace(ContentDeviceInfo& device) {
@@ -288,10 +288,10 @@ index c790d871f4fec079134553e1d1620b104db2cc35..d7dbf1038d9fd51e101393b0da6e82b5
 +      return Ok();
 +    };
 +  }
-   entry.flags = folder ? filesystem::MountFlags::kWritable : filesystem::MountFlags::kNone;
+   entry.flags = filesystem::MountFlags::kSTFS |
+                 (folder ? filesystem::MountFlags::kWritable : filesystem::MountFlags::kNone);
    if (data.content_type == kernel::XContentType::kSavedGame)
-     entry.flags |= filesystem::MountFlags::kRevokeOnUnmount;
-@@ -182,6 +201,7 @@ ContentManager::ContentManager(const XAMTitle& title, rex::xam::UserProfile& use
+@@ -183,6 +202,7 @@ ContentManager::ContentManager(const XAMTitle& title, rex::xam::UserProfile& use
        root_path_(platform::HostPath(title.content_data_root.empty() ? title.user_data_root : title.content_data_root)),
        user_profile_(user_profile) {
    devices_.push_back({1, DeviceType::kHDD, 0, 0, u"Hard Drive", root_path_});
@@ -299,7 +299,7 @@ index c790d871f4fec079134553e1d1620b104db2cc35..d7dbf1038d9fd51e101393b0da6e82b5
    const auto config_path = root_path_ / "storage.toml";
    if (!std::filesystem::exists(config_path)) return;
    try {
-@@ -210,6 +230,7 @@ ContentManager::ContentManager(const XAMTitle& title, rex::xam::UserProfile& use
+@@ -211,6 +231,7 @@ ContentManager::ContentManager(const XAMTitle& title, rex::xam::UserProfile& use
          devices_.push_back({uint32_t(id), type == "mu" ? DeviceType::kMU : DeviceType::kUSB,
              0, 0, rex::string::ToUTF16(name), root_path_ / "storage" / std::format("{:08X}", id),
              limit((*table)["capacity_bytes"]), limit((*table)["reserve_bytes"])});
@@ -307,7 +307,7 @@ index c790d871f4fec079134553e1d1620b104db2cc35..d7dbf1038d9fd51e101393b0da6e82b5
        }
      }
    } catch (const std::exception& error) {
-@@ -251,16 +272,8 @@ bool ContentManager::ValidName(std::string_view name) {
+@@ -252,16 +273,8 @@ bool ContentManager::ValidName(std::string_view name) {
  }
  
  void ContentManager::CheckStoragePath(const std::filesystem::path& path) const {
@@ -326,7 +326,7 @@ index c790d871f4fec079134553e1d1620b104db2cc35..d7dbf1038d9fd51e101393b0da6e82b5
  }
  
  u32 ContentManager::FlushContent(std::string_view root_name) {
-@@ -296,7 +309,7 @@ void ContentManager::RetireStaleSaves() {
+@@ -297,7 +310,7 @@ void ContentManager::RetireStaleSaves() {
  
  std::filesystem::path ContentManager::ResolvePackageRoot(u64 xuid,
                                                           rex::kernel::XContentType content_type,
@@ -335,7 +335,7 @@ index c790d871f4fec079134553e1d1620b104db2cc35..d7dbf1038d9fd51e101393b0da6e82b5
    if (title_id == kernel::kRunningTitleID) {
      title_id = this->GetTitleID();
    }
-@@ -305,7 +318,7 @@ std::filesystem::path ContentManager::ResolvePackageRoot(u64 xuid,
+@@ -306,7 +319,7 @@ std::filesystem::path ContentManager::ResolvePackageRoot(u64 xuid,
    auto content_type_str = std::format("{:08X}", static_cast<u32>(content_type));
  
    // Layout is content_root/xuid/title_id/content_type/
@@ -344,7 +344,7 @@ index c790d871f4fec079134553e1d1620b104db2cc35..d7dbf1038d9fd51e101393b0da6e82b5
  }
  
  std::filesystem::path ContentManager::ResolvePackagePath(
-@@ -319,7 +332,7 @@ std::filesystem::path ContentManager::ResolvePackagePath(
+@@ -320,7 +333,7 @@ std::filesystem::path ContentManager::ResolvePackagePath(
  
    if (!ValidName(data.GetFileName())) throw std::filesystem::filesystem_error(
        "invalid content name", std::make_error_code(std::errc::invalid_argument));
@@ -353,7 +353,7 @@ index c790d871f4fec079134553e1d1620b104db2cc35..d7dbf1038d9fd51e101393b0da6e82b5
    auto path = rex::platform::ResolveEntryCase(package_root, data.GetFileName());
    CheckStoragePath(path);
    return path;
-@@ -327,7 +340,7 @@ std::filesystem::path ContentManager::ResolvePackagePath(
+@@ -328,7 +341,7 @@ std::filesystem::path ContentManager::ResolvePackagePath(
  
  std::filesystem::path ContentManager::ResolvePackageHeaderPath(
      const std::string_view file_name, u64 xuid, u32 title_id,
@@ -362,7 +362,7 @@ index c790d871f4fec079134553e1d1620b104db2cc35..d7dbf1038d9fd51e101393b0da6e82b5
    if (title_id == kernel::kRunningTitleID) {
      title_id = this->GetTitleID();
    }
-@@ -343,7 +356,7 @@ std::filesystem::path ContentManager::ResolvePackageHeaderPath(
+@@ -344,7 +357,7 @@ std::filesystem::path ContentManager::ResolvePackageHeaderPath(
  
    if (!ValidName(file_name)) throw std::filesystem::filesystem_error(
        "invalid content name", std::make_error_code(std::errc::invalid_argument));
@@ -371,7 +371,7 @@ index c790d871f4fec079134553e1d1620b104db2cc35..d7dbf1038d9fd51e101393b0da6e82b5
                                     content_type_str, final_name);
    CheckStoragePath(path);
    return path;
-@@ -353,7 +366,7 @@ std::filesystem::path ContentManager::ResolveHeaderPathFor(
+@@ -354,7 +367,7 @@ std::filesystem::path ContentManager::ResolveHeaderPathFor(
      u64 xuid, const kernel::XCONTENT_AGGREGATE_DATA& data) const {
    const u64 used_xuid =
        (data.xuid != static_cast<u64>(-1) && data.xuid != 0) ? static_cast<u64>(data.xuid) : xuid;
@@ -380,7 +380,7 @@ index c790d871f4fec079134553e1d1620b104db2cc35..d7dbf1038d9fd51e101393b0da6e82b5
  }
  
  std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContent(
-@@ -365,7 +378,7 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContent(
+@@ -366,7 +379,7 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContent(
    }
  
    WaitForInstalls();
@@ -389,7 +389,7 @@ index c790d871f4fec079134553e1d1620b104db2cc35..d7dbf1038d9fd51e101393b0da6e82b5
    CheckStoragePath(package_root);
    std::error_code ec;
    std::error_code list_ec;
-@@ -384,7 +397,7 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContent(
+@@ -385,7 +398,7 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContent(
  
      kernel::XCONTENT_AGGREGATE_DATA content_data{};
      if (auto header =
@@ -398,7 +398,7 @@ index c790d871f4fec079134553e1d1620b104db2cc35..d7dbf1038d9fd51e101393b0da6e82b5
        content_data = *header;
      } else {
        content_data.device_id = device_id;
-@@ -423,7 +436,7 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContentAllTypes
+@@ -424,7 +437,7 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContentAllTypes
      }
      return true;
    };
@@ -407,7 +407,7 @@ index c790d871f4fec079134553e1d1620b104db2cc35..d7dbf1038d9fd51e101393b0da6e82b5
    std::error_code error;
    std::filesystem::directory_iterator title(user_root, error), end;
    while (!error && title != end) {
-@@ -452,9 +465,9 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContentAllTypes
+@@ -453,9 +466,9 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContentAllTypes
  std::vector<u64> ContentManager::ListContentOwners(u32 device_id) {
    std::vector<u64> owners;
    const auto device = GetContentDeviceInfo(device_id);
@@ -419,7 +419,7 @@ index c790d871f4fec079134553e1d1620b104db2cc35..d7dbf1038d9fd51e101393b0da6e82b5
    if (error == std::errc::no_such_file_or_directory) return owners;
    if (error) throw std::filesystem::filesystem_error("content owners", root_path_, error);
    for (; entry != end; ++entry) {
-@@ -499,8 +512,10 @@ std::unique_ptr<ContentPackage> ContentManager::ResolvePackage(
+@@ -500,8 +513,10 @@ std::unique_ptr<ContentPackage> ContentManager::ResolvePackage(
      if (resolved.xuid == 0 || resolved.xuid == u64(-1)) resolved.xuid = xuid;
      if (resolved.title_id == kernel::kRunningTitleID) resolved.title_id = GetTitleID();
    }
@@ -431,7 +431,7 @@ index c790d871f4fec079134553e1d1620b104db2cc35..d7dbf1038d9fd51e101393b0da6e82b5
    return package->IsMounted() ? std::move(package) : nullptr;
  }
  
-@@ -640,9 +655,9 @@ Result<void> ContentManager::WriteContentHeaderFile(u64 xuid, kernel::XCONTENT_A
+@@ -641,9 +656,9 @@ Result<void> ContentManager::WriteContentHeaderFile(u64 xuid, kernel::XCONTENT_A
  
  Result<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ReadContentHeaderFile(
      const std::string_view file_name, u64 xuid, u32 title_id,
@@ -443,7 +443,7 @@ index c790d871f4fec079134553e1d1620b104db2cc35..d7dbf1038d9fd51e101393b0da6e82b5
    constexpr u32 kHeaderSize = sizeof(kernel::XCONTENT_AGGREGATE_DATA);
  
    std::error_code ec;
-@@ -819,7 +834,7 @@ Result<void> ContentManager::DeleteContent(u64 xuid, const kernel::XCONTENT_AGGR
+@@ -820,7 +835,7 @@ Result<void> ContentManager::DeleteContent(u64 xuid, const kernel::XCONTENT_AGGR
    u64 used_xuid =
        (data.xuid != static_cast<u64>(-1) && data.xuid != 0) ? static_cast<u64>(data.xuid) : xuid;
    auto header_path =

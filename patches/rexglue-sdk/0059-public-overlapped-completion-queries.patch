@@ -1,8 +1,8 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index c3df2b247802ac89c91b5f75bc146120e684938b..5918ca4d07585a8294356b4b0c941fff3fca8d5a 100644
+index 50a8b35fffe6b14cc3627effe0ee91e60f7efc6b..f4bad09f4c573be523d20a1232fe9adff0f6dfcf 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -313,3 +313,7 @@ REX_XAM_FORWARD(__imp__XamGetUserNeedTFA)
+@@ -314,3 +314,7 @@ REX_XAM_FORWARD(__imp__XamGetUserNeedTFA)
  REX_XAM_FORWARD(__imp__XamUserGetUserFlags)
  
  REX_XAM_FORWARD(__imp__XamGetCurrentDemand)
@@ -11,7 +11,7 @@ index c3df2b247802ac89c91b5f75bc146120e684938b..5918ca4d07585a8294356b4b0c941fff
 +
 +REX_XAM_FORWARD(__imp__XGetOverlappedResult)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 4a9d34e3ac89e10df8f56c0ca7fea71789e46fd6..8233052e28351f518a6ce9a0842b635293d3a43a 100644
+index bf30c1c101aadf15001602b2f9b6175954c9d8d3..870659ecef8831ce6308a84fb625404b5882089b 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
 @@ -220,8 +220,8 @@ REX_EXPORT_STUB(__imp__XGSetTextureHeader);

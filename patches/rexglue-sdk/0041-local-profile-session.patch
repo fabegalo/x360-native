@@ -139,10 +139,10 @@ index 21c8d320ed366ac9de70687b2e8e1517c3e50ab6..149eac53efc9ba16a6abf3ada6a0aa54
      listener.Enqueue(0x00000012, 0);
      listener.Enqueue(0x00000013, 0);
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 7aa0084eb8bba1449f6822f4a9cfc7aa00fd91c3..91202bc5ef6bf43ea82b833a255a1fe11fe4817e 100644
+index 98aba378dae68c1d11156a387600fa161eea150d..428035a97dc3e17bafc49e442b7de2c7524ec3f8 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -263,3 +263,7 @@ REX_XAM_FORWARD(__imp__XamAllocSize)
+@@ -264,3 +264,7 @@ REX_XAM_FORWARD(__imp__XamAllocSize)
  REX_XAM_FORWARD(__imp__XMemAlloc)
  
  REX_XAM_FORWARD(__imp__XMemFree)
@@ -151,10 +151,10 @@ index 7aa0084eb8bba1449f6822f4a9cfc7aa00fd91c3..91202bc5ef6bf43ea82b833a255a1fe1
 +
 +REX_XAM_FORWARD(__imp__XamUserLogonEx)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 18c871fd9ff4a880ebb2e5265a3820181aea11de..163089474cba39f200b26d5979c13030c3ffcbc9 100644
+index 869df4db97a7401a537d213ce589473633fd9dcf..65805f68465502eda8701d9301f5dafba7b1cc54 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1492,8 +1492,8 @@ REX_EXPORT_STUB(__imp__XamUserIsPartial);
+@@ -1491,8 +1491,8 @@ REX_EXPORT_STUB(__imp__XamUserIsPartial);
  REX_EXPORT_STUB(__imp__XamUserIsPartialProfile);
  REX_EXPORT_STUB(__imp__XamUserIsUnsafeProgrammingAllowed);
  REX_EXPORT_STUB(__imp__XamUserLockLogonPreviewMode);

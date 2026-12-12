@@ -1,8 +1,8 @@
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
-index 4fdb9c83bcaefd4cfb7db3335af31035501ce0d6..02243ab0f91266fabb46ecb84f0ea96be5902261 100644
+index 56866fed2db22e40b33676fbc37c95c8ac00cafe..e25880a933bb05540fdaac9679b62c4102d5a47d 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
-@@ -653,23 +653,7 @@ std::vector<u8> SPIRVShaderTranslator::CompleteTranslation() {
+@@ -651,23 +651,7 @@ std::vector<u8> SPIRVShaderTranslator::CompleteTranslation() {
        builder_->createBranch(main_loop_merge_);
      }
  
@@ -27,7 +27,7 @@ index 4fdb9c83bcaefd4cfb7db3335af31035501ce0d6..02243ab0f91266fabb46ecb84f0ea96b
      function_main_->addBlock(main_loop_merge_);
      builder_->setBuildPoint(main_loop_merge_);
      if (rectangle_vertex_loop) {
-@@ -1097,8 +1081,39 @@ std::vector<u8> SPIRVShaderTranslator::CompleteTranslation() {
+@@ -1107,8 +1091,39 @@ std::vector<u8> SPIRVShaderTranslator::CompleteTranslation() {
        function_main_->addBlock(main_loop_exit_);
        builder_->setBuildPoint(main_loop_exit_);
      }

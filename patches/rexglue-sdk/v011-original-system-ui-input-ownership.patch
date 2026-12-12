@@ -1,5 +1,5 @@
 diff --git a/include/rex/hid/input_system.h b/include/rex/hid/input_system.h
-index 16492f9857a70f351ef784e61aaa1900a02a4aa6..64343ff68c406d1d0788aec2a0711f020394d4bb 100644
+index 0b2062411415059a6fc97b8d9174f28985835eb0..4e52c7e2e4c3db06319b69d512dd66d6a963c519 100644
 --- a/include/rex/hid/input_system.h
 +++ b/include/rex/hid/input_system.h
 @@ -31,6 +31,8 @@ namespace rex::hid {
@@ -11,10 +11,10 @@ index 16492f9857a70f351ef784e61aaa1900a02a4aa6..64343ff68c406d1d0788aec2a0711f02
  
    REX_SETTING(std::string, drivers, "sdl3", "Input drivers in priority order, comma separated",
                kInitOnly);
-@@ -62,6 +64,7 @@ REX_DECLARE_INTERFACE(IInputSystem, 9)
-   struct PadReading {
-     u32 packet = 0; /**< Increases whenever the state changes. */
-     PadState state; /**< After deadzone and guide masking, neutral while blocked or not captured. */
+@@ -69,6 +71,7 @@ REX_DECLARE_INTERFACE(IInputSystem, 9)
+      * background_input is on, and for the keyboard and mouse source without focus or capture.
+      */
+     PadState state;
 +    u64 generation = 0; /**< Connection/assignment generation sampled under the same lock. */
    };
  
@@ -109,7 +109,7 @@ index c43a64ed289ed9284ced15760f1a5ce008bb0640..419f2c254c5b1578bdab7724aa9a8deb
      return true;
    }
 diff --git a/src/hid/input_system.cpp b/src/hid/input_system.cpp
-index ce53f49ee9b544a30ee2a50f31e18d05da19437a..07e4cc29083bfc0ee0d360eb5df36fe7b243bed7 100644
+index b729025c398992f64fcf615ee0b62ac776c63b0b..2559e32c44cd00205ec65d9c4eb7a0fc8aeaf758 100644
 --- a/src/hid/input_system.cpp
 +++ b/src/hid/input_system.cpp
 @@ -78,6 +78,7 @@ struct InputSystem::State {
@@ -136,7 +136,7 @@ index ce53f49ee9b544a30ee2a50f31e18d05da19437a..07e4cc29083bfc0ee0d360eb5df36fe7
    UpdateConnectionsLocked(events);
  }
  
-@@ -294,7 +302,7 @@ Result<InputSystem::PadReading> InputSystem::State::ReadUserLocked(u32 user, boo
+@@ -298,7 +306,7 @@ Result<InputSystem::PadReading> InputSystem::State::ReadUserLocked(u32 user, boo
      last_state[user] = state;
      last_signature[user] = signature;
    }
@@ -145,7 +145,7 @@ index ce53f49ee9b544a30ee2a50f31e18d05da19437a..07e4cc29083bfc0ee0d360eb5df36fe7
  }
  
  void InputSystem::State::Fire(const std::vector<ConnectionEvent>& events) const {
-@@ -402,6 +410,7 @@ void InputSystem::Stop() {
+@@ -406,6 +414,7 @@ void InputSystem::Stop() {
    state.users = {};
    state.revisions.clear();
    state.connected = {};
@@ -612,10 +612,10 @@ index 376273af8dc6de81c3bcf3f1314cf4868fd66bed..1de1e9ae5b00a87b3af71db844338f9c
    user_profile_ = std::make_unique<rex::xam::UserProfile>();
    content_manager_ = std::make_unique<ContentManager>(title_, *user_profile_);
 diff --git a/tests/unit/hid/input_harness.h b/tests/unit/hid/input_harness.h
-index 284c9c940ed038af1c147c6b358356334f4cb4aa..691022603ea4c64ce3119d7d8e79e70509abbcfb 100644
+index 80a2deaf08975883b0654c348ffeca2db7a7f6b5..66acbbe6b946c635aa9faa183e671846de6f8fe9 100644
 --- a/tests/unit/hid/input_harness.h
 +++ b/tests/unit/hid/input_harness.h
-@@ -46,6 +46,7 @@ struct FakeState {
+@@ -47,6 +47,7 @@ struct FakeState {
    std::map<u64, rex::hid::PadState> states;
    std::map<u64, u16> presses;
    u64 revision = 1;
@@ -623,7 +623,7 @@ index 284c9c940ed038af1c147c6b358356334f4cb4aa..691022603ea4c64ce3119d7d8e79e705
    std::vector<rex::hid::PadVibration> vibrations;
  };
  
-@@ -68,6 +69,7 @@ class FakeDriver final : public rex::hid::IInputDriver {
+@@ -69,6 +70,7 @@ class FakeDriver final : public rex::hid::IInputDriver {
    u64 GetDeviceRevision() const override { return g_fake[N].revision; }
    void EnumerateDevices(std::vector<rex::hid::PadDevice>& out) override { out = g_fake[N].devices; }
    rex::Result<rex::hid::PadState> GetDeviceState(rex::hid::PadDeviceID id) override {

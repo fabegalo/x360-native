@@ -119,7 +119,7 @@ std::vector<uint32_t> VertexFetchMicrocode() {
 
 std::vector<uint8_t> Translate(SPIRVShaderTranslator& translator, const std::vector<uint32_t>& code,
                                xenos::ShaderType type = xenos::ShaderType::kPixel,
-                               bool param_gen = false, ShaderModificationKey extra = 0) {
+                               bool param_gen = false, ShaderModificationKey extra = 0, unsigned premultiply = 0) {
   Shader shader(type, 1, code.data(), code.size(), std::endian::native);
   rex::string::StringBuffer disassembly;
   shader.AnalyzeUcode(disassembly, {});
@@ -130,6 +130,15 @@ std::vector<uint8_t> Translate(SPIRVShaderTranslator& translator, const std::vec
     m.pixel.param_gen_enable = 1;
     m.pixel.param_gen_interpolator = 0;
     modification = m.value;
+  }
+  if (premultiply) {
+    SPIRVShaderTranslator::Modification m(modification | extra);
+    m.pixel.rt0_premultiply_color_by_source_alpha = premultiply & 1;
+    m.pixel.rt0_premultiply_alpha_by_source_alpha = premultiply & 1;
+    m.pixel.rt0_blend_rgb_factor_for_premult = (premultiply & 2) ? xenos::BlendFactor::kSrcAlpha : xenos::BlendFactor::kOne;
+    m.pixel.rt0_blend_a_factor_for_premult = (premultiply & 2) ? xenos::BlendFactor::kSrcAlpha : xenos::BlendFactor::kOne;
+    modification = m.value;
+    extra = 0;
   }
   auto& translation = *shader.GetOrCreateTranslation(modification | extra);
   if (!translator.TranslateAnalyzedShader(translation) || !translation.IsValid()) return {};
@@ -193,8 +202,8 @@ int main() {
     m.pixel.rt0_blend_rgb_factor_for_premult = xenos::BlendFactor::kSrcAlpha;
     m.pixel.rt0_blend_a_factor_for_premult = xenos::BlendFactor::kOne;
     m.pixel.resolution_scale_native = m.pixel.zpd_total = m.pixel.fsi_sample_counts = 1;
-    check(m.value == ShaderModificationKey((uint64_t(xenos::BlendFactor::kSrcAlpha) << 49) |
-        (uint64_t(xenos::BlendFactor::kOne) << 54) | (UINT64_C(1) << 59) | (UINT64_C(1) << 60),
+    check(m.value == ShaderModificationKey((uint64_t(xenos::BlendFactor::kSrcAlpha) << 51) |
+        (uint64_t(xenos::BlendFactor::kOne) << 56) | (UINT64_C(1) << 61) | (UINT64_C(1) << 62),
         UINT64_C(1) << 16), "SPIR-V Canary fields remain separate from local counters");
     M vertex;
     vertex.vertex.point_ps_ucp_mode = 3;
@@ -204,6 +213,16 @@ int main() {
     clip.vertex.user_clip_plane_count = 6;
     check(clip.value == ShaderModificationKey(UINT64_C(6) << 29, 0),
           "SPIR-V vertex fields use the Canary low-word layout");
+  }
+  {
+    SPIRVShaderTranslator translator(SPIRVShaderTranslator::Features(true), true, true, false);
+    const auto code = Microcode(false);
+    const auto baseline = Translate(translator, code);
+    const auto official = Translate(translator, code, xenos::ShaderType::kPixel, false, 0, 1);
+    const auto local = Translate(translator, code, xenos::ShaderType::kPixel, false, 0, 2);
+    const auto combined = Translate(translator, code, xenos::ShaderType::kPixel, false, 0, 3);
+    check(!official.empty() && official != baseline && official == local && official == combined,
+          "official and local MIN/MAX source-alpha factors multiply once");
   }
   for (auto opcode : {ucode::AluScalarOpcode::kMaxAs, ucode::AluScalarOpcode::kMaxAsf}) {
     SPIRVShaderTranslator translator(SPIRVShaderTranslator::Features(true), true, true, false);
@@ -308,7 +327,7 @@ int main() {
         Translate(translator, VertexFetchMicrocode(), xenos::ShaderType::kVertex);
     check(!binary.empty(), "vfetch translation");
     const Module module(binary);
-    // 9e9d3cdd3: each word is select(address < base + size, word, 0).
+    // v0.14.0 checks unsigned(address - base) < size, including lower-bound wrap.
     uint32_t bounded_words = 0;
     for (const auto& instruction : module.instructions) {
       if (instruction.op != spv::OpSelect || instruction.args.size() != 5) continue;

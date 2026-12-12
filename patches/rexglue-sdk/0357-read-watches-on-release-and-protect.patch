@@ -1,5 +1,5 @@
 diff --git a/include/rex/kernel/heap.h b/include/rex/kernel/heap.h
-index b6f9f04..5cb9f52 100644
+index b6f9f04d22901450cabb602fc609b18e75e8d91e..5cb9f528288b2bd24449ebfef8fca12ea38d894c 100644
 --- a/include/rex/kernel/heap.h
 +++ b/include/rex/kernel/heap.h
 @@ -971,6 +971,12 @@ class REX_KERNEL_API GuestAddressSpace : public ISystemHeap {
@@ -16,10 +16,10 @@ index b6f9f04..5cb9f52 100644
    std::vector<std::unique_ptr<std::pair<PhysicalMemoryInvalidationCallback, void*>>>
        physical_memory_invalidation_callbacks_;
 diff --git a/src/kernel/memory.cpp b/src/kernel/memory.cpp
-index 8dfb760..54a4a96 100644
+index 8de956927367b70028cb2fd43cb143e7fa326f84..7964e1d7ee29a220c294828e6b9b0bda729028e8 100644
 --- a/src/kernel/memory.cpp
 +++ b/src/kernel/memory.cpp
-@@ -763,8 +763,12 @@ void GuestAddressSpace::DeliverPhysicalMemoryReadsLocked(u32 physical_address, u
+@@ -772,8 +772,12 @@ void GuestAddressSpace::DeliverPhysicalMemoryReadsLocked(u32 physical_address, u
      }
    }
    // Every view aliases the provided bytes, so none of them may fault for them again.
@@ -34,29 +34,29 @@ index 8dfb760..54a4a96 100644
    }
  }
  
-@@ -2158,6 +2162,7 @@ bool PhysicalHeap::Decommit(u32 address, u32 size) {
+@@ -2173,6 +2177,7 @@ bool PhysicalHeap::Decommit(u32 address, u32 size) {
+     return false;
    }
- 
-   TriggerCallbacksLocked(address, size, true, true);
-+  memory_->UnwatchPhysicalMemoryReadsLocked(parent_address, size);
+   ObservePhysicalHeap();
++  memory_->UnwatchPhysicalMemoryReadsLocked(GetPhysicalAddress(address), size);
  
    return BaseHeap::DecommitLocked(address, size);
  }
-@@ -2176,6 +2181,7 @@ bool PhysicalHeap::Release(u32 base_address, u32* out_region_size) {
-   u32 region_size;
-   if (QuerySize(base_address, &region_size)) {
+@@ -2190,6 +2195,7 @@ bool PhysicalHeap::Release(u32 base_address, u32* out_region_size) {
+       parent_info.allocation_base == (parent_base_address & ~(parent_heap_->GetPageSize() - 1)) &&
+       QuerySize(base_address, &region_size)) {
      TriggerCallbacksLocked(base_address, region_size, true, true);
 +    memory_->UnwatchPhysicalMemoryReadsLocked(parent_base_address, region_size);
    }
  
-   return BaseHeap::ReleaseLocked(base_address, out_region_size);
-@@ -2204,6 +2210,9 @@ bool PhysicalHeap::Protect(u32 address, u32 size, u32 protect, u32* old_protect)
-   // Only invalidate when making writable again, not when marking a range immutable.
+   std::lock_guard<std::recursive_mutex> heap_lock(heap_mutex_);
+@@ -2210,6 +2216,9 @@ bool PhysicalHeap::Protect(u32 address, u32 size, u32 protect, u32* old_protect)
+   // run outside the heap locks, before either heap changes.
    if (protect & kernel::kMemoryProtectWrite) {
      TriggerCallbacksLocked(address, size, true, true, false, true);
 +  } else {
-+    // The new protection replaces the no access of read watches, so their data lands first.
++    // Deliver pending reads before changing protection, outside the heap locks.
 +    memory_->DeliverPhysicalMemoryReadsLocked(GetPhysicalAddress(address), size);
    }
  
-   if (!parent_heap_->ProtectLocked(GetPhysicalAddress(address), size, protect, old_protect)) {
+   std::lock_guard<std::recursive_mutex> heap_lock(heap_mutex_);

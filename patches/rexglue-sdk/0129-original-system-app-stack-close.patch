@@ -24,10 +24,10 @@ index b5f6aa2c8c7d1debbe58a01ea9dc81aac3b52c22..7bcfee07f2defca010f329ceecd93dd3
    }
    bool RequestSystemUiResume(u32 module) {
 diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
-index 6dee02b067373d3f39e461895ea052e1ea6fe6c6..22eda7abf0385e5296f0793a6fb9ae769a5c0689 100644
+index f1ced8a6a29b8cced1d9c02bc9a4286aec8f3674..2f49da74e6ba84219c198cc172be026b212a908f 100644
 --- a/src/xam/xam_info.cpp
 +++ b/src/xam/xam_info.cpp
-@@ -496,7 +496,7 @@ u32 GetTickCount_entry() { return rex::Clock::GetGuestUptimeMillis(); }
+@@ -557,7 +557,7 @@ u32 GetTickCount_entry() { return rex::Clock::GetGuestUptimeMillis(); }
  u32 XamAppUnloadSelf_entry() { return CurrentXAM().GetSystemUI().RequestSystemUiClose() ? 0 : 1627; }
  u32 XamAppUnloadStack_entry(u32 flags) {
    if (flags) return 87;

@@ -1,18 +1,18 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index f0df260669d40701cb5d6f779c8db8edd9d85d30..b8980de68e68b7d33deae5e6c7ba9afb09310c30 100644
+index 91edaf3091857ce67b48af943a6557de17efaaf4..fceddc7326a33d9ce5670747ba25d61963fc0354 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -329,3 +329,5 @@ REX_XAM_FORWARD(__imp__XamUserFlushLogonQueue)
+@@ -330,3 +330,5 @@ REX_XAM_FORWARD(__imp__XamUserFlushLogonQueue)
  REX_XAM_FORWARD(__imp__XamRegisterSysApp)
  
  REX_XAM_FORWARD(__imp__XamUnregisterSysApp)
 +
 +REX_XAM_FORWARD(__imp__XamShowGamerCardUI)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 01cd93edd537d403fa48737abe98f2041d6fce32..52ce71484527abff9f41639d80bce97807fade2c 100644
+index 5eb21e582a4653432e9386709ab803a141d27259..c2f3c482d8e27399e2ba667864c4594f0205a328 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1378,7 +1378,7 @@ REX_EXPORT_STUB(__imp__XamShowFriendsUI);
+@@ -1377,7 +1377,7 @@ REX_EXPORT_STUB(__imp__XamShowFriendsUI);
  REX_EXPORT_STUB(__imp__XamShowFriendsUIp);
  REX_EXPORT_STUB(__imp__XamShowGameInviteUI);
  REX_EXPORT_STUB(__imp__XamShowGameVoiceChannelUI);

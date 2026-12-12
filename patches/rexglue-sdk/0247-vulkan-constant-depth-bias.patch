@@ -1,5 +1,5 @@
 diff --git a/src/base/settings/aliases.cpp b/src/base/settings/aliases.cpp
-index 36bc1509194b12516c0c1893b0a931b9b8c488d9..64687504a51dfc934742dbcec3c38bfe40fa726f 100644
+index 4dfdb80fd4e8e6b4dc95f188551ea02acf72d9dc..924479fac914df0aabcb3dbb7a5fb9b4ff8609f0 100644
 --- a/src/base/settings/aliases.cpp
 +++ b/src/base/settings/aliases.cpp
 @@ -138,6 +138,8 @@ constexpr std::pair<const char*, const char*> kAliases[] = {
@@ -126,7 +126,7 @@ index 544eda6c01efe745ea6b8455481b17382ff2f734..bfd6878ddb40743202db7d496677613f
  #undef REX_VK_FUNCTION
    };
 diff --git a/src/gpu/xenos/host/vulkan/vulkan_settings.h b/src/gpu/xenos/host/vulkan/vulkan_settings.h
-index d4ef9a5ece191feaa55adf38b1b1022c8b741b9d..1e8ff4fe3c0fb8194c5fb8b25432ea3dcdb43e3f 100644
+index 6582e37c62f012468c826c59be4d624499ebac02..b020abeae9146b3ee6e4a803092699e9ff9ec546 100644
 --- a/src/gpu/xenos/host/vulkan/vulkan_settings.h
 +++ b/src/gpu/xenos/host/vulkan/vulkan_settings.h
 @@ -26,6 +26,7 @@ class VulkanSettings : public SettingOwner {

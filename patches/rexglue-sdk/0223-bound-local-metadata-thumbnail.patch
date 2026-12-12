@@ -1,8 +1,8 @@
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
-index 6ab4e71f1c4c907107944c71c9984ca152685c06..82bd3c830768d20ce8f6e81a4646187241251f53 100644
+index f883c7375e368f29cb429b054cd140b8b67fd02c..5fb8b246e173e3e5b2a8692214e3caefca035cd7 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
-@@ -1133,6 +1133,15 @@ u32 ContentManager::GetContentMetadata(const kernel::XCONTENT_AGGREGATE_DATA& da
+@@ -1134,6 +1134,15 @@ u32 ContentManager::GetContentMetadata(const kernel::XCONTENT_AGGREGATE_DATA& da
      if (!stored) return kernel::ToXResult(stored);
      if (stored->xuid != data.xuid || stored->title_id != data.title_id ||
          stored->content_type != data.content_type || stored->GetFileName() != data.GetFileName()) return 13;
@@ -18,7 +18,7 @@ index 6ab4e71f1c4c907107944c71c9984ca152685c06..82bd3c830768d20ce8f6e81a46461872
      std::array<u8, 36> attributes{};
      if (const auto error = GetContentAttributes(data, attributes.data())) return error;
      filesystem::XContentMetadata metadata{};
-@@ -1145,13 +1154,18 @@ u32 ContentManager::GetContentMetadata(const kernel::XCONTENT_AGGREGATE_DATA& da
+@@ -1146,13 +1155,18 @@ u32 ContentManager::GetContentMetadata(const kernel::XCONTENT_AGGREGATE_DATA& da
      metadata.flags.as_byte = 0x40;
      for (u32 language = 1; language <= filesystem::XContentMetadata::kNumLanguagesV2; ++language)
        metadata.SetDisplayName(static_cast<kernel::XLanguage>(language), stored->GetDisplayName());

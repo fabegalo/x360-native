@@ -1,8 +1,8 @@
 diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
-index 02e08ffbca6bd0a2c7ba2b67eea9e66006517b34..a1403a1fc4f2b179ca17982beac3ebcb2757a459 100644
+index 7b257c832e05c05a330143214a31e10dbad6da28..ce5dc52c69a0abe7e5de515c8f5f12f1a2072996 100644
 --- a/src/xam/xam_info.cpp
 +++ b/src/xam/xam_info.cpp
-@@ -153,7 +153,7 @@ void XamFormatDateStringRaw(PPCContext& ctx, u8* base) { FormatDashboardDateTime
+@@ -155,7 +155,7 @@ void XamFormatDateStringRaw(PPCContext& ctx, u8* base) { FormatDashboardDateTime
  void XamFormatTimeStringRaw(PPCContext& ctx, u8* base) { FormatDashboardDateTime(ctx, base, true); }
  
  std::u16string HostText(const MappedWString& text) {

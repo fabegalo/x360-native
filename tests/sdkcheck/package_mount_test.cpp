@@ -34,8 +34,29 @@ TEST_CASE("System extension originals precede raw partitions without replacing s
     CHECK(files.Open(raw + "\\Cache1", {}));
     const auto mounts = files.GetMounts();
     REQUIRE(mounts.size() == 2);
-    CHECK(mounts.front().path == system);
-    CHECK(mounts.back().null_paths == null.null_paths);
+    CHECK(mounts.front().path == raw);
+    CHECK(mounts.front().null_paths == null.null_paths);
+    CHECK(mounts.back().path == system);
+  }
+  SECTION("upstream memory partitions preserve their bytes and open handles") {
+    test::WriteHost(fixture.GetTemp() / "systemext" / "system.manifest", "original");
+    StandardMounts standard;
+    standard.game_root = fixture.GetTemp();
+    REQUIRE(files.ConfigureStandardMounts(standard));
+    auto partition = fixture.Open(raw + "\\Partition0", {.access = Access::kAllAccess});
+    const std::array<rex::u8, 4> expected{0x12, 0x34, 0x56, 0x78};
+    REQUIRE(partition.file->Write(expected, 0));
+    const auto before = files.GetMounts();
+    REQUIRE(dash17559::MountSystemExtPartition(files, fixture.GetTemp()));
+    std::array<rex::u8, 4> actual{};
+    REQUIRE(partition.file->Read(actual, 0));
+    CHECK(actual == expected);
+    auto reopened = fixture.Open(raw + "\\Partition0");
+    actual.fill(0);
+    REQUIRE(reopened.file->Read(actual, 0));
+    CHECK(actual == expected);
+    CHECK(files.GetMounts().size() == before.size() + 1);
+    CHECK(test::ReadText(*fixture.Open(system + "\\system.manifest").file) == "original");
   }
   SECTION("missing originals preserve the existing mount") {
     REQUIRE(files.Mount(null));

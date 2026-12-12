@@ -1,8 +1,8 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index afa812df13de4ce9502b3ac361a4bcca888d50e3..f139cd632175087b0047d9192481cd9ff30d97a3 100644
+index 0ddfabb670a8973cea04c898c0a307f84a45bbbd..dc641043aa21786fc240221290e59500ea2829a2 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -363,3 +363,10 @@ REX_XAM_FORWARD(__imp__XamContentGetAttributesInternal)
+@@ -364,3 +364,10 @@ REX_XAM_FORWARD(__imp__XamContentGetAttributesInternal)
  REX_XAM_FORWARD(__imp__XamContentLaunchImageInternalEx)
  
  REX_XAM_FORWARD(__imp__XNotifyBroadcast)
@@ -14,7 +14,7 @@ index afa812df13de4ce9502b3ac361a4bcca888d50e3..f139cd632175087b0047d9192481cd9f
 +REX_XAM_FORWARD(__imp__XamNetworkStorageUserHasPrivilege)
 +REX_XAM_FORWARD(__imp__XamNetworkStorageShouldHideFromTitle)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 4e5f8d3c7db29e148bbb7263ccd7f5107d776bde..cec2e8a3d2c365ca9a3ec93059bb9647c59cca8a 100644
+index a56cd15ace59b951193db50884a54dc6e36a131b..75afe3c3eba3b4645201d779828feb7343ba4b9b 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
 @@ -581,21 +581,21 @@ REX_EXPORT_STUB(__imp__XamNetworkStorageGetTitleProperties);

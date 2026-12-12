@@ -329,7 +329,7 @@ index a83a296ef6b3cf716a5145ef51400fd244acc5b9..bae1aab79270d1bd638d6c682cff86ff
    static constexpr u32 kQueryFinished = std::byteswap(0xFFFFFEEDu);
  
 diff --git a/src/gpu/xenos/d3d12/pipeline_cache.cpp b/src/gpu/xenos/d3d12/pipeline_cache.cpp
-index 1371a4a78b34bd52a448b1489301d16ac071f883..7098f2391c9daae3c7d8bd2211de903fd841509a 100644
+index c3b156de4ef29274f798c2bf8fd4c97f0db4dc51..ef533ffa0558e76b349a0fc6d9b02aa3ca4bc18e 100644
 --- a/src/gpu/xenos/d3d12/pipeline_cache.cpp
 +++ b/src/gpu/xenos/d3d12/pipeline_cache.cpp
 @@ -35,6 +35,7 @@
@@ -340,7 +340,7 @@ index 1371a4a78b34bd52a448b1489301d16ac071f883..7098f2391c9daae3c7d8bd2211de903f
  #include "gpu/xenos/d3d12/render_target_cache.h"
  #include "gpu/xenos/format/dxbc.h"
  #include "gpu/xenos/pipeline_priority.h"
-@@ -1045,6 +1046,9 @@ bool PipelineCache::TranslateAnalyzedShader(DXBCShaderTranslator& translator,
+@@ -1051,6 +1052,9 @@ bool PipelineCache::TranslateAnalyzedShader(DXBCShaderTranslator& translator,
                                              D3D12Shader::D3D12Translation& translation,
                                              IDxbcConverter* dxbc_converter, IDxcUtils* dxc_utils,
                                              IDxcCompiler* dxc_compiler) {
@@ -350,7 +350,7 @@ index 1371a4a78b34bd52a448b1489301d16ac071f883..7098f2391c9daae3c7d8bd2211de903f
    D3D12Shader& shader = static_cast<D3D12Shader&>(translation.GetShader());
  
    translator.SetOptions(GetDXBCOptions());
-@@ -2431,6 +2435,9 @@ const std::vector<u32>& PipelineCache::GetGeometryShader(GeometryShaderKey key)
+@@ -2437,6 +2441,9 @@ const std::vector<u32>& PipelineCache::GetGeometryShader(GeometryShaderKey key)
  
  ID3D12PipelineState* PipelineCache::CreateD3D12Pipeline(
      const PipelineRuntimeDescription& runtime_description) {
@@ -383,10 +383,10 @@ index 1a15fc3d6323f44102784255495ea4ff1df09871..f3a14d725f4f3255c81c0e6f8dd77ebd
    for (const char* name : kNames) {
      if (auto counter = platform::RegisterCounter(name); !counter) {
 diff --git a/tests/unit/CMakeLists.txt b/tests/unit/CMakeLists.txt
-index e8208ade0b98ca24d4effbeb5543e9aedf9014b1..b7a9eb14d784768a884923ea4bd18d5044e51e83 100644
+index d3835db6f92620a29079b36a6a1d48a5d96959bc..250b566cfa2208f6f43f8f89259ca65fa0980553 100644
 --- a/tests/unit/CMakeLists.txt
 +++ b/tests/unit/CMakeLists.txt
-@@ -473,7 +473,7 @@ if (WIN32)
+@@ -495,7 +495,7 @@ if (WIN32)
  endif ()
  
  target_compile_options(

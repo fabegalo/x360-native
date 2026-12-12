@@ -1,8 +1,8 @@
 diff --git a/include/rex/filesystem/file_system.h b/include/rex/filesystem/file_system.h
-index c28a6a77f21e819f02f185c3a6a6b5fc52beaaef..a7463f48b37e2f232db667066188e91a3142cba8 100644
+index ad7a77a17259406b5bc9af1a4af3569ee4a22ce3..319a0a87fdffe19ac7bf821b47ec2ef992056ca7 100644
 --- a/include/rex/filesystem/file_system.h
 +++ b/include/rex/filesystem/file_system.h
-@@ -119,6 +119,11 @@ class IFileSystem : public NonCopyable {
+@@ -173,6 +173,11 @@ class IFileSystem : public NonCopyable {
    /** Returns the information of a path without opening it, kNoMount, kPathNotFound or kNotFound. */
    [[nodiscard]] virtual Result<FileStat> Stat(std::string_view path) = 0;
  
@@ -28,18 +28,18 @@ index 572425a93312a018ee737deb9cfaa1e8f6ea4652..2342c3c21ce2db0266237e69194408d1
   * Creates an empty mount table.
   *
 diff --git a/src/filesystem/file_system.cpp b/src/filesystem/file_system.cpp
-index a10e54443ffe57b2a098162a5109a8453178579f..4820039d38b46c25c2b205034d1ff863cd272e4b 100644
+index 2c07c90f14094bbb25a65925343141b7751f9a21..f9470a87bc727761b8e3908b4d699ec3863b75dc 100644
 --- a/src/filesystem/file_system.cpp
 +++ b/src/filesystem/file_system.cpp
-@@ -18,6 +18,7 @@
- #include <rex/string/path.h>
- 
+@@ -20,6 +20,7 @@
+ #include "filesystem/container.h"
+ #include "filesystem/memory_layer.h"
  #include "filesystem/node_file.h"
 +#include "filesystem/host_provider.h"
  
  namespace rex::filesystem {
  
-@@ -419,6 +420,23 @@ Result<FileStat> FileSystem::Stat(std::string_view path) {
+@@ -571,6 +572,23 @@ Result<FileStat> FileSystem::Stat(std::string_view path) {
    return node->GetInfo();
  }
  
@@ -62,12 +62,12 @@ index a10e54443ffe57b2a098162a5109a8453178579f..4820039d38b46c25c2b205034d1ff863
 +
  Result<std::unique_ptr<IDirectory>> FileSystem::List(std::string_view path,
                                                       std::string_view pattern) {
-   std::lock_guard lock(mutex_);
+   const Operation operation = StartOperation(path);
 diff --git a/src/filesystem/file_system.h b/src/filesystem/file_system.h
-index ef278364ae13eb86468f479110f03fc73f2d4177..d42ac817b8e357fa9ddb0ed2e12b94d2058c5828 100644
+index e0121352dcfe60312dd17385d81118f1935e714b..d27c6f1bdd595ad62812a12a598442a8b84cce59 100644
 --- a/src/filesystem/file_system.h
 +++ b/src/filesystem/file_system.h
-@@ -45,6 +45,7 @@ class FileSystem final : public IFileSystem {
+@@ -50,6 +50,7 @@ class FileSystem final : public IFileSystem {
    [[nodiscard]] Result<Opened> OpenRelative(IFile& root, std::string_view path,
                                              const OpenOptions& options) override;
    [[nodiscard]] Result<FileStat> Stat(std::string_view path) override;

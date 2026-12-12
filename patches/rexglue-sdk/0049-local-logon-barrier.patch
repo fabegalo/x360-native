@@ -1,18 +1,18 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 5a00e576ef4e5406a8678c582ecfe3a43b363b66..864df98aa793f15f4e92e2c98706ae17651babab 100644
+index 9c772055a73a9d2e0f0aa66c662db4525a54217d..4df58433a67982cd3ff014fb7212e0e34d58803f 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -323,3 +323,5 @@ REX_XAM_FORWARD(__imp__XamIsDataCenterMode)
+@@ -324,3 +324,5 @@ REX_XAM_FORWARD(__imp__XamIsDataCenterMode)
  REX_XAM_FORWARD(__imp__XamIsNuiAutomationEnabled)
  
  REX_XAM_FORWARD(__imp__XamUserIsPartialProfile)
 +
 +REX_XAM_FORWARD(__imp__XamUserFlushLogonQueue)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 415851a9fc16729199aeeae4f4cbffd20ec71b85..8bd9f2e773dbc8022c0cf0149ed65a9094b21f9a 100644
+index b533a6e472eda613279ea415d0773c0b4f9ec345..6f8bd1782f3c43a4e495513770db541f5beb990e 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1465,7 +1465,7 @@ REX_EXPORT_STUB(__imp__XamUserAllowedToPostToSocialNetwork);
+@@ -1464,7 +1464,7 @@ REX_EXPORT_STUB(__imp__XamUserAllowedToPostToSocialNetwork);
  REX_EXPORT_STUB(__imp__XamUserCreateAvatarAssetEnumerator);
  REX_EXPORT_STUB(__imp__XamUserCreatePlayerEnumerator);
  REX_EXPORT_STUB(__imp__XamUserCreateTitlesPlayedEnumerator);

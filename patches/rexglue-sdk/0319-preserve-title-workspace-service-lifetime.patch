@@ -1,8 +1,8 @@
 diff --git a/src/kernel/title_runtime.cpp b/src/kernel/title_runtime.cpp
-index 28233c24dea4b30b0bc854c2344509e03dc8f182..ba99e307e9bfb5f2e7c77259f8d936b416c91e55 100644
+index 43a924aa7622f3b65b3df0a4485547bc353d90a7..d5ae2879974faee86833315290f50b0ae28538f8 100644
 --- a/src/kernel/title_runtime.cpp
 +++ b/src/kernel/title_runtime.cpp
-@@ -140,7 +140,7 @@ kernel::IThreadRegistry& TitleRuntime::GetThreadRegistry() {
+@@ -148,7 +148,7 @@ kernel::IThreadRegistry& TitleRuntime::GetThreadRegistry() {
  }
  
  kernel::ITitleWorkspace& TitleRuntime::GetGuestWorkspace() {
@@ -12,10 +12,10 @@ index 28233c24dea4b30b0bc854c2344509e03dc8f182..ba99e307e9bfb5f2e7c77259f8d936b4
  
  kernel::ISystemHeap& TitleRuntime::GetGuestHeap() {
 diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
-index ebbf7b5caa543b36c60c3bbb4a9bbe23b0b9ff06..cfc1418c4efbcdf210e6410122d53abf86be8afb 100644
+index 9388dab68f63c40629cad538ffe66bb11c9ec315..ae0c7be2ee366145be46439dd05e0a3cb44e8454 100644
 --- a/src/kernel/title_state.cpp
 +++ b/src/kernel/title_state.cpp
-@@ -574,16 +574,18 @@ WorkspaceHeap& TitleState::GetWorkspace() {
+@@ -594,16 +594,18 @@ WorkspaceHeap& TitleState::GetWorkspace() {
  }
  
  Result<u32> TitleState::Allocate(u32 size, bool zero) {
@@ -41,7 +41,7 @@ index ebbf7b5caa543b36c60c3bbb4a9bbe23b0b9ff06..cfc1418c4efbcdf210e6410122d53abf
  
  IModuleRegistry& TitleState::GetModuleRegistry() {
 diff --git a/src/kernel/title_state.h b/src/kernel/title_state.h
-index 9a8a45f93c65ba51fa3104604d06ad93a01b03ec..4faaf6e8f28931698ee2053c522d4689794be36c 100644
+index a5f450b7136aab066c5c8bffa8842232ceb95187..fe4e05d1e351f7b0d63e64994f73698100bbdfa0 100644
 --- a/src/kernel/title_state.h
 +++ b/src/kernel/title_state.h
 @@ -43,6 +43,7 @@
@@ -52,7 +52,7 @@ index 9a8a45f93c65ba51fa3104604d06ad93a01b03ec..4faaf6e8f28931698ee2053c522d4689
  #include <rex/kernel/kernel_settings.h>
  #include <rex/kernel/title_exit.h>
  #include <rex/kernel/title_debug_output.h>
-@@ -321,6 +322,8 @@ class TitleState : public ITitleExit,
+@@ -339,6 +340,8 @@ class TitleState : public ITitleExit,
    kernel::IThreadRegistry& GetThreadRegistry();
  
    kernel::WorkspaceHeap& GetWorkspace();

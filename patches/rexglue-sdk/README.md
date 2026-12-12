@@ -1,22 +1,28 @@
 # Local patches to ReXGlue SDK
 
-The active chain targets stable **v0.13.1**, commit
-`0834472ee354e10b90555019c89a921dc14369f0`. The lock contains 297 entries:
-296 rebased from the v0.12.0 chain and the v0.13 integration patch 0348.
-Patch 0160 is now redundant with upstream `18e45819`; its equivalence proof
-is retained in `rexglue_sdk.upstream_equivalents`. All 279 original patches
-and later additions remain accounted for through the lock's original hashes,
-rebase history and verified upstream replacements.
-Official pinned VulkanMemoryAllocator still replaces private-header patch 0307;
-its dependency and license evidence remain in the lock.
-Each rebased entry records its predecessor, its own hash, per-step input hashes
-and final source hashes. Patch 0348 keeps the combined interface ABIs distinct,
-preserves long-path cache and storage error contracts, and reconciles overlapping
-official/local shader declarations and regression fixtures. Titles and modules
-must be regenerated and rebuilt; v0.12.0 artifacts cannot satisfy the new pin.
-The sections below retain historical rationale; active names and order
-come from `deps.lock.json`. This SDK rebase alone does not certify the
-project integrations, original dashboard, games or real GPU behavior.
+The active chain targets stable **v0.14.0**, commit
+`54dc932a01b044847f022810a6abbb9d4f8ca4d4`. The lock contains 303 entries:
+302 rebased from the 307-patch v0.13.1 chain and integration patch 0359.
+Five patches are redundant with verified official corrections: 0179, 0181,
+0187, 0191 and 0194. Their original hashes and upstream commits are retained
+in `rexglue_sdk.upstream_equivalents`; regression coverage remains in place.
+All original patches and later additions remain accounted for through original
+hashes, rebase history and verified upstream replacements. Official pinned
+VulkanMemoryAllocator still replaces private-header patch 0307.
+
+Each entry records its predecessor, its own hash, per-step input hashes and
+final source hashes. The combined interfaces use distinct versions, shader
+translation keys invalidate incompatible cached binaries, and the layered VFS
+preserves local save revocation, quotas, long paths and verified disc swapping.
+Titles, modules and runtime must be regenerated and rebuilt; v0.13.1 outputs
+cannot satisfy the new pin. The sections below retain historical rationale;
+active names and order come from `deps.lock.json`. This SDK rebase alone does
+not certify dashboards, games or real GPU behavior.
+
+The combined regression fixtures check canonical Canary MSAA coverage, scalar
+and vector alpha arithmetic by component, the retained guest task HRESULTs,
+and physical allocation serialized against first-access readback callbacks.
+They preserve these local contracts alongside the official v0.14 tests.
 
 ## 0337 — SDL guest polling without a UI lock inversion
 

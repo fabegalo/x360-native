@@ -1,18 +1,18 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 871dbeaa0b2fbf2b57929d4d649eee9d202836e0..7b3ff1a25585d34d23f7f3f41f536f38c01735a6 100644
+index 2987384269b6f1c9a1f5360ca8ca411f264d7e2b..ba285cca27c1af1837a82db54a56cb0d02f93e27 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -250,3 +250,5 @@ REX_XAM_FORWARD(__imp__XamSetCountry)
+@@ -251,3 +251,5 @@ REX_XAM_FORWARD(__imp__XamSetCountry)
  REX_XAM_FORWARD(__imp__XTLGetLanguageV2)
  
  REX_XAM_FORWARD(__imp__XamLookupCommonStringByIndex)
 +
 +REX_XAM_FORWARD(__imp__XamVoiceSetMicArrayIdleUsers)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 7ca01156172010af703f6b7f6e437023ab9f92b1..aa8813fb88e83d02103f015d31102cdb831072bf 100644
+index bbd65457969d0be66484d69d82447684da39a815..124425bf8e732a63a3424a974f49b75538a1adf1 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1533,5 +1533,5 @@ REX_EXPORT_STUB(__imp__XamVoiceMuteMicArray);
+@@ -1532,5 +1532,5 @@ REX_EXPORT_STUB(__imp__XamVoiceMuteMicArray);
  REX_EXPORT_STUB(__imp__XamVoiceRecordUserPrivileges);
  REX_EXPORT_STUB(__imp__XamVoiceSetAudioCaptureRoutine);
  REX_EXPORT_STUB(__imp__XamVoiceSetMicArrayBeamAngle);
@@ -20,18 +20,10 @@ index 7ca01156172010af703f6b7f6e437023ab9f92b1..aa8813fb88e83d02103f015d31102cdb
 +
  REX_EXPORT_STUB(__imp__XamVoiceSubmitPacket);
 diff --git a/src/xam/xam_state.h b/src/xam/xam_state.h
-index 6dfbba92d2467a2470e3cca8c8946ffeca9b5225..836f48fef32c52c065d92f17b341bffcc94dfa9b 100644
+index 01e7ff01d8632633879e96b486be7edb1ef42f7f..ff148588a1a48fa9992a5d82d7ffe5eea332c3b3 100644
 --- a/src/xam/xam_state.h
 +++ b/src/xam/xam_state.h
-@@ -16,6 +16,7 @@
- #include <filesystem>
- #include <memory>
- #include <mutex>
-+#include <optional>
- #include <string>
- #include <unordered_map>
- #include <vector>
-@@ -148,6 +149,22 @@ class XAMState : public rex::NonCopyable {
+@@ -150,6 +150,22 @@ class XAMState : public rex::NonCopyable {
  
    u32 GetLanguageLocaleFallback(u32 language);
  
@@ -54,7 +46,7 @@ index 6dfbba92d2467a2470e3cca8c8946ffeca9b5225..836f48fef32c52c065d92f17b341bffc
    const XAMTitle& GetTitle() const { return title_; }
  
    XAMLoaderState& GetLoaderState() { return loader_state_; }
-@@ -165,6 +182,9 @@ class XAMState : public rex::NonCopyable {
+@@ -203,6 +219,9 @@ class XAMState : public rex::NonCopyable {
    std::unique_ptr<rex::xam::UserProfile> user_profile_;
    std::unique_ptr<ContentManager> content_manager_;
    std::unique_ptr<AchievementManager> achievement_manager_;

@@ -1,17 +1,8 @@
 diff --git a/include/rex/filesystem/file_system_factory.h b/include/rex/filesystem/file_system_factory.h
-index 5d56c4680588d4f702bf5a4ea94de3f59d43b961..1a4df36a5e6aea28bca990c8111719a431efde6d 100644
+index 5b95af46b05d28b9c5e43a34d20516216bc1a212..1a4df36a5e6aea28bca990c8111719a431efde6d 100644
 --- a/include/rex/filesystem/file_system_factory.h
 +++ b/include/rex/filesystem/file_system_factory.h
-@@ -28,7 +28,7 @@ class IContainerImage;
- struct XContentPackageHeader;
- 
- /** Creates file systems and parsers. Its objects must be destroyed before the module unloads. */
--REX_DECLARE_INTERFACE(IFileSystemFactory, 2)
-+REX_DECLARE_INTERFACE(IFileSystemFactory, 3)
- /**
-  * Creates an empty mount table.
-  *
-@@ -69,6 +69,10 @@ REX_DECLARE_INTERFACE(IFileSystemFactory, 2)
+@@ -69,6 +69,10 @@ REX_DECLARE_INTERFACE(IFileSystemFactory, 3)
     */
    [[nodiscard]] virtual Result<PEInfo> ParsePE(std::span<const u8> image) = 0;
  

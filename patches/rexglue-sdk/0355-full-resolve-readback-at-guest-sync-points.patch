@@ -1,23 +1,5 @@
-diff --git a/src/gpu/xenos/d3d12/command_processor.h b/src/gpu/xenos/d3d12/command_processor.h
-index f8095e1..847ff22 100644
---- a/src/gpu/xenos/d3d12/command_processor.h
-+++ b/src/gpu/xenos/d3d12/command_processor.h
-@@ -730,6 +730,13 @@ class D3D12CommandProcessor : public CommandProcessor {
-   };
-   std::vector<PendingMemexport> memexport_pending_;
-   u32 memexport_pending_size_ = 0;
-+  // Resolve readback copied at the guest's next sync point like MEMEXPORT (Canary 6aba857), in
-+  // resolve order; a later resolve of the same key replaces it.
-+  struct PendingResolve {
-+    ReadbackResolveKey key;
-+    u32 buffer_index;
-+  };
-+  std::vector<PendingResolve> resolve_pending_;
- 
-   struct PendingQueryResolve {
-     u64 submission = 0;
 diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
-index 80180c5..66d94bb 100644
+index 6b7a64cb7e7b0aa7154ae34a6f9648dcd27540b7..7b1c3adae02dee20134a5d17d2628c928d0855c8 100644
 --- a/src/gpu/xenos/d3d12/command_processor.cpp
 +++ b/src/gpu/xenos/d3d12/command_processor.cpp
 @@ -1551,6 +1551,7 @@ void D3D12CommandProcessor::ShutdownContext() {
@@ -154,11 +136,11 @@ index 80180c5..66d94bb 100644
    return true;
  }
  
-diff --git a/src/gpu/xenos/vulkan/command_processor.h b/src/gpu/xenos/vulkan/command_processor.h
-index 51d244a..10d0c5d 100644
---- a/src/gpu/xenos/vulkan/command_processor.h
-+++ b/src/gpu/xenos/vulkan/command_processor.h
-@@ -875,6 +875,13 @@ class VulkanCommandProcessor : public CommandProcessor {
+diff --git a/src/gpu/xenos/d3d12/command_processor.h b/src/gpu/xenos/d3d12/command_processor.h
+index 0279d0f920b819bfcb721c52ff1334215d31f2f7..7fd8fe2b79eb3bb2ade601e4b8d2f99f221b96c1 100644
+--- a/src/gpu/xenos/d3d12/command_processor.h
++++ b/src/gpu/xenos/d3d12/command_processor.h
+@@ -734,6 +734,13 @@ class D3D12CommandProcessor : public CommandProcessor {
    };
    std::vector<PendingMemexport> memexport_pending_;
    u32 memexport_pending_size_ = 0;
@@ -170,10 +152,10 @@ index 51d244a..10d0c5d 100644
 +  };
 +  std::vector<PendingResolve> resolve_pending_;
  
-   /** Binding any pipeline with static state invalidates the dynamic state, even unused values. */
-   VkViewport dynamic_viewport_;
+   struct PendingQueryResolve {
+     u64 submission = 0;
 diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
-index ec9ee73..490014d 100644
+index ec9ee73487c186cfbacbba2a8b77159fb9e18f50..490014d2d790b90883a3d148723180ca31453c97 100644
 --- a/src/gpu/xenos/vulkan/command_processor.cpp
 +++ b/src/gpu/xenos/vulkan/command_processor.cpp
 @@ -1973,6 +1973,7 @@ void VulkanCommandProcessor::ShutdownContext() {
@@ -334,3 +316,21 @@ index ec9ee73..490014d 100644
    return true;
  }
  
+diff --git a/src/gpu/xenos/vulkan/command_processor.h b/src/gpu/xenos/vulkan/command_processor.h
+index 51d244aaede53a855b02303465a9076ea1594571..10d0c5d9cc1e8ff90f83bbacaddee2fe5b127087 100644
+--- a/src/gpu/xenos/vulkan/command_processor.h
++++ b/src/gpu/xenos/vulkan/command_processor.h
+@@ -875,6 +875,13 @@ class VulkanCommandProcessor : public CommandProcessor {
+   };
+   std::vector<PendingMemexport> memexport_pending_;
+   u32 memexport_pending_size_ = 0;
++  // Resolve readback copied at the guest's next sync point like MEMEXPORT (Canary 6aba857), in
++  // resolve order; a later resolve of the same key replaces it.
++  struct PendingResolve {
++    ReadbackResolveKey key;
++    u32 buffer_index;
++  };
++  std::vector<PendingResolve> resolve_pending_;
+ 
+   /** Binding any pipeline with static state invalidates the dynamic state, even unused values. */
+   VkViewport dynamic_viewport_;

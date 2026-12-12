@@ -83,6 +83,11 @@ target_include_directories(x360n_crt_fiber_probe PRIVATE ${X360_REXGLUE_DIR}/src
 endif()
 # SDK behavior checks (link the SDK codegen library).
 add_executable(x360n_sdk_checks sdkcheck/depfile_escape_test.cpp)
+target_sources(x360n_sdk_checks PRIVATE sdkcheck/sdk_interface_version_test.cpp)
+add_test(NAME sdkcheck.incompatible-module-abi COMMAND ${CMAKE_COMMAND}
+  -DTEST_EXE=$<TARGET_FILE:x360n_sdk_checks>
+  -P ${CMAKE_CURRENT_SOURCE_DIR}/sdkcheck/sdk_interface_version_test.cmake)
+set_tests_properties(sdkcheck.incompatible-module-abi PROPERTIES LABELS project TIMEOUT 40)
 target_sources(x360n_sdk_checks PRIVATE sdkcheck/midasm_bindings_test.cpp)
 target_link_libraries(x360n_sdk_checks PRIVATE tomlplusplus)
 target_sources(x360n_sdk_checks PRIVATE sdkcheck/gpu_backend_test.cpp)

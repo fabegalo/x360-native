@@ -65,10 +65,10 @@ index 419f2c254c5b1578bdab7724aa9a8debc59fe1c6..99f0ecc8dfb3c877b10ab7b51fe7bbd1
    std::function<void(u32)> capture_opening, capture_closing;
    // The original-system host selects and renders the original module.
 diff --git a/src/kernel/kernel_thread.cpp b/src/kernel/kernel_thread.cpp
-index 2ea5e4ce6a586876a0853cd2cf8cb19846a3ad7a..5284e78a4710abd7728cda688bec3c00e3f6082d 100644
+index 6e5e5ec98216591bb165c16b9fcccd9abe650635..7b1314885be72c601e75b38ad755a234d0baa19a 100644
 --- a/src/kernel/kernel_thread.cpp
 +++ b/src/kernel/kernel_thread.cpp
-@@ -229,6 +229,23 @@ u32 KernelThread::GetCurrentThreadHandle() {
+@@ -230,6 +230,23 @@ u32 KernelThread::GetCurrentThreadHandle() {
    return thread->GetHandle();
  }
  
@@ -93,17 +93,17 @@ index 2ea5e4ce6a586876a0853cd2cf8cb19846a3ad7a..5284e78a4710abd7728cda688bec3c00
    return GetGuestObject<X_KTHREAD>()->last_error;
  }
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 1e3bcd85a65f1daea6b56c65f1cf3b51a7e43b2a..bb444cc16a112be48059f86868db5d5d017cafdf 100644
+index 38a15213fbe934f927bd90a471e34796f96f9655..cb6895019a44e1655a08c480b63fb0a174d3da9d 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
-@@ -423,3 +423,5 @@ REX_XAM_FORWARD(__imp__XamReadTile)
+@@ -424,3 +424,5 @@ REX_XAM_FORWARD(__imp__XamReadTile)
  REX_XAM_FORWARD(__imp__XamReadTileEx)
  
  REX_XAM_FORWARD(__imp__XamUserCreateTitlesPlayedEnumerator)
 +
 +REX_XAM_FORWARD(__imp__XamLoaderRegisterLaunchRequestCallback)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index f3a48514364e6cce889cc242cc0df523fcc0c003..5bc9db72d1b03348f835cbb861b417e8796d3e66 100644
+index 254d1a04a9a7c67f75254f64b2e8e2cd44dbc6e9..a37d4ac3fce55a5b430a350710c7eb1b80ff45c4 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
 @@ -535,7 +535,6 @@ REX_EXPORT_STUB(__imp__XamLoaderLaunchTitleForReason);

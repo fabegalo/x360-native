@@ -267,7 +267,7 @@ index 9c36e30b86fc2ff630451e8f0a41b1289418afed..d0ba29fe80273a1dad3a4aa691966112
    // Set by the backend when resolution scale changes.
    u32 zpd_draw_resolution_scale_x_ = 1;
 diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
-index a1cf39ccfb63b9256509c03d81ef5b7dd5cf3dda..412a69fbbece95a0ffb592fd5f0ab1449380cb3c 100644
+index 1b531ed7c484aba3ef6044933eaa9734ad3ceb06..cfd964ce6f11660aba56d6cfefa10532c67712e2 100644
 --- a/src/gpu/xenos/d3d12/command_processor.cpp
 +++ b/src/gpu/xenos/d3d12/command_processor.cpp
 @@ -2134,6 +2134,7 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
@@ -327,7 +327,7 @@ index 879bd8c45963030e50e6243ac80fd6ac192a96fa..4b7c41cf18dae6bf9d323cb96f888f9b
    if (zpd_counter_index_force_update_) {
    UpdateSystemConstantValues(primitive_polygonal, primitive_processing_result,
 diff --git a/src/gpu/xenos/xenos_settings.h b/src/gpu/xenos/xenos_settings.h
-index 367522b08499270053830707b60ef9e9bfda4a7a..43a8728052955805b5a7c5f77e0d29a1c2a2a106 100644
+index 0d22f41a4448294652f9a74fa67c4af703d64c9b..dedd40461ec9a08f8d622bfe0f2ea076a321239c 100644
 --- a/src/gpu/xenos/xenos_settings.h
 +++ b/src/gpu/xenos/xenos_settings.h
 @@ -81,7 +81,7 @@ class XenosSettings : public SettingOwner {
