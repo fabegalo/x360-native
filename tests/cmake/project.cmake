@@ -83,8 +83,8 @@ if(WIN32)
     -File ${CMAKE_CURRENT_SOURCE_DIR}/build_isolation/leases_test.ps1)
   set_tests_properties(x360n.build-leases PROPERTIES LABELS project TIMEOUT 30)
   add_test(NAME x360n.generic-aot-build-lease COMMAND powershell -NoProfile -ExecutionPolicy Bypass
-    -File ${CMAKE_CURRENT_SOURCE_DIR}/build_isolation/generic_aot.ps1)
-  set_tests_properties(x360n.generic-aot-build-lease PROPERTIES LABELS project TIMEOUT 30)
+    -File ${CMAKE_CURRENT_SOURCE_DIR}/build_isolation/generic_aot.ps1 -Supervisor $<TARGET_FILE:x360n>)
+  set_tests_properties(x360n.generic-aot-build-lease PROPERTIES LABELS project TIMEOUT 60)
   add_test(NAME x360n.preparation-receipt-publication COMMAND powershell -NoProfile -ExecutionPolicy Bypass
     -File ${CMAKE_CURRENT_SOURCE_DIR}/supervisor/preparation_receipt_test.ps1)
   set_tests_properties(x360n.preparation-receipt-publication PROPERTIES LABELS project TIMEOUT 60)

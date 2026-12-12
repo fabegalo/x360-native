@@ -57,6 +57,25 @@ std::string Record(Files& files, const fs::path& path) {
   if (!files.contains(absolute)) files[absolute] = Digest(path);
   return absolute;
 }
+void RecordNinjaGuard(Files& files, const fs::path& build) {
+  auto guard = build / ("x360n-ninja" + ExecutableSuffix());
+  const auto configuration = build / "x360n-ninja.json";
+  if (io::is_regular_file(configuration)) {
+    Record(files, configuration);
+    const auto config = Json(configuration);
+    if (config.contains("guard")) {
+      guard = PathFromUtf8(config.at("guard").get<std::string>());
+      if (!io::equivalent(guard.parent_path(), build) ||
+          !IsWithin(CanonicalPath(guard), CanonicalPath(build)) ||
+          !PathUtf8(guard.filename()).starts_with("x360n-ninja"))
+        throw std::runtime_error("Unsafe native Ninja guard input");
+      Record(files, guard);
+      return;
+    }
+  }
+  // Legacy generations name the guard directly rather than through the configuration.
+  if (io::is_regular_file(guard)) Record(files, guard);
+}
 bool Verify(const Files& files) {
   for (const auto& [path, hash] : files) {
     const auto actual = DigestFile(PathFromUtf8(path));
@@ -1047,10 +1066,7 @@ void Driver::SharedSdk() {
   for (const auto& entry : io::recursive_directory_iterator(generation))
     if (entry.is_regular_file() && entry.path().extension() == ".cmake")
       Record(artifacts, entry.path());
-  for (const auto& name :
-       {"x360n-ninja" + ExecutableSuffix(), std::string("x360n-ninja.json")})
-    if (io::is_regular_file(generation / name))
-      Record(artifacts, generation / name);
+  RecordNinjaGuard(artifacts, generation);
   sdk_export = generation / "sdk.cmake";
   if (!io::is_regular_file(sdk_export))
     throw std::runtime_error("Shared SDK export missing");
@@ -1294,9 +1310,7 @@ AotResult Driver::Run() {
     inputs.insert(producer.begin(), producer.end());
     inputs.insert(generated.begin(), generated.end());
     inputs.insert(codegen_inputs.begin(), codegen_inputs.end());
-    for (const auto& name :
-         {"x360n-ninja" + ExecutableSuffix(), std::string("x360n-ninja.json")})
-      if (io::is_regular_file(build / name)) Record(inputs, build / name);
+    RecordNinjaGuard(inputs, build);
     // Keep launch receipts tied to the actual build closure. The complete SDK
     // source/tool inventory selects a preparation generation, not every launch.
     for (const auto& [path, hash] : static_inputs) {
