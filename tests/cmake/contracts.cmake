@@ -1,6 +1,19 @@
 # Included from tests/CMakeLists.txt; paths and target outputs stay rooted there.
 add_subdirectory(ppc_smoke)
 
+# A private FidelityFX define once shifted Presenter fields across modules (ReXGlue #564).
+# Check inherited definitions after CMake resolves each target's link dependencies.
+foreach(consumer IN ITEMS rexgpu-xenos-base rexgpu-xenos-null rexgpu-xenos-d3d12
+        rexgpu-xenos-vulkan rexgpu-native x360n_gpu_preflight x360n_native_probe
+        x360n_native_frame_probe unit_tests)
+  if(TARGET ${consumer})
+    set(has_ffx "$<IN_LIST:REX_HAS_FIDELITYFX_SDK=1,$<TARGET_PROPERTY:${consumer},COMPILE_DEFINITIONS>>")
+    add_test(NAME sdkcheck.PresenterABI-${consumer} COMMAND "${CMAKE_COMMAND}" -E
+        "$<IF:$<STREQUAL:${has_ffx},$<BOOL:${REXGLUE_ENABLE_FIDELITYFX}>>,true,false>")
+    set_tests_properties(sdkcheck.PresenterABI-${consumer} PROPERTIES LABELS project TIMEOUT 10)
+  endif()
+endforeach()
+
 # Independent synthetic LDI import contract (no proprietary input).
 add_executable(x360n_ldi_checks sdkcheck/ldi_test.cpp)
 target_link_libraries(x360n_ldi_checks PRIVATE ${X360N_SDK_LIBRARIES})
