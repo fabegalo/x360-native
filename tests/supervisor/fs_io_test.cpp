@@ -706,13 +706,13 @@ TEST_CASE("preparation keeps the tools and the SDK of deep installations in shor
     set_aside = set_aside || entry.path().filename().native().find(L".previous-") != std::wstring::npos;
   CHECK_FALSE(set_aside);
   // Preparation fills them through the installation; an existing layout is kept.
-  const auto cmake = install / ".local" / "toolchains" / "cmake-3.31.6" / "bin";
+  const auto cmake = install / ".local" / "toolchains" / "cmake-4.5.1" / "bin";
   io::create_directories(cmake);
   { io::ofstream(cmake / "cmake.txt", std::ios::binary) << "tool"; }
   const auto store = io::canonical(install / ".local" / "toolchains");
   x360n::PlaceDependencyFolders(x360n::ProjectPaths{install});
   CHECK(io::canonical(install / ".local" / "toolchains") == store);
-  CHECK(Slurp(store / "cmake-3.31.6" / "bin" / "cmake.txt") == "tool");
+  CHECK(Slurp(store / "cmake-4.5.1" / "bin" / "cmake.txt") == "tool");
   CHECK(Slurp(ffx / "shader.h") == "shader");
   const auto tool = x360n::ToolPath(cmake / "cmake.txt");
   CHECK(Length(tool) < MAX_PATH);

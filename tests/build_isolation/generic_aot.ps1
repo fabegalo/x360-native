@@ -1,6 +1,7 @@
 param([string]$Root = (Resolve-Path "$PSScriptRoot/../..").Path,
       [string]$Supervisor, [string]$IsolationModule)
 $ErrorActionPreference = 'Stop'
+$env:PSModulePath = Join-Path $PSHOME 'Modules'
 $title = 'aot_lease_probe_' + [Guid]::NewGuid().ToString('N')
 $source = Join-Path $Root ".local/aot/$title"
 $build = Join-Path $Root ".local/build/$title"

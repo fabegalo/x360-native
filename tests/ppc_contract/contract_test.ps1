@@ -9,7 +9,7 @@ if (-not $DeveloperEnvironment) {
 . "$Root/scripts/build/preparation-receipt.ps1"
 function Assert($ok, $message) { if (-not $ok) { throw $message } }
 $scratch = Join-Path $Root ('.local/build/ppc-contract-' + [Guid]::NewGuid().ToString('N'))
-$compiler = "$Root/.local/toolchains/llvm-22.1.8/bin/clang++.exe"
+$compiler = "$Root/.local/toolchains/llvm-23.1.7/bin/clang++.exe"
 foreach ($name in @('a', 'b')) {
     $source = "$scratch/$name-src"; $build = "$scratch/$name"
     New-Item -ItemType Directory -Force $source | Out-Null

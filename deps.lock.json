@@ -11330,20 +11330,20 @@
     "why": "Presenter CAS/FSR and D3D12 FSR2/3 (REXGLUE_ENABLE_FIDELITYFX). Same commit rexglue_fidelityfx.cmake pins; the supervisor checks it out under .local/deps and passes it as FETCHCONTENT_SOURCE_DIR_FIDELITYFX."
   },
   "llvm": {
-    "version": "22.1.8",
-    "asset": "clang+llvm-22.1.8-x86_64-pc-windows-msvc.tar.xz",
-    "url": "https://github.com/llvm/llvm-project/releases/download/llvmorg-22.1.8/clang+llvm-22.1.8-x86_64-pc-windows-msvc.tar.xz",
-    "sha256": "d96c2cc1736f4eb7fa43cb9bbdf56d93551a9ae0a9aadb9c99c3c3b2b712a234",
-    "install_dir": ".local/toolchains/llvm-22.1.8",
-    "why": "ReXGlue v0.10.0 CMakeLists.txt rejects non-Clang compilers and Clang < 18; official win-amd64 CI installs upstream LLVM. 22.1.8 was the newest stable LLVM when v0.10.0 was tagged (2026-08-21)."
+    "version": "23.1.7",
+    "asset": "clang+llvm-23.1.7-x86_64-pc-windows-msvc.tar.xz",
+    "url": "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.7/clang%2Bllvm-23.1.7-x86_64-pc-windows-msvc.tar.xz",
+    "sha256": "3e54d03209f260e806a303304766ce1c8451b931f846fbfb94938416c632eac0",
+    "install_dir": ".local/toolchains/llvm-23.1.7",
+    "why": "Pinned official LLVM 23.1.7; native Windows compiler, linker and tools for ReXGlue/AOT, with matching Linux toolchains in posix-toolchain.lock. No admin or global PATH changes."
   },
   "llvm_windows_arm64": {
-    "version": "22.1.8",
-    "asset": "clang+llvm-22.1.8-aarch64-pc-windows-msvc.tar.xz",
-    "url": "https://github.com/llvm/llvm-project/releases/download/llvmorg-22.1.8/clang+llvm-22.1.8-aarch64-pc-windows-msvc.tar.xz",
-    "sha256": "de718c58ebbc5f61d58c17b90457fcf42983bc2c4a4aba3e010d108713bfd7f1",
-    "install_dir": ".local/toolchains/llvm-22.1.8-windows-arm64",
-    "why": "Same LLVM release as llvm, native Windows ARM64 host build (GitHub release asset digest); selected on ARM64 Windows hosts."
+    "version": "23.1.7",
+    "asset": "clang+llvm-23.1.7-aarch64-pc-windows-msvc.tar.xz",
+    "url": "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.7/clang%2Bllvm-23.1.7-aarch64-pc-windows-msvc.tar.xz",
+    "sha256": "68c706884a3f12f1946affcb70f1b35563324a35c0a1c4b8daf1d50f2cb8fd9c",
+    "install_dir": ".local/toolchains/llvm-23.1.7-windows-arm64",
+    "why": "Pinned official LLVM 23.1.7 native Windows ARM64 host build, matching llvm; SHA-256 from the official release asset digest."
   },
   "reference_examples": {
     "demo-iruka": {
@@ -11363,25 +11363,25 @@
   },
   "vulkan_headers": {
     "id": "vulkan_headers",
-    "version": "1.4.313",
-    "commit": "e5323cdea4ed92dfe825397f6047b8604a40423c",
-    "asset": "Vulkan-Headers-e5323cdea4ed92dfe825397f6047b8604a40423c.tar.gz",
-    "url": "https://github.com/KhronosGroup/Vulkan-Headers/archive/e5323cdea4ed92dfe825397f6047b8604a40423c.tar.gz",
-    "sha256": "b8ecff98de9039824d24353a7bfc1cea0751c2e356420ebee10ce2fd2895fb6d",
-    "size": 2636127,
-    "prefix": "Vulkan-Headers-e5323cdea4ed92dfe825397f6047b8604a40423c",
+    "version": "1.4.371",
+    "commit": "27673755cc88467e5d201001df7152475275a97f",
+    "asset": "Vulkan-Headers-27673755cc88467e5d201001df7152475275a97f.tar.gz",
+    "url": "https://github.com/KhronosGroup/Vulkan-Headers/archive/27673755cc88467e5d201001df7152475275a97f.tar.gz",
+    "sha256": "33e943c7899689f9638e0b76f615c42aa9b73b4344c0bc816f60837ed08b8da5",
+    "size": 3480723,
+    "prefix": "Vulkan-Headers-27673755cc88467e5d201001df7152475275a97f",
     "license": "Apache-2.0",
     "note": "Official stable source; private build prerequisite, never a replacement GPU renderer or driver."
   },
   "vulkan_loader": {
     "id": "vulkan_loader",
-    "version": "1.4.313",
-    "commit": "fb78607414e154c7a5c01b23177ba719c8a44909",
-    "asset": "Vulkan-Loader-fb78607414e154c7a5c01b23177ba719c8a44909.tar.gz",
-    "url": "https://github.com/KhronosGroup/Vulkan-Loader/archive/fb78607414e154c7a5c01b23177ba719c8a44909.tar.gz",
-    "sha256": "efd889311dc3022358b83b2452aea9b181e9484deea3ec33befc343d8074077a",
-    "size": 1758839,
-    "prefix": "Vulkan-Loader-fb78607414e154c7a5c01b23177ba719c8a44909",
+    "version": "1.4.371",
+    "commit": "b5ec03ef9a427322255d56d6701298574a2050a2",
+    "asset": "Vulkan-Loader-b5ec03ef9a427322255d56d6701298574a2050a2.tar.gz",
+    "url": "https://github.com/KhronosGroup/Vulkan-Loader/archive/b5ec03ef9a427322255d56d6701298574a2050a2.tar.gz",
+    "sha256": "d31aa46cdbfb87000444300ef2fb549d094a4ebbcfdef545def308a38bcaca52",
+    "size": 1877180,
+    "prefix": "Vulkan-Loader-b5ec03ef9a427322255d56d6701298574a2050a2",
     "license": "Apache-2.0",
     "note": "Official stable source; private build prerequisite, never a replacement GPU renderer or driver."
   }

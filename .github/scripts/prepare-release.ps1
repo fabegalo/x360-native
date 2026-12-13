@@ -38,7 +38,7 @@ if ($onWindows) {
     & $shell -NoProfile -ExecutionPolicy Bypass -File scripts/prepare-tools.ps1 -AllowDownloads -ToolsOnly
     if ($LASTEXITCODE -ne 0) { throw 'Pinned Git/CMake/Ninja preparation failed' }
     $tools = Join-Path $root '.local/toolchains'
-    $gitDirectory = Join-Path $tools 'mingit-2.56.0.2/cmd'
+    $gitDirectory = Join-Path $tools 'mingit-2.56.1.2/cmd'
     $env:PATH = $gitDirectory + ';' + $env:PATH
     # Each Actions step starts a new shell; retain the locked Git for archive/clone
     # calls outside devshell in the existing packager as well.

@@ -696,10 +696,10 @@
     },
     {
       "id": "llvm",
-      "origin": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-22.1.8/llvm/LICENSE.TXT",
-      "revision": "22.1.8",
+      "origin": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-23.1.7/llvm/LICENSE.TXT",
+      "revision": "23.1.7",
       "spdx": "Apache-2.0 WITH LLVM-exception",
-      "original": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-22.1.8/llvm/LICENSE.TXT",
+      "original": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-23.1.7/llvm/LICENSE.TXT",
       "license_file": "licenses/llvm.txt",
       "scope": "download",
       "integration": "standalone compiler; additional third-party notices in original text",
@@ -721,21 +721,21 @@
     {
       "id": "cmake",
       "origin": "https://github.com/Kitware/CMake",
-      "revision": "3.31.6",
+      "revision": "4.5.1",
       "spdx": "BSD-3-Clause",
       "original": "https://github.com/Kitware/CMake",
       "license_file": "licenses/cmake.txt",
       "scope": "download",
       "integration": "standalone; doc/cmake carries bundled third-party notices",
       "obligations": "Preserve upstream notices; downloaded tool archive identities in existing locks. If mirroring binaries, fulfill their source and other distribution obligations.",
-      "license_sha256": "1fdeb38075c36e6c6f14c7c625a6e3b1bc111f08da58c0b7ae85084906eadd8e"
+      "license_sha256": "cd944d878806fee998ef3f88ca41ec060ae198bd8ba615e284f7d8d90c25593e"
     },
     {
       "id": "ninja",
-      "origin": "https://raw.githubusercontent.com/ninja-build/ninja/v1.13.1/COPYING",
-      "revision": "1.13.1",
+      "origin": "https://raw.githubusercontent.com/ninja-build/ninja/v1.13.2/COPYING",
+      "revision": "1.13.2",
       "spdx": "Apache-2.0",
-      "original": "https://raw.githubusercontent.com/ninja-build/ninja/v1.13.1/COPYING",
+      "original": "https://raw.githubusercontent.com/ninja-build/ninja/v1.13.2/COPYING",
       "license_file": "licenses/ninja.txt",
       "scope": "download",
       "integration": "standalone",
@@ -745,7 +745,7 @@
     {
       "id": "mingit",
       "origin": "https://github.com/git-for-windows/git",
-      "revision": "2.56.0.2",
+      "revision": "2.56.1.2",
       "spdx": "GPL-2.0-only",
       "original": "https://github.com/git-for-windows/git",
       "license_file": "licenses/mingit.txt",
@@ -756,10 +756,10 @@
     },
     {
       "id": "python",
-      "origin": "https://www.python.org/ftp/python/3.14.8/python-3.14.8-embed-amd64.zip",
-      "revision": "3.14.8",
+      "origin": "https://www.python.org/ftp/python/3.14.11/python-3.14.11-embed-amd64.zip",
+      "revision": "3.14.11",
       "spdx": "PSF-2.0",
-      "original": "LICENSE.txt in python-3.14.8-embed-amd64.zip",
+      "original": "LICENSE.txt in python-3.14.11-embed-amd64.zip",
       "license_file": "licenses/python.txt",
       "scope": "download",
       "integration": "standalone build-time interpreter for SDK Vulkan generators (glslang, SPIRV-Tools); never in desktop ZIP or prepared titles; LICENSE.txt also carries the terms of components bundled in the archive",
@@ -803,14 +803,22 @@
     },
     {
       "id": "git/usr/share/licenses/gcc-libs",
-      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.0.windows.2/MinGit-2.56.0.2-64-bit.zip",
-      "revision": "Bundled in 2.56.0.2; archive identity da35e72aa21c005a5a0d298cfbae110bc1609a815730ea0dde84b01a1b3cd3be; individual upstream version not established",
+      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-2.56.1.2-64-bit.zip",
+      "revision": "Bundled in 2.56.1.2; archive identity e9a9cad9be796c049d2bf709aadb728d85615011675b8e0c67548bda66f30d28; individual upstream version not established",
       "spdx": "GPL-3.0-or-later WITH GCC-exception-3.1",
       "scope": "download-transitive",
       "integration": "In unchanged upstream tool archive; never in desktop ZIP. Mixed-license entries require per-file/source review before mirroring.",
-      "original": "usr/share/licenses/gcc-libs/RUNTIME.LIBRARY.EXCEPTION",
+      "original": "usr/share/licenses/gcc-libs/COPYING.LIB; usr/share/licenses/gcc-libs/COPYING3; usr/share/licenses/gcc-libs/RUNTIME.LIBRARY.EXCEPTION",
       "license_file": null,
       "license_evidence": [
+        {
+          "path": "usr/share/licenses/gcc-libs/COPYING.LIB",
+          "sha256": "32434afcc8666ba060e111d715bfdb6c2d5dd8a35fa4d3ab8ad67d8f850d2f2b"
+        },
+        {
+          "path": "usr/share/licenses/gcc-libs/COPYING3",
+          "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+        },
         {
           "path": "usr/share/licenses/gcc-libs/RUNTIME.LIBRARY.EXCEPTION",
           "sha256": "9d6b43ce4d8de0c878bf16b54d8e7a10d9bd42b75178153e3af6a815bdc90f74"
@@ -820,8 +828,8 @@
     },
     {
       "id": "git/usr/share/licenses/libopenssl",
-      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.0.windows.2/MinGit-2.56.0.2-64-bit.zip",
-      "revision": "Bundled in 2.56.0.2; archive identity da35e72aa21c005a5a0d298cfbae110bc1609a815730ea0dde84b01a1b3cd3be; individual upstream version not established",
+      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-2.56.1.2-64-bit.zip",
+      "revision": "Bundled in 2.56.1.2; archive identity e9a9cad9be796c049d2bf709aadb728d85615011675b8e0c67548bda66f30d28; individual upstream version not established",
       "spdx": "Apache-2.0",
       "scope": "download-transitive",
       "integration": "In unchanged upstream tool archive; never in desktop ZIP. Mixed-license entries require per-file/source review before mirroring.",
@@ -837,8 +845,8 @@
     },
     {
       "id": "git/usr/share/licenses/libsqlite",
-      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.0.windows.2/MinGit-2.56.0.2-64-bit.zip",
-      "revision": "Bundled in 2.56.0.2; archive identity da35e72aa21c005a5a0d298cfbae110bc1609a815730ea0dde84b01a1b3cd3be; individual upstream version not established",
+      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-2.56.1.2-64-bit.zip",
+      "revision": "Bundled in 2.56.1.2; archive identity e9a9cad9be796c049d2bf709aadb728d85615011675b8e0c67548bda66f30d28; individual upstream version not established",
       "spdx": "LicenseRef-Public-Domain",
       "scope": "download-transitive",
       "integration": "In unchanged upstream tool archive; never in desktop ZIP. Mixed-license entries require per-file/source review before mirroring.",
@@ -854,8 +862,8 @@
     },
     {
       "id": "git/usr/share/licenses/ncurses",
-      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.0.windows.2/MinGit-2.56.0.2-64-bit.zip",
-      "revision": "Bundled in 2.56.0.2; archive identity da35e72aa21c005a5a0d298cfbae110bc1609a815730ea0dde84b01a1b3cd3be; individual upstream version not established",
+      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-2.56.1.2-64-bit.zip",
+      "revision": "Bundled in 2.56.1.2; archive identity e9a9cad9be796c049d2bf709aadb728d85615011675b8e0c67548bda66f30d28; individual upstream version not established",
       "spdx": "MIT",
       "scope": "download-transitive",
       "integration": "In unchanged upstream tool archive; never in desktop ZIP. Mixed-license entries require per-file/source review before mirroring.",
@@ -871,8 +879,8 @@
     },
     {
       "id": "git/usr/share/licenses/openssh",
-      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.0.windows.2/MinGit-2.56.0.2-64-bit.zip",
-      "revision": "Bundled in 2.56.0.2; archive identity da35e72aa21c005a5a0d298cfbae110bc1609a815730ea0dde84b01a1b3cd3be; individual upstream version not established",
+      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-2.56.1.2-64-bit.zip",
+      "revision": "Bundled in 2.56.1.2; archive identity e9a9cad9be796c049d2bf709aadb728d85615011675b8e0c67548bda66f30d28; individual upstream version not established",
       "spdx": "NOASSERTION",
       "scope": "download-transitive",
       "integration": "In unchanged upstream tool archive; never in desktop ZIP. Mixed-license entries require per-file/source review before mirroring.",
@@ -888,8 +896,8 @@
     },
     {
       "id": "git/usr/share/licenses/zlib",
-      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.0.windows.2/MinGit-2.56.0.2-64-bit.zip",
-      "revision": "Bundled in 2.56.0.2; archive identity da35e72aa21c005a5a0d298cfbae110bc1609a815730ea0dde84b01a1b3cd3be; individual upstream version not established",
+      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-2.56.1.2-64-bit.zip",
+      "revision": "Bundled in 2.56.1.2; archive identity e9a9cad9be796c049d2bf709aadb728d85615011675b8e0c67548bda66f30d28; individual upstream version not established",
       "spdx": "Zlib",
       "scope": "download-transitive",
       "integration": "In unchanged upstream tool archive; never in desktop ZIP. Mixed-license entries require per-file/source review before mirroring.",
@@ -905,8 +913,8 @@
     },
     {
       "id": "git/ucrt64/share/licenses/brotli",
-      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.0.windows.2/MinGit-2.56.0.2-64-bit.zip",
-      "revision": "Bundled in 2.56.0.2; archive identity da35e72aa21c005a5a0d298cfbae110bc1609a815730ea0dde84b01a1b3cd3be; individual upstream version not established",
+      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-2.56.1.2-64-bit.zip",
+      "revision": "Bundled in 2.56.1.2; archive identity e9a9cad9be796c049d2bf709aadb728d85615011675b8e0c67548bda66f30d28; individual upstream version not established",
       "spdx": "MIT",
       "scope": "download-transitive",
       "integration": "In unchanged upstream tool archive; never in desktop ZIP. Mixed-license entries require per-file/source review before mirroring.",
@@ -922,8 +930,8 @@
     },
     {
       "id": "git/ucrt64/share/licenses/curl",
-      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.0.windows.2/MinGit-2.56.0.2-64-bit.zip",
-      "revision": "Bundled in 2.56.0.2; archive identity da35e72aa21c005a5a0d298cfbae110bc1609a815730ea0dde84b01a1b3cd3be; individual upstream version not established",
+      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-2.56.1.2-64-bit.zip",
+      "revision": "Bundled in 2.56.1.2; archive identity e9a9cad9be796c049d2bf709aadb728d85615011675b8e0c67548bda66f30d28; individual upstream version not established",
       "spdx": "curl",
       "scope": "download-transitive",
       "integration": "In unchanged upstream tool archive; never in desktop ZIP. Mixed-license entries require per-file/source review before mirroring.",
@@ -939,8 +947,8 @@
     },
     {
       "id": "git/ucrt64/share/licenses/docx2txt-rs",
-      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.0.windows.2/MinGit-2.56.0.2-64-bit.zip",
-      "revision": "Bundled in 2.56.0.2; archive identity da35e72aa21c005a5a0d298cfbae110bc1609a815730ea0dde84b01a1b3cd3be; individual upstream version not established",
+      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-2.56.1.2-64-bit.zip",
+      "revision": "Bundled in 2.56.1.2; archive identity e9a9cad9be796c049d2bf709aadb728d85615011675b8e0c67548bda66f30d28; individual upstream version not established",
       "spdx": "NOASSERTION",
       "scope": "download-transitive",
       "integration": "In unchanged upstream tool archive; never in desktop ZIP. Mixed-license entries require per-file/source review before mirroring.",
@@ -956,8 +964,8 @@
     },
     {
       "id": "git/ucrt64/share/licenses/expat",
-      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.0.windows.2/MinGit-2.56.0.2-64-bit.zip",
-      "revision": "Bundled in 2.56.0.2; archive identity da35e72aa21c005a5a0d298cfbae110bc1609a815730ea0dde84b01a1b3cd3be; individual upstream version not established",
+      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-2.56.1.2-64-bit.zip",
+      "revision": "Bundled in 2.56.1.2; archive identity e9a9cad9be796c049d2bf709aadb728d85615011675b8e0c67548bda66f30d28; individual upstream version not established",
       "spdx": "MIT",
       "scope": "download-transitive",
       "integration": "In unchanged upstream tool archive; never in desktop ZIP. Mixed-license entries require per-file/source review before mirroring.",
@@ -973,8 +981,8 @@
     },
     {
       "id": "git/ucrt64/share/licenses/gettext-runtime",
-      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.0.windows.2/MinGit-2.56.0.2-64-bit.zip",
-      "revision": "Bundled in 2.56.0.2; archive identity da35e72aa21c005a5a0d298cfbae110bc1609a815730ea0dde84b01a1b3cd3be; individual upstream version not established",
+      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-2.56.1.2-64-bit.zip",
+      "revision": "Bundled in 2.56.1.2; archive identity e9a9cad9be796c049d2bf709aadb728d85615011675b8e0c67548bda66f30d28; individual upstream version not established",
       "spdx": "NOASSERTION",
       "scope": "download-transitive",
       "integration": "In unchanged upstream tool archive; never in desktop ZIP. Mixed-license entries require per-file/source review before mirroring.",
@@ -1001,30 +1009,9 @@
       "obligations": "Keep upstream archive notices; fulfill individual source/redistribution requirements if republishing these binaries. NOASSERTION is an unresolved SPDX expression, not permission to relicense."
     },
     {
-      "id": "git/ucrt64/share/licenses/libatomic",
-      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.0.windows.2/MinGit-2.56.0.2-64-bit.zip",
-      "revision": "Bundled in 2.56.0.2; archive identity da35e72aa21c005a5a0d298cfbae110bc1609a815730ea0dde84b01a1b3cd3be; individual upstream version not established",
-      "spdx": "GPL-3.0-or-later WITH GCC-exception-3.1",
-      "scope": "download-transitive",
-      "integration": "In unchanged upstream tool archive; never in desktop ZIP. Mixed-license entries require per-file/source review before mirroring.",
-      "original": "ucrt64/share/licenses/libatomic/COPYING.RUNTIME; ucrt64/share/licenses/libatomic/COPYING3",
-      "license_file": null,
-      "license_evidence": [
-        {
-          "path": "ucrt64/share/licenses/libatomic/COPYING.RUNTIME",
-          "sha256": "9d6b43ce4d8de0c878bf16b54d8e7a10d9bd42b75178153e3af6a815bdc90f74"
-        },
-        {
-          "path": "ucrt64/share/licenses/libatomic/COPYING3",
-          "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
-        }
-      ],
-      "obligations": "Keep upstream archive notices; fulfill individual source/redistribution requirements if republishing these binaries. NOASSERTION is an unresolved SPDX expression, not permission to relicense."
-    },
-    {
       "id": "git/ucrt64/share/licenses/libffi",
-      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.0.windows.2/MinGit-2.56.0.2-64-bit.zip",
-      "revision": "Bundled in 2.56.0.2; archive identity da35e72aa21c005a5a0d298cfbae110bc1609a815730ea0dde84b01a1b3cd3be; individual upstream version not established",
+      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-2.56.1.2-64-bit.zip",
+      "revision": "Bundled in 2.56.1.2; archive identity e9a9cad9be796c049d2bf709aadb728d85615011675b8e0c67548bda66f30d28; individual upstream version not established",
       "spdx": "MIT",
       "scope": "download-transitive",
       "integration": "In unchanged upstream tool archive; never in desktop ZIP. Mixed-license entries require per-file/source review before mirroring.",
@@ -1040,8 +1027,8 @@
     },
     {
       "id": "git/ucrt64/share/licenses/libgcc",
-      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.0.windows.2/MinGit-2.56.0.2-64-bit.zip",
-      "revision": "Bundled in 2.56.0.2; archive identity da35e72aa21c005a5a0d298cfbae110bc1609a815730ea0dde84b01a1b3cd3be; individual upstream version not established",
+      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-2.56.1.2-64-bit.zip",
+      "revision": "Bundled in 2.56.1.2; archive identity e9a9cad9be796c049d2bf709aadb728d85615011675b8e0c67548bda66f30d28; individual upstream version not established",
       "spdx": "GPL-3.0-or-later WITH GCC-exception-3.1",
       "scope": "download-transitive",
       "integration": "In unchanged upstream tool archive; never in desktop ZIP. Mixed-license entries require per-file/source review before mirroring.",
@@ -1060,34 +1047,13 @@
       "obligations": "Keep upstream archive notices; fulfill individual source/redistribution requirements if republishing these binaries. NOASSERTION is an unresolved SPDX expression, not permission to relicense."
     },
     {
-      "id": "git/ucrt64/share/licenses/libgomp",
-      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.0.windows.2/MinGit-2.56.0.2-64-bit.zip",
-      "revision": "Bundled in 2.56.0.2; archive identity da35e72aa21c005a5a0d298cfbae110bc1609a815730ea0dde84b01a1b3cd3be; individual upstream version not established",
-      "spdx": "GPL-3.0-or-later WITH GCC-exception-3.1",
-      "scope": "download-transitive",
-      "integration": "In unchanged upstream tool archive; never in desktop ZIP. Mixed-license entries require per-file/source review before mirroring.",
-      "original": "ucrt64/share/licenses/libgomp/COPYING.RUNTIME; ucrt64/share/licenses/libgomp/COPYING3",
-      "license_file": null,
-      "license_evidence": [
-        {
-          "path": "ucrt64/share/licenses/libgomp/COPYING.RUNTIME",
-          "sha256": "9d6b43ce4d8de0c878bf16b54d8e7a10d9bd42b75178153e3af6a815bdc90f74"
-        },
-        {
-          "path": "ucrt64/share/licenses/libgomp/COPYING3",
-          "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
-        }
-      ],
-      "obligations": "Keep upstream archive notices; fulfill individual source/redistribution requirements if republishing these binaries. NOASSERTION is an unresolved SPDX expression, not permission to relicense."
-    },
-    {
       "id": "git/ucrt64/share/licenses/libiconv",
-      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.0.windows.2/MinGit-2.56.0.2-64-bit.zip",
-      "revision": "Bundled in 2.56.0.2; archive identity da35e72aa21c005a5a0d298cfbae110bc1609a815730ea0dde84b01a1b3cd3be; individual upstream version not established",
+      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-2.56.1.2-64-bit.zip",
+      "revision": "Bundled in 2.56.1.2; archive identity e9a9cad9be796c049d2bf709aadb728d85615011675b8e0c67548bda66f30d28; individual upstream version not established",
       "spdx": "NOASSERTION",
       "scope": "download-transitive",
       "integration": "In unchanged upstream tool archive; never in desktop ZIP. Mixed-license entries require per-file/source review before mirroring.",
-      "original": "ucrt64/share/licenses/libiconv/COPYING; ucrt64/share/licenses/libiconv/COPYING.LIB; ucrt64/share/licenses/libiconv/README; ucrt64/share/licenses/libiconv/libcharset/COPYING.LIB",
+      "original": "ucrt64/share/licenses/libiconv/COPYING; ucrt64/share/licenses/libiconv/COPYING.LIB; ucrt64/share/licenses/libiconv/libcharset/COPYING.LIB; ucrt64/share/licenses/libiconv/README",
       "license_file": null,
       "license_evidence": [
         {
@@ -1099,20 +1065,20 @@
           "sha256": "20e50fe7aae3e56378ebf0417d9de904f55a0e61e4df315333e632a4d3555d95"
         },
         {
-          "path": "ucrt64/share/licenses/libiconv/README",
-          "sha256": "4ae66e61d1c6593c84c47105b368d579bcee1af566dbb959ec63a0c48425dcf4"
-        },
-        {
           "path": "ucrt64/share/licenses/libiconv/libcharset/COPYING.LIB",
           "sha256": "20e50fe7aae3e56378ebf0417d9de904f55a0e61e4df315333e632a4d3555d95"
+        },
+        {
+          "path": "ucrt64/share/licenses/libiconv/README",
+          "sha256": "ff0400ffb0c3dace1a64012f4125f292a3fef58c5b8486c7f9ba0c01a0637f3c"
         }
       ],
       "obligations": "Keep upstream archive notices; fulfill individual source/redistribution requirements if republishing these binaries. NOASSERTION is an unresolved SPDX expression, not permission to relicense."
     },
     {
       "id": "git/ucrt64/share/licenses/libpsl",
-      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.0.windows.2/MinGit-2.56.0.2-64-bit.zip",
-      "revision": "Bundled in 2.56.0.2; archive identity da35e72aa21c005a5a0d298cfbae110bc1609a815730ea0dde84b01a1b3cd3be; individual upstream version not established",
+      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-2.56.1.2-64-bit.zip",
+      "revision": "Bundled in 2.56.1.2; archive identity e9a9cad9be796c049d2bf709aadb728d85615011675b8e0c67548bda66f30d28; individual upstream version not established",
       "spdx": "MIT",
       "scope": "download-transitive",
       "integration": "In unchanged upstream tool archive; never in desktop ZIP. Mixed-license entries require per-file/source review before mirroring.",
@@ -1127,34 +1093,17 @@
       "obligations": "Keep upstream archive notices; fulfill individual source/redistribution requirements if republishing these binaries. NOASSERTION is an unresolved SPDX expression, not permission to relicense."
     },
     {
-      "id": "git/ucrt64/share/licenses/libquadmath",
-      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.0.windows.2/MinGit-2.56.0.2-64-bit.zip",
-      "revision": "Bundled in 2.56.0.2; archive identity da35e72aa21c005a5a0d298cfbae110bc1609a815730ea0dde84b01a1b3cd3be; individual upstream version not established",
-      "spdx": "NOASSERTION",
-      "scope": "download-transitive",
-      "integration": "In unchanged upstream tool archive; never in desktop ZIP. Mixed-license entries require per-file/source review before mirroring.",
-      "original": "ucrt64/share/licenses/libquadmath/COPYING.LIB",
-      "license_file": null,
-      "license_evidence": [
-        {
-          "path": "ucrt64/share/licenses/libquadmath/COPYING.LIB",
-          "sha256": "32434afcc8666ba060e111d715bfdb6c2d5dd8a35fa4d3ab8ad67d8f850d2f2b"
-        }
-      ],
-      "obligations": "Keep upstream archive notices; fulfill individual source/redistribution requirements if republishing these binaries. NOASSERTION is an unresolved SPDX expression, not permission to relicense."
-    },
-    {
       "id": "git/ucrt64/share/licenses/libssh2",
-      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.0.windows.2/MinGit-2.56.0.2-64-bit.zip",
-      "revision": "Bundled in 2.56.0.2; archive identity da35e72aa21c005a5a0d298cfbae110bc1609a815730ea0dde84b01a1b3cd3be; individual upstream version not established",
+      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-2.56.1.2-64-bit.zip",
+      "revision": "Bundled in 2.56.1.2; archive identity e9a9cad9be796c049d2bf709aadb728d85615011675b8e0c67548bda66f30d28; individual upstream version not established",
       "spdx": "BSD-3-Clause",
       "scope": "download-transitive",
       "integration": "In unchanged upstream tool archive; never in desktop ZIP. Mixed-license entries require per-file/source review before mirroring.",
-      "original": "ucrt64/share/licenses/libssh2/LICENSE",
+      "original": "ucrt64/share/licenses/libssh2/COPYING",
       "license_file": null,
       "license_evidence": [
         {
-          "path": "ucrt64/share/licenses/libssh2/LICENSE",
+          "path": "ucrt64/share/licenses/libssh2/COPYING",
           "sha256": "f7f9633cf9ff2f1333f3d7ce46973a8716a4d2a2815ad56f30d437d5fea7bafe"
         }
       ],
@@ -1162,8 +1111,8 @@
     },
     {
       "id": "git/ucrt64/share/licenses/libstdc++",
-      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.0.windows.2/MinGit-2.56.0.2-64-bit.zip",
-      "revision": "Bundled in 2.56.0.2; archive identity da35e72aa21c005a5a0d298cfbae110bc1609a815730ea0dde84b01a1b3cd3be; individual upstream version not established",
+      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-2.56.1.2-64-bit.zip",
+      "revision": "Bundled in 2.56.1.2; archive identity e9a9cad9be796c049d2bf709aadb728d85615011675b8e0c67548bda66f30d28; individual upstream version not established",
       "spdx": "GPL-3.0-or-later WITH GCC-exception-3.1",
       "scope": "download-transitive",
       "integration": "In unchanged upstream tool archive; never in desktop ZIP. Mixed-license entries require per-file/source review before mirroring.",
@@ -1183,8 +1132,8 @@
     },
     {
       "id": "git/ucrt64/share/licenses/libtasn1",
-      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.0.windows.2/MinGit-2.56.0.2-64-bit.zip",
-      "revision": "Bundled in 2.56.0.2; archive identity da35e72aa21c005a5a0d298cfbae110bc1609a815730ea0dde84b01a1b3cd3be; individual upstream version not established",
+      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-2.56.1.2-64-bit.zip",
+      "revision": "Bundled in 2.56.1.2; archive identity e9a9cad9be796c049d2bf709aadb728d85615011675b8e0c67548bda66f30d28; individual upstream version not established",
       "spdx": "NOASSERTION",
       "scope": "download-transitive",
       "integration": "In unchanged upstream tool archive; never in desktop ZIP. Mixed-license entries require per-file/source review before mirroring.",
@@ -1204,8 +1153,8 @@
     },
     {
       "id": "git/ucrt64/share/licenses/libunistring",
-      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.0.windows.2/MinGit-2.56.0.2-64-bit.zip",
-      "revision": "Bundled in 2.56.0.2; archive identity da35e72aa21c005a5a0d298cfbae110bc1609a815730ea0dde84b01a1b3cd3be; individual upstream version not established",
+      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-2.56.1.2-64-bit.zip",
+      "revision": "Bundled in 2.56.1.2; archive identity e9a9cad9be796c049d2bf709aadb728d85615011675b8e0c67548bda66f30d28; individual upstream version not established",
       "spdx": "NOASSERTION",
       "scope": "download-transitive",
       "integration": "In unchanged upstream tool archive; never in desktop ZIP. Mixed-license entries require per-file/source review before mirroring.",
@@ -1225,8 +1174,8 @@
     },
     {
       "id": "git/ucrt64/share/licenses/libwinpthread",
-      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.0.windows.2/MinGit-2.56.0.2-64-bit.zip",
-      "revision": "Bundled in 2.56.0.2; archive identity da35e72aa21c005a5a0d298cfbae110bc1609a815730ea0dde84b01a1b3cd3be; individual upstream version not established",
+      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-2.56.1.2-64-bit.zip",
+      "revision": "Bundled in 2.56.1.2; archive identity e9a9cad9be796c049d2bf709aadb728d85615011675b8e0c67548bda66f30d28; individual upstream version not established",
       "spdx": "NOASSERTION",
       "scope": "download-transitive",
       "integration": "In unchanged upstream tool archive; never in desktop ZIP. Mixed-license entries require per-file/source review before mirroring.",
@@ -1242,8 +1191,8 @@
     },
     {
       "id": "git/ucrt64/share/licenses/nghttp2",
-      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.0.windows.2/MinGit-2.56.0.2-64-bit.zip",
-      "revision": "Bundled in 2.56.0.2; archive identity da35e72aa21c005a5a0d298cfbae110bc1609a815730ea0dde84b01a1b3cd3be; individual upstream version not established",
+      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-2.56.1.2-64-bit.zip",
+      "revision": "Bundled in 2.56.1.2; archive identity e9a9cad9be796c049d2bf709aadb728d85615011675b8e0c67548bda66f30d28; individual upstream version not established",
       "spdx": "MIT",
       "scope": "download-transitive",
       "integration": "In unchanged upstream tool archive; never in desktop ZIP. Mixed-license entries require per-file/source review before mirroring.",
@@ -1259,8 +1208,8 @@
     },
     {
       "id": "git/ucrt64/share/licenses/openssl",
-      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.0.windows.2/MinGit-2.56.0.2-64-bit.zip",
-      "revision": "Bundled in 2.56.0.2; archive identity da35e72aa21c005a5a0d298cfbae110bc1609a815730ea0dde84b01a1b3cd3be; individual upstream version not established",
+      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-2.56.1.2-64-bit.zip",
+      "revision": "Bundled in 2.56.1.2; archive identity e9a9cad9be796c049d2bf709aadb728d85615011675b8e0c67548bda66f30d28; individual upstream version not established",
       "spdx": "Apache-2.0",
       "scope": "download-transitive",
       "integration": "In unchanged upstream tool archive; never in desktop ZIP. Mixed-license entries require per-file/source review before mirroring.",
@@ -1276,8 +1225,8 @@
     },
     {
       "id": "git/ucrt64/share/licenses/pcre2",
-      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.0.windows.2/MinGit-2.56.0.2-64-bit.zip",
-      "revision": "Bundled in 2.56.0.2; archive identity da35e72aa21c005a5a0d298cfbae110bc1609a815730ea0dde84b01a1b3cd3be; individual upstream version not established",
+      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-2.56.1.2-64-bit.zip",
+      "revision": "Bundled in 2.56.1.2; archive identity e9a9cad9be796c049d2bf709aadb728d85615011675b8e0c67548bda66f30d28; individual upstream version not established",
       "spdx": "NOASSERTION",
       "scope": "download-transitive",
       "integration": "In unchanged upstream tool archive; never in desktop ZIP. Mixed-license entries require per-file/source review before mirroring.",
@@ -1297,8 +1246,8 @@
     },
     {
       "id": "git/ucrt64/share/licenses/zlib",
-      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.0.windows.2/MinGit-2.56.0.2-64-bit.zip",
-      "revision": "Bundled in 2.56.0.2; archive identity da35e72aa21c005a5a0d298cfbae110bc1609a815730ea0dde84b01a1b3cd3be; individual upstream version not established",
+      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-2.56.1.2-64-bit.zip",
+      "revision": "Bundled in 2.56.1.2; archive identity e9a9cad9be796c049d2bf709aadb728d85615011675b8e0c67548bda66f30d28; individual upstream version not established",
       "spdx": "Zlib",
       "scope": "download-transitive",
       "integration": "In unchanged upstream tool archive; never in desktop ZIP. Mixed-license entries require per-file/source review before mirroring.",
@@ -1314,8 +1263,8 @@
     },
     {
       "id": "git/ucrt64/share/licenses/zstd",
-      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.0.windows.2/MinGit-2.56.0.2-64-bit.zip",
-      "revision": "Bundled in 2.56.0.2; archive identity da35e72aa21c005a5a0d298cfbae110bc1609a815730ea0dde84b01a1b3cd3be; individual upstream version not established",
+      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-2.56.1.2-64-bit.zip",
+      "revision": "Bundled in 2.56.1.2; archive identity e9a9cad9be796c049d2bf709aadb728d85615011675b8e0c67548bda66f30d28; individual upstream version not established",
       "spdx": "BSD-3-Clause",
       "scope": "download-transitive",
       "integration": "In unchanged upstream tool archive; never in desktop ZIP. Mixed-license entries require per-file/source review before mirroring.",
@@ -1331,8 +1280,8 @@
     },
     {
       "id": "cmake/doc/cmake/cmcppdap",
-      "origin": "https://github.com/Kitware/CMake/releases/download/v3.31.6/cmake-3.31.6-windows-x86_64.zip",
-      "revision": "Bundled in 3.31.6; archive identity d163cd3ab4959b0a53fa8988f2ddbd2e6c501658201e6a154386bad9dbe4f836; individual upstream version not established",
+      "origin": "https://github.com/Kitware/CMake/releases/download/v4.5.1/cmake-4.5.1-windows-x86_64.zip",
+      "revision": "Bundled in 4.5.1; archive identity bfe6eadb245dc8213e0d3feea316b520cb2aae92f5667ffd76059ba6b05c430c; individual upstream version not established",
       "spdx": "Apache-2.0",
       "scope": "download-transitive",
       "integration": "In unchanged upstream tool archive; never in desktop ZIP. Mixed-license entries require per-file/source review before mirroring.",
@@ -1348,8 +1297,8 @@
     },
     {
       "id": "cmake/doc/cmake/cmcurl",
-      "origin": "https://github.com/Kitware/CMake/releases/download/v3.31.6/cmake-3.31.6-windows-x86_64.zip",
-      "revision": "Bundled in 3.31.6; archive identity d163cd3ab4959b0a53fa8988f2ddbd2e6c501658201e6a154386bad9dbe4f836; individual upstream version not established",
+      "origin": "https://github.com/Kitware/CMake/releases/download/v4.5.1/cmake-4.5.1-windows-x86_64.zip",
+      "revision": "Bundled in 4.5.1; archive identity bfe6eadb245dc8213e0d3feea316b520cb2aae92f5667ffd76059ba6b05c430c; individual upstream version not established",
       "spdx": "curl",
       "scope": "download-transitive",
       "integration": "In unchanged upstream tool archive; never in desktop ZIP. Mixed-license entries require per-file/source review before mirroring.",
@@ -1358,15 +1307,15 @@
       "license_evidence": [
         {
           "path": "doc/cmake/cmcurl/COPYING",
-          "sha256": "1b3254d53d27ef613e4e1b85789f7a441dc431e26c8bec6f4ba8e68f401d1eda"
+          "sha256": "2eb469aebc37f20dda0960d9a5b03bfb8c0bb8a9d3fa5be0a356aa02fd0a8673"
         }
       ],
       "obligations": "Keep upstream archive notices; fulfill individual source/redistribution requirements if republishing these binaries. NOASSERTION is an unresolved SPDX expression, not permission to relicense."
     },
     {
       "id": "cmake/doc/cmake/cmlibarchive",
-      "origin": "https://github.com/Kitware/CMake/releases/download/v3.31.6/cmake-3.31.6-windows-x86_64.zip",
-      "revision": "Bundled in 3.31.6; archive identity d163cd3ab4959b0a53fa8988f2ddbd2e6c501658201e6a154386bad9dbe4f836; individual upstream version not established",
+      "origin": "https://github.com/Kitware/CMake/releases/download/v4.5.1/cmake-4.5.1-windows-x86_64.zip",
+      "revision": "Bundled in 4.5.1; archive identity bfe6eadb245dc8213e0d3feea316b520cb2aae92f5667ffd76059ba6b05c430c; individual upstream version not established",
       "spdx": "NOASSERTION",
       "scope": "download-transitive",
       "integration": "In unchanged upstream tool archive; never in desktop ZIP. Mixed-license entries require per-file/source review before mirroring.",
@@ -1375,15 +1324,15 @@
       "license_evidence": [
         {
           "path": "doc/cmake/cmlibarchive/COPYING",
-          "sha256": "63fc0527f0f414cac078daaba199f872760372dd3fcb1f902f12fbcada51f98b"
+          "sha256": "7ed079693e6fcd4d9535360a65e8c3832d6302a2cb9d936efc00bf7f9fa16909"
         }
       ],
       "obligations": "Keep upstream archive notices; fulfill individual source/redistribution requirements if republishing these binaries. NOASSERTION is an unresolved SPDX expression, not permission to relicense."
     },
     {
       "id": "cmake/doc/cmake/cmliblzma",
-      "origin": "https://github.com/Kitware/CMake/releases/download/v3.31.6/cmake-3.31.6-windows-x86_64.zip",
-      "revision": "Bundled in 3.31.6; archive identity d163cd3ab4959b0a53fa8988f2ddbd2e6c501658201e6a154386bad9dbe4f836; individual upstream version not established",
+      "origin": "https://github.com/Kitware/CMake/releases/download/v4.5.1/cmake-4.5.1-windows-x86_64.zip",
+      "revision": "Bundled in 4.5.1; archive identity bfe6eadb245dc8213e0d3feea316b520cb2aae92f5667ffd76059ba6b05c430c; individual upstream version not established",
       "spdx": "NOASSERTION",
       "scope": "download-transitive",
       "integration": "In unchanged upstream tool archive; never in desktop ZIP. Mixed-license entries require per-file/source review before mirroring.",
@@ -1392,15 +1341,15 @@
       "license_evidence": [
         {
           "path": "doc/cmake/cmliblzma/COPYING",
-          "sha256": "ac024c350183a8253934be0145ae0fa1c567ab5b7d5a8e45bd644978e3651ea8"
+          "sha256": "37d1b090446045d3e87418631a6c0ac08a5e49c84a666d8be089f552b0c48e49"
         }
       ],
       "obligations": "Keep upstream archive notices; fulfill individual source/redistribution requirements if republishing these binaries. NOASSERTION is an unresolved SPDX expression, not permission to relicense."
     },
     {
       "id": "cmake/doc/cmake/cmlibrhash",
-      "origin": "https://github.com/Kitware/CMake/releases/download/v3.31.6/cmake-3.31.6-windows-x86_64.zip",
-      "revision": "Bundled in 3.31.6; archive identity d163cd3ab4959b0a53fa8988f2ddbd2e6c501658201e6a154386bad9dbe4f836; individual upstream version not established",
+      "origin": "https://github.com/Kitware/CMake/releases/download/v4.5.1/cmake-4.5.1-windows-x86_64.zip",
+      "revision": "Bundled in 4.5.1; archive identity bfe6eadb245dc8213e0d3feea316b520cb2aae92f5667ffd76059ba6b05c430c; individual upstream version not established",
       "spdx": "0BSD",
       "scope": "download-transitive",
       "integration": "In unchanged upstream tool archive; never in desktop ZIP. Mixed-license entries require per-file/source review before mirroring.",
@@ -1416,8 +1365,8 @@
     },
     {
       "id": "cmake/doc/cmake/cmlibuv",
-      "origin": "https://github.com/Kitware/CMake/releases/download/v3.31.6/cmake-3.31.6-windows-x86_64.zip",
-      "revision": "Bundled in 3.31.6; archive identity d163cd3ab4959b0a53fa8988f2ddbd2e6c501658201e6a154386bad9dbe4f836; individual upstream version not established",
+      "origin": "https://github.com/Kitware/CMake/releases/download/v4.5.1/cmake-4.5.1-windows-x86_64.zip",
+      "revision": "Bundled in 4.5.1; archive identity bfe6eadb245dc8213e0d3feea316b520cb2aae92f5667ffd76059ba6b05c430c; individual upstream version not established",
       "spdx": "NOASSERTION",
       "scope": "download-transitive",
       "integration": "In unchanged upstream tool archive; never in desktop ZIP. Mixed-license entries require per-file/source review before mirroring.",
@@ -1426,15 +1375,15 @@
       "license_evidence": [
         {
           "path": "doc/cmake/cmlibuv/LICENSE",
-          "sha256": "d1e1ff2c19bae35cd337d7333a5cebf7ba3ab3d0d4250c76b8bd0cf12c081b43"
+          "sha256": "7aab26dd7e0e6661accc1fd9fc19410e01b466aa0ac36ea668b2013152a8ca23"
         }
       ],
       "obligations": "Keep upstream archive notices; fulfill individual source/redistribution requirements if republishing these binaries. NOASSERTION is an unresolved SPDX expression, not permission to relicense."
     },
     {
       "id": "cmake/doc/cmake/cmnghttp2",
-      "origin": "https://github.com/Kitware/CMake/releases/download/v3.31.6/cmake-3.31.6-windows-x86_64.zip",
-      "revision": "Bundled in 3.31.6; archive identity d163cd3ab4959b0a53fa8988f2ddbd2e6c501658201e6a154386bad9dbe4f836; individual upstream version not established",
+      "origin": "https://github.com/Kitware/CMake/releases/download/v4.5.1/cmake-4.5.1-windows-x86_64.zip",
+      "revision": "Bundled in 4.5.1; archive identity bfe6eadb245dc8213e0d3feea316b520cb2aae92f5667ffd76059ba6b05c430c; individual upstream version not established",
       "spdx": "MIT",
       "scope": "download-transitive",
       "integration": "In unchanged upstream tool archive; never in desktop ZIP. Mixed-license entries require per-file/source review before mirroring.",
@@ -1450,8 +1399,8 @@
     },
     {
       "id": "cmake/doc/cmake/cmsys",
-      "origin": "https://github.com/Kitware/CMake/releases/download/v3.31.6/cmake-3.31.6-windows-x86_64.zip",
-      "revision": "Bundled in 3.31.6; archive identity d163cd3ab4959b0a53fa8988f2ddbd2e6c501658201e6a154386bad9dbe4f836; individual upstream version not established",
+      "origin": "https://github.com/Kitware/CMake/releases/download/v4.5.1/cmake-4.5.1-windows-x86_64.zip",
+      "revision": "Bundled in 4.5.1; archive identity bfe6eadb245dc8213e0d3feea316b520cb2aae92f5667ffd76059ba6b05c430c; individual upstream version not established",
       "spdx": "BSD-3-Clause",
       "scope": "download-transitive",
       "integration": "In unchanged upstream tool archive; never in desktop ZIP. Mixed-license entries require per-file/source review before mirroring.",
@@ -1467,8 +1416,8 @@
     },
     {
       "id": "cmake/doc/cmake/cmzlib",
-      "origin": "https://github.com/Kitware/CMake/releases/download/v3.31.6/cmake-3.31.6-windows-x86_64.zip",
-      "revision": "Bundled in 3.31.6; archive identity d163cd3ab4959b0a53fa8988f2ddbd2e6c501658201e6a154386bad9dbe4f836; individual upstream version not established",
+      "origin": "https://github.com/Kitware/CMake/releases/download/v4.5.1/cmake-4.5.1-windows-x86_64.zip",
+      "revision": "Bundled in 4.5.1; archive identity bfe6eadb245dc8213e0d3feea316b520cb2aae92f5667ffd76059ba6b05c430c; individual upstream version not established",
       "spdx": "Zlib",
       "scope": "download-transitive",
       "integration": "In unchanged upstream tool archive; never in desktop ZIP. Mixed-license entries require per-file/source review before mirroring.",
@@ -1484,8 +1433,8 @@
     },
     {
       "id": "cmake/doc/cmake/cmzstd",
-      "origin": "https://github.com/Kitware/CMake/releases/download/v3.31.6/cmake-3.31.6-windows-x86_64.zip",
-      "revision": "Bundled in 3.31.6; archive identity d163cd3ab4959b0a53fa8988f2ddbd2e6c501658201e6a154386bad9dbe4f836; individual upstream version not established",
+      "origin": "https://github.com/Kitware/CMake/releases/download/v4.5.1/cmake-4.5.1-windows-x86_64.zip",
+      "revision": "Bundled in 4.5.1; archive identity bfe6eadb245dc8213e0d3feea316b520cb2aae92f5667ffd76059ba6b05c430c; individual upstream version not established",
       "spdx": "BSD-3-Clause",
       "scope": "download-transitive",
       "integration": "In unchanged upstream tool archive; never in desktop ZIP. Mixed-license entries require per-file/source review before mirroring.",
@@ -1513,8 +1462,8 @@
     },
     {
       "id": "git-credential-manager",
-      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.0.windows.2/MinGit-2.56.0.2-64-bit.zip",
-      "revision": "Bundled MinGit 2.56.0.2",
+      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-2.56.1.2-64-bit.zip",
+      "revision": "Bundled MinGit 2.56.1.2",
       "spdx": "MIT",
       "original": "ucrt64/doc/git-credential-manager/LICENSE",
       "license_file": "licenses/git-credential-manager.txt",
@@ -1525,8 +1474,8 @@
     },
     {
       "id": "git-credential-manager-notice",
-      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.0.windows.2/MinGit-2.56.0.2-64-bit.zip",
-      "revision": "Bundled MinGit 2.56.0.2",
+      "origin": "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-2.56.1.2-64-bit.zip",
+      "revision": "Bundled MinGit 2.56.1.2",
       "spdx": "NOASSERTION",
       "original": "ucrt64/doc/git-credential-manager/NOTICE",
       "license_file": "licenses/git-credential-manager-notice.txt",
@@ -1579,10 +1528,10 @@
     },
     {
       "id": "libcxx",
-      "origin": "https://github.com/llvm/llvm-project/tree/llvmorg-22.1.8/libcxx",
-      "revision": "22.1.8",
+      "origin": "https://github.com/llvm/llvm-project/tree/llvmorg-23.1.7/libcxx",
+      "revision": "23.1.7",
       "spdx": "Apache-2.0 WITH LLVM-exception",
-      "original": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-22.1.8/libcxx/LICENSE.TXT",
+      "original": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-23.1.7/libcxx/LICENSE.TXT",
       "license_file": "licenses/libcxx.txt",
       "scope": "binary (Linux)",
       "integration": "Pinned LLVM C++23 headers, static libc++ and explicitly linked static libc++abi; Linux distributions use the existing glibc 2.35 sysroot.",
@@ -1591,10 +1540,10 @@
     },
     {
       "id": "libcxxabi",
-      "origin": "https://github.com/llvm/llvm-project/tree/llvmorg-22.1.8/libcxxabi",
-      "revision": "22.1.8",
+      "origin": "https://github.com/llvm/llvm-project/tree/llvmorg-23.1.7/libcxxabi",
+      "revision": "23.1.7",
       "spdx": "Apache-2.0 WITH LLVM-exception",
-      "original": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-22.1.8/libcxxabi/LICENSE.TXT",
+      "original": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-23.1.7/libcxxabi/LICENSE.TXT",
       "license_file": "licenses/libcxxabi.txt",
       "scope": "binary (Linux)",
       "integration": "Pinned LLVM C++23 headers, static libc++ and explicitly linked static libc++abi; Linux distributions use the existing glibc 2.35 sysroot.",
@@ -1615,10 +1564,10 @@
     },
     {
       "id": "compiler-rt",
-      "origin": "https://github.com/llvm/llvm-project/tree/llvmorg-22.1.8/compiler-rt",
-      "revision": "22.1.8",
+      "origin": "https://github.com/llvm/llvm-project/tree/llvmorg-23.1.7/compiler-rt",
+      "revision": "23.1.7",
       "spdx": "Apache-2.0 WITH LLVM-exception",
-      "original": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-22.1.8/compiler-rt/LICENSE.TXT",
+      "original": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-23.1.7/compiler-rt/LICENSE.TXT",
       "license_file": "licenses/compiler-rt.txt",
       "scope": "binary (Linux)",
       "integration": "Static compiler support and C++ exception unwinding from the existing pinned LLVM archive; used with the matching libc++ and libc++abi.",
@@ -1627,10 +1576,10 @@
     },
     {
       "id": "libunwind",
-      "origin": "https://github.com/llvm/llvm-project/tree/llvmorg-22.1.8/libunwind",
-      "revision": "22.1.8",
+      "origin": "https://github.com/llvm/llvm-project/tree/llvmorg-23.1.7/libunwind",
+      "revision": "23.1.7",
       "spdx": "Apache-2.0 WITH LLVM-exception",
-      "original": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-22.1.8/libunwind/LICENSE.TXT",
+      "original": "https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-23.1.7/libunwind/LICENSE.TXT",
       "license_file": "licenses/libunwind.txt",
       "scope": "binary (Linux)",
       "integration": "Static compiler support and C++ exception unwinding from the existing pinned LLVM archive; used with the matching libc++ and libc++abi.",
@@ -1658,6 +1607,23 @@
           "sha256": "edaef632cbb643e4e7a221717a6c441a4c1a7c918e6e4d56debc3d8739b233f6"
         }
       ]
+    },
+    {
+      "id": "cmake/doc/cmake/cmrapidhash",
+      "origin": "https://github.com/Kitware/CMake/releases/download/v4.5.1/cmake-4.5.1-windows-x86_64.zip",
+      "revision": "Bundled in 4.5.1; archive identity bfe6eadb245dc8213e0d3feea316b520cb2aae92f5667ffd76059ba6b05c430c; individual upstream version not established",
+      "spdx": "MIT",
+      "scope": "download-transitive",
+      "license_file": null,
+      "integration": "In unchanged upstream tool archive; never in desktop ZIP.",
+      "original": "doc/cmake/cmrapidhash/LICENSE",
+      "license_evidence": [
+        {
+          "path": "doc/cmake/cmrapidhash/LICENSE",
+          "sha256": "bba53b7618085310a0b6cdd3774d5f7a0e4063cb3f1b90715c092559909b92f8"
+        }
+      ],
+      "obligations": "Keep upstream archive copyright and permission notices if republishing this tool."
     }
   ],
   "header_attributions_sha256": "5c01d55d94e5109fedadc9518c8c26657aff01771b740614de727b4d3d61e45a",

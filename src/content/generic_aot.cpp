@@ -200,11 +200,11 @@ void GenerateAotProject(const ProjectPaths& paths, const Target& t) {
   using J = nlohmann::json;
 #ifdef _WIN32
   const auto preset_name=HostPlatform()=="windows-x64" ? "x360n-win-amd64" : "x360n-"+HostPlatform();
-  const auto llvm=paths.local()/"toolchains"/(HostPlatform()=="windows-x64" ? "llvm-22.1.8" : "llvm-22.1.8-"+HostPlatform());
-  const auto python=paths.local()/"toolchains/python-3.14.8/python.exe";
+  const auto llvm=paths.local()/"toolchains"/(HostPlatform()=="windows-x64" ? "llvm-23.1.7" : "llvm-23.1.7-"+HostPlatform());
+  const auto python=paths.local()/"toolchains/python-3.14.11/python.exe";
 #else
   const auto preset_name="x360n-"+HostPlatform();
-  const auto llvm=paths.local()/"toolchains"/("llvm-22.1.8-"+HostPlatform());
+  const auto llvm=paths.local()/"toolchains"/("llvm-23.1.7-"+HostPlatform());
   const auto python=FindHostTool("python3");
 #endif
   J preset{{"version", 6}, {"configurePresets", J::array({{

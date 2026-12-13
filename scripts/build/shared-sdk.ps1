@@ -142,7 +142,7 @@ function Get-SharedSdk([string]$Root, [string]$Project, [string]$TitleBuild) {
         $files += @(Get-SharedSdkFiles (Join-Path $llvm 'lib/clang'))
         $files += @([IO.Directory]::EnumerateFiles((Join-Path $llvm 'bin'), '*.dll'))
         foreach ($name in @('clang.exe','clang++.exe','lld-link.exe','llvm-lib.exe')) { $files += Join-Path $llvm "bin/$name" }
-        foreach ($tool in @('cmake-3.31.6','ninja-1.13.1','python-3.14.8','mingit-2.56.0.2')) {
+        foreach ($tool in @('cmake-4.5.1','ninja-1.13.2','python-3.14.11','mingit-2.56.1.2')) {
             $files += @(Get-SharedSdkFiles (Join-Path $Root ".local/toolchains/$tool"))
         }
         $sdkHead = (& git -C $sdk rev-parse HEAD).Trim()

@@ -14,7 +14,7 @@ $result=[X360NPreparationProcess]::Run($env:ComSpec,'/d /c powershell.exe -NoPro
 if (-not $result.timed_out -or $result.exit_code -ne 124 -or $result.wall_seconds -gt 12) { throw 'Preparation watchdog did not terminate its child tree' }
 $result=[X360NPreparationProcess]::Run($env:ComSpec,'/d /c exit 17',$scratch,5)
 if ($result.exit_code -ne 17 -or $result.timed_out) { throw 'Child failure masked as success' }
-$cmake=Join-Path $Root '.local/toolchains/cmake-3.31.6/bin/cmake.exe'
+$cmake=Join-Path $Root '.local/toolchains/cmake-4.5.1/bin/cmake.exe'
 $competitor=[Diagnostics.Process]::Start($cmake,'-E sleep 3')
 try {
     $refused=$false

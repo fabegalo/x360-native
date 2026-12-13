@@ -33,7 +33,7 @@ endforeach()
 '@
 $cmake=$cmake.Replace('__TOOLS__',$ToolWorkspace.Replace('\','/')).Replace('__SOURCE__',$root.Replace('\','/'))
 [IO.File]::WriteAllText("$scratch/CMakeLists.txt",$cmake)
-$llvm = Join-Path $ToolWorkspace '.local/toolchains/clang-22.1.8/bin/clang++.exe'
+$llvm = Join-Path $ToolWorkspace '.local/toolchains/clang-23.1.7/bin/clang++.exe'
 # Use the pinned compiler's declared install directory, never PATH clang.
 $lock=Get-Content -Raw (Join-Path $ToolWorkspace 'deps.lock.json') | ConvertFrom-Json
 $llvm=Join-Path $ToolWorkspace ($lock.llvm.install_dir+'/bin/clang++.exe')

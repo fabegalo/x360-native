@@ -10,8 +10,8 @@ $headers=Join-Path $scratch 'headers';$future=Join-Path $scratch 'future'
 foreach($dir in @($generation,$title,$headers,(Join-Path $generation '.preparation'))){[void][IO.Directory]::CreateDirectory($dir)}
 $snapshot=Join-Path $generation '.preparation/toolchain.json'
 [IO.File]::WriteAllText($snapshot,'{}') # inventory names are stable, even at first capture
-$compiler=Join-Path $Root '.local/toolchains/llvm-22.1.8/bin/clang++.exe'
-$ninja=Join-Path $Root '.local/toolchains/ninja-1.13.1/ninja.exe'
+$compiler=Join-Path $Root '.local/toolchains/llvm-23.1.7/bin/clang++.exe'
+$ninja=Join-Path $Root '.local/toolchains/ninja-1.13.2/ninja.exe'
 [IO.File]::WriteAllText((Join-Path $headers 'value.h'),'#define VALUE 1')
 [IO.File]::WriteAllText((Join-Path $generation 'input.cpp'),'#include <value.h>')
 [IO.File]::WriteAllText((Join-Path $generation 'CMakeCache.txt'),"CMAKE_CXX_COMPILER:FILEPATH=$compiler`nCMAKE_MAKE_PROGRAM:FILEPATH=$ninja`n")

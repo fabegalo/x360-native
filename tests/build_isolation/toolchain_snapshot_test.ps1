@@ -22,7 +22,7 @@ try {
     [IO.File]::WriteAllText("$libraries/implicit.lib", 'library v1')
     [IO.File]::WriteAllText("$scratch/CMakeCache.txt", "CMAKE_MAKE_PROGRAM:FILEPATH=$Ninja`nCMAKE_HOME_DIRECTORY:INTERNAL=$scratch`n")
     [IO.File]::WriteAllText("$scratch/CMakeLists.txt", 'set(TEST "$ENV{X360N_BUILD_FLAG_TEST}")')
-    [IO.File]::WriteAllText("$scratch/build.ninja", "rule compiler`n  command = `"$Root/.local/toolchains/llvm-22.1.8/bin/clang++.exe`" -I`"$include`" -MD -MF dummy.d -c source/input.cpp -o dummy.obj`n  deps = gcc`n  depfile = dummy.d`nbuild dummy.obj: compiler source/input.cpp`nbuild build.ninja: phony CMakeLists.txt`n")
+    [IO.File]::WriteAllText("$scratch/build.ninja", "rule compiler`n  command = `"$Root/.local/toolchains/llvm-23.1.7/bin/clang++.exe`" -I`"$include`" -MD -MF dummy.d -c source/input.cpp -o dummy.obj`n  deps = gcc`n  depfile = dummy.d`nbuild dummy.obj: compiler source/input.cpp`nbuild build.ninja: phony CMakeLists.txt`n")
     & "$Root/scripts/devshell.cmd" $Ninja -C $scratch dummy.obj *> "$scratch/build.log"
     if ($LASTEXITCODE) { throw ([IO.File]::ReadAllText("$scratch/build.log")) }
     [IO.File]::WriteAllText("$scratch/capture.ps1", @"

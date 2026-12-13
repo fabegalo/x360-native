@@ -52,7 +52,7 @@ file(WRITE "${CMAKE_BINARY_DIR}/features.txt" "${result}")
 [IO.File]::WriteAllText((Join-Path $source 'CMakeLists.txt'),$cmake.Replace('@HOOK@',$hook))
 foreach($mode in @('OFF','ON')) {
     $build=Join-Path $scratch $mode
-    & "$Root/scripts/devshell.cmd" cmake -S $source -B $build -G Ninja "-DTEST_PARALLEL=$mode" "-DCMAKE_C_COMPILER=$Root/.local/toolchains/llvm-22.1.8/bin/clang.exe" -DCMAKE_C_FLAGS=-march=x86-64-v2 -DCMAKE_BUILD_TYPE=Release *> "$scratch/$mode.log"
+    & "$Root/scripts/devshell.cmd" cmake -S $source -B $build -G Ninja "-DTEST_PARALLEL=$mode" "-DCMAKE_C_COMPILER=$Root/.local/toolchains/llvm-23.1.7/bin/clang.exe" -DCMAKE_C_FLAGS=-march=x86-64-v2 -DCMAKE_BUILD_TYPE=Release *> "$scratch/$mode.log"
     if($LASTEXITCODE){throw ([IO.File]::ReadAllText("$scratch/$mode.log"))}
 }
 $serial=[IO.File]::ReadAllText((Join-Path $scratch 'OFF/features.txt'))

@@ -14,7 +14,7 @@ function Build-Fixture {
     if ($LASTEXITCODE) { throw ([IO.File]::ReadAllText("$scratch/build.log")) }
 }
 function Configure-Fixture([string]$Flag='1') {
-    & "$Root/scripts/devshell.cmd" cmake -S $scratch -B $build -G Ninja "-DCMAKE_MAKE_PROGRAM=$Ninja" "-DCMAKE_CXX_COMPILER=$Root/.local/toolchains/llvm-22.1.8/bin/clang++.exe" "-DVALUE=$Flag" *> "$scratch/configure.log"
+    & "$Root/scripts/devshell.cmd" cmake -S $scratch -B $build -G Ninja "-DCMAKE_MAKE_PROGRAM=$Ninja" "-DCMAKE_CXX_COMPILER=$Root/.local/toolchains/llvm-23.1.7/bin/clang++.exe" "-DVALUE=$Flag" *> "$scratch/configure.log"
     if ($LASTEXITCODE) { throw ([IO.File]::ReadAllText("$scratch/configure.log")) }
 }
 function Change-Content([string]$File, [string]$Text) {

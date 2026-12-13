@@ -1,5 +1,6 @@
 param([string]$Root=(Resolve-Path "$PSScriptRoot/../..").Path)
 $ErrorActionPreference='Stop'
+$env:PSModulePath=Join-Path $PSHOME 'Modules'
 . "$Root/scripts/setup/download-tools.ps1"
 $scratch=Join-Path $Root ('.local/build/download-tools-test-'+[Guid]::NewGuid().ToString('N'))
 $cache=Join-Path $scratch 'cache'

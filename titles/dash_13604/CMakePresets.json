@@ -9,13 +9,13 @@
       "binaryDir": "${sourceDir}/../../.local/build/titles/dash_13604",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
-        "CMAKE_C_COMPILER": "${sourceDir}/../../.local/toolchains/llvm-22.1.8/bin/clang.exe",
-        "CMAKE_CXX_COMPILER": "${sourceDir}/../../.local/toolchains/llvm-22.1.8/bin/clang++.exe",
+        "CMAKE_C_COMPILER": "${sourceDir}/../../.local/toolchains/llvm-23.1.7/bin/clang.exe",
+        "CMAKE_CXX_COMPILER": "${sourceDir}/../../.local/toolchains/llvm-23.1.7/bin/clang++.exe",
         "CMAKE_C_FLAGS": "-march=x86-64-v2",
         "CMAKE_CXX_FLAGS": "-march=x86-64-v2",
         "REXSDK_DIR": "${sourceDir}/../../external/rexglue-sdk",
         "REXGLUE_USE_VULKAN": "ON",
-        "PYTHON_EXECUTABLE": "${sourceDir}/../../.local/toolchains/python-3.14.8/python.exe"
+        "PYTHON_EXECUTABLE": "${sourceDir}/../../.local/toolchains/python-3.14.11/python.exe"
       },
       "condition": {
         "type": "equals",

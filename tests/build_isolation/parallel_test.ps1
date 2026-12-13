@@ -6,7 +6,7 @@ $env:PSModulePath = Join-Path $PSHOME 'Modules'
 . "$Root/scripts/build/preparation-receipt.ps1"
 $scratch = Join-Path $Root ('.local/build/isolation-' + [Guid]::NewGuid().ToString('N'))
 $cmake = (Get-Command cmake).Source
-$compiler = "$Root/.local/toolchains/llvm-22.1.8/bin/clang++.exe"
+$compiler = "$Root/.local/toolchains/llvm-23.1.7/bin/clang++.exe"
 $eventName = 'Local\x360n-build-test-' + [Guid]::NewGuid().ToString('N')
 $event = [Threading.EventWaitHandle]::new($false, 'ManualReset', $eventName)
 function Assert($condition, $message) { if (-not $condition) { throw $message } }

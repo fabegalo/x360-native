@@ -329,8 +329,7 @@ constexpr size_t kToolDepth = 180;
 // repository metadata before it applies core.longpaths, and Ninja refuses to
 // stat a name over MAX_PATH bytes of UTF-8 unless Windows opts in to long
 // paths. `depth` is the deepest name each opens below its folder:
-// - .local\toolchains, CMake's own modules:
-//   \cmake-3.31.6\share\cmake-3.31\Modules\CMakeExtraGeneratorDetermineCompilerMacrosAndIncludeDirs.cmake
+// - .local\toolchains: conservative allowance for CMake's module layout.
 // - external, the SDK as prepare-tools clones it:
 //   \rexglue-sdk\.git\modules\thirdparty\vulkan-memory-allocator\objects\info\alternates
 // - .git, a developer checkout's metadata, which stays where its developer put it:

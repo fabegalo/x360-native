@@ -3,6 +3,7 @@ param(
     [string]$Output
 )
 $ErrorActionPreference = 'Stop'
+$env:PSModulePath = Join-Path $PSHOME 'Modules'
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 if (-not $Output) { $Output = Join-Path $root ('.local/evidence/runs/offline-achievements-' + [Guid]::NewGuid().ToString('N')) }
 $Output = [IO.Path]::GetFullPath($Output)

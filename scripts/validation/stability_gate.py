@@ -257,7 +257,7 @@ def run(args):
             if command(cmd, repo, out / (name + '.log'), limit):
                 raise ValueError(name + ' failed; no tests run on stale binaries')
         report['preflight_evidence'] = [artifact(out / (name + '.log')) for name in ['sdk', 'build-main', 'build-candidate', 'negative-controls']]
-        ctest = repo / '.local/toolchains/cmake-3.31.6/bin/ctest.exe'
+        ctest = repo / '.local/toolchains/cmake-4.5.1/bin/ctest.exe'
         exe = build / 'tests/Release'
         roles = {'supervisor-tests': exe / 'x360n_tests.exe',
                  'supervisor': build / 'src/supervisor/Release/x360n.exe',

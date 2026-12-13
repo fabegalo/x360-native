@@ -111,7 +111,7 @@ run([args.git, "-C", sdk, "init", "-q"])
 run([args.git, "-C", sdk, "add", "."])
 run([args.git, "-C", sdk, "-c", "user.name=Fixture", "-c", "user.email=fixture@x360-native.invalid", "commit", "-qm", "test(fixture): snapshot generic producer"])
 head = run([args.git, "-C", sdk, "rev-parse", "HEAD"]).strip()
-write(root / "deps.lock.json", json.dumps({"rexglue_sdk":{"commit":head,"patches":[]}, "llvm":{"version":"22.1.8"}}))
+write(root / "deps.lock.json", json.dumps({"rexglue_sdk":{"commit":head,"patches":[]}, "llvm":{"version":"23.1.7"}}))
 process_source = root / "src/platform/child_process.cpp"
 write(process_source, "// process adapter identity\n")
 for name in ("x360n_verify_sdk_patches.cmake", "x360n_sdk_backports.cmake"):

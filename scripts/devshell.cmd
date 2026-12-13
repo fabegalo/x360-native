@@ -9,11 +9,13 @@ rem The machine's native architecture, also when this shell runs emulated.
 set "X360_ARCH="
 for /f "tokens=3" %%A in ('reg query "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment" /v PROCESSOR_ARCHITECTURE ^| findstr /i REG_SZ') do set "X360_ARCH=%%A"
 if /i "%X360_ARCH%"=="ARM64" (
-  set "X360_LLVM=%X360_ROOT%\.local\toolchains\llvm-22.1.8-windows-arm64"
+  set "X360_LLVM=%X360_ROOT%\.local\toolchains\llvm-23.1.7-windows-arm64"
+  set "X360_GIT_NATIVE=clangarm64"
   set "X360_VC_COMPONENT=Microsoft.VisualStudio.Component.VC.Tools.ARM64"
   set "X360_VS_ARCH=arm64"
 ) else if /i "%X360_ARCH%"=="AMD64" (
-  set "X360_LLVM=%X360_ROOT%\.local\toolchains\llvm-22.1.8"
+  set "X360_LLVM=%X360_ROOT%\.local\toolchains\llvm-23.1.7"
+  set "X360_GIT_NATIVE=ucrt64"
   set "X360_VC_COMPONENT=Microsoft.VisualStudio.Component.VC.Tools.x86.x64"
   set "X360_VS_ARCH=amd64"
 ) else (
@@ -78,10 +80,10 @@ set "GIT_CONFIG_VALUE_0=true"
 rem Reached through that alias (x360n ToolPath), MinGit's cmd\git.exe launcher
 rem starts git from the real path, where git cannot run its script commands
 rem (git submodule); git itself keeps the alias spelling.
-set "X360_GIT=%X360_ROOT%\.local\toolchains\mingit-2.56.0.2\cmd"
+set "X360_GIT=%X360_ROOT%\.local\toolchains\mingit-2.56.1.2\cmd"
 for %%I in ("%X360_ROOT%") do set "X360_ROOT_ATTRIBUTES=%%~aI"
-if /i "%X360_ROOT_ATTRIBUTES:~8,1%"=="l" set "X360_GIT=%X360_ROOT%\.local\toolchains\mingit-2.56.0.2\ucrt64\bin"
-set "PATH=%X360_LLVM%\bin;%X360_GIT%;%X360_ROOT%\.local\toolchains\cmake-3.31.6\bin;%X360_ROOT%\.local\toolchains\ninja-1.13.1;%PATH%"
+if /i "%X360_ROOT_ATTRIBUTES:~8,1%"=="l" set "X360_GIT=%X360_ROOT%\.local\toolchains\mingit-2.56.1.2\%X360_GIT_NATIVE%\bin"
+set "PATH=%X360_LLVM%\bin;%X360_GIT%;%X360_ROOT%\.local\toolchains\cmake-4.5.1\bin;%X360_ROOT%\.local\toolchains\ninja-1.13.2;%PATH%"
 
 %*
 exit /b %ERRORLEVEL%

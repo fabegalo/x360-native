@@ -101,7 +101,7 @@ jobs:
       - name: Select the pinned Xcode
         if: startsWith(matrix.platform, 'macos-')
         run: |
-          $xcode = '/Applications/Xcode_16.4.app/Contents/Developer'
+          $xcode = '/Applications/Xcode_26.3.app/Contents/Developer'
           if (-not (Test-Path -LiteralPath $xcode)) { throw "Pinned Xcode missing on runner: $xcode" }
           "DEVELOPER_DIR=$xcode" >> $env:GITHUB_ENV
       - name: Test Windows startup selection

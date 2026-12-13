@@ -17,12 +17,12 @@ import release
 
 
 POSIX_LOCK = ("# synthetic\n"
-              f"linux-x64 llvm 22.1.8 {'1' * 64} LLVM https://example.invalid/llvm.tar.xz\n"
-              f"linux-x64 cmake 3.31.6 {'2' * 64} cmake https://example.invalid/cmake.tar.gz\n"
-              f"macos-arm64 cmake 3.31.6 {'3' * 64} cmake https://example.invalid/cmake.tar.gz\n"
-              f"linux-arm64 llvm 22.1.8 {'6' * 64} LLVM https://example.invalid/llvm.tar.xz\n"
-              f"linux-arm64 cmake 3.31.6 {'7' * 64} cmake https://example.invalid/cmake.tar.gz\n"
-              f"macos-x64 cmake 3.31.6 {'3' * 64} cmake https://example.invalid/cmake.tar.gz\n")
+              f"linux-x64 llvm 23.1.7 {'1' * 64} LLVM https://example.invalid/llvm.tar.xz\n"
+              f"linux-x64 cmake 4.5.1 {'2' * 64} cmake https://example.invalid/cmake.tar.gz\n"
+              f"macos-arm64 cmake 4.5.1 {'3' * 64} cmake https://example.invalid/cmake.tar.gz\n"
+              f"linux-arm64 llvm 23.1.7 {'6' * 64} LLVM https://example.invalid/llvm.tar.xz\n"
+              f"linux-arm64 cmake 4.5.1 {'7' * 64} cmake https://example.invalid/cmake.tar.gz\n"
+              f"macos-x64 cmake 4.5.1 {'3' * 64} cmake https://example.invalid/cmake.tar.gz\n")
 SYSROOT_LOCK = b"# synthetic jammy lock\nlibc6 2.35 " + b"4" * 64 + b"\n"
 SYSROOT_ARM64_LOCK = b"# synthetic jammy arm64 lock\nlibc6 2.35 " + b"8" * 64 + b"\n"
 # Locked LLVM archive digest of each Windows platform in the synthetic deps.lock.json.
@@ -75,8 +75,8 @@ class ReleaseTests(unittest.TestCase):
         patch_bytes = b"synthetic patch fixture"
         patches = [{"file": "patches/rexglue-sdk/fixture.patch", "sha256": release.digest(patch_bytes)}]
         inventory = {"sdk_commit": "b" * 40, "components": [{"id": "fmt", "revision": "c" * 40}], "desktop_dependencies": ["fmt"]}
-        tools = [dict(id="ninja", version="1.13.1", sha256="d" * 64),
-                 dict(platform="windows-arm64", id="ninja", version="1.13.1", sha256="9" * 64)]
+        tools = [dict(id="ninja", version="1.13.2", sha256="d" * 64),
+                 dict(platform="windows-arm64", id="ninja", version="1.13.2", sha256="9" * 64)]
         self.files["app/workspace/scripts/setup/desktop-tools.lock.json"] = json.dumps({"tools": tools}).encode()
         self.files["app/workspace/scripts/packaging/posix-toolchain.lock"] = POSIX_LOCK.encode()
         self.files["app/workspace/scripts/packaging/linux-sysroot-jammy.lock"] = SYSROOT_LOCK

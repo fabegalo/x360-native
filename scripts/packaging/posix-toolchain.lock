@@ -4,17 +4,17 @@
 # macOS compiles with the runner's pinned Xcode (Apple clang), like the upstream
 # SDK's mac builds; the Linux compiler is the locked LLVM of deps.lock.json.
 # <platform> <id> <version> <sha256> <archive-root> <url>
-linux-x64 llvm 22.1.8 df0e1ecf16caf3489a272a5eea4eec9b0d82878f6477fa309504f918a0006384 LLVM-22.1.8-Linux-X64 https://github.com/llvm/llvm-project/releases/download/llvmorg-22.1.8/LLVM-22.1.8-Linux-X64.tar.xz
-linux-x64 cmake 3.31.6 5a1133ff103c71eb5120e2cc3de922733e7d8a26a98ae716397e8676adb367bf cmake-3.31.6-linux-x86_64 https://github.com/Kitware/CMake/releases/download/v3.31.6/cmake-3.31.6-linux-x86_64.tar.gz
-linux-x64 ninja 1.13.1 0830252db77884957a1a4b87b05a1e2d9b5f658b8367f82999a941884cbe0238 . https://github.com/ninja-build/ninja/releases/download/v1.13.1/ninja-linux.zip
-macos-arm64 cmake 3.31.6 330b9514f5112e5ed4fb08b8b05803b776fd9b539a6ae12927d14dcc0ee2ba8d cmake-3.31.6-macos-universal/CMake.app/Contents https://github.com/Kitware/CMake/releases/download/v3.31.6/cmake-3.31.6-macos-universal.tar.gz
-macos-arm64 ninja 1.13.1 da7797794153629aca5570ef7c813342d0be214ba84632af886856e8f0063dd9 . https://github.com/ninja-build/ninja/releases/download/v1.13.1/ninja-mac.zip
-linux-arm64 llvm 22.1.8 805efad2bb91cb4967fa569e0881d10c0f69c04461cf671cccbae19f547acc34 LLVM-22.1.8-Linux-ARM64 https://github.com/llvm/llvm-project/releases/download/llvmorg-22.1.8/LLVM-22.1.8-Linux-ARM64.tar.xz
-linux-arm64 cmake 3.31.6 b4cc788d63112b2749b40627e719eb5d3b8ed8f00c36d77189f4019cfe64bc9e cmake-3.31.6-linux-aarch64 https://github.com/Kitware/CMake/releases/download/v3.31.6/cmake-3.31.6-linux-aarch64.tar.gz
-linux-arm64 ninja 1.13.1 740f1b9f9d8ae68438240a6a2f3f7a27fc8b1946d2024a6a6b25857ee877987b . https://github.com/ninja-build/ninja/releases/download/v1.13.1/ninja-linux-aarch64.zip
-macos-x64 cmake 3.31.6 330b9514f5112e5ed4fb08b8b05803b776fd9b539a6ae12927d14dcc0ee2ba8d cmake-3.31.6-macos-universal/CMake.app/Contents https://github.com/Kitware/CMake/releases/download/v3.31.6/cmake-3.31.6-macos-universal.tar.gz
-macos-x64 ninja 1.13.1 da7797794153629aca5570ef7c813342d0be214ba84632af886856e8f0063dd9 . https://github.com/ninja-build/ninja/releases/download/v1.13.1/ninja-mac.zip
+linux-x64 llvm 23.1.7 18d3b71c62d87d2593e10fb8043b2c7484f3467fd2628c0055ff4629bfe48d78 LLVM-23.1.7-Linux-X64 https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.7/LLVM-23.1.7-Linux-X64.tar.xz
+linux-x64 cmake 4.5.1 83b71181fb62b4fe8f26067a9321448572e7a43bd04ff6c7f54a24c33698f16d cmake-4.5.1-linux-x86_64 https://github.com/Kitware/CMake/releases/download/v4.5.1/cmake-4.5.1-linux-x86_64.tar.gz
+linux-x64 ninja 1.13.2 5749cbc4e668273514150a80e387a957f933c6ed3f5f11e03fb30955e2bbead6 . https://github.com/ninja-build/ninja/releases/download/v1.13.2/ninja-linux.zip
+macos-arm64 cmake 4.5.1 e1fb288543e4eb2a410e385ecebc64323bda51f0205782f2b094ccd5d572ca2d cmake-4.5.1-macos-universal/CMake.app/Contents https://github.com/Kitware/CMake/releases/download/v4.5.1/cmake-4.5.1-macos-universal.tar.gz
+macos-arm64 ninja 1.13.2 c99048673aa765960a99cf10c6ddb9f1fad506099ff0a0e137ad8960a88f321b . https://github.com/ninja-build/ninja/releases/download/v1.13.2/ninja-mac.zip
+linux-arm64 llvm 23.1.7 66cef051e42dd9b131130495079886549a51c6c03766636a7ec3d505c04ff153 LLVM-23.1.7-Linux-ARM64 https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.7/LLVM-23.1.7-Linux-ARM64.tar.xz
+linux-arm64 cmake 4.5.1 3bec208f11ed96c173032eeaf97937c54dd246acefee22acd7794a6b4e70d536 cmake-4.5.1-linux-aarch64 https://github.com/Kitware/CMake/releases/download/v4.5.1/cmake-4.5.1-linux-aarch64.tar.gz
+linux-arm64 ninja 1.13.2 fd2cacc8050a7f12a16a2e48f9e06fca5c14fc4c2bee2babb67b58be17a607fc . https://github.com/ninja-build/ninja/releases/download/v1.13.2/ninja-linux-aarch64.zip
+macos-x64 cmake 4.5.1 e1fb288543e4eb2a410e385ecebc64323bda51f0205782f2b094ccd5d572ca2d cmake-4.5.1-macos-universal/CMake.app/Contents https://github.com/Kitware/CMake/releases/download/v4.5.1/cmake-4.5.1-macos-universal.tar.gz
+macos-x64 ninja 1.13.2 c99048673aa765960a99cf10c6ddb9f1fad506099ff0a0e137ad8960a88f321b . https://github.com/ninja-build/ninja/releases/download/v1.13.2/ninja-mac.zip
 
-# The official v0.11 SDK requires Vulkan 1.4.313 headers on x64. Loader stays system-provided.
-linux-x64 vulkan-headers 1.4.313 b8ecff98de9039824d24353a7bfc1cea0751c2e356420ebee10ce2fd2895fb6d Vulkan-Headers-e5323cdea4ed92dfe825397f6047b8604a40423c https://github.com/KhronosGroup/Vulkan-Headers/archive/e5323cdea4ed92dfe825397f6047b8604a40423c.tar.gz
-linux-arm64 vulkan-headers 1.4.313 b8ecff98de9039824d24353a7bfc1cea0751c2e356420ebee10ce2fd2895fb6d Vulkan-Headers-e5323cdea4ed92dfe825397f6047b8604a40423c https://github.com/KhronosGroup/Vulkan-Headers/archive/e5323cdea4ed92dfe825397f6047b8604a40423c.tar.gz
+# Private Vulkan headers pinned with deps.lock.json; the Linux loader stays system-provided.
+linux-x64 vulkan-headers 1.4.371 33e943c7899689f9638e0b76f615c42aa9b73b4344c0bc816f60837ed08b8da5 Vulkan-Headers-27673755cc88467e5d201001df7152475275a97f https://github.com/KhronosGroup/Vulkan-Headers/archive/27673755cc88467e5d201001df7152475275a97f.tar.gz
+linux-arm64 vulkan-headers 1.4.371 33e943c7899689f9638e0b76f615c42aa9b73b4344c0bc816f60837ed08b8da5 Vulkan-Headers-27673755cc88467e5d201001df7152475275a97f https://github.com/KhronosGroup/Vulkan-Headers/archive/27673755cc88467e5d201001df7152475275a97f.tar.gz
