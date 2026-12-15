@@ -10,7 +10,7 @@
 
 class Dash1888App : public x360n::SessionTitleApp {
  public:
-  Dash1888App() : SessionTitleApp("dash_1888", kPPCImageConfig) {}
+  Dash1888App() : SessionTitleApp("dash_1888", GetRecompiledModule()) {}
   ~Dash1888App() override { Shutdown(); }
  protected:
   void OnRegisterModules(std::vector<rex::IModule*>& modules) override {

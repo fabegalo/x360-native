@@ -11,10 +11,10 @@ index 5f08908212b3509bef35283a18088b573e5a4c7c..98aba378dae68c1d11156a387600fa16
  REX_XAM_FORWARD(__imp__XamPartyGetBandwidth)
  REX_XAM_FORWARD(__imp__XamPartyGetUserList)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 32ef16a8cc7db6cbd01129d25d5bf4365ba86c53..869df4db97a7401a537d213ce589473633fd9dcf 100644
+index 90ee0ae8a7a67c1a2f2f51b60573085737feff28..f83a50e8b0053ad9ccd65cfdaeef8c88ba63ac78 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1291,7 +1291,7 @@ REX_EXPORT_STUB(__imp__XamNuiIdentityGetSessionId);
+@@ -1290,7 +1290,7 @@
  REX_EXPORT_STUB(__imp__XamNuiIdentityIdentifyWithBiometric);
  REX_EXPORT_STUB(__imp__XamNuiIdentityUnenroll);
  REX_EXPORT_STUB(__imp__XamNuiIsChatMicEnabled);

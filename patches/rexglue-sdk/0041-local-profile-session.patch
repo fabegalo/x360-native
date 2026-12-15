@@ -151,10 +151,10 @@ index 98aba378dae68c1d11156a387600fa161eea150d..428035a97dc3e17bafc49e442b7de2c7
 +
 +REX_XAM_FORWARD(__imp__XamUserLogonEx)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 869df4db97a7401a537d213ce589473633fd9dcf..65805f68465502eda8701d9301f5dafba7b1cc54 100644
+index f83a50e8b0053ad9ccd65cfdaeef8c88ba63ac78..9de93732d922d124ca8c39463aac0c467a4f4400 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1491,8 +1491,8 @@ REX_EXPORT_STUB(__imp__XamUserIsPartial);
+@@ -1490,8 +1490,8 @@
  REX_EXPORT_STUB(__imp__XamUserIsPartialProfile);
  REX_EXPORT_STUB(__imp__XamUserIsUnsafeProgrammingAllowed);
  REX_EXPORT_STUB(__imp__XamUserLockLogonPreviewMode);

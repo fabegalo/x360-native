@@ -13,10 +13,10 @@ index 21bf0ad79207a254c3d32c3e7e26a3e95a6aba3b..76494f03a770eb63a5f5cb31b7f2a46e
  
    /** Reads the node size again from its provider. */
 diff --git a/include/rex/filesystem/file_system_factory.h b/include/rex/filesystem/file_system_factory.h
-index 97a385be1a9f5442eee4f49bc4cc7351564c46d6..5b2528f678abe26e07faca1dc13e37de629577d6 100644
+index 865b8464c2294e6dab5149994811a6055cf1705d..19d8024103a3062c2f2d6f91dc57c01ac17428a1 100644
 --- a/include/rex/filesystem/file_system_factory.h
 +++ b/include/rex/filesystem/file_system_factory.h
-@@ -28,7 +28,7 @@ class IContainerImage;
+@@ -31,7 +31,7 @@
  struct XContentPackageHeader;
  
  /** Creates file systems and parsers. Its objects must be destroyed before the module unloads. */

@@ -1,9 +1,13 @@
 # Local patches to ReXGlue SDK
 
-The active chain targets stable **v0.14.0**, commit
-`54dc932a01b044847f022810a6abbb9d4f8ca4d4`. The lock contains 303 entries:
-302 rebased from the 307-patch v0.13.1 chain and integration patch 0359.
-Five patches are redundant with verified official corrections: 0179, 0181,
+The active chain targets stable **v0.15.0**, commit
+`0a5135fadf3befbf7782a7417cef68c730c5b443`. The lock contains 304 entries.
+All 303 patches from v0.14.0 remain in order. Integration patch 0360 combines
+official module ordering, title events and image selection with host dispatch,
+read watches, shader specialization and the local rendering paths. Interlock
+specializations occupy bits 96–127 of the shader key. The cache version changes
+with this layout. In the previous migration, five patches were superseded by
+verified official corrections: 0179, 0181,
 0187, 0191 and 0194. Their original hashes and upstream commits are retained
 in `rexglue_sdk.upstream_equivalents`; regression coverage remains in place.
 All original patches and later additions remain accounted for through original
@@ -14,7 +18,7 @@ Each entry records its predecessor, its own hash, per-step input hashes and
 final source hashes. The combined interfaces use distinct versions, shader
 translation keys invalidate incompatible cached binaries, and the layered VFS
 preserves local save revocation, quotas, long paths and verified disc swapping.
-Titles, modules and runtime must be regenerated and rebuilt; v0.13.1 outputs
+Titles, modules and runtime must be regenerated and rebuilt; v0.14.0 outputs
 cannot satisfy the new pin. The sections below retain historical rationale;
 active names and order come from `deps.lock.json`. This SDK rebase alone does
 not certify dashboards, games or real GPU behavior.
@@ -22,7 +26,7 @@ not certify dashboards, games or real GPU behavior.
 The combined regression fixtures check canonical Canary MSAA coverage, scalar
 and vector alpha arithmetic by component, the retained guest task HRESULTs,
 and physical allocation serialized against first-access readback callbacks.
-They preserve these local contracts alongside the official v0.14 tests.
+They preserve these local contracts alongside the official v0.15 tests.
 
 ## 0337 — SDL guest polling without a UI lock inversion
 

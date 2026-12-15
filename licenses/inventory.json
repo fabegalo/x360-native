@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "sdk_commit": "54dc932a01b044847f022810a6abbb9d4f8ca4d4",
+  "sdk_commit": "0a5135fadf3befbf7782a7417cef68c730c5b443",
   "desktop_dependencies": [
     "tomlplusplus",
     "cli11",
@@ -362,7 +362,7 @@
     {
       "id": "rexglue-sdk",
       "origin": "https://github.com/rexglue/rexglue-sdk",
-      "revision": "54dc932a01b044847f022810a6abbb9d4f8ca4d4",
+      "revision": "0a5135fadf3befbf7782a7417cef68c730c5b443",
       "spdx": "BSD-3-Clause",
       "original": "LICENSE",
       "license_file": "licenses/rexglue-sdk.txt",
@@ -3290,7 +3290,7 @@
         "stb": "stb",
         "pe": "pe"
       },
-      "scope_validation": "Windows x64 Release compiler/linker evidence with stable ReXGlue v0.14.0"
+      "scope_validation": "Windows x64 Release compiler/linker evidence with stable ReXGlue v0.15.0"
     },
     "linux-x64": {
       "executables": [
@@ -5000,7 +5000,7 @@
         "stb": "stb",
         "pe": "pe"
       },
-      "scope_validation": "Canonical v0.14.0 SDK CMake source selection; fresh platform compiler/linker validation pending"
+      "scope_validation": "Canonical v0.15.0 SDK CMake source selection; fresh platform compiler/linker validation pending"
     },
     "macos-arm64": {
       "executables": [
@@ -6576,7 +6576,7 @@
         "stb": "stb",
         "pe": "pe"
       },
-      "scope_validation": "Canonical v0.14.0 SDK CMake source selection; fresh platform compiler/linker validation pending"
+      "scope_validation": "Canonical v0.15.0 SDK CMake source selection; fresh platform compiler/linker validation pending"
     },
     "linux-arm64": {
       "executables": [
@@ -8285,7 +8285,7 @@
         "stb": "stb",
         "pe": "pe"
       },
-      "scope_validation": "Canonical v0.14.0 SDK CMake source selection; fresh platform compiler/linker validation pending"
+      "scope_validation": "Canonical v0.15.0 SDK CMake source selection; fresh platform compiler/linker validation pending"
     },
     "macos-x64": {
       "executables": [
@@ -9862,7 +9862,7 @@
         "stb": "stb",
         "pe": "pe"
       },
-      "scope_validation": "Canonical v0.14.0 SDK CMake source selection; fresh platform compiler/linker validation pending"
+      "scope_validation": "Canonical v0.15.0 SDK CMake source selection; fresh platform compiler/linker validation pending"
     },
     "windows-arm64": {
       "executables": [
@@ -11489,7 +11489,7 @@
         "stb": "stb",
         "pe": "pe"
       },
-      "scope_validation": "Canonical v0.14.0 SDK CMake source selection; fresh platform compiler/linker validation pending"
+      "scope_validation": "Canonical v0.15.0 SDK CMake source selection; fresh platform compiler/linker validation pending"
     }
   }
 }

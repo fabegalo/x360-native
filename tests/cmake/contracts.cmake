@@ -75,20 +75,20 @@ if(TARGET unit_tests)
   file(MAKE_DIRECTORY "${_host_check}")
   configure_file("${root}/titles/common/generic/main.cpp" "${_host_check}/main.cpp" @ONLY)
   file(WRITE "${_host_check}/${TITLE}_init.h"
-    "#include <rex/ppc/image.h>\ninline constexpr rex::ppc::PPCImage kPPCImageConfig{};\n")
+    "#include <rex/kernel/recompiled_module.h>\nrex::kernel::RecompiledModule& GetRecompiledModule();\n")
   add_library(x360n_generic_host_compile OBJECT "${_host_check}/main.cpp")
   target_include_directories(x360n_generic_host_compile PRIVATE "${_host_check}" "${root}/titles/common")
   target_compile_definitions(x360n_generic_host_compile PRIVATE X360N_HAS_NATIVE_GPU=1)
   target_link_libraries(x360n_generic_host_compile PRIVATE rex::sdk)
   add_dependencies(unit_tests x360n_generic_host_compile)
   file(WRITE "${_host_check}/dash6717.cpp"
-    "#include <rex/ppc/image.h>\ninline constexpr rex::ppc::PPCImage kPPCImageConfig{};\n#include \"${root}/titles/dash_6717/src/dash_6717_app.h\"\nvoid CheckDashboard6717Host() { Dash6717App app; }\n")
+    "#include <rex/kernel/recompiled_module.h>\nrex::kernel::RecompiledModule& GetRecompiledModule();\n#include \"${root}/titles/dash_6717/src/dash_6717_app.h\"\nvoid CheckDashboard6717Host() { Dash6717App app; }\n")
   target_sources(x360n_generic_host_compile PRIVATE "${_host_check}/dash6717.cpp")
   file(WRITE "${_host_check}/dash17559.cpp"
-    "#include <rex/ppc/image.h>\ninline constexpr rex::ppc::PPCImage kPPCImageConfig{};\n#include \"${root}/titles/dash_17559/src/dash_17559_app.h\"\nvoid CheckDashboard17559Host() { Dash17559App app; }\n")
+    "#include <rex/kernel/recompiled_module.h>\nrex::kernel::RecompiledModule& GetRecompiledModule();\n#include \"${root}/titles/dash_17559/src/dash_17559_app.h\"\nvoid CheckDashboard17559Host() { Dash17559App app; }\n")
   target_sources(x360n_generic_host_compile PRIVATE "${_host_check}/dash17559.cpp")
   file(WRITE "${_host_check}/dash1888.cpp"
-    "#include <rex/ppc/image.h>\ninline constexpr rex::ppc::PPCImage kPPCImageConfig{};\n#include \"${root}/titles/dash_1888/src/dash_1888_app.h\"\nvoid CheckDashboard1888Host() { Dash1888App app; }\n")
+    "#include <rex/kernel/recompiled_module.h>\nrex::kernel::RecompiledModule& GetRecompiledModule();\n#include \"${root}/titles/dash_1888/src/dash_1888_app.h\"\nvoid CheckDashboard1888Host() { Dash1888App app; }\n")
   target_sources(x360n_generic_host_compile PRIVATE "${_host_check}/dash1888.cpp"
     "${root}/titles/dash_1888/src/boot_intro.cpp" "${root}/titles/dash_1888/src/boot_intro_control.cpp"
     "${root}/titles/dash_1888/src/system_ui.cpp" "${root}/titles/dash_1888/src/system_ui_imports.cpp"

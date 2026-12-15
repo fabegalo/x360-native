@@ -9,10 +9,10 @@ index bbddd1b50a871f2dc45334723907a2b5bb07f34e..a2f7e333e706eadef0a1a3167816ffed
 +
 +REX_XAM_FORWARD(__imp__XamContentGetMetaDataInternal)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 736010bdc3a886f09199e8dcd884d1955da1c033..71d7d930383b4341b41b0a993c7a6ae7cede9b66 100644
+index 5af00331d2e38e4bd4c1641a9743ca89e87d44e7..1ebc6a4225f4139b5ba911b0fc8401342e8a1b8f 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1061,7 +1061,7 @@ REX_EXPORT_STUB(__imp__XamContentGetAttributes);
+@@ -1060,7 +1060,7 @@
  
  REX_EXPORT_STUB(__imp__XamContentGetHeaderInternal);
  REX_EXPORT_STUB(__imp__XamContentGetLocalizedString);

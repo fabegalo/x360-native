@@ -1,18 +1,18 @@
 diff --git a/include/rex/kernel/heap.h b/include/rex/kernel/heap.h
-index 7a5d19762102e6da46019a869ed8c8d3c42c7e31..c58accadaada7708ac0f1ee3bfc1e95d26ec789e 100644
+index 356b07906f8d06e865a386aaee84753121bc45b8..00f0cd98435d8011e764d4ae38dc5041217f02de 100644
 --- a/include/rex/kernel/heap.h
 +++ b/include/rex/kernel/heap.h
-@@ -101,6 +101,9 @@ class ISystemHeap {
+@@ -100,6 +100,9 @@
+   virtual void SystemHeapFree(u32 address, u32* out_region_size = nullptr) = 0;
  
    [[nodiscard]] virtual bool IsAddressMapped(u32 address) const = 0;
- 
++
 +  /** Checks every page of a nonempty guest span against the guest protection bits. */
 +  [[nodiscard]] virtual bool IsGuestRangeAccessible(u32 address, u32 size, u32 required) const = 0;
-+
+ 
    /** Returns committed allocation bytes, 0 for an interior, freed or invalid address. */
    [[nodiscard]] virtual u32 QueryAllocationSize(u32 address) = 0;
- 
-@@ -759,6 +762,14 @@ class REX_KERNEL_API GuestAddressSpace : public ISystemHeap {
+@@ -824,6 +827,14 @@
  
    bool IsAddressMapped(u32 address) const override { return LookupHeap(address) != nullptr; }
  
@@ -60,10 +60,10 @@ index 71dd114af938107cedcb4dfa072d095605a5bb67..3c8a19000c7a3fd04d837eeaa75847f3
 +REX_XAM_FORWARD(__imp__XamAppLoad)
 +REX_XAM_FORWARD(__imp__XamAppRequestLoad)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 1526bc5d3c944bc898b13992b373c983cb3779fa..94226bc415b1dbd2e964ffe7574064833f7f4c6b 100644
+index b152e2d121c4f8b4511cde0a7384e1b0bcdefa1d..5fc920bf28f52062cf4c084893a8e1e990edf135 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -284,11 +284,11 @@ REX_EXPORT_STUB(__imp__XamAppAllocateInterappWorkspaceEx);
+@@ -283,11 +283,11 @@
  REX_EXPORT_STUB(__imp__XamAppFreeInterappWorkspace);
  REX_EXPORT_STUB(__imp__XamAppGetInterappWorkspace);
  REX_EXPORT_STUB(__imp__XamAppGetSessionId);

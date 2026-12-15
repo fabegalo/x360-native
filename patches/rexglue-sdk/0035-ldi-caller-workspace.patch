@@ -1,8 +1,8 @@
 diff --git a/include/rex/filesystem/file_system_factory.h b/include/rex/filesystem/file_system_factory.h
-index 5b95af46b05d28b9c5e43a34d20516216bc1a212..1a4df36a5e6aea28bca990c8111719a431efde6d 100644
+index 91bb94c78193c797be3d9981471d63f3076f339f..ef32c9ec21946d6d6eb9146db2b032745af2fb77 100644
 --- a/include/rex/filesystem/file_system_factory.h
 +++ b/include/rex/filesystem/file_system_factory.h
-@@ -69,6 +69,10 @@ REX_DECLARE_INTERFACE(IFileSystemFactory, 3)
+@@ -72,6 +72,10 @@
     */
    [[nodiscard]] virtual Result<PEInfo> ParsePE(std::span<const u8> image) = 0;
  
@@ -14,29 +14,29 @@ index 5b95af46b05d28b9c5e43a34d20516216bc1a212..1a4df36a5e6aea28bca990c8111719a4
     * Finds an optional header entry in a raw XEX header.
     *
 diff --git a/src/filesystem/filesystem_module.h b/src/filesystem/filesystem_module.h
-index a430aec69f2490887cc0be8efa381d76afa090c1..c4592ad3fa11296c58244d3292f6b46a08628ae7 100644
+index 2bd064535af6e7f906354e6210d43bb50423eac6..befbd8db57352a3f434ecc26fbdc392dd080c30f 100644
 --- a/src/filesystem/filesystem_module.h
 +++ b/src/filesystem/filesystem_module.h
-@@ -1,6 +1,7 @@
- #pragma once
- 
+@@ -3,6 +3,7 @@
+ #include <array>
+ #include <functional>
  #include <memory>
 +#include "filesystem/lzx.h"
  #include <span>
+ #include <vector>
  #include <string_view>
- 
-@@ -76,6 +77,11 @@ class FileSystemModule final : public IModule, public IFileSystemFactory {
+@@ -65,6 +66,11 @@
+   }
  
    Result<PEInfo> ParsePE(std::span<const u8> image) override { return filesystem::ParsePE(image); }
- 
++
 +  int DecompressLZX(std::span<const u8> input, std::span<u8> output, u32 window_size,
 +                    std::span<const u8> window_data) override {
 +    return detail::LZXDecompress(input, output, window_size, window_data);
 +  }
-+
+ 
    std::optional<XEXOptHeaderEntry> FindXEXOptHeader(std::span<const u8> header,
                                                      kernel::XEXHeaderKey key) override {
-     return FindOptHeaderEntry(header, key);
 diff --git a/src/kernel/xboxkrnl/xboxkrnl_xex.cpp b/src/kernel/xboxkrnl/xboxkrnl_xex.cpp
 index 740392b689ada8110d5b898dbaaab0ccbb31e858..d3292c0cf33f1f763645d55e3075496abaa06b78 100644
 --- a/src/kernel/xboxkrnl/xboxkrnl_xex.cpp

@@ -29,13 +29,14 @@ index e92ae2ca7057c224212fc9d0c746e29d5c770251..09c80c34e0d195a51b572f4349b0d40e
    }
    rex::kernel::CloseOwned(runtime.GetObjectTable(), handle);
 diff --git a/tests/unit/kernel/recompiled_module_test.cpp b/tests/unit/kernel/recompiled_module_test.cpp
-index 241ea93baa01f58e3e9cccbe1ce5417e58a358e7..4722d018690a0f0ec8bcf4b386c8399ed79a43ef 100644
+index febbaddc602172dda19dada9325b1bc3d7150ff0..07898431191b0ad9816ebfdf7f1c330041d5025b 100644
 --- a/tests/unit/kernel/recompiled_module_test.cpp
 +++ b/tests/unit/kernel/recompiled_module_test.cpp
-@@ -153,7 +153,16 @@ REX_TEST_CASE("modules: a recompiled module loads again after it was unloaded",
+@@ -170,7 +170,16 @@
      auto first = modules.LoadUserModule(kPathA);
      REQUIRE(first);
      CHECK(CallFunction(runtime) == kResultA);
+-    modules.UnloadUserModule(*first);
 +    {
 +      auto loaded = runtime.GetObjectTable().Get<rex::kernel::ModuleObject>(*first);
 +      REQUIRE(loaded);
@@ -44,7 +45,7 @@ index 241ea93baa01f58e3e9cccbe1ce5417e58a358e7..4722d018690a0f0ec8bcf4b386c8399e
 +      CHECK(loaded->user.recompiled_key == "a.xex");
 +      CHECK(loaded->path != loaded->user.recompiled_key);
 +    }
-     modules.UnloadUserModule(*first);
++    modules.UnloadUserModule(*first);
 +    CHECK(StateOf(runtime).GetFunctionDispatcher()->GetFunction(kFunctionAddress) == nullptr);
      auto second = modules.LoadUserModule(kPathA);
      REQUIRE(second);

@@ -60,7 +60,7 @@ index b9dbab9beeaf13aa03e74a80ccb8fd8229e9f84a..5bcd1e048aca11edff77687292a061da
  
    spv::Id CreateQuadOp(spv::Op op_code, spv::Id type_id, spv::Id operand1, spv::Id operand2,
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
-index e25880a933bb05540fdaac9679b62c4102d5a47d..b0a8caf5cf59671bc7e017367109ddca50b85c70 100644
+index ca0df9e5334fdbb0541ea1d701b25d58a11c44f1..58b93af557a178b5b95bd8d2b620ed2670e2d220 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
 @@ -15,6 +15,7 @@
@@ -71,7 +71,7 @@ index e25880a933bb05540fdaac9679b62c4102d5a47d..b0a8caf5cf59671bc7e017367109ddca
  #include <vector>
  
  #include <SPIRV/GLSL.std.450.h>
-@@ -1101,6 +1102,30 @@ std::vector<u8> SPIRVShaderTranslator::CompleteTranslation() {
+@@ -1101,6 +1102,30 @@
      function_main_->addBlock(main_loop_continue_);
      builder_->setBuildPoint(main_loop_continue_);
      if (has_main_switch) {
@@ -102,14 +102,14 @@ index e25880a933bb05540fdaac9679b62c4102d5a47d..b0a8caf5cf59671bc7e017367109ddca
        // OpPhi, if added, must be the first in the block.
        // If labels were added, but not jumps (for example, due to the call
        // instruction not being implemented as of October 18, 2020), send an
-@@ -1221,6 +1246,10 @@ std::vector<u8> SPIRVShaderTranslator::CompleteTranslation() {
+@@ -1220,6 +1245,10 @@
+                               static_cast<int>(texture_binding_count + i));
      }
    }
- 
++
 +  // The serializer omits unreachable instructions. Remove their decorations
 +  // too, so metadata never references definitions absent from the module.
 +  builder_->RemoveUnreachableDecorations();
-+
+ 
    std::vector<unsigned int> module_uints;
    builder_->dump(module_uints);
-   std::vector<u8> module_bytes;

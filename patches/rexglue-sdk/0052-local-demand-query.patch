@@ -9,10 +9,10 @@ index 1be96244a803670064d1e5f779895f86445d2fba..50a8b35fffe6b14cc3627effe0ee91e6
 +
 +REX_XAM_FORWARD(__imp__XamGetCurrentDemand)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index e0a60f874b073df058859132e188ddf78da0d6d4..bf30c1c101aadf15001602b2f9b6175954c9d8d3 100644
+index 926200c7e6864808284647208b77a67e41d4ac9c..fa00f1b2e2d8bba3d67b477a02bad80f4cfd3afb 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -437,7 +437,7 @@ REX_EXPORT_STUB(__imp__XamGetCachedTitleNameEx);
+@@ -436,7 +436,7 @@
  REX_EXPORT_STUB(__imp__XamGetClosedCaptioningSettings);
  REX_EXPORT_STUB(__imp__XamGetClosedCaptioningState);
  REX_EXPORT_STUB(__imp__XamGetConsoleFriendlyName);

@@ -57,7 +57,7 @@ struct AchievementGuest {
     base = runtime.GetMembase().GetBase();
     std::memset(base + block, 0, 16384);
   }
-  ~AchievementGuest() { runtime.GetGuestHeap().SystemHeapFree(block); runtime.Unload();
+  ~AchievementGuest() { runtime.GetGuestHeap().SystemHeapFree(block); runtime.Unload(rex::kernel::TitleUnloadReason::kAppStop);
     CHECK(runtime.GetTitlePaths().entry.Reset()); CHECK(runtime.GetTitlePaths().imports.Reset());
     CHECK(runtime.GetTitlePaths().game_root.Reset());
     CHECK(runtime.GetTitlePaths().content_root.Reset()); }

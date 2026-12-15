@@ -1,8 +1,8 @@
 diff --git a/src/gpu/xenos/command_processor.cpp b/src/gpu/xenos/command_processor.cpp
-index f6d7eea6ced67bb904ad8a9b88c6e2a48529459a..967fceadbf6fdcef5a14f9efa0e6186e0c0cbe53 100644
+index 1ed547ee70f63bc5702a6b85db4270226e23df61..7452c4259f9787992328ba2cb23e1ca884b39385 100644
 --- a/src/gpu/xenos/command_processor.cpp
 +++ b/src/gpu/xenos/command_processor.cpp
-@@ -230,7 +230,7 @@ void CommandProcessor::RunPendingFns() {
+@@ -276,7 +276,7 @@
  }
  
  void CommandProcessor::CallInThread(rex::MoveOnlyFunction<void()> fn) {
@@ -11,7 +11,7 @@ index f6d7eea6ced67bb904ad8a9b88c6e2a48529459a..967fceadbf6fdcef5a14f9efa0e6186e
      fn();
      return;
    }
-@@ -351,16 +351,18 @@ void CommandProcessor::ShutdownContext() {
+@@ -406,17 +406,18 @@
  }
  
  void CommandProcessor::InitializeRingBuffer(u32 ptr, u32 size_log2) {
@@ -20,6 +20,7 @@ index f6d7eea6ced67bb904ad8a9b88c6e2a48529459a..967fceadbf6fdcef5a14f9efa0e6186e
 +  // Publish both indices and the new ring together after in-flight packets finish.
 +  CallInThreadAndWait([this, ptr, size_log2]() {
      read_ptr_index_ = 0;
+-    read_ptr_published_ = 0;
 +    write_ptr_index_.store(0);
 +    read_ptr_writeback_ptr_ = 0;
      primary_buffer_ptr_ = ptr;
@@ -31,8 +32,8 @@ index f6d7eea6ced67bb904ad8a9b88c6e2a48529459a..967fceadbf6fdcef5a14f9efa0e6186e
 -  CallInThreadNoWait([this, ptr, block_size_log2]() {
 +  CallInThreadAndWait([this, ptr, block_size_log2]() {
      read_ptr_writeback_ptr_ = ptr;
-     read_ptr_update_freq_ = static_cast<u32>(1) << block_size_log2 >> 2;
-     if (read_ptr_writeback_ptr_) {
+     // RB_BLKSZ is log2 of quadwords, at most 19.
+     read_ptr_update_freq_ = (UINT32_C(1) << std::min<u32>(block_size_log2, 19)) * 2;
 diff --git a/tests/unit/gpu/null_command_processor_test.cpp b/tests/unit/gpu/null_command_processor_test.cpp
 index 8f6ee60b6bb5de15841cae15acf3909508ebee54..ae86faed6b5699565237c7c4fc4ddc097df52e02 100644
 --- a/tests/unit/gpu/null_command_processor_test.cpp

@@ -14,10 +14,10 @@ index 0ddfabb670a8973cea04c898c0a307f84a45bbbd..dc641043aa21786fc240221290e59500
 +REX_XAM_FORWARD(__imp__XamNetworkStorageUserHasPrivilege)
 +REX_XAM_FORWARD(__imp__XamNetworkStorageShouldHideFromTitle)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index a56cd15ace59b951193db50884a54dc6e36a131b..75afe3c3eba3b4645201d779828feb7343ba4b9b 100644
+index 0fbc04d5095a7c65981efb3e3e63a9adb8ff4c8f..0ab56b4cbd53d24a789f7e1580a40c5a9f52d180 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -581,21 +581,21 @@ REX_EXPORT_STUB(__imp__XamNetworkStorageGetTitleProperties);
+@@ -580,21 +580,21 @@
  REX_EXPORT_STUB(__imp__XamNetworkStorageGetUserLastError);
  REX_EXPORT_STUB(__imp__XamNetworkStorageGetUserNetworkSyncTime);
  REX_EXPORT_STUB(__imp__XamNetworkStorageGetUserProperties);

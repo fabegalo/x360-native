@@ -9,10 +9,10 @@ index 91edaf3091857ce67b48af943a6557de17efaaf4..fceddc7326a33d9ce5670747ba25d619
 +
 +REX_XAM_FORWARD(__imp__XamShowGamerCardUI)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 5eb21e582a4653432e9386709ab803a141d27259..c2f3c482d8e27399e2ba667864c4594f0205a328 100644
+index 03a367d795895dc48b1eaf6f4379091c7370d640..b192ef171a91a83bce15aa91fa4494c79e4c5e85 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1377,7 +1377,7 @@ REX_EXPORT_STUB(__imp__XamShowFriendsUI);
+@@ -1376,7 +1376,7 @@
  REX_EXPORT_STUB(__imp__XamShowFriendsUIp);
  REX_EXPORT_STUB(__imp__XamShowGameInviteUI);
  REX_EXPORT_STUB(__imp__XamShowGameVoiceChannelUI);

@@ -1,8 +1,8 @@
 diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
-index c88084ba77df3989c89b9951914741bd6373a135..95855e44e7d6e4ab0f9c72f005c925874062a0f3 100644
+index b32ba863cbedd4b4a812661bde82b0ca1fb63c17..a86e9579f0ac7a3312262e431d4720cb95d4ca56 100644
 --- a/src/gpu/xenos/vulkan/command_processor.cpp
 +++ b/src/gpu/xenos/vulkan/command_processor.cpp
-@@ -3946,7 +3946,8 @@ bool VulkanCommandProcessor::IssueDraw(xenos::PrimitiveType prim_type, u32 index
+@@ -3972,7 +3972,8 @@
      shared_memory_->RangeWrittenByGPU(0, SharedMemory::kBufferSize);
    }
  

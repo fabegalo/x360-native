@@ -1,8 +1,8 @@
 diff --git a/src/gpu/xenos/command_processor.h b/src/gpu/xenos/command_processor.h
-index d0ba29fe80273a1dad3a4aa6919661126b70e3e1..37654bed4b82ed5961957bb181fc3bf465cf60e6 100644
+index 20707ced5d526c11464bd0d3a9f04ee1e58602b9..84e03a22563fb54ff3971fad782efa9665047ff0 100644
 --- a/src/gpu/xenos/command_processor.h
 +++ b/src/gpu/xenos/command_processor.h
-@@ -402,14 +402,7 @@ class REX_GPU_XENOS_API CommandProcessor : public rex::NonCopyable {
+@@ -409,14 +409,7 @@
  
                                              u32 packet, u32 count);
    bool ExecutePacketType3_INVALIDATE_STATE(memory::RingBuffer* reader, u32 packet, u32 count);

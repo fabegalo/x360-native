@@ -9,10 +9,10 @@ index 81a9b34cd849f1124eecb2fec4fc5ab267f9ac00..ce7edf64cb1c83f85ac41eece129eac2
 +
 +REX_XAM_FORWARD(__imp__XamShowBrandedKeyboardUI)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 736c0eb4dd175596ca9757be5421e86dd29869e9..d6dcf2d575c7ac56ca98747316c5d4cedb4cf1fd 100644
+index 28a22fd31e00f580192d2030463632c683796a72..dea4af7de924059b7ebf996f3ff89395c7aa58a0 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1355,7 +1355,7 @@ REX_EXPORT_STUB(__imp__XamShowAvatarAwardsUI);
+@@ -1354,7 +1354,7 @@
  REX_EXPORT_STUB(__imp__XamShowAvatarMiniCreatorUI);
  REX_EXPORT_STUB(__imp__XamShowBadDiscErrorUI);
  REX_EXPORT_STUB(__imp__XamShowBeaconsUI);

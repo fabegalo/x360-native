@@ -205,6 +205,16 @@ int main() {
     check(m.value == ShaderModificationKey((uint64_t(xenos::BlendFactor::kSrcAlpha) << 51) |
         (uint64_t(xenos::BlendFactor::kOne) << 56) | (UINT64_C(1) << 61) | (UINT64_C(1) << 62),
         UINT64_C(1) << 16), "SPIR-V Canary fields remain separate from local counters");
+    m.value = m.value | M::kMulscRTZ | M::kExtendedEDRAM | M::kTexturePointSnap;
+    const auto local_key = m.value;
+    m.pixel_interlock.depth_stencil_off = 1;
+    m.pixel_interlock.no_rt_blending = 1;
+    m.pixel_interlock.msaa_samples = 3;
+    m.pixel_interlock.rt_formats_baked = 1;
+    m.pixel_interlock.rt0_format = m.pixel_interlock.rt1_format = m.pixel_interlock.rt2_format = 15;
+    check(m.value.low == local_key.low && (m.value.high & UINT32_MAX) == local_key.high &&
+              (m.value.high >> 32) != 0,
+          "Interlock specialization preserves Native options and query counters");
     M vertex;
     vertex.vertex.point_ps_ucp_mode = 3;
     check(vertex.value == ShaderModificationKey(0, UINT64_C(3) << 10),

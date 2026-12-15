@@ -9,10 +9,10 @@ index 2987384269b6f1c9a1f5360ca8ca411f264d7e2b..ba285cca27c1af1837a82db54a56cb0d
 +
 +REX_XAM_FORWARD(__imp__XamVoiceSetMicArrayIdleUsers)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index bbd65457969d0be66484d69d82447684da39a815..124425bf8e732a63a3424a974f49b75538a1adf1 100644
+index 7c3ad4235d5d3637050519144721dc6e999985fb..312937efcd670292bf3f767349319ca8deee0c74 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1532,5 +1532,5 @@ REX_EXPORT_STUB(__imp__XamVoiceMuteMicArray);
+@@ -1531,5 +1531,5 @@
  REX_EXPORT_STUB(__imp__XamVoiceRecordUserPrivileges);
  REX_EXPORT_STUB(__imp__XamVoiceSetAudioCaptureRoutine);
  REX_EXPORT_STUB(__imp__XamVoiceSetMicArrayBeamAngle);

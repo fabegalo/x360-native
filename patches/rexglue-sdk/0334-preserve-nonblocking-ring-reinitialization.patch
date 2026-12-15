@@ -1,8 +1,8 @@
 diff --git a/src/gpu/xenos/command_processor.cpp b/src/gpu/xenos/command_processor.cpp
-index d0e0106710977b680d7fbc4df4047fd9a6cf728e..4df21d78a5cbf0897dd48af037f80a43d8c97066 100644
+index 192df5a103e55d955f5817865e210b9d8ce23f95..0633a2ef6b8dfe2dfb8e2297c8990bf784358dc2 100644
 --- a/src/gpu/xenos/command_processor.cpp
 +++ b/src/gpu/xenos/command_processor.cpp
-@@ -351,18 +351,20 @@ void CommandProcessor::ShutdownContext() {
+@@ -406,18 +406,20 @@
  }
  
  void CommandProcessor::InitializeRingBuffer(u32 ptr, u32 size_log2) {
@@ -24,9 +24,9 @@ index d0e0106710977b680d7fbc4df4047fd9a6cf728e..4df21d78a5cbf0897dd48af037f80a43
 -  CallInThreadAndWait([this, ptr, block_size_log2]() {
 +  CallInThreadNoWait([this, ptr, block_size_log2]() {
      read_ptr_writeback_ptr_ = ptr;
-     read_ptr_update_freq_ = static_cast<u32>(1) << block_size_log2 >> 2;
-     if (read_ptr_writeback_ptr_) {
-@@ -372,6 +374,14 @@ void CommandProcessor::EnableReadPointerWriteBack(u32 ptr, u32 block_size_log2)
+     // RB_BLKSZ is log2 of quadwords, at most 19.
+     read_ptr_update_freq_ = (UINT32_C(1) << std::min<u32>(block_size_log2, 19)) * 2;
+@@ -435,6 +437,14 @@
  }
  
  void CommandProcessor::UpdateWritePointer(u32 value) {
@@ -42,10 +42,10 @@ index d0e0106710977b680d7fbc4df4047fd9a6cf728e..4df21d78a5cbf0897dd48af037f80a43
    write_ptr_index_event_->Set();
  }
 diff --git a/src/gpu/xenos/command_processor.h b/src/gpu/xenos/command_processor.h
-index bae1aab79270d1bd638d6c682cff86ffb119da08..2a8fd2d49dd85bafa080c7bb6bbe0de0e75f1627 100644
+index de27131f0276847612d5ac9dc9448051ee6e0adb..2562f56e0ee14d3f9a1a658f433d2d9e60d39e2a 100644
 --- a/src/gpu/xenos/command_processor.h
 +++ b/src/gpu/xenos/command_processor.h
-@@ -664,6 +664,7 @@ class REX_GPU_XENOS_API CommandProcessor : public rex::NonCopyable {
+@@ -674,6 +674,7 @@
  
    std::unique_ptr<rex::platform::Event> write_ptr_index_event_;
    std::atomic<u32> write_ptr_index_;
@@ -54,10 +54,10 @@ index bae1aab79270d1bd638d6c682cff86ffb119da08..2a8fd2d49dd85bafa080c7bb6bbe0de0
    /** Register writes beyond the emulated register file range, kept for dependent packet logic. */
    std::unordered_map<u32, u32> extended_register_values_;
 diff --git a/tests/unit/gpu/xenos_base_test.cpp b/tests/unit/gpu/xenos_base_test.cpp
-index 966db2eee448441cc7677faf36a9db23a111fc49..776c43ce74aa23d5c13d066895e51200ebeabdb0 100644
+index 50e4aace4f78f57b257109fa17282c64cb9747a8..ef2118d4c22f449acd8fc70db8998dbcaa508cc6 100644
 --- a/tests/unit/gpu/xenos_base_test.cpp
 +++ b/tests/unit/gpu/xenos_base_test.cpp
-@@ -439,6 +439,8 @@ REX_TEST_CASE_METHOD(Fixture,
+@@ -658,6 +658,8 @@
    driver.WriteRegister(kWritePointerRegister, rings.first_count);
    REQUIRE(WaitFor([&] { return Get(memory, rings.reached_marker) == kReachedValue; }));
  

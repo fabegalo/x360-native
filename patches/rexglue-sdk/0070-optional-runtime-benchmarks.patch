@@ -1,16 +1,17 @@
 diff --git a/include/rex/platform/perf.h b/include/rex/platform/perf.h
-index 9ded96c155c838e163f2d46cb99219750ccdc84c..c94bc536d3c7288b44f620fbd365433bb0c48d44 100644
+index 4897da505f6c64b9aaa3d5eb089ab74e271a45c9..5edb01910c1685e6f56e31df7d26b1d2f462a81e 100644
 --- a/include/rex/platform/perf.h
 +++ b/include/rex/platform/perf.h
-@@ -13,6 +13,7 @@
+@@ -13,7 +13,7 @@
  #pragma once
  
  #include <cstring>
+-#include <filesystem>
 +#include <chrono>
  #include <optional>
  #include <string>
  #include <string_view>
-@@ -61,6 +62,10 @@ REX_API std::optional<CounterID> FindCounter(std::string_view name);
+@@ -62,6 +62,10 @@
   */
  REX_API const char* GetCounterName(CounterID id);
  
@@ -21,7 +22,7 @@ index 9ded96c155c838e163f2d46cb99219750ccdc84c..c94bc536d3c7288b44f620fbd365433b
  REX_API void SetCounter(CounterID id, i64 value);
  
  /**
-@@ -101,6 +106,29 @@ enum class PlotFormat : u8 {
+@@ -154,6 +158,29 @@
    kPercent, /**< Percentages. */
  };
  
@@ -51,7 +52,7 @@ index 9ded96c155c838e163f2d46cb99219750ccdc84c..c94bc536d3c7288b44f620fbd365433b
  }  // namespace rex::platform
  
  #ifdef REXGLUE_ENABLE_PERF_COUNTERS
-@@ -114,6 +142,7 @@ enum class PlotFormat : u8 {
+@@ -167,6 +194,7 @@
   */
  #define REX_PERF_APPLY(name, call)                                         \
    do {                                                                     \
@@ -59,12 +60,13 @@ index 9ded96c155c838e163f2d46cb99219750ccdc84c..c94bc536d3c7288b44f620fbd365433b
      static const auto rex_perf_found = ::rex::platform::FindCounter(name); \
      if (rex_perf_found) {                                                  \
        const ::rex::platform::CounterID rex_perf_id = *rex_perf_found;      \
-@@ -584,8 +613,10 @@ class Profiler {
+@@ -640,9 +668,10 @@
      }
  #endif
  #ifdef REXGLUE_ENABLE_PERF_COUNTERS
 -    ResetFrameCounters();
 -    WriteCSVFrame();
+-    detail::OnRunFrameEnd();
 +    if (CountersEnabled()) {
 +      ResetFrameCounters();
 +      WriteCSVFrame();
@@ -90,10 +92,10 @@ index 6a302e9cbde73549335c9f1ba59ab911110362a9..6ea8272b913d0fbc9d74ca3d5d77d450
 +  target_compile_definitions(rexbase PUBLIC REXGLUE_ENABLE_PERF_COUNTERS)
  endif ()
 diff --git a/src/base/core_settings.h b/src/base/core_settings.h
-index 3afd576b22f0b564a324adc6c09dd7faa20a7f9d..5c3537958b8df753e0b03871ca337d3b06e42d30 100644
+index 6b8acdd221e15de5d6626f0f4965b7661cb6bdc2..4067c73118013ea60f3698e953fee1502acdb37b 100644
 --- a/src/base/core_settings.h
 +++ b/src/base/core_settings.h
-@@ -27,6 +27,8 @@ class ClockSettings final : public SettingOwner {
+@@ -29,6 +29,8 @@
  class PerfSettings final : public SettingOwner {
   public:
    PerfSettings() : SettingOwner("perf") {}
@@ -103,18 +105,20 @@ index 3afd576b22f0b564a324adc6c09dd7faa20a7f9d..5c3537958b8df753e0b03871ca337d3b
    REX_SETTING(bool, profiler, false, "Start the Tracy profiler at startup when the build has it",
                kInitOnly);
 diff --git a/src/base/init.cpp b/src/base/init.cpp
-index e3862f49e11ec627842bdc6f3cc308aa91397332..7747d3059e3a6e63171c9d3dfbc01074063c038b 100644
+index b4273600b8adb09c5daea121f7ee1700f1516323..3933defeb710ed62bc95c2b8fcb006be91a028a0 100644
 --- a/src/base/init.cpp
 +++ b/src/base/init.cpp
-@@ -30,6 +30,7 @@ struct InitState {
+@@ -34,8 +34,7 @@
    std::unique_ptr<ModuleGroup> group;
    std::unique_ptr<AppDriverContext> context;
    ScopeGuard alloc_stack_depth_watch;
+-  std::vector<std::string> core_modules;
+-  std::vector<IModule*> core_code_modules;
 +  ScopeGuard perf_counters_watch;
    bool live = false;
    bool timer_resolution = false;
    bool stopped = false;
-@@ -71,6 +72,9 @@ Result<void> Init(const Config& config) {
+@@ -129,6 +128,9 @@
    PerfSettings& perf = GetPerfSettings();
    g_state.alloc_stack_depth_watch =
        perf.alloc_stack_depth.Bind([](const i32& depth) { memory::SetAllocStackDepth(depth); });
@@ -124,30 +128,35 @@ index e3862f49e11ec627842bdc6f3cc308aa91397332..7747d3059e3a6e63171c9d3dfbc01074
  
    g_state.group = std::make_unique<ModuleGroup>();
    g_state.context = std::make_unique<AppDriverContext>(REX_SETTINGS(), REX_LOGGER());
-@@ -124,6 +128,7 @@ Result<void> Init(const Config& config) {
+@@ -237,6 +239,7 @@
      error.message += load_errors;
-     return Unwind(std::move(error));
+     return fail(std::move(error));
    }
 +  platform::InitCounters();
    return Ok();
  }
  
-@@ -150,6 +155,7 @@ void Shutdown() {
+@@ -291,7 +294,7 @@
    platform::detail::ShutdownTimerQueue();
    StopModules();
    g_state.alloc_stack_depth_watch.Reset();
+-  platform::CloseCSV();
 +  g_state.perf_counters_watch.Reset();
    platform::UninstallCrashReporter();
    for (const std::string& notice : GetProcessSettingsControl().TakeNotices()) {
      REXLOG_WARN("{}", notice);
 diff --git a/src/base/perf/counter.cpp b/src/base/perf/counter.cpp
-index 32b7f14c5bd933355c15471ddda46fe1526d9ace..1f4c341946ba1d2c3f37b7eab2208fe886fe93dc 100644
+index d7af277de999f4fe6b173309e43093d267067986..62415e83896eff10544e6cc19b33dfa949734448 100644
 --- a/src/base/perf/counter.cpp
 +++ b/src/base/perf/counter.cpp
-@@ -14,6 +14,12 @@
- #include <format>
- #include <fstream>
+@@ -21,10 +21,12 @@
+ #include <iterator>
+ #include <map>
  #include <mutex>
+-#include <string>
+-#include <system_error>
+-#include <utility>
+-#include <vector>
 +#include <chrono>
 +#include <ctime>
 +#include <rex/platform/file.h>
@@ -157,10 +166,85 @@ index 32b7f14c5bd933355c15471ddda46fe1526d9ace..1f4c341946ba1d2c3f37b7eab2208fe8
  
  namespace rex {
  
-@@ -72,6 +78,22 @@ std::ofstream& CSVFile() {
+@@ -97,80 +99,22 @@
+   return log;
  }
  
- int g_csv_frame_count = 0;
+-constinit std::mutex g_csv_mutex;
+-constinit std::atomic<bool> g_csv_open{false};
+-
+-constinit std::mutex g_run_info_mutex;
+-
+-InfoRows& RunInfoRows() {
+-  static InfoRows rows;
+-  return rows;
+-}
+-
+-// Settings that went back to their default lose their row. Unregistered ones keep theirs.
+-void ListSettings(CSVLog& csv) {
+-  for (SettingBase* setting : REX_SETTINGS().Enumerate()) {
+-    const std::string text = setting->GetText();
+-    if (text == setting->GetDefaultText()) {
+-      csv.setting_rows.erase(setting->GetName());
+-      continue;
+-    }
+-    csv.setting_rows.insert_or_assign(
+-        setting->GetName(),
+-        detail::RedactSettingText(setting->GetType(), !setting->GetConstraints().allowed.empty(),
+-                                  text));
+-  }
+-}
+-
+-std::string BuildRunInfo(CSVLog& csv) {
+-  ListSettings(csv);
+-  InfoRows rows;
+-  rows.emplace_back("schema", "1");
+-  rows.emplace_back("build", GetBuildStamp());
+-  rows.emplace_back("start_utc", csv.start_utc);
+-  std::string gauges;
+-  for (size_t i = 0; i < csv.columns; ++i) {
+-    if (IsGauge(i)) {
+-      if (!gauges.empty())
+-        gauges += ';';
+-      gauges += g_names[i].data();
+-    }
+-  }
+-  rows.emplace_back("gauges", std::move(gauges));
+-  {
+-    std::lock_guard lock(g_run_info_mutex);
+-    rows.insert(rows.end(), RunInfoRows().begin(), RunInfoRows().end());
+-  }
+-  for (const auto& [name, text] : csv.setting_rows) {
+-    rows.emplace_back("setting." + name, text);
+-  }
+-  return detail::FormatRunInfo(rows);
+-}
+-
+-void WriteRunInfo(CSVLog& csv) {
+-  std::string text = BuildRunInfo(csv);
+-  if (csv.info_written && text == csv.info_text)
+-    return;
+-  std::ofstream file(csv.info_path, std::ios::out | std::ios::trunc | std::ios::binary);
+-  file.write(text.data(), static_cast<std::streamsize>(text.size()));
+-  if (!file) {
+-    REXLOG_WARN("perf: failed to write the run info at {}", rex::string::PathToUTF8(csv.info_path));
+-    return;
+-  }
+-  csv.info_text = std::move(text);
+-  csv.info_written = true;
+-}
+-
+-void CloseCSVLocked(CSVLog& csv) {
+-  g_csv_open.store(false, std::memory_order_release);
+-  if (csv.file.is_open()) {
+-    csv.file.flush();
+-    csv.file.close();
+-    if (csv.info_written) {
+-      WriteRunInfo(csv);
+-    }
+-  }
+-  csv.file.clear();
++int g_csv_frame_count = 0;
 +std::atomic<bool> g_enabled{false}, g_csv_active{false};
 +std::chrono::steady_clock::time_point g_start;
 +
@@ -176,11 +260,10 @@ index 32b7f14c5bd933355c15471ddda46fe1526d9ace..1f4c341946ba1d2c3f37b7eab2208fe8
 +  if (ticks == static_cast<std::clock_t>(-1)) return std::nullopt;
 +  return static_cast<i64>(static_cast<f64>(ticks) * 1000000.0 / CLOCKS_PER_SEC);
 +#endif
-+}
+ }
  
  }  // namespace
- 
-@@ -115,13 +137,21 @@ const char* GetCounterName(CounterID id) {
+@@ -215,13 +159,21 @@
    return "unknown";
  }
  
@@ -202,7 +285,7 @@ index 32b7f14c5bd933355c15471ddda46fe1526d9ace..1f4c341946ba1d2c3f37b7eab2208fe8
    const size_t idx = static_cast<size_t>(id);
    if (idx < kMaxCounters)
      g_counters[idx].value.fetch_add(delta, std::memory_order_relaxed);
-@@ -133,6 +163,7 @@ i64 GetCounter(CounterID id) {
+@@ -233,6 +185,7 @@
  }
  
  void ResetFrameCounters() {
@@ -210,71 +293,174 @@ index 32b7f14c5bd933355c15471ddda46fe1526d9ace..1f4c341946ba1d2c3f37b7eab2208fe8
    const size_t count = CounterCount();
    for (size_t i = 0; i < count; ++i) {
      if (IsGauge(i)) {
-@@ -154,24 +185,26 @@ void InitCounters() {
+@@ -254,55 +207,47 @@
      c.value.store(0, std::memory_order_relaxed);
    for (auto& s : g_snapshot)
      s.store(0, std::memory_order_relaxed);
+-}
+-
+-void SetCSVLogPath(const std::filesystem::path& path) {
+-  std::lock_guard lock(g_csv_mutex);
+-  CSVLog& csv = CSV();
+-  CloseCSVLocked(csv);
+-  csv.frames = 0;
+-  csv.columns = 0;
+-  csv.header_written = false;
+-  csv.overflow_warned = false;
+-  csv.info_path.clear();
+-  csv.setting_rows.clear();
+-  csv.info_text.clear();
+-  csv.info_written = false;
 +  SetCountersEnabled(GetPerfSettings().counters.Get() || !GetPerfSettings().log_csv.Get().empty());
 +  SetCSVLogPath(GetPerfSettings().log_csv.Get());
- }
- 
- void SetCSVLogPath(const std::string& path) {
-   auto& csv = CSVFile();
--  if (csv.is_open()) {
--    csv.close();
--  }
++}
++
++void SetCSVLogPath(const std::string& path) {
++  auto& csv = CSVFile();
 +  CloseCSV();
-   g_csv_frame_count = 0;
++  g_csv_frame_count = 0;
  
    if (path.empty())
      return;
  
--  csv.open(rex::string::to_path(path), std::ios::out | std::ios::trunc);
+-  {
+-    std::lock_guard info_lock(g_run_info_mutex);
+-    RunInfoRows().clear();
+-  }
+-  csv.start_utc =
+-      std::format("{:%Y-%m-%dT%H:%M:%SZ}",
+-                  std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()));
+-  csv.info_path = path;
+-  csv.info_path += ".info";
+-
+-  if (path.has_parent_path()) {
+-    std::error_code ec;
+-    std::filesystem::create_directories(path.parent_path(), ec);
+-  }
+-  csv.file.open(path, std::ios::out | std::ios::trunc | std::ios::binary);
+-  if (!csv.file) {
+-    csv.file.clear();
+-    REXLOG_WARN("perf: failed to open CSV log at {}", rex::string::PathToUTF8(path));
 +  csv.open(platform::HostPath(rex::string::to_path(path)), std::ios::out | std::ios::trunc);
-   if (!csv) {
-     REXLOG_WARN("perf: failed to open CSV log at {}", path);
++  if (!csv) {
++    REXLOG_WARN("perf: failed to open CSV log at {}", path);
      return;
    }
- 
+-  g_csv_open.store(true, std::memory_order_release);
++
 +  g_start = std::chrono::steady_clock::now();
 +  csv << "runtime_elapsed_us,process_cpu_us,";
-   const size_t count = CounterCount();
-   for (size_t i = 0; i < count; ++i) {
-     if (i > 0)
-@@ -179,13 +212,20 @@ void SetCSVLogPath(const std::string& path) {
-     csv << g_names[i].data();
-   }
-   csv << '\n';
++  const size_t count = CounterCount();
++  for (size_t i = 0; i < count; ++i) {
++    if (i > 0)
++      csv << ',';
++    csv << g_names[i].data();
++  }
++  csv << '\n';
 +  g_csv_active.store(csv.good(), std::memory_order_relaxed);
  }
  
  void WriteCSVFrame() {
+-  if (!g_csv_open.load(std::memory_order_acquire))
 +  if (!CountersEnabled()) return;
-   auto& csv = CSVFile();
-   if (!csv.is_open())
++  auto& csv = CSVFile();
++  if (!csv.is_open())
      return;
- 
+-  std::lock_guard lock(g_csv_mutex);
+-  CSVLog& csv = CSV();
+-  if (!csv.file.is_open())
+-    return;
+-
++
 +  const auto elapsed = std::chrono::duration_cast<std::chrono::microseconds>(
 +      std::chrono::steady_clock::now() - g_start).count();
 +  csv << elapsed << ',';
 +  if (const auto cpu = ProcessCPUTimeUs()) csv << *cpu;
 +  csv << ',';
    const size_t count = CounterCount();
-   for (size_t i = 0; i < count; ++i) {
-     if (i > 0)
-@@ -200,6 +240,7 @@ void WriteCSVFrame() {
+   const bool first_frame = !csv.header_written;
+   std::string row;
+@@ -342,72 +287,9 @@
  }
  
  void CloseCSV() {
+-  std::lock_guard lock(g_csv_mutex);
+-  CloseCSVLocked(CSV());
+-}
+-
+-void SetRunInfo(std::string_view key, std::string_view value) {
+-  std::lock_guard lock(g_run_info_mutex);
+-  InfoRows& rows = RunInfoRows();
+-  for (auto& [row_key, row_value] : rows) {
+-    if (row_key == key) {
+-      row_value = value;
+-      return;
+-    }
+-  }
+-  rows.emplace_back(std::string(key), std::string(value));
+-}
+-
+-namespace {
+-
+-constinit std::atomic<RunLimitHandler> g_run_limit_handler{nullptr};
+-constinit detail::RunLimit g_run_limit{};
+-constinit bool g_run_limit_configured = false;
+-
+-bool PrepareRunLimit() {
+-  if (!g_run_limit_configured) {
+-    PerfSettings& perf = GetPerfSettings();
+-    g_run_limit.Configure(perf.exit_after_seconds.Get(), perf.exit_after_frames.Get());
+-    g_run_limit_configured = true;
+-  }
+-  return g_run_limit.IsEnabled();
+-}
+-
+-void CountRunFrame(u64 now_ns) {
+-  if (!g_run_limit.OnFrameEnd(now_ns))
+-    return;
+-  REXLOG_INFO("perf: run limit reached after {} frames and {:.1f} s", g_run_limit.GetFrames(),
+-              g_run_limit.GetElapsedSeconds());
+-  // The limit frame is the last CSV row. Shutdown frames are not measured.
+-  CloseCSV();
+-  if (const RunLimitHandler handler = g_run_limit_handler.load(std::memory_order_acquire)) {
+-    handler();
+-  }
+-}
+-
+-}  // namespace
+-
+-void SetRunLimitHandler(RunLimitHandler handler) {
+-  g_run_limit_handler.store(handler, std::memory_order_release);
+-}
+-
+-bool IsGPUTimingRequested() {
+-  return GetPerfSettings().gpu_timing.Get();
+-}
+-
+-namespace detail {
+-
+-void OnRunFrameEnd() {
+-  if (!PrepareRunLimit())
+-    return;
+-  const auto now = std::chrono::steady_clock::now().time_since_epoch();
+-  CountRunFrame(
+-      static_cast<u64>(std::chrono::duration_cast<std::chrono::nanoseconds>(now).count()));
+-}
+-
+-void OnRunFrameEndAt(u64 now_ns) {
+-  if (PrepareRunLimit()) {
+-    CountRunFrame(now_ns);
 +  g_csv_active.store(false, std::memory_order_relaxed);
-   if (CSVFile().is_open()) {
-     CSVFile().close();
++  if (CSVFile().is_open()) {
++    CSVFile().close();
    }
+ }
+ 
 diff --git a/src/gpu/xenos/command_processor.cpp b/src/gpu/xenos/command_processor.cpp
-index 2f8156f07cf1a1a92a3ab37e2466bbf32b166836..d0e0106710977b680d7fbc4df4047fd9a6cf728e 100644
+index 29b1ac32e661f348141553a2389690b82315a033..192df5a103e55d955f5817865e210b9d8ce23f95 100644
 --- a/src/gpu/xenos/command_processor.cpp
 +++ b/src/gpu/xenos/command_processor.cpp
-@@ -982,21 +982,6 @@ bool CommandProcessor::ExecutePacketType3_XE_SWAP(memory::RingBuffer* reader,
+@@ -1079,21 +1079,6 @@
                                                    [[maybe_unused]] u32 packet, u32 count) {
    REX_PROFILE_SCOPE("gpu");
  
@@ -296,7 +482,7 @@ index 2f8156f07cf1a1a92a3ab37e2466bbf32b166836..d0e0106710977b680d7fbc4df4047fd9
    u32 magic = reader->ReadAndSwap<memory::FourCCT>();
    REX_ASSERT(magic == kSwapSignature);
  
-@@ -1006,6 +991,19 @@ bool CommandProcessor::ExecutePacketType3_XE_SWAP(memory::RingBuffer* reader,
+@@ -1103,6 +1088,19 @@
    reader->AdvanceRead((count - 4) * sizeof(u32));
  
    IssueSwap(frontbuffer_ptr, frontbuffer_width, frontbuffer_height);
@@ -317,10 +503,10 @@ index 2f8156f07cf1a1a92a3ab37e2466bbf32b166836..d0e0106710977b680d7fbc4df4047fd9
      graphics_system_->NotifySwap();
    }
 diff --git a/src/gpu/xenos/command_processor.h b/src/gpu/xenos/command_processor.h
-index a83a296ef6b3cf716a5145ef51400fd244acc5b9..bae1aab79270d1bd638d6c682cff86ffb119da08 100644
+index 9964f3200925227300f863693bb18c3541c904d8..de27131f0276847612d5ac9dc9448051ee6e0adb 100644
 --- a/src/gpu/xenos/command_processor.h
 +++ b/src/gpu/xenos/command_processor.h
-@@ -188,6 +188,7 @@ class REX_GPU_XENOS_API CommandProcessor : public rex::NonCopyable {
+@@ -188,6 +188,7 @@
  
   protected:
    bool last_swap_succeeded_ = false;
@@ -329,7 +515,7 @@ index a83a296ef6b3cf716a5145ef51400fd244acc5b9..bae1aab79270d1bd638d6c682cff86ff
    static constexpr u32 kQueryFinished = std::byteswap(0xFFFFFEEDu);
  
 diff --git a/src/gpu/xenos/d3d12/pipeline_cache.cpp b/src/gpu/xenos/d3d12/pipeline_cache.cpp
-index c3b156de4ef29274f798c2bf8fd4c97f0db4dc51..ef533ffa0558e76b349a0fc6d9b02aa3ca4bc18e 100644
+index 38128486f25bebe7afccb6c0d797b3725b28cb07..88e5be3a899540b86f776e520951ab1e9de14ba5 100644
 --- a/src/gpu/xenos/d3d12/pipeline_cache.cpp
 +++ b/src/gpu/xenos/d3d12/pipeline_cache.cpp
 @@ -35,6 +35,7 @@
@@ -340,7 +526,7 @@ index c3b156de4ef29274f798c2bf8fd4c97f0db4dc51..ef533ffa0558e76b349a0fc6d9b02aa3
  #include "gpu/xenos/d3d12/render_target_cache.h"
  #include "gpu/xenos/format/dxbc.h"
  #include "gpu/xenos/pipeline_priority.h"
-@@ -1051,6 +1052,9 @@ bool PipelineCache::TranslateAnalyzedShader(DXBCShaderTranslator& translator,
+@@ -1064,6 +1065,9 @@
                                              D3D12Shader::D3D12Translation& translation,
                                              IDxbcConverter* dxbc_converter, IDxcUtils* dxc_utils,
                                              IDxcCompiler* dxc_compiler) {
@@ -350,7 +536,7 @@ index c3b156de4ef29274f798c2bf8fd4c97f0db4dc51..ef533ffa0558e76b349a0fc6d9b02aa3
    D3D12Shader& shader = static_cast<D3D12Shader&>(translation.GetShader());
  
    translator.SetOptions(GetDXBCOptions());
-@@ -2437,6 +2441,9 @@ const std::vector<u32>& PipelineCache::GetGeometryShader(GeometryShaderKey key)
+@@ -2450,6 +2454,9 @@
  
  ID3D12PipelineState* PipelineCache::CreateD3D12Pipeline(
      const PipelineRuntimeDescription& runtime_description) {
@@ -361,53 +547,61 @@ index c3b156de4ef29274f798c2bf8fd4c97f0db4dc51..ef533ffa0558e76b349a0fc6d9b02aa3
  
    if (runtime_description.pixel_shader != nullptr) {
 diff --git a/src/gpu/xenos/xenos_counters.h b/src/gpu/xenos/xenos_counters.h
-index 1a15fc3d6323f44102784255495ea4ff1df09871..f3a14d725f4f3255c81c0e6f8dd77ebd64af7e8b 100644
+index 02c1c73e6dd5dcbe58ac6400257b8d5144096cca..148da2763ab6a2a2e6dbc593dc6bd7b53cdcb929 100644
 --- a/src/gpu/xenos/xenos_counters.h
 +++ b/src/gpu/xenos/xenos_counters.h
-@@ -22,7 +22,7 @@ namespace rex::gpu {
+@@ -76,9 +76,19 @@
   * the table logs a warning and is left out.
   */
  inline void RegisterXenosCounters() {
--  constexpr std::array<const char*, 7> kNames = {
+-  for (const XenosCounter& xenos_counter : kXenosCounters) {
+-    if (auto counter = platform::RegisterCounter(xenos_counter.name, xenos_counter.type);
+-        !counter) {
 +  constexpr std::array<const char*, 12> kNames = {
-       "draw_calls",
-       "command_buffer_stalls",
-       "vertices_processed",
-@@ -30,6 +30,8 @@ inline void RegisterXenosCounters() {
-       "texture_cache_misses",
-       "pipeline_cache_hits",
-       "pipeline_cache_misses",
++      "draw_calls",
++      "command_buffer_stalls",
++      "vertices_processed",
++      "texture_cache_hits",
++      "texture_cache_misses",
++      "pipeline_cache_hits",
++      "pipeline_cache_misses",
 +      "shader_translation_us", "shader_translations",
 +      "pipeline_creation_us", "pipeline_creations", "swap_failures",
-   };
-   for (const char* name : kNames) {
-     if (auto counter = platform::RegisterCounter(name); !counter) {
++  };
++  for (const char* name : kNames) {
++    if (auto counter = platform::RegisterCounter(name); !counter) {
+       REXGPU_WARN("{}", counter.error().message);
+     }
+   }
 diff --git a/tests/unit/CMakeLists.txt b/tests/unit/CMakeLists.txt
-index d3835db6f92620a29079b36a6a1d48a5d96959bc..250b566cfa2208f6f43f8f89259ca65fa0980553 100644
+index 391f02b2e8cffafe902929618b9e799f83b501b3..a1a0952927cc3de7223fc4b26131e6627760b904 100644
 --- a/tests/unit/CMakeLists.txt
 +++ b/tests/unit/CMakeLists.txt
-@@ -495,7 +495,7 @@ if (WIN32)
+@@ -550,7 +550,7 @@
  endif ()
  
  target_compile_options(
 -  unit_tests PRIVATE -UTRACY_ENABLE -UREXGLUE_ENABLE_PROFILING -UREXGLUE_ENABLE_PERF_COUNTERS
 +  unit_tests PRIVATE -UTRACY_ENABLE -UREXGLUE_ENABLE_PROFILING
  )
- 
- set_target_properties(unit_tests PROPERTIES RUNTIME_OUTPUT_DIRECTORY $<TARGET_FILE_DIR:rexkernel>)
+ # Tells the tests that the SDK objects they link have perf counters.
+ if (REXGLUE_ENABLE_PERF_COUNTERS)
 diff --git a/tests/unit/base/counter_test.cpp b/tests/unit/base/counter_test.cpp
-index 386d57a69d4633135b0ad59b9329f7f316a53889..9949dbd38ad04d886031d5812f0c70ddad99b36c 100644
+index c7c46bb75d9baa48fc8ba1ef5146d6d5ec1b60f9..d0ea18be9675e94f8c6b770074bea547f828e192 100644
 --- a/tests/unit/base/counter_test.cpp
 +++ b/tests/unit/base/counter_test.cpp
-@@ -15,6 +15,7 @@
- #include <string>
+@@ -22,9 +22,7 @@
+ #include <vector>
  
  #include <rex/platform/perf.h>
+-#include <rex/types.h>
+-
+-#include "base/core_settings.h"
 +#include <rex/utility.h>
  
  using rex::platform::CounterID;
  using rex::platform::CounterType;
-@@ -48,6 +49,8 @@ REX_TEST_CASE("A frame snapshot zeroes accumulators and keeps gauges", "[base][p
+@@ -101,6 +99,8 @@
    REQUIRE(gauge_result);
    const CounterID accumulator = *accumulator_result;
    const CounterID gauge = *gauge_result;

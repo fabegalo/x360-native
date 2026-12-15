@@ -1,17 +1,17 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 34f4bdce6b7e9429475595bd9353f42894ae6888..8273849dfa74a9e06776672d04875352d696e95e 100644
+index ed8f323014d44c19f16df441b36012b69a72a3a7..0bb0758dcd950706eb04e6de25b13501d60e3427 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -44,6 +44,8 @@ if (PROJECT_IS_TOP_LEVEL)
+@@ -43,6 +43,8 @@
+   set_property(GLOBAL PROPERTY USE_FOLDERS ON)
  endif ()
  set(CMAKE_FOLDER "sdk")
- 
-+option(REXGLUE_CONTENT_ONLY "Build static base and filesystem services for content tools" OFF)
 +
++option(REXGLUE_CONTENT_ONLY "Build static base and filesystem services for content tools" OFF)
+ 
  option(REXGLUE_BUILD_TESTS "Build unit tests" ${PROJECT_IS_TOP_LEVEL})
  option(REXGLUE_BUILD_PPC_TESTS "Build PPC instruction tests" OFF)
- option(REXGLUE_ENABLE_SANITIZERS "Enable UndefinedBehaviorSanitizer" OFF)
-@@ -297,6 +299,11 @@ if (REXGLUE_BUILD_TESTS)
+@@ -297,6 +299,11 @@
    list(APPEND CMAKE_MODULE_PATH "${REXGLUE_ROOT}/thirdparty/catch2/extras")
  endif ()
  
@@ -23,7 +23,7 @@ index 34f4bdce6b7e9429475595bd9353f42894ae6888..8273849dfa74a9e06776672d04875352
  # Third party dependencies (vendored sources only)
  add_subdirectory(thirdparty)
  
-@@ -312,6 +319,10 @@ add_compile_options(
+@@ -312,6 +319,10 @@
  )
  
  add_subdirectory(src/base)
@@ -35,10 +35,10 @@ index 34f4bdce6b7e9429475595bd9353f42894ae6888..8273849dfa74a9e06776672d04875352
  add_subdirectory(src/ppc)
  add_subdirectory(src/filesystem)
 diff --git a/include/rex/platform.h b/include/rex/platform.h
-index e86a6af2cb208a11d70e97a956e7894b2130c15e..7fab663c3bc348757a56204ad3cf46d2f5097d1a 100644
+index 372c88663204a925685dd9211b442a78112fff23..e9c8b2b4b23f728b87f3d33bb2647860ad405bc2 100644
 --- a/include/rex/platform.h
 +++ b/include/rex/platform.h
-@@ -167,7 +167,9 @@
+@@ -163,7 +163,9 @@
   * REX_API void Break();
   * @endcode
   */
@@ -83,10 +83,10 @@ index 4f04205deba3bedaaf0ebecc0f5d1ddc3c9bd326..977476a43434e485b9e1423be38e3daa
  rex_target_headers(rexfilesystem DIRS filesystem)
  rexglue_link_host_allocator(rexfilesystem)
 diff --git a/src/filesystem/xex.cpp b/src/filesystem/xex.cpp
-index a35f5febcfdca9c437f923f3a1884911f2d6a525..ee57d86c49a477215e2a1ec2f8f21c3fbdd06457 100644
+index d1c1149f3d83af6a029f487c83d64e957bdb3b80..d7a9c9a77c302079f30c0f8ea45de505069c5c9d 100644
 --- a/src/filesystem/xex.cpp
 +++ b/src/filesystem/xex.cpp
-@@ -54,14 +54,26 @@ XEXSettings& XEXOptions() {
+@@ -54,14 +54,26 @@
  }
  
  const Key& MasterKey(XEXKey key) {

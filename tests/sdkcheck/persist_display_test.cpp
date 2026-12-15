@@ -61,7 +61,7 @@ TEST_CASE("VdPersistDisplay retains the actual descriptor and transfers its allo
     CHECK(c.Load32(scratch + 32) == 0);
     memory->SystemHeapFree(image);
   });
-  runtime.Unload();
+  runtime.Unload(rex::kernel::TitleUnloadReason::kAppStop);
   CHECK(runtime.GetPersistedDisplay().buffer == 0);
 }
 

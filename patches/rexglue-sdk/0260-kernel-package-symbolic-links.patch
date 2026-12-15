@@ -15,10 +15,10 @@ index a132e1d0fa9c420d340b7746f9be2e0025c3c8d0..ad7a77a17259406b5bc9af1a4af3569e
     * Replaces the table with the standard game, update, Harddisk0 and cache partition mounts.
     *
 diff --git a/include/rex/filesystem/file_system_factory.h b/include/rex/filesystem/file_system_factory.h
-index a0e98872a383359d3d48c7f6697f705ae8635cc0..9fde6d1e8f580c938153c9a1c079c95ea4753109 100644
+index 89020a0a8df5b24f52649188a5b60a619148809b..7fa2ea97cee155d2d7753d93327cc641988f8fde 100644
 --- a/include/rex/filesystem/file_system_factory.h
 +++ b/include/rex/filesystem/file_system_factory.h
-@@ -28,7 +28,7 @@ class IContainerImage;
+@@ -31,7 +31,7 @@
  struct XContentPackageHeader;
  
  /** Creates file systems and parsers. Its objects must be destroyed before the module unloads. */

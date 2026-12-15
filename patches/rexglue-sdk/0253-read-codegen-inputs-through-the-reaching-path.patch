@@ -1,8 +1,8 @@
 diff --git a/src/codegen/config.cpp b/src/codegen/config.cpp
-index cdadf5e5ee4cfc14340a8d26ee19af45283e9a0a..b1f21d96c31c74cb308467331ef0fec2a9bacb9d 100644
+index f50379887617e8e6d0bf5c0bd26b730b5c0fd750..dadc3bc02b062ed78a31df0ac1938ed0ffdec496 100644
 --- a/src/codegen/config.cpp
 +++ b/src/codegen/config.cpp
-@@ -446,19 +446,27 @@ bool LoadRecursive(const std::filesystem::path& file_path, RecompilerConfig& cfg
+@@ -468,19 +468,27 @@
      REXCG_FAIL(false, "config circular include detected: {}", canonical_str);
    }
    visited.insert(canonical_str);
@@ -36,10 +36,10 @@ index cdadf5e5ee4cfc14340a8d26ee19af45283e9a0a..b1f21d96c31c74cb308467331ef0fec2
    return loaded;
  }
 diff --git a/src/codegen/project_recompiler.cpp b/src/codegen/project_recompiler.cpp
-index 46903b016bc3cea51641a51d6d5b21191745c5dc..efc67a5601e148e68440a60596e3e07d2d3a54b4 100644
+index cea9ee7dbdb4dd5d9087e403324de6cd32dc5e55..3bd20d885e306e2388ebf47dbae4b3cbbaa3d477 100644
 --- a/src/codegen/project_recompiler.cpp
 +++ b/src/codegen/project_recompiler.cpp
-@@ -336,9 +336,11 @@ Result<void> ProjectRecompiler::Run(const ProjectRecompilerOptions& opts) {
+@@ -359,9 +359,11 @@
      }
    }
    fs::path game_root;
@@ -51,7 +51,7 @@ index 46903b016bc3cea51641a51d6d5b21191745c5dc..efc67a5601e148e68440a60596e3e07d
      std::error_code ec;
      game_image = fs::is_regular_file(resolved, ec);
      if (!game_image && !fs::is_directory(resolved, ec)) {
-@@ -360,11 +362,12 @@ Result<void> ProjectRecompiler::Run(const ProjectRecompilerOptions& opts) {
+@@ -383,11 +385,12 @@
        return Err<void>(ErrorCategory::kIO,
                         std::format("Entrypoint XEX not found: {}", entry_xex_path.string()));
      }
@@ -65,7 +65,7 @@ index 46903b016bc3cea51641a51d6d5b21191745c5dc..efc67a5601e148e68440a60596e3e07d
      if (entry_rel.empty() || *entry_rel.begin() == "..") {
        return Err<void>(ErrorCategory::kValidation,
                         std::format("Entrypoint XEX '{}' resolves outside game root '{}'",
-@@ -386,7 +389,7 @@ Result<void> ProjectRecompiler::Run(const ProjectRecompilerOptions& opts) {
+@@ -409,7 +412,7 @@
      if (!fs::exists(file)) {
        return std::nullopt;
      }
@@ -74,7 +74,7 @@ index 46903b016bc3cea51641a51d6d5b21191745c5dc..efc67a5601e148e68440a60596e3e07d
      if (relative.empty() || *relative.begin() == "..") {
        return std::nullopt;
      }
-@@ -403,7 +406,7 @@ Result<void> ProjectRecompiler::Run(const ProjectRecompilerOptions& opts) {
+@@ -426,7 +429,7 @@
      }
    }
  
@@ -83,7 +83,7 @@ index 46903b016bc3cea51641a51d6d5b21191745c5dc..efc67a5601e148e68440a60596e3e07d
    if (!tool) {
      return Err<void>(ErrorCategory::kIO,
                       std::format("Failed to load entrypoint XEX: {}", tool.error().message));
-@@ -432,7 +435,7 @@ Result<void> ProjectRecompiler::Run(const ProjectRecompilerOptions& opts) {
+@@ -473,7 +476,7 @@
        }
        dll_xex_path = fs::canonical(dll_xex_path);
  

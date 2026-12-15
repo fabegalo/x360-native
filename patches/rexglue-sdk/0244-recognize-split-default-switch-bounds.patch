@@ -1,11 +1,12 @@
 diff --git a/src/codegen/function_scanner.cpp b/src/codegen/function_scanner.cpp
-index ce5ba0f4beb2cb87d73c65fb78ab5e3261693c41..c7f4959c7ead64f32dfed98a6dffd0bb42ebdd87 100644
+index a2488b9206cb005b1ebf869aeeff4b2d530f071c..68eb1b396087544ee342a3617c24043cda139a79 100644
 --- a/src/codegen/function_scanner.cpp
 +++ b/src/codegen/function_scanner.cpp
-@@ -106,6 +106,55 @@ bool IsBlockTerminator(const DecodedInsn& insn, const CodeRegion& region,
+@@ -111,7 +111,54 @@
    return false;
  }
  
+-constexpr u8 kEveryCRField = 0xFF;
 +std::optional<Bounds> SplitDefaultBounds(DecodedBinary& decoded, u32 branchAddress,
 +                                            u32 bctr, u8 index, u32 start) {
 +  using namespace rex::codegen::detail;
@@ -54,21 +55,28 @@ index ce5ba0f4beb2cb87d73c65fb78ab5e3261693c41..c7f4959c7ead64f32dfed98a6dffd0bb
 +  }
 +  return Bounds{compare->D.UIMM() + 1, index, *fallback->branch_target, true};
 +}
-+
- /**
-  * Scans back from a bctr for the bounds of its index register. The scan starts no lower than the
-  * function start and stops at an unconditional terminator, since earlier comparisons are
-@@ -135,8 +184,12 @@ Bounds ScanForBounds(DecodedBinary& decoded, const Limits& limits, u32 bctr_addr
-     if (!insn)
-       break;
  
--    if (IsTerminator(*insn) && !IsConditional(*insn))
+ /**
+  * Returns the condition register fields an instruction writes, as a mask with bit n set for crn.
+@@ -280,17 +327,10 @@
+       break;
+     }
+ 
+-    if (IsTerminator(*insn)) {
+-      auto* before = scan_addr >= scan_lower_bound + 4 ? decoded.FindInsn(scan_addr - 4) : nullptr;
+-      const bool is_inverted_form = insn->opcode == Opcode::b && leaves_span(*insn) && before &&
+-                                    before->opcode == Opcode::bc && IsConditional(*before) &&
+-                                    GetBranchTarget(*before) == scan_addr + 4;
+-      if (!is_inverted_form || repeated_write)
+-        return no_bound("unconditional terminator", scan_addr);
+-      bounding_branch = before;
+-      table_on_taken_side = true;
+-      scan_addr -= 4;
+-      scanned++;
 +    if (IsTerminator(*insn) && !IsConditional(*insn)) {
 +      if (auto bounds = SplitDefaultBounds(decoded, scan_addr, bctr_addr,
 +                                            expected_reg, scan_lower_bound))
 +        return *bounds;
        break;
-+    }
- 
-     using namespace rex::codegen::detail;
+     }
  

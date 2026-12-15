@@ -1,8 +1,8 @@
 diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
-index 7829b67613accf14bf16f82be9ff025ee0df055b..dcb6e38ced4a28283022e9e7dbed28f29d4cc7f2 100644
+index fecf70dd81e4e4cf4ce4bf731da5cb071cfad05d..c2ce4e8f69c9c8fb6b886c96ad322c37de05ddde 100644
 --- a/src/kernel/title_state.cpp
 +++ b/src/kernel/title_state.cpp
-@@ -267,6 +267,22 @@ Result<void> TitleState::LoadKernel() {
+@@ -269,6 +269,22 @@
      }
    }
  
@@ -26,7 +26,7 @@ index 7829b67613accf14bf16f82be9ff025ee0df055b..dcb6e38ced4a28283022e9e7dbed28f2
    g_active.store(&owner_, std::memory_order_release);
    if (tool_mode_) {
 diff --git a/tests/unit/kernel/title_runtime_test.cpp b/tests/unit/kernel/title_runtime_test.cpp
-index 50aea8c2a6d2a1dacb843e2c922f0edddf6e7c50..b49dd80bb91703c961f035fddf7ce1f28b8cd497 100644
+index 3bf27462c4d5371dd4d3ceadfce7190b00cea237..c028e11dd0a005b12f18537a2c7b3aa00d679245 100644
 --- a/tests/unit/kernel/title_runtime_test.cpp
 +++ b/tests/unit/kernel/title_runtime_test.cpp
 @@ -35,6 +35,7 @@
@@ -37,7 +37,7 @@ index 50aea8c2a6d2a1dacb843e2c922f0edddf6e7c50..b49dd80bb91703c961f035fddf7ce1f2
  #include <filesystem>
  #include "kernel/apu.h"
  #include <algorithm>
-@@ -82,7 +83,10 @@ struct Title {
+@@ -85,7 +86,10 @@
  
    void WriteImage() const { rex::test::WriteTitle(folder.path / "game"); }
  
@@ -49,7 +49,7 @@ index 50aea8c2a6d2a1dacb843e2c922f0edddf6e7c50..b49dd80bb91703c961f035fddf7ce1f2
  };
  
  rex::ppc::PPCImage MakeImage() {
-@@ -740,3 +744,75 @@ REX_TEST_CASE("codegen loads without launching", "[codegen][tool]") {
+@@ -747,3 +751,75 @@
  }
  
  }  // namespace tool_runtime_tests

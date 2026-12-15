@@ -15,7 +15,7 @@ class Dash9199Settings final : public rex::SettingOwner {
 
 class Dash9199App : public x360n::SessionTitleApp {
  public:
-  Dash9199App() : SessionTitleApp("dash_9199", kPPCImageConfig) {}
+  Dash9199App() : SessionTitleApp("dash_9199", GetRecompiledModule()) {}
   ~Dash9199App() override { Shutdown(); }
  protected:
   rex::Result<void> OnConfigure(rex::SettingsRegistry& settings) override {

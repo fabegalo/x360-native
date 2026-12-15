@@ -3,5 +3,5 @@
 
 class IrukaApp : public x360n::SessionTitleApp {
  public:
-  IrukaApp() : SessionTitleApp("iruka", kPPCImageConfig) {}
+  IrukaApp() : SessionTitleApp("iruka", GetRecompiledModule()) {}
 };

@@ -1,8 +1,8 @@
 diff --git a/src/gpu/xenos/d3d12/render_target_cache.cpp b/src/gpu/xenos/d3d12/render_target_cache.cpp
-index 55454a3bea83b769c3df2a38478ea90fa6ca033e..39cce0c79997a04837e854ae10b081fb07cf4af6 100644
+index 50d65e1a6bc21b77fad3ab9b0694da761c45f192..163586ce1690f042723fc956bf06e1115cddcc86 100644
 --- a/src/gpu/xenos/d3d12/render_target_cache.cpp
 +++ b/src/gpu/xenos/d3d12/render_target_cache.cpp
-@@ -69,11 +69,20 @@ namespace shaders {
+@@ -70,11 +70,20 @@
  #include "../shaders/bytecode/d3d12_5_1/resolve_full_64bpp_scaled_cs.h"
  #include "../shaders/bytecode/d3d12_5_1/resolve_full_8bpp_cs.h"
  #include "../shaders/bytecode/d3d12_5_1/resolve_full_8bpp_scaled_cs.h"
@@ -25,7 +25,7 @@ index 55454a3bea83b769c3df2a38478ea90fa6ca033e..39cce0c79997a04837e854ae10b081fb
          {shaders::kResolveFast32BPP1x2xMSAACS, sizeof(shaders::kResolveFast32BPP1x2xMSAACS),
           shaders::kResolveFast32BPP1x2xMSAAScaledCS,
           sizeof(shaders::kResolveFast32BPP1x2xMSAAScaledCS)},
-@@ -96,6 +105,16 @@ const D3D12RenderTargetCache::ResolveCopyShaderCode
+@@ -97,6 +106,16 @@
           shaders::kResolveFull64BPPScaledCS, sizeof(shaders::kResolveFull64BPPScaledCS)},
          {shaders::kResolveFull128BPPCS, sizeof(shaders::kResolveFull128BPPCS),
           shaders::kResolveFull128BPPScaledCS, sizeof(shaders::kResolveFull128BPPScaledCS)},
@@ -42,7 +42,7 @@ index 55454a3bea83b769c3df2a38478ea90fa6ca033e..39cce0c79997a04837e854ae10b081fb
  };
  
  const u32 D3D12RenderTargetCache::kTransferUsedRootParameters[static_cast<size_t>(
-@@ -296,10 +315,14 @@ bool D3D12RenderTargetCache::Initialize() {
+@@ -297,10 +316,14 @@
    direct_resolve_root_signature_color_->AddRef();
    direct_resolve_root_signature_depth_->AddRef();
  
@@ -59,7 +59,7 @@ index 55454a3bea83b769c3df2a38478ea90fa6ca033e..39cce0c79997a04837e854ae10b081fb
      REX_ASSERT(resolve_copy_shader_code.unscaled && resolve_copy_shader_code.unscaled_size &&
                 resolve_copy_shader_code.scaled && resolve_copy_shader_code.scaled_size);
      ID3D12PipelineState* resolve_copy_pipeline = gpu::d3d12::objects::CreateComputePipeline(
-@@ -1095,7 +1118,7 @@ bool D3D12RenderTargetCache::Resolve(IPhysicalMemory& memory, D3D12SharedMemory&
+@@ -1101,7 +1124,7 @@
      u32 copy_group_count_x, copy_group_count_y;
      draw_state::ResolveCopyShaderIndex copy_shader =
          resolve_info.GetCopyShader(GetDrawResolutionScaleX(), GetDrawResolutionScaleY(),
@@ -68,7 +68,7 @@ index 55454a3bea83b769c3df2a38478ea90fa6ca033e..39cce0c79997a04837e854ae10b081fb
      REX_ASSERT(copy_group_count_x && copy_group_count_y);
      if (copy_shader != draw_state::ResolveCopyShaderIndex::kUnknown) {
        const draw_state::ResolveCopyShaderTraits& copy_shader_info =
-@@ -1194,8 +1217,14 @@ bool D3D12RenderTargetCache::Resolve(IPhysicalMemory& memory, D3D12SharedMemory&
+@@ -1200,8 +1223,14 @@
              command_list.D3DSetComputeRoot32BitConstants(
                  0, sizeof(copy_shader_constants) / sizeof(u32), &copy_shader_constants, 0);
            }
@@ -86,10 +86,10 @@ index 55454a3bea83b769c3df2a38478ea90fa6ca033e..39cce0c79997a04837e854ae10b081fb
            command_list.D3DDispatch(copy_group_count_x, copy_group_count_y, 1);
  
 diff --git a/src/gpu/xenos/d3d12/render_target_cache.h b/src/gpu/xenos/d3d12/render_target_cache.h
-index f4f0bc7933390f916914d4b7f9d44f347f7721f1..c07a41ddf6d609ca4f8d5e3e0a07c4c2a3393bd9 100644
+index b7330097f30f552b09219dd3a0d846b6a5436de4..f065dbd6c10b968d58978b16d5947a1d910ca9ab 100644
 --- a/src/gpu/xenos/d3d12/render_target_cache.h
 +++ b/src/gpu/xenos/d3d12/render_target_cache.h
-@@ -181,10 +181,18 @@ class D3D12RenderTargetCache final : public RenderTargetCache {
+@@ -183,10 +183,18 @@
      const void* scaled;
      size_t scaled_size;
    };
@@ -113,10 +113,10 @@ index f4f0bc7933390f916914d4b7f9d44f347f7721f1..c07a41ddf6d609ca4f8d5e3e0a07c4c2
    class D3D12RenderTarget final : public RenderTarget {
     public:
 diff --git a/src/gpu/xenos/draw_state.cpp b/src/gpu/xenos/draw_state.cpp
-index 1b02017b31403a82353ed946730caed66ae359a5..50aa7df4770863256d28d13080ffe01a4d643bba 100644
+index 76107ce59e70bcc6359b0a7901001c8cb5b5b0f6..a3fa2f5d2ce40ac2a2cc83e57e59ad096869cdd2 100644
 --- a/src/gpu/xenos/draw_state.cpp
 +++ b/src/gpu/xenos/draw_state.cpp
-@@ -839,8 +839,9 @@ bool GetResolveInfo(const XenosSettings& settings, const xenos::RegisterFile& re
+@@ -949,8 +949,9 @@
  ResolveCopyShaderIndex ResolveRequest::GetCopyShader(u32 draw_resolution_scale_x,
                                                       u32 draw_resolution_scale_y,
                                                       ResolveCopyShaderConstants& constants_out,
@@ -128,7 +128,7 @@ index 1b02017b31403a82353ed946730caed66ae359a5..50aa7df4770863256d28d13080ffe01a
    ResolveCopyShaderIndex shader = ResolveCopyShaderIndex::kUnknown;
    bool is_depth = IsCopyingDepth();
    ResolveEDRAMLayout edram_info = is_depth ? depth_edram_info : color_edram_info;
-@@ -855,7 +856,8 @@ ResolveCopyShaderIndex ResolveRequest::GetCopyShader(u32 draw_resolution_scale_x
+@@ -965,7 +966,8 @@
         (source_format == xenos::ColorRenderTargetFormat::k_16_16_16_16 &&
          copy_dest_info.copy_dest_format == xenos::ColorFormat::k_16_16_16_16));
    if (is_depth || fixed16_raw_integer_copy ||
@@ -139,10 +139,10 @@ index 1b02017b31403a82353ed946730caed66ae359a5..50aa7df4770863256d28d13080ffe01a
         xenos::IsColorResolveFormatBitwiseEquivalent(
             static_cast<xenos::ColorRenderTargetFormat>(color_edram_info.format),
 diff --git a/src/gpu/xenos/draw_state.h b/src/gpu/xenos/draw_state.h
-index e28990c8cc0c34bb3778825627efff827ed7cd01..563e28bb4dc2aa5637644bd506a8b18df7fd0e96 100644
+index 3562ef149df0b258e3df1d3085779ea272c20ec8..b1122110701b085b00a00694c62a9448f859a51b 100644
 --- a/src/gpu/xenos/draw_state.h
 +++ b/src/gpu/xenos/draw_state.h
-@@ -513,9 +513,13 @@ struct REX_GPU_XENOS_API ResolveRequest {
+@@ -618,9 +618,13 @@
      pitch_out = edram_info.pitch_tiles;
    }
  
@@ -159,10 +159,10 @@ index e28990c8cc0c34bb3778825627efff827ed7cd01..563e28bb4dc2aa5637644bd506a8b18d
    bool IsClearingDepth() const { return rb_copy_control.depth_clear_enable != 0; }
  
 diff --git a/src/gpu/xenos/vulkan/render_target_cache.cpp b/src/gpu/xenos/vulkan/render_target_cache.cpp
-index 2baa3e412af3834458eedb29df9785f4ef1a16e3..d0ea5f0eea3d2ef46618f9b7b3b548bec6b2504a 100644
+index 0be40ff0d29d23fecf2ef243673b473fb661d611..7daeb32f3e1b32265ace7ec3fc86f545e168839b 100644
 --- a/src/gpu/xenos/vulkan/render_target_cache.cpp
 +++ b/src/gpu/xenos/vulkan/render_target_cache.cpp
-@@ -70,11 +70,20 @@ namespace shaders {
+@@ -72,11 +72,20 @@
  #include "../shaders/vulkan_spirv/resolve_full_64bpp_scaled_cs.h"
  #include "../shaders/vulkan_spirv/resolve_full_8bpp_cs.h"
  #include "../shaders/vulkan_spirv/resolve_full_8bpp_scaled_cs.h"
@@ -185,7 +185,7 @@ index 2baa3e412af3834458eedb29df9785f4ef1a16e3..d0ea5f0eea3d2ef46618f9b7b3b548be
          {shaders::kResolveFast32BPP1x2xMSAACS, sizeof(shaders::kResolveFast32BPP1x2xMSAACS),
           shaders::kResolveFast32BPP1x2xMSAAScaledCS,
           sizeof(shaders::kResolveFast32BPP1x2xMSAAScaledCS)},
-@@ -97,6 +106,16 @@ const VulkanRenderTargetCache::ResolveCopyShaderCode
+@@ -99,6 +108,16 @@
           shaders::kResolveFull64BPPScaledCS, sizeof(shaders::kResolveFull64BPPScaledCS)},
          {shaders::kResolveFull128BPPCS, sizeof(shaders::kResolveFull128BPPCS),
           shaders::kResolveFull128BPPScaledCS, sizeof(shaders::kResolveFull128BPPScaledCS)},
@@ -202,7 +202,7 @@ index 2baa3e412af3834458eedb29df9785f4ef1a16e3..d0ea5f0eea3d2ef46618f9b7b3b548be
  };
  
  const VulkanRenderTargetCache::TransferPipelineLayoutInfo
-@@ -560,10 +579,14 @@ bool VulkanRenderTargetCache::Initialize(u32 shared_memory_binding_count) {
+@@ -562,10 +581,14 @@
    create_direct_resolve_pipeline_layout(descriptor_set_layout_sampled_image_x2_,
                                          &direct_resolve_pipeline_layout_depth_);
  
@@ -219,7 +219,7 @@ index 2baa3e412af3834458eedb29df9785f4ef1a16e3..d0ea5f0eea3d2ef46618f9b7b3b548be
      REX_ASSERT(resolve_copy_shader_code.unscaled && resolve_copy_shader_code.unscaled_size_bytes &&
                 resolve_copy_shader_code.scaled && resolve_copy_shader_code.scaled_size_bytes);
      VkPipeline resolve_copy_pipeline = gpu::vulkan::objects::CreateComputePipeline(
-@@ -1075,7 +1098,7 @@ bool VulkanRenderTargetCache::Resolve(IPhysicalMemory& memory, VulkanSharedMemor
+@@ -1099,7 +1122,7 @@
      u32 copy_group_count_x, copy_group_count_y;
      draw_state::ResolveCopyShaderIndex copy_shader =
          resolve_info.GetCopyShader(GetDrawResolutionScaleX(), GetDrawResolutionScaleY(),
@@ -228,7 +228,7 @@ index 2baa3e412af3834458eedb29df9785f4ef1a16e3..d0ea5f0eea3d2ef46618f9b7b3b548be
      REX_ASSERT(copy_group_count_x && copy_group_count_y);
      if (copy_shader != draw_state::ResolveCopyShaderIndex::kUnknown) {
        const draw_state::ResolveCopyShaderTraits& copy_shader_info =
-@@ -1167,8 +1190,14 @@ bool VulkanRenderTargetCache::Resolve(IPhysicalMemory& memory, VulkanSharedMemor
+@@ -1199,8 +1222,14 @@
                                                    static_cast<u32>(copy_dest_use_length)));
            }
            UseEDRAMBuffer(EDRAMBufferUsage::kComputeRead);
@@ -246,10 +246,10 @@ index 2baa3e412af3834458eedb29df9785f4ef1a16e3..d0ea5f0eea3d2ef46618f9b7b3b548be
            descriptor_sets[kResolveCopyDescriptorSetEDRAM] = edram_storage_buffer_descriptor_set_;
            descriptor_sets[kResolveCopyDescriptorSetDest] = descriptor_set_dest;
 diff --git a/src/gpu/xenos/vulkan/render_target_cache.h b/src/gpu/xenos/vulkan/render_target_cache.h
-index 54a531a18168fb51bfd85e20ddc9cc21acf3c0b3..8d1ac5e1f489e9ac351a3f5e2eb4f634eb269cac 100644
+index 913c1b9970a8428f390769c449b4d27723190e28..1bb73638c275115eee91d6e98ad3739204b69494 100644
 --- a/src/gpu/xenos/vulkan/render_target_cache.h
 +++ b/src/gpu/xenos/vulkan/render_target_cache.h
-@@ -256,11 +256,19 @@ class VulkanRenderTargetCache final : public RenderTargetCache {
+@@ -260,10 +260,18 @@
    VkDescriptorSet edram_storage_buffer_descriptor_set_;
  
    VkPipelineLayout resolve_copy_pipeline_layout_ = VK_NULL_HANDLE;
@@ -266,9 +266,8 @@ index 54a531a18168fb51bfd85e20ddc9cc21acf3c0b3..8d1ac5e1f489e9ac351a3f5e2eb4f634
 +  static const ResolveCopyShaderCode kResolveCopyShaders[kResolveCopyShaderCount];
 +  std::array<VkPipeline, kResolveCopyShaderCount>
        resolve_copy_pipelines_{};
- 
-+  // On the fragment shader interlock path, the render pass key is used purely
 +
++  // On the fragment shader interlock path, the render pass key is used purely
+ 
    /** On the fragment shader interlock path it only passes parameters to pipeline setup. */
    RenderPassKey last_update_render_pass_key_;
-   VkRenderPass last_update_render_pass_ = VK_NULL_HANDLE;

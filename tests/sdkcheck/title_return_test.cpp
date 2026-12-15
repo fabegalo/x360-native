@@ -58,7 +58,7 @@ TEST_CASE("initial title processor does not depend on preceding host workers", "
   TitleRuntime rt(rex::ppc::PPCImage{});
   REQUIRE(rt.GetTitlePaths().game_root.Set(work.dir));
   REQUIRE(rt.GetTitlePaths().entry.Set("default.xex")); REQUIRE(rt.GetTitlePaths().imports.Set(""));
-  rex::ScopeGuard unload([&] {rt.Unload(); CHECK(rt.GetTitlePaths().game_root.Reset());
+  rex::ScopeGuard unload([&] {rt.Unload(rex::kernel::TitleUnloadReason::kAppStop); CHECK(rt.GetTitlePaths().game_root.Reset());
     CHECK(rt.GetTitlePaths().entry.Reset()); CHECK(rt.GetTitlePaths().imports.Reset());});
   REQUIRE(rt.Load());
   REQUIRE(GetFunctionDispatcher(rt).InitializeFunctionTable(0x82010000,0x1000,0x82000000,0x20000));

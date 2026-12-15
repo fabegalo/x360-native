@@ -9,10 +9,10 @@ index f4bad09f4c573be523d20a1232fe9adff0f6dfcf..d06b0da274cf377a102bc7893b878076
 +
 +REX_XAM_FORWARD(__imp__XamIsDataCenterMode)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 870659ecef8831ce6308a84fb625404b5882089b..9e5d190c4b4fad410619708e2bff7a99d953c154 100644
+index a78ce294a53597e9d0978e40e48802a78b3b341d..15036f496e55bc6d2ce2ebfd3eb4aad76c7a15ee 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -502,7 +502,7 @@ REX_EXPORT_STUB(__imp__XamIsCounterMeasureActivated);
+@@ -501,7 +501,7 @@
  REX_EXPORT_STUB(__imp__XamIsCurrentTitleDatacenterClient);
  REX_EXPORT_STUB(__imp__XamIsCurrentTitleDatacenterDash);
  REX_EXPORT_STUB(__imp__XamIsCurrentTitleIptv);

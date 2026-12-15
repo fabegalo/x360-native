@@ -1,4 +1,4 @@
-Original file headers from ReXGlue 54dc932a01b044847f022810a6abbb9d4f8ca4d4 (new files), with preserved historical notices. BSD-3-Clause terms are in rexglue-sdk.txt. Local modifications are identified by patches/rexglue-sdk/README.md and deps.lock.json.
+Original file headers from ReXGlue 0a5135fadf3befbf7782a7417cef68c730c5b443 (new files), with preserved historical notices. BSD-3-Clause terms are in rexglue-sdk.txt. Local modifications are identified by patches/rexglue-sdk/README.md and deps.lock.json.
 
 --- include/rex/assert.h ---
 /**

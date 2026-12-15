@@ -1,8 +1,8 @@
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-index 1134552bb3eebc03584f010c965c4a8e88c1404e..7665538ea4cb0bfd31419d3be300787fcab56bbb 100644
+index 712ce9dd2d6e1ec2f3447f29a54513c20eb9cf81..2afc3a4bdadbc50811a9fa409108f98cd0905dd3 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-@@ -195,7 +195,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -224,7 +224,7 @@
     * System constants in the std140 layout, vec2 aligned to 8 bytes and vec3 and vec4 to 16.
     * SystemConstantIndex and the BeginTranslation members must match.
     */

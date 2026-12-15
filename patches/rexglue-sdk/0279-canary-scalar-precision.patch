@@ -12,10 +12,10 @@ index d681832194aeb45b4d3fadadea4fab084ce40631..5e5bd9855aeb6cd9a5bf81443007317d
      {"xenos.occlusion_query", "gpu.xenos.occlusion_query"},
      {"occlusion_query_viz", "gpu.xenos.occlusion_query_viz"},
 diff --git a/src/gpu/xenos/draw_extent_estimator.h b/src/gpu/xenos/draw_extent_estimator.h
-index 597a29ce44639484451f8a8a14885e390fcd2243..2ebffdca23884dfc8ad9a86b1e882df84c55e91c 100644
+index 52aee0bebfb677ba0e4588893f3909a92902d250..6826285c8ffd59fb5c2bc296c5ccfc960c2fb7cf 100644
 --- a/src/gpu/xenos/draw_extent_estimator.h
 +++ b/src/gpu/xenos/draw_extent_estimator.h
-@@ -30,7 +30,7 @@ class DrawExtentEstimator {
+@@ -31,7 +31,7 @@
        : register_file_(register_file),
          settings_(settings),
          physical_memory_(memory),
@@ -25,10 +25,10 @@ index 597a29ce44639484451f8a8a14885e390fcd2243..2ebffdca23884dfc8ad9a86b1e882df8
    /**
     * Returns the maximum Y in pixels covered by the vertices of the current draw. The bound is
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
-index 32b7f1720df67f3cfaca09c41873be3126383e7c..e244f0413d49936e59389d38834b308a7535beb0 100644
+index 6525440eedb03d0734a99334a8e8db0f65a4d3ea..9f001ac7aa666cfe9eefb784b82db74cf5ae3e8f 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
-@@ -87,6 +87,7 @@ ShaderModificationKey DXBCShaderTranslator::GetDefaultVertexShaderModification(
+@@ -87,6 +87,7 @@
    if (options_.unorm8_fixed16)
      shader_modification.value |= Modification::kUnorm8Fixed16;
    if (!options_.scaled_texture_offsets) shader_modification.value |= Modification::kScaledTextureOffsetsDisabled;
@@ -36,7 +36,7 @@ index 32b7f1720df67f3cfaca09c41873be3126383e7c..e244f0413d49936e59389d38834b308a
    return shader_modification.value;
  }
  
-@@ -101,6 +102,7 @@ ShaderModificationKey DXBCShaderTranslator::GetDefaultPixelShaderModification(
+@@ -101,6 +102,7 @@
    if (!options_.scaled_texture_offsets) shader_modification.value |= Modification::kScaledTextureOffsetsDisabled;
    shader_modification.pixel.rt0_blend_rgb_factor_for_premult = xenos::BlendFactor::kOne;
    shader_modification.pixel.rt0_blend_a_factor_for_premult = xenos::BlendFactor::kOne;
@@ -45,10 +45,10 @@ index 32b7f1720df67f3cfaca09c41873be3126383e7c..e244f0413d49936e59389d38834b308a
  }
  
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-index c018c3128d8ea1c570ad99c5cb8c0719cc390179..e791689ea1aa8d28cf758445313f616dc5cf1cbb 100644
+index 158dc0c35b01e90567945a9e344fd8b75b4cece1..63fff70a3bddc60ef8a5d0b37e0286c6d6323bc6 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-@@ -96,6 +96,7 @@ class DXBCShaderTranslator : public ShaderTranslator {
+@@ -99,6 +99,7 @@
      static constexpr ShaderModificationKey kInterpolatorNoPerspective{0, static_cast<u64>(1) << 1};
  
      static constexpr ShaderModificationKey kScaledTextureOffsetsDisabled{0, u64{1} << 17};
@@ -898,10 +898,10 @@ index cb4629ec4396e9eb402079dbf2f3bfbacd00cd92..88626c25ef822c7c6df3994e061b0a4e
    ExportSink* export_sink_ = nullptr;
  
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
-index 62c65a081800494715eb139bf572adc0e1025893..cf988cad71a3911f9b498d9556d7e488a25e7f55 100644
+index a688517a454e4a577b726b386e910115dc3f3377..893a78061555b0cdcfabfabe8aee94573e8dcc64 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
-@@ -83,6 +83,7 @@ ShaderModificationKey SPIRVShaderTranslator::GetDefaultVertexShaderModification(
+@@ -83,6 +83,7 @@
        dynamic_addressable_register_count;
    shader_modification.vertex.host_vertex_shader_type = host_vertex_shader_type;
    if (!scaled_texture_offsets_) shader_modification.value |= Modification::kScaledTextureOffsetsDisabled;
@@ -909,7 +909,7 @@ index 62c65a081800494715eb139bf572adc0e1025893..cf988cad71a3911f9b498d9556d7e488
    return shader_modification.value;
  }
  
-@@ -93,6 +94,7 @@ ShaderModificationKey SPIRVShaderTranslator::GetDefaultPixelShaderModification(
+@@ -93,6 +94,7 @@
    if (!scaled_texture_offsets_) shader_modification.value |= Modification::kScaledTextureOffsetsDisabled;
    shader_modification.pixel.rt0_blend_rgb_factor_for_premult = xenos::BlendFactor::kOne;
    shader_modification.pixel.rt0_blend_a_factor_for_premult = xenos::BlendFactor::kOne;
@@ -918,10 +918,10 @@ index 62c65a081800494715eb139bf572adc0e1025893..cf988cad71a3911f9b498d9556d7e488
  }
  
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-index c6e87f8bff33ec49509c752d6d8dbaa7482808b1..918ca3644543afc230a7a305420d42decb1068cc 100644
+index 4bb3de44e730838909274ace646eca7e5471ee7f..0b05974514b3336ffecc99b137da27db20ad4f0a 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-@@ -52,6 +52,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -57,6 +57,7 @@
      static constexpr ShaderModificationKey kXenosVIZSurvey{0, static_cast<u64>(1) << 9};
  
      static constexpr ShaderModificationKey kScaledTextureOffsetsDisabled{0, u64{1} << 17};
@@ -929,7 +929,7 @@ index c6e87f8bff33ec49509c752d6d8dbaa7482808b1..918ca3644543afc230a7a305420d42de
  
      enum class DepthStencilMode : u32 {
        kNoModifiers,
-@@ -426,14 +427,15 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -431,14 +432,15 @@
    SPIRVShaderTranslator(const Features& features, bool native_2x_msaa_with_attachments,
                          bool native_2x_msaa_no_attachments, bool edram_fragment_shader_interlock,
                          u32 draw_resolution_scale_x = 1, u32 draw_resolution_scale_y = 1,
@@ -947,7 +947,7 @@ index c6e87f8bff33ec49509c752d6d8dbaa7482808b1..918ca3644543afc230a7a305420d42de
  
    ShaderModificationKey GetDefaultVertexShaderModification(
        u32 dynamic_addressable_register_count,
-@@ -835,6 +837,11 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -884,6 +886,11 @@
     * @param memexport_em_potentially_written_before Bit mask of eM# elements possibly written.
     * @param predicate_written Set when the operation writes the predicate.
     */
@@ -959,7 +959,7 @@ index c6e87f8bff33ec49509c752d6d8dbaa7482808b1..918ca3644543afc230a7a305420d42de
    spv::Id ProcessScalarALUOperation(const ParsedALUInstruction& instr,
                                      u8 memexport_em_potentially_written_before,
                                      bool& predicate_written);
-@@ -1053,6 +1060,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -1146,6 +1153,7 @@
    u32 draw_resolution_scale_x_;
    u32 draw_resolution_scale_y_;
    bool scaled_texture_offsets_;
@@ -1331,10 +1331,10 @@ index 55bee6437bb5f5cdfcb1043251373da2ee972dd1..864cc5ff1524ad2218d567cb3edb1cf6
  
      case xenos::ucode::AluScalarOpcode::kRetainPrev:
 diff --git a/src/gpu/xenos/vulkan/pipeline_cache.cpp b/src/gpu/xenos/vulkan/pipeline_cache.cpp
-index b0c747ae754fb9097f92e16950731fda2e30efed..6a42e022d4af5597548271936545e6e5197aff4f 100644
+index 01e9203f875f337ed2fddfee057e30f0fd6f5721..3629f30583cf64c7c6cf82d7f5c067c49be3efbf 100644
 --- a/src/gpu/xenos/vulkan/pipeline_cache.cpp
 +++ b/src/gpu/xenos/vulkan/pipeline_cache.cpp
-@@ -117,7 +117,8 @@ bool VulkanPipelineCache::Initialize() {
+@@ -119,7 +119,8 @@
        render_target_cache_.IsMSAA2xNoAttachmentsSupported(), edram_fragment_shader_interlock,
        render_target_cache_.GetDrawResolutionScaleX(),
        render_target_cache_.GetDrawResolutionScaleY(),
@@ -1345,10 +1345,10 @@ index b0c747ae754fb9097f92e16950731fda2e30efed..6a42e022d4af5597548271936545e6e5
    if (edram_fragment_shader_interlock) {
      std::vector<u8> depth_only_fragment_shader_code =
 diff --git a/src/gpu/xenos/xenos_settings.h b/src/gpu/xenos/xenos_settings.h
-index dedd40461ec9a08f8d622bfe0f2ea076a321239c..04f6934b2d8de944ec46b170303a18986666e716 100644
+index 4e26110d400339acbcde276beaa4a4e38b15e2bf..270fa118e30336b27ef8db6f6d268fd450f4fb0c 100644
 --- a/src/gpu/xenos/xenos_settings.h
 +++ b/src/gpu/xenos/xenos_settings.h
-@@ -39,6 +39,8 @@ class XenosSettings : public SettingOwner {
+@@ -39,6 +39,8 @@
    REX_SETTING(i32, query_occlusion_fake_sample_count, 1000,
                "Fake sample count for occlusion queries", Range{1, 100000});
    REX_SETTING(bool, allow_invalid_fetch_constants, false, "Allow invalid fetch constants");

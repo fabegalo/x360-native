@@ -18,7 +18,7 @@
 
 class Dash17559App : public x360n::SessionTitleApp {
  public:
-  Dash17559App() : SessionTitleApp("dash_17559", kPPCImageConfig) {}
+  Dash17559App() : SessionTitleApp("dash_17559", GetRecompiledModule()) {}
   ~Dash17559App() override { Shutdown(); }
 
  protected:

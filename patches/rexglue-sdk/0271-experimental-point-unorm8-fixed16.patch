@@ -12,10 +12,10 @@ index 098f1261dee15e03dc0e9f2a0b71106c099e4e5c..941882d688589f7f379c3908bf0bbafe
      {"vulkan.vulkan_depth_bias_force_unorm", "gpu.vulkan.depth_bias_force_unorm"},
      {"xenos.vulkan_async_skip_incomplete_frames", "gpu.vulkan.async_skip_incomplete_frames"},
 diff --git a/src/gpu/xenos/d3d12/pipeline_cache.cpp b/src/gpu/xenos/d3d12/pipeline_cache.cpp
-index e0f639dc2806ee3ad3737b1e0394183d77a5b798..290a574a0c3973ee339896df8953b0b2cd5ba8f9 100644
+index e2a57a649a7da8a97f806b3b8c6df3d8d56ea80f..6b492edaceb58c1da6fae5f98a63a910a9752aaf 100644
 --- a/src/gpu/xenos/d3d12/pipeline_cache.cpp
 +++ b/src/gpu/xenos/d3d12/pipeline_cache.cpp
-@@ -78,6 +78,7 @@ DXBCOptions PipelineCache::GetDXBCOptions() const {
+@@ -78,6 +78,7 @@
    const D3D12Settings& settings = command_processor_.GetD3D12Settings();
    DXBCOptions options;
    options.source_map = settings.dxbc_source_map.Get();
@@ -37,10 +37,10 @@ index f922b487d3171436283bbfe2bb2241c31e4a9c68..23677134a38f9bfc26f9bc3975a62443
                "Native stencil value output for Intel");
    REX_SETTING(std::string, render_target_path, "",
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
-index d18f93048c254c0219210c275268d88204c8a0e5..18bdb2955ecc65d1971c76f2a99847a07cbc2a3e 100644
+index c05c23a6cfc6aa3a9dcac0fa3efadfccdb118276..ed38e300b2df799300b66734617f0dcd708408d9 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
-@@ -84,6 +84,8 @@ u64 DXBCShaderTranslator::GetDefaultVertexShaderModification(
+@@ -84,6 +84,8 @@
        dynamic_addressable_register_count;
    shader_modification.vertex.host_vertex_shader_type = host_vertex_shader_type;
    shader_modification.vertex.interpolator_mask = (UINT32_C(1) << xenos::kMaxInterpolators) - 1;
@@ -49,7 +49,7 @@ index d18f93048c254c0219210c275268d88204c8a0e5..18bdb2955ecc65d1971c76f2a99847a0
    return shader_modification.value;
  }
  
-@@ -93,6 +95,8 @@ u64 DXBCShaderTranslator::GetDefaultPixelShaderModification(
+@@ -93,6 +95,8 @@
    shader_modification.pixel.dynamic_addressable_register_count = dynamic_addressable_register_count;
    shader_modification.pixel.interpolator_mask = (UINT32_C(1) << xenos::kMaxInterpolators) - 1;
    shader_modification.pixel.depth_stencil_mode = Modification::DepthStencilMode::kNoModifiers;
@@ -59,10 +59,10 @@ index d18f93048c254c0219210c275268d88204c8a0e5..18bdb2955ecc65d1971c76f2a99847a0
  }
  
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-index 8c6c1a8855ab632220c29ae53c4711c0ceb33ea6..4d42f1c1dbe9b33a12da54409805bf37542716d4 100644
+index 42738016d66a3f7fa97bac26b3bf1873d310c3a9..ede2f30917ab52dc1187fa867b40435d07637593 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-@@ -51,6 +51,7 @@ struct DXBCOptions {
+@@ -54,6 +54,7 @@
    bool use_switch = true;
    bool fuzzy_alpha_epsilon = false;
    bool scaled_texture_offsets = true;
@@ -70,7 +70,7 @@ index 8c6c1a8855ab632220c29ae53c4711c0ceb33ea6..4d42f1c1dbe9b33a12da54409805bf37
  };
  
  class DXBCShaderTranslator : public ShaderTranslator {
-@@ -85,6 +86,8 @@ class DXBCShaderTranslator : public ShaderTranslator {
+@@ -88,6 +89,8 @@
      // and surviving sample coverage to a host render target (opaque only).
      static constexpr u64 kNativeHardwareColor = static_cast<u64>(1) << 59;
      static constexpr u64 kNativeStripedSampleCounts = static_cast<u64>(1) << 58;

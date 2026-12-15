@@ -172,10 +172,10 @@ index 41eeb26d134171f93c5410a3fe47e77eb2016ea0..1be96244a803670064d1e5f779895f86
 +
 +REX_XAM_FORWARD(__imp__XamUserGetUserFlags)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 2345c98135b781ba4ad27f40e4fcc8b1be026a72..e0a60f874b073df058859132e188ddf78da0d6d4 100644
+index 3a6680572a1ff440081257346fb610a31b5f3340..926200c7e6864808284647208b77a67e41d4ac9c 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -122,7 +122,7 @@ REX_EXPORT_STUB(__imp__GetModuleHandleA);
+@@ -122,7 +122,7 @@
  REX_EXPORT_STUB(__imp__GetOverlappedResult);
  REX_EXPORT_STUB(__imp__GetProcessHeap);
  REX_EXPORT_STUB(__imp__GetSystemTime);
@@ -184,7 +184,7 @@ index 2345c98135b781ba4ad27f40e4fcc8b1be026a72..e0a60f874b073df058859132e188ddf7
  REX_EXPORT_STUB(__imp__GetTickCount);
  REX_EXPORT_STUB(__imp__GetTimeZoneInformation);
  REX_EXPORT_STUB(__imp__InjectConnectionServerNotification);
-@@ -294,7 +294,7 @@ REX_EXPORT_STUB(__imp__XamAppSetTestOption);
+@@ -293,7 +293,7 @@
  REX_EXPORT_STUB(__imp__XamAppUnloadSelf);
  REX_EXPORT_STUB(__imp__XamAppUnloadStack);
  REX_EXPORT_STUB(__imp__XamAppUnrequestLoad);
@@ -193,7 +193,7 @@ index 2345c98135b781ba4ad27f40e4fcc8b1be026a72..e0a60f874b073df058859132e188ddf7
  REX_EXPORT_STUB(__imp__XamAskUserForCSVDrainagePermission);
  REX_EXPORT_STUB(__imp__XamBackgroundDownloadBindItems);
  REX_EXPORT_STUB(__imp__XamBackgroundDownloadCacheLegacyMappingInfo);
-@@ -472,7 +472,7 @@ REX_EXPORT_STUB(__imp__XamGetTitleGlobalStorageValue);
+@@ -471,7 +471,7 @@
  REX_EXPORT_STUB(__imp__XamGetToken);
  REX_EXPORT_STUB(__imp__XamGetUserBalance);
  REX_EXPORT_STUB(__imp__XamGetUserInMemoryWindowsLiveCreds);
@@ -202,7 +202,7 @@ index 2345c98135b781ba4ad27f40e4fcc8b1be026a72..e0a60f874b073df058859132e188ddf7
  REX_EXPORT_STUB(__imp__XamGetUserPresetPresenceState);
  REX_EXPORT_STUB(__imp__XamGetUserPresetWindowsLiveCreds);
  REX_EXPORT_STUB(__imp__XamGetUserShowMessengerFriends);
-@@ -498,7 +498,7 @@ REX_EXPORT_STUB(__imp__XamIsBackgroundSceneInTransition);
+@@ -497,7 +497,7 @@
  REX_EXPORT_STUB(__imp__XamIsCSVDrainageSupported);
  REX_EXPORT_STUB(__imp__XamIsChildAccountSignedIn);
  REX_EXPORT_STUB(__imp__XamIsCounterMeasureActivated);
@@ -211,7 +211,7 @@ index 2345c98135b781ba4ad27f40e4fcc8b1be026a72..e0a60f874b073df058859132e188ddf7
  REX_EXPORT_STUB(__imp__XamIsCurrentTitleDatacenterClient);
  REX_EXPORT_STUB(__imp__XamIsCurrentTitleDatacenterDash);
  REX_EXPORT_STUB(__imp__XamIsCurrentTitleIptv);
-@@ -1324,19 +1324,19 @@ REX_EXPORT_STUB(__imp__XamPartySetConnectivityGraph);
+@@ -1323,19 +1323,19 @@
  REX_EXPORT_STUB(__imp__XamPartySetJoinable);
  REX_EXPORT_STUB(__imp__XamPartySetTestDelay);
  REX_EXPORT_STUB(__imp__XamPartySetTestFlags);
@@ -238,7 +238,7 @@ index 2345c98135b781ba4ad27f40e4fcc8b1be026a72..e0a60f874b073df058859132e188ddf7
  REX_EXPORT_STUB(__imp__XamIsGuideDisabled);
  REX_EXPORT_STUB(__imp__XamIsMessageBoxActive);
  REX_EXPORT_STUB(__imp__XamIsNuiUIActive);
-@@ -1477,7 +1477,7 @@ REX_EXPORT_STUB(__imp__XamUserGetOnlineXUIDFromOfflineXUID);
+@@ -1476,7 +1476,7 @@
  REX_EXPORT_STUB(__imp__XamUserGetReportingInfo);
  REX_EXPORT_STUB(__imp__XamUserGetRequestedUserIndexMask);
  REX_EXPORT_STUB(__imp__XamUserGetSubscriptionType);

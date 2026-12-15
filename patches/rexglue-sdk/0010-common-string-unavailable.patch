@@ -9,10 +9,10 @@ index 9675f5a4489188b1f763d455c2f7ad34880c4217..2987384269b6f1c9a1f5360ca8ca411f
 +
 +REX_XAM_FORWARD(__imp__XamLookupCommonStringByIndex)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index a2769ace098de25c2d101a7a2fa217ef0c05c16c..bbd65457969d0be66484d69d82447684da39a815 100644
+index 7e5eaaf2919c8aba79f3a66f7110b20263fc659e..7c3ad4235d5d3637050519144721dc6e999985fb 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -542,7 +542,7 @@ REX_EXPORT_STUB(__imp__XamLoaderSetSpindleSpeed);
+@@ -541,7 +541,7 @@
  REX_EXPORT_STUB(__imp__XamLoaderShouldConfirmReboot);
  REX_EXPORT_STUB(__imp__XamLocateTitle);
  REX_EXPORT_STUB(__imp__XamLogLocalizationEtx);

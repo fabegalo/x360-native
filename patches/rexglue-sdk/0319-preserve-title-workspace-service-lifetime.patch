@@ -1,8 +1,8 @@
 diff --git a/src/kernel/title_runtime.cpp b/src/kernel/title_runtime.cpp
-index 43a924aa7622f3b65b3df0a4485547bc353d90a7..d5ae2879974faee86833315290f50b0ae28538f8 100644
+index e64d64a18df399fd61876f6cd379f5a866ad4849..821446f8c90cefc69dc3403e965e0b0152d4b921 100644
 --- a/src/kernel/title_runtime.cpp
 +++ b/src/kernel/title_runtime.cpp
-@@ -148,7 +148,7 @@ kernel::IThreadRegistry& TitleRuntime::GetThreadRegistry() {
+@@ -152,7 +152,7 @@
  }
  
  kernel::ITitleWorkspace& TitleRuntime::GetGuestWorkspace() {
@@ -12,10 +12,10 @@ index 43a924aa7622f3b65b3df0a4485547bc353d90a7..d5ae2879974faee86833315290f50b0a
  
  kernel::ISystemHeap& TitleRuntime::GetGuestHeap() {
 diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
-index 9388dab68f63c40629cad538ffe66bb11c9ec315..ae0c7be2ee366145be46439dd05e0a3cb44e8454 100644
+index 676b7417cccf6dbb3a73de64feb299c83ce4918e..debdb6a668a044bf4ec5163dacfb8c8a54ba17fe 100644
 --- a/src/kernel/title_state.cpp
 +++ b/src/kernel/title_state.cpp
-@@ -594,16 +594,18 @@ WorkspaceHeap& TitleState::GetWorkspace() {
+@@ -630,16 +630,18 @@
  }
  
  Result<u32> TitleState::Allocate(u32 size, bool zero) {
@@ -41,7 +41,7 @@ index 9388dab68f63c40629cad538ffe66bb11c9ec315..ae0c7be2ee366145be46439dd05e0a3c
  
  IModuleRegistry& TitleState::GetModuleRegistry() {
 diff --git a/src/kernel/title_state.h b/src/kernel/title_state.h
-index a5f450b7136aab066c5c8bffa8842232ceb95187..fe4e05d1e351f7b0d63e64994f73698100bbdfa0 100644
+index 3e4a5856d9e3bbb51b20d71681a8244923473a8e..d33946fdd1eec361a540313baca4ab890328b0f4 100644
 --- a/src/kernel/title_state.h
 +++ b/src/kernel/title_state.h
 @@ -43,6 +43,7 @@
@@ -52,7 +52,7 @@ index a5f450b7136aab066c5c8bffa8842232ceb95187..fe4e05d1e351f7b0d63e64994f736981
  #include <rex/kernel/kernel_settings.h>
  #include <rex/kernel/title_exit.h>
  #include <rex/kernel/title_debug_output.h>
-@@ -339,6 +340,8 @@ class TitleState : public ITitleExit,
+@@ -365,6 +366,8 @@
    kernel::IThreadRegistry& GetThreadRegistry();
  
    kernel::WorkspaceHeap& GetWorkspace();

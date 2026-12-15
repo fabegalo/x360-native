@@ -111,15 +111,11 @@ constexpr rex::DriverRegistration kDrivers[] = {
 #endif
 };
 }
-class NativeProvider final : public rex::IModule, public rex::IDriverModule {
+class NativeProvider final : public rex::Module, public rex::IDriverModule {
  public:
-  REX_MODULE_SERVES(::rex::IDriverModule)
-  std::string_view GetName() const override { return "rexgpu-native"; }
-  std::span<const rex::InterfaceType> GetRequiredInterfaces() const override {
-    static constexpr rex::InterfaceType required[] = {
-        rex::gpu::IGraphicsSystem::kInterface, rex::ISettingsRegistry::kInterface};
-    return required;
-  }
+  REX_MODULE_NAME("rexgpu-native")
+  REX_SERVES(::rex::IDriverModule)
+  REX_NEEDS(rex::gpu::IGraphicsSystem, rex::ISettingsRegistry)
   rex::Result<void> Connect(rex::IInterfaceFactory& factory) override {
     auto& graphics = *factory.Get<rex::gpu::IGraphicsSystem>();
     registry_ = factory.Get<rex::ISettingsRegistry>();
@@ -136,9 +132,6 @@ class NativeProvider final : public rex::IModule, public rex::IDriverModule {
   }
   rex::Result<void> Init() override { return rex::Ok(); }
   void Shutdown() override {}
-  rex::IInterface* QueryInterface(std::string_view name, rex::u32 version) override {
-    return rex::FindModuleInterface<rex::IDriverModule>(*this, name, version);
-  }
   std::span<const rex::DriverRegistration> GetDrivers() const override { return kDrivers; }
  private:
   rex::ISettingsRegistry* registry_ = nullptr;

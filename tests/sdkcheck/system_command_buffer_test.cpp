@@ -163,6 +163,6 @@ TEST_CASE("VdSwap runs the published system command buffer and presents its fram
   rex::kernel::xboxkrnl::SetSystemSwapCallback(rt, &ObserveSwap);
   });
   REQUIRE(rex::kernel::StateOf(rt).GetSystemCommandBufferState().callback.load() != nullptr);
-  rt.Unload();
+  rt.Unload(rex::kernel::TitleUnloadReason::kAppStop);
   CHECK(rex::kernel::StateOf(rt).GetSystemCommandBufferState().callback.load() == nullptr);
 }

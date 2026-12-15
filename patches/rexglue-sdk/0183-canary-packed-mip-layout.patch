@@ -11,10 +11,10 @@ index 90c8307c83419adc18f068a7e1cde533a01905a6..aaf0a3a73fb1288d61055f4ef7d50368
   * @param width_minus_1_out Receives the width in texels minus 1.
   * @param height_minus_1_out Receives the height in texels minus 1.
 diff --git a/src/gpu/xenos/d3d12/texture_cache.cpp b/src/gpu/xenos/d3d12/texture_cache.cpp
-index c0da0ccbc7899a642c393e6eeaa5a3e956c2c852..6b7ac13e14154c667b11745b430e20f1dd19f53f 100644
+index 002ab7b9e9a17469f96cbb82f3596e0d8e42a7ce..879af9c4d5c828fde4badd4d6b77052bb7a545f7 100644
 --- a/src/gpu/xenos/d3d12/texture_cache.cpp
 +++ b/src/gpu/xenos/d3d12/texture_cache.cpp
-@@ -898,11 +898,10 @@ D3D12TextureCache::SamplerParameters D3D12TextureCache::GetSamplerParameters(
+@@ -894,11 +894,10 @@
      parameters.border_color = xenos::BorderColor::k_ABGR_Black;
    }
  
@@ -29,7 +29,7 @@ index c0da0ccbc7899a642c393e6eeaa5a3e956c2c852..6b7ac13e14154c667b11745b430e20f1
  
    xenos::TextureFilter mag_filter = binding.mag_filter == xenos::TextureFilter::kUseFetchConst
                                          ? fetch.mag_filter
-@@ -918,6 +917,9 @@ D3D12TextureCache::SamplerParameters D3D12TextureCache::GetSamplerParameters(
+@@ -914,6 +913,9 @@
    bool mip_filter_bilinear_or_trilinear =
        mip_filter == xenos::TextureFilter::kPoint || mip_filter == xenos::TextureFilter::kLinear;
    bool mip_base_map = mip_filter == xenos::TextureFilter::kBaseMap;
@@ -40,10 +40,10 @@ index c0da0ccbc7899a642c393e6eeaa5a3e956c2c852..6b7ac13e14154c667b11745b430e20f1
    xenos::AnisoFilter aniso_filter = binding.aniso_filter == xenos::AnisoFilter::kUseFetchConst
                                          ? fetch.aniso_filter
 diff --git a/src/gpu/xenos/pipeline/texture/cache.h b/src/gpu/xenos/pipeline/texture/cache.h
-index 8f9ea284b3107a557ec339f12955eb898426d3b2..7ec5e6d7503303d4d2992f7f43bb9e6581e2ec30 100644
+index 0e68e2df3a5bc479328e07250589448430874b9d..c6f8b8d3cc38e2c8f2c857b301e9ae9991ba68a2 100644
 --- a/src/gpu/xenos/pipeline/texture/cache.h
 +++ b/src/gpu/xenos/pipeline/texture/cache.h
-@@ -41,8 +41,8 @@ namespace rex::gpu {
+@@ -41,8 +41,8 @@
   *
   * A texture with a base address and no mip address has only the largest level. With different
   * nonzero base and mip addresses the host texture has mip_max_level+1 levels and mip_min_level is
@@ -55,10 +55,10 @@ index 8f9ea284b3107a557ec339f12955eb898426d3b2..7ec5e6d7503303d4d2992f7f43bb9e65
  class REX_GPU_XENOS_API TextureCache : public rex::NonCopyable {
   public:
 diff --git a/src/gpu/xenos/vulkan/texture_cache.cpp b/src/gpu/xenos/vulkan/texture_cache.cpp
-index c1c61d1085977ada31c13acfc068e7f8af92f111..ca2a4156657b447efadefe4cbb95976c8fd5632e 100644
+index 11fe627e30863fbb1f59286c397f6cc0232ee2bd..3ab6858f42ff05624955645815f8d77bac8e5849 100644
 --- a/src/gpu/xenos/vulkan/texture_cache.cpp
 +++ b/src/gpu/xenos/vulkan/texture_cache.cpp
-@@ -678,9 +678,10 @@ VulkanTextureCache::SamplerParameters VulkanTextureCache::GetSamplerParameters(
+@@ -682,9 +682,10 @@
    bool mip_filter_bilinear_or_trilinear =
        mip_filter == xenos::TextureFilter::kPoint || mip_filter == xenos::TextureFilter::kLinear;
    parameters.mip_base_map = mip_filter == xenos::TextureFilter::kBaseMap;

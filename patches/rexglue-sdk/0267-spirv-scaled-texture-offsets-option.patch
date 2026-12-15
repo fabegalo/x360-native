@@ -15,10 +15,10 @@ index 924479fac914df0aabcb3dbb7a5fb9b4ff8609f0..098f1261dee15e03dc0e9f2a0b71106c
      {"vulkan.require_fill_mode_non_solid", "gpu.vulkan.require_fill_mode_non_solid"},
      {"vulkan.log_debug_messages", "gpu.vulkan.log_debug_messages"},
 diff --git a/src/gpu/xenos/d3d12/pipeline_cache.cpp b/src/gpu/xenos/d3d12/pipeline_cache.cpp
-index 09ae5edf5eb31bd62d87ba2b9dbd4a58f2f898e7..e0f639dc2806ee3ad3737b1e0394183d77a5b798 100644
+index 751a396c7291c5f0b41150363851da1b534f6100..e2a57a649a7da8a97f806b3b8c6df3d8d56ea80f 100644
 --- a/src/gpu/xenos/d3d12/pipeline_cache.cpp
 +++ b/src/gpu/xenos/d3d12/pipeline_cache.cpp
-@@ -80,7 +80,7 @@ DXBCOptions PipelineCache::GetDXBCOptions() const {
+@@ -80,7 +80,7 @@
    options.source_map = settings.dxbc_source_map.Get();
    options.use_switch = settings.dxbc_switch.Get();
    options.fuzzy_alpha_epsilon = settings.use_fuzzy_alpha_epsilon.Get();
@@ -41,10 +41,10 @@ index 2a5c4190fcf42451527ece150fa640011790711b..f922b487d3171436283bbfe2bb2241c3
                "Native stencil value output for Intel");
    REX_SETTING(std::string, render_target_path, "",
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-index df8ce69abd92ed53d21ce1b50513d2f7f68cd1fd..2cafd09b9bcb39cfd7e475f1026ec66bbafc4fc1 100644
+index dd8ab024b50db4a1f12f10a588636bdfa810112a..f6b1b33b66db7b0ef5d42e8d5c40d71542ac9081 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-@@ -385,13 +385,15 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -414,13 +414,15 @@
  
    SPIRVShaderTranslator(const Features& features, bool native_2x_msaa_with_attachments,
                          bool native_2x_msaa_no_attachments, bool edram_fragment_shader_interlock,
@@ -62,7 +62,7 @@ index df8ce69abd92ed53d21ce1b50513d2f7f68cd1fd..2cafd09b9bcb39cfd7e475f1026ec66b
  
    u64 GetDefaultVertexShaderModification(u32 dynamic_addressable_register_count,
                                           Shader::HostVertexShaderType host_vertex_shader_type =
-@@ -1003,6 +1005,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -1124,6 +1126,7 @@
    bool edram_fragment_shader_interlock_;
    u32 draw_resolution_scale_x_;
    u32 draw_resolution_scale_y_;
@@ -90,24 +90,29 @@ index 3af6702f7e8b94ca3721d645385c3dd76d9047f8..fd6db3c06da8c9bb1be00c8980d0449d
      spv::Id const_texture_resolution_scale_reciprocal[] = {spv::NoResult, spv::NoResult};
      if (revert_resolution_scale_axes) {
 diff --git a/src/gpu/xenos/vulkan/pipeline_cache.cpp b/src/gpu/xenos/vulkan/pipeline_cache.cpp
-index 5a6150cb6c2fe709506cc96ddee3cf470cbb5b88..39b5e270f74d53757fdc42ea1c88eda7409eff93 100644
+index 38c040baf18659047db5d3c21b6c738391ebf104..6d5c0a4248f8f5801a53fdc8e3347acd49c4ab6b 100644
 --- a/src/gpu/xenos/vulkan/pipeline_cache.cpp
 +++ b/src/gpu/xenos/vulkan/pipeline_cache.cpp
-@@ -115,7 +115,8 @@ bool VulkanPipelineCache::Initialize() {
-       render_target_cache_.IsMSAA2xAttachmentsSupported(),
-       render_target_cache_.IsMSAA2xNoAttachmentsSupported(), edram_fragment_shader_interlock,
-       render_target_cache_.GetDrawResolutionScaleX(),
--      render_target_cache_.GetDrawResolutionScaleY());
+@@ -112,7 +112,13 @@
+   bool edram_fragment_shader_interlock =
+       render_target_cache_.GetPath() == RenderTargetCache::Path::kPixelShaderInterlock;
+ 
+-  shader_translator_ = CreateShaderTranslator();
++  shader_translator_ = std::make_unique<SPIRVShaderTranslator>(
++      SPIRVShaderTranslator::Features(vulkan_device),
++      render_target_cache_.IsMSAA2xAttachmentsSupported(),
++      render_target_cache_.IsMSAA2xNoAttachmentsSupported(), edram_fragment_shader_interlock,
++      render_target_cache_.GetDrawResolutionScaleX(),
 +      render_target_cache_.GetDrawResolutionScaleY(),
 +      command_processor_.GetXenosSettings().draw_resolution_scaled_texture_offsets.Get());
  
    if (edram_fragment_shader_interlock) {
      std::vector<u8> depth_only_fragment_shader_code =
 diff --git a/src/gpu/xenos/xenos_settings.h b/src/gpu/xenos/xenos_settings.h
-index f88b87bd80d345f566234b1bc8a338ccce37800f..c10f00f71b3e2e343d2be59777298b17c1af5b4b 100644
+index 93970c31590107c6cfe61c5cd1f20f88d1083b53..bdcfd3c5dbe2102d0a1755c6d7e32917722ae013 100644
 --- a/src/gpu/xenos/xenos_settings.h
 +++ b/src/gpu/xenos/xenos_settings.h
-@@ -39,6 +39,8 @@ class XenosSettings : public SettingOwner {
+@@ -39,6 +39,8 @@
    REX_SETTING(i32, query_occlusion_fake_sample_count, 1000,
                "Fake sample count for occlusion queries", Range{1, 100000});
    REX_SETTING(bool, allow_invalid_fetch_constants, false, "Allow invalid fetch constants");

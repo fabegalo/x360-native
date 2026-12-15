@@ -15,10 +15,10 @@ index 3b197e25ad16ff739f2242d9f8572f68a22cd823..a7b915ab9c55687a4defc39dd5dbb6ec
   public:
    REX_SETTING(bool, headless, false, "System dialogs return immediately without showing");
 diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
-index a65fde2578251254c3f687c4be81d1d39fcf6811..8771bf324c4f3409126651e91bc1cb272f3d04c1 100644
+index 2900d8f47fa2b2bd2a6eea4f50f0b5ef675c30c1..e3351df01b5caa8c10934bcdbc409a767ffbf570 100644
 --- a/src/kernel/title_state.cpp
 +++ b/src/kernel/title_state.cpp
-@@ -76,7 +76,8 @@ rex::kernel::XLanguage ResolveUserLanguage(u32 value, rex::ui::IUISystem* ui) {
+@@ -78,7 +78,8 @@
                                                  : rex::kernel::XLanguage::kEnglish;
    }
    const rex::kernel::XLanguage language = rex::kernel::ToXLanguage(value);
@@ -43,10 +43,10 @@ index c1efd41938633277817a4c1d8579f9f5dd28b97a..9675f5a4489188b1f763d455c2f7ad34
 +
 +REX_XAM_FORWARD(__imp__XTLGetLanguageV2)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 679ae0d4f6a806eda8a61f6a63d3fe91cae9edb0..a2769ace098de25c2d101a7a2fa217ef0c05c16c 100644
+index d4f20a4cf8ea37fbcf6d8583c518822edffb7668..7e5eaaf2919c8aba79f3a66f7110b20263fc659e 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -256,7 +256,6 @@ REX_EXPORT_STUB(__imp__XOnlinepFriendsAcceptRequest);
+@@ -255,7 +255,6 @@
  REX_EXPORT_STUB(__imp__XOnlinepFriendsRejectRequest);
  REX_EXPORT_STUB(__imp__XOnlinepFriendsRemove);
  REX_EXPORT_STUB(__imp__XOnlinepFriendsRequest);
@@ -54,7 +54,7 @@ index 679ae0d4f6a806eda8a61f6a63d3fe91cae9edb0..a2769ace098de25c2d101a7a2fa217ef
  REX_EXPORT_STUB(__imp__XTLGetLocaleV1);
  REX_EXPORT_STUB(__imp__XTestOnlineIsConnectedToLive);
  REX_EXPORT_STUB(__imp__XUIElementPropVal_Clear);
-@@ -703,7 +702,6 @@ REX_EXPORT_STUB(__imp__XamSetActiveDashAppInfo);
+@@ -702,7 +701,6 @@
  REX_EXPORT_STUB(__imp__XamSetAutomation);
  REX_EXPORT_STUB(__imp__XamSetClosedCaptioningState);
  REX_EXPORT_STUB(__imp__XamSetConsoleFriendlyName);
@@ -62,7 +62,7 @@ index 679ae0d4f6a806eda8a61f6a63d3fe91cae9edb0..a2769ace098de25c2d101a7a2fa217ef
  REX_EXPORT_STUB(__imp__XamSetCurrentTitleDash);
  REX_EXPORT_STUB(__imp__XamSetDashBackstackData);
  REX_EXPORT_STUB(__imp__XamSetDashContext);
-@@ -1118,7 +1116,6 @@ REX_EXPORT_STUB(__imp__XamInputToggleKeyLocks);
+@@ -1117,7 +1115,6 @@
  REX_EXPORT_STUB(__imp__XamFormatCurrency);
  REX_EXPORT_STUB(__imp__XamFormatMessage);
  REX_EXPORT_STUB(__imp__XamFormatSystemDateString);
@@ -171,10 +171,10 @@ index e764c2074311775f82e724e495ca8cd795e8dc92..6332bd332960fa21882dd653ce85ae5a
 +REX_XAM_BODY(__imp__XamSetCountry, rex::xam::XamSetCountry_entry)
 +REX_XAM_BODY(__imp__XTLGetLanguageV2, rex::xam::XTLGetLanguageV2_entry)
 diff --git a/tests/unit/kernel/title_fixture.h b/tests/unit/kernel/title_fixture.h
-index f762dc6b5625fca1953901a9932b6e713dd65a86..4f225899efc9a878ef826f1bbf77733c626a7bf3 100644
+index c3b0539e9274781f4ccdcdc639871f964b9b48e3..03a074eed17d1c8f7837682770262b48728df71c 100644
 --- a/tests/unit/kernel/title_fixture.h
 +++ b/tests/unit/kernel/title_fixture.h
-@@ -86,6 +86,8 @@ struct TitleBoot {
+@@ -87,6 +87,8 @@
        WriteTitle(folder.path / "game");
        REQUIRE(kernel::GetTitlePaths().game_root.Set(folder.path / "game"));
      } else {
@@ -184,10 +184,10 @@ index f762dc6b5625fca1953901a9932b6e713dd65a86..4f225899efc9a878ef826f1bbf77733c
      }
      if (adjust) {
 diff --git a/tests/unit/xam/language_test.cpp b/tests/unit/xam/language_test.cpp
-index d15ed74872eff9e41a46d61b4a7bc6dd5599d461..37d1612fa616bcd962ff44f9f1cb6b274159555b 100644
+index 849bf3e5b649b8631bb59a84c2e8789a55908f33..15d3156ba84e174f3f54a5d452b75f335a6d9857 100644
 --- a/tests/unit/xam/language_test.cpp
 +++ b/tests/unit/xam/language_test.cpp
-@@ -244,14 +244,16 @@ REX_TEST_CASE("Language: ParseLanguageCode rejects what is not a standard tag",
+@@ -244,14 +244,16 @@
  }
  
  REX_TEST_CASE_METHOD(Fixture,

@@ -1,5 +1,5 @@
 diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
-index 84033cc0e4215af3941e183a6385fb3bd4b0e7d3..85d5ddebae347e8646e8798a2dd9fa1617e4946b 100644
+index 87c604a03c8295ed6d4b449f0bd27828b254ca22..d9a76caaad631b7a4244c0f108d9c4b27e1eb5b4 100644
 --- a/src/gpu/xenos/d3d12/command_processor.cpp
 +++ b/src/gpu/xenos/d3d12/command_processor.cpp
 @@ -9,6 +9,7 @@
@@ -10,19 +10,59 @@ index 84033cc0e4215af3941e183a6385fb3bd4b0e7d3..85d5ddebae347e8646e8798a2dd9fa16
  #include <bit>
  #include "gpu/xenos/zpd_report.h"
  #include <algorithm>
-@@ -2395,6 +2396,12 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
-         continue;
-       }
-       xenos::VertexFetch vfetch_constant = regs.GetVertexFetch(vfetch_index);
+@@ -2390,6 +2391,52 @@
+   }
+   // Must not call anything that can change the descriptor heap from now on.
+ 
++  const Shader::ConstantRegisterMap& constant_map_vertex = vertex_shader->GetConstantRegisterMap();
++  for (u32 i = 0; i < rex::CountOf(constant_map_vertex.vertex_fetch_bitmap); ++i) {
++    u32 vfetch_bits_remaining = constant_map_vertex.vertex_fetch_bitmap[i];
++    u32 j;
++    while (rex::bit_scan_forward(vfetch_bits_remaining, &j)) {
++      vfetch_bits_remaining &= ~(static_cast<u32>(1) << j);
++      u32 vfetch_index = i * 32 + j;
++      u64 vfetch_bit = static_cast<u64>(1) << (vfetch_index & 63);
++      if (vertex_buffers_in_sync_[vfetch_index >> 6] & vfetch_bit) {
++        continue;
++      }
++      xenos::VertexFetch vfetch_constant = regs.GetVertexFetch(vfetch_index);
 +      if (vfetch_constant.type != xenos::FetchConstantType::kVertex &&
 +          IsVertexFetchInactive(vertex_shader->GetUcodeData(), regs, vfetch_index)) {
 +        // Do not mark in-sync: new float/bool constants can activate this fetch
 +        // without a descriptor write. The GPU keeps the original predication.
 +        continue;
 +      }
-       switch (vfetch_constant.type) {
-         case xenos::FetchConstantType::kVertex:
-           break;
++      switch (vfetch_constant.type) {
++        case xenos::FetchConstantType::kVertex:
++          break;
++        case xenos::FetchConstantType::kInvalidVertex:
++          if (GetXenosSettings().allow_invalid_fetch_constants.Get()) {
++            break;
++          }
++          REXGPU_WARN(
++              "Vertex fetch constant {} ({:08X} {:08X}) has \"invalid\" type! "
++              "This is incorrect behavior, but you can try bypassing this by "
++              "setting xenos.allow_invalid_fetch_constants=true.",
++              vfetch_index, vfetch_constant.dword_0, vfetch_constant.dword_1);
++          return false;
++        default:
++          REXGPU_WARN("Vertex fetch constant {} ({:08X} {:08X}) is completely invalid!",
++                      vfetch_index, vfetch_constant.dword_0, vfetch_constant.dword_1);
++          return false;
++      }
++      if (!shared_memory_->RequestRange(vfetch_constant.address << 2, vfetch_constant.size << 2)) {
++        REXGPU_FAIL(false,
++                    "Failed to request vertex buffer at 0x{:08X} (size {}) in the "
++                    "shared memory",
++                    vfetch_constant.address << 2, vfetch_constant.size << 2);
++      }
++      vertex_buffers_in_sync_[vfetch_index >> 6] |= vfetch_bit;
++    }
++  }
++
+   memexport_ranges_.clear();
+   if (memexport_used_vertex) {
+     draw_state::AddMemExportRanges(regs, *vertex_shader, memexport_ranges_);
 diff --git a/src/gpu/xenos/d3d12/inactive_vertex_fetch.h b/src/gpu/xenos/d3d12/inactive_vertex_fetch.h
 new file mode 100644
 index 0000000000000000000000000000000000000000..2b6ccf9dbeebb0d09e590135f7e239a8b3c328b4

@@ -1,8 +1,8 @@
 diff --git a/src/gpu/xenos/command_processor.cpp b/src/gpu/xenos/command_processor.cpp
-index 0ad54208260f002654a7088b8d4d0646b1547a52..46599af60c11ab853522643d1b747bb8ad944d1f 100644
+index fdcbe44ebf79f3b82cfd13867b779b5070c000d6..dd3c95c8cccdf5dcc6efc2ec5ae83293d6d1f037 100644
 --- a/src/gpu/xenos/command_processor.cpp
 +++ b/src/gpu/xenos/command_processor.cpp
-@@ -1269,6 +1269,11 @@ bool CommandProcessor::ExecutePacketType3_EVENT_WRITE_ZPD(memory::RingBuffer* re
+@@ -1374,6 +1374,11 @@
    return true;
  }
  
@@ -14,7 +14,7 @@ index 0ad54208260f002654a7088b8d4d0646b1547a52..46599af60c11ab853522643d1b747bb8
  bool CommandProcessor::ExecutePacketType3Draw(memory::RingBuffer* reader,
                                                [[maybe_unused]] u32 packet, const char* opcode_name,
                                                [[maybe_unused]] u32 viz_query_condition,
-@@ -1335,8 +1340,10 @@ bool CommandProcessor::ExecutePacketType3Draw(memory::RingBuffer* reader,
+@@ -1440,8 +1445,10 @@
    reader->AdvanceRead(count_remaining * sizeof(u32));
  
    if (draw_succeeded) {
@@ -28,10 +28,10 @@ index 0ad54208260f002654a7088b8d4d0646b1547a52..46599af60c11ab853522643d1b747bb8
            xenos::IsMajorModeExplicit(vgt_draw_initiator.major_mode, vgt_draw_initiator.prim_type);
        draw_succeeded = IssueDraw(vgt_draw_initiator.prim_type, vgt_draw_initiator.num_indices,
 diff --git a/src/gpu/xenos/command_processor.h b/src/gpu/xenos/command_processor.h
-index 1e9cb03c72936274b755e461a4898a117440822a..91d075bb3b1d4bf97b7c871bd588de5c00c65706 100644
+index a255c1e204330b85161ca9d50d0ddd7d66dc4794..783e0be0526db7420eb15328b73c137a4972256f 100644
 --- a/src/gpu/xenos/command_processor.h
 +++ b/src/gpu/xenos/command_processor.h
-@@ -384,6 +384,9 @@ class REX_GPU_XENOS_API CommandProcessor : public rex::NonCopyable {
+@@ -391,6 +391,9 @@
    virtual bool IssueDraw(xenos::PrimitiveType prim_type, u32 index_count,
                           IndexBuffer* index_buffer_info, bool major_mode_explicit) = 0;
    virtual bool IssueCopy() = 0;

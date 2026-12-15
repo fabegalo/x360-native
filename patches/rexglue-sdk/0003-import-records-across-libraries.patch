@@ -24,10 +24,10 @@ index 6df0fcdbeac543652a875e629dd675ee84a70c1e..cb8bea827cf5c5379ce98e7c33e1f215
        return "Unknown";
    }
 diff --git a/src/codegen/phase_register.cpp b/src/codegen/phase_register.cpp
-index 6ce80e3a6106a121f44f0a8ca5466835ab65bb38..8ea56921e0a111c5a8b2dfb0f9c25b5ce60746a1 100644
+index b47a77e234eec0103be6aa147fe55399228d6515..22d758080d7fe65a9be5c5327802487bb7335982 100644
 --- a/src/codegen/phase_register.cpp
 +++ b/src/codegen/phase_register.cpp
-@@ -646,10 +646,14 @@ u32 FindRestoreHelper(const AnalysisState& state, const MillicodeEntry& entry) {
+@@ -646,10 +646,14 @@
          }
        }
  
@@ -46,10 +46,10 @@ index 6ce80e3a6106a121f44f0a8ca5466835ab65bb38..8ea56921e0a111c5a8b2dfb0f9c25b5c
          state.module_imports[sym.address] = {lib_name, ordinal};
          module_import_count++;
 diff --git a/src/filesystem/xex.cpp b/src/filesystem/xex.cpp
-index b4506b501b005c2591cccac007f64665e1e35e80..06d9cdf84a5e5c7d3540bd59d6ce9655af366230 100644
+index 0d4a4c7106d8c9ae90e4cf754db496b6ec9cda90..1d51889d64ee91f7d13214de32ebe53f70debe12 100644
 --- a/src/filesystem/xex.cpp
 +++ b/src/filesystem/xex.cpp
-@@ -281,7 +281,8 @@ Result<void> XEXImage::ReadImports() {
+@@ -285,7 +285,8 @@
    }
    constexpr u32 kLibraryHeaderSize = 0x28;
    u32 offset = table_size + 12;
@@ -60,10 +60,10 @@ index b4506b501b005c2591cccac007f64665e1e35e80..06d9cdf84a5e5c7d3540bd59d6ce9655
        return FormatError<void>("XEX import library is out of range");
      }
 diff --git a/src/kernel/xex_module.cpp b/src/kernel/xex_module.cpp
-index a9e2b13bd7cf4bcd0b1e16ad1bd196d41d973860..d1bb9be21eb884c144d1f6f2df38671ca9ea9cd0 100644
+index 55293ecb7fb62a0622a236afc6f83e3140319c44..ba902487c0f10e84a16cf86c1d1c65fe39bab512 100644
 --- a/src/kernel/xex_module.cpp
 +++ b/src/kernel/xex_module.cpp
-@@ -372,6 +372,38 @@ bool XEXModule::SetupLibraryImports(std::string_view name,
+@@ -376,6 +376,38 @@
      }
    }
  

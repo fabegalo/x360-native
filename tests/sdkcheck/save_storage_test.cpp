@@ -68,7 +68,7 @@ struct SaveGuest {
     data->SetFileName("progress"); data->SetDisplayName(u"Progress");
   }
   ~SaveGuest() {
-    rt.Unload();
+    rt.Unload(rex::kernel::TitleUnloadReason::kAppStop);
     CHECK(rt.GetTitlePaths().entry.Reset());
     CHECK(rt.GetTitlePaths().imports.Reset());
     CHECK(rt.GetTitlePaths().game_root.Reset());

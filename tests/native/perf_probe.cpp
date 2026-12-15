@@ -911,7 +911,7 @@ int main(int argc, char** argv) {
     }
     Require(!measured||NativeVulkanPerformance().live_bytes==0,"Native buffers survived renderer recreation");
     memory.SystemHeapFree(output); memory.SystemHeapFree(vertices);
-    runtime.Unload(); app.Shutdown();
+    runtime.Unload(rex::kernel::TitleUnloadReason::kAppStop); app.Shutdown();
     return 0;
   } catch(const std::exception& error) {std::cerr<<"FAIL "<<error.what()<<"\n";return 1;}
 }

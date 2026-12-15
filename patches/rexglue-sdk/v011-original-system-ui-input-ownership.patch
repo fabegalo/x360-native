@@ -1,8 +1,8 @@
 diff --git a/include/rex/hid/input_system.h b/include/rex/hid/input_system.h
-index 0b2062411415059a6fc97b8d9174f28985835eb0..4e52c7e2e4c3db06319b69d512dd66d6a963c519 100644
+index 2811aac109fb9d1df504547fc47cd7e96452e013..5b269552f1bd87289c02e3d8b6758445feeba7c8 100644
 --- a/include/rex/hid/input_system.h
 +++ b/include/rex/hid/input_system.h
-@@ -31,6 +31,8 @@ namespace rex::hid {
+@@ -31,6 +31,8 @@
  class REX_HID_API InputSettings final : public SettingOwner {
   public:
    InputSettings();
@@ -11,7 +11,7 @@ index 0b2062411415059a6fc97b8d9174f28985835eb0..4e52c7e2e4c3db06319b69d512dd66d6
  
    REX_SETTING(std::string, drivers, "sdl3", "Input drivers in priority order, comma separated",
                kInitOnly);
-@@ -69,6 +71,7 @@ REX_DECLARE_INTERFACE(IInputSystem, 9)
+@@ -69,6 +71,7 @@
       * background_input is on, and for the keyboard and mouse source without focus or capture.
       */
      PadState state;
@@ -612,10 +612,10 @@ index 376273af8dc6de81c3bcf3f1314cf4868fd66bed..1de1e9ae5b00a87b3af71db844338f9c
    user_profile_ = std::make_unique<rex::xam::UserProfile>();
    content_manager_ = std::make_unique<ContentManager>(title_, *user_profile_);
 diff --git a/tests/unit/hid/input_harness.h b/tests/unit/hid/input_harness.h
-index 80a2deaf08975883b0654c348ffeca2db7a7f6b5..66acbbe6b946c635aa9faa183e671846de6f8fe9 100644
+index 60d604e11db514119384bce0ca931d8839aa5e2f..696bfeaae2dc1e3c01954dbf4180d01f4ab7b0a0 100644
 --- a/tests/unit/hid/input_harness.h
 +++ b/tests/unit/hid/input_harness.h
-@@ -47,6 +47,7 @@ struct FakeState {
+@@ -47,6 +47,7 @@
    std::map<u64, rex::hid::PadState> states;
    std::map<u64, u16> presses;
    u64 revision = 1;
@@ -623,7 +623,7 @@ index 80a2deaf08975883b0654c348ffeca2db7a7f6b5..66acbbe6b946c635aa9faa183e671846
    std::vector<rex::hid::PadVibration> vibrations;
  };
  
-@@ -69,6 +70,7 @@ class FakeDriver final : public rex::hid::IInputDriver {
+@@ -69,6 +70,7 @@
    u64 GetDeviceRevision() const override { return g_fake[N].revision; }
    void EnumerateDevices(std::vector<rex::hid::PadDevice>& out) override { out = g_fake[N].devices; }
    rex::Result<rex::hid::PadState> GetDeviceState(rex::hid::PadDeviceID id) override {

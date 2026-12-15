@@ -1,8 +1,8 @@
 diff --git a/src/gpu/xenos/d3d12/texture_cache.cpp b/src/gpu/xenos/d3d12/texture_cache.cpp
-index 71bc1cc684ea8dbe9f74529ad01ae9ab56024be5..2e56b522f3a9019f2dc11f32a70aa6d5fafb58af 100644
+index 9d2aced42ca00fe58c88dfb14d08f2d321370797..835702929dd84409bbb76d6aa7ca4c4303d701fb 100644
 --- a/src/gpu/xenos/d3d12/texture_cache.cpp
 +++ b/src/gpu/xenos/d3d12/texture_cache.cpp
-@@ -1863,6 +1863,10 @@ ID3D12Resource* D3D12TextureCache::D3D12Texture::GetOrCreate3DAs2DResource(
+@@ -1861,6 +1861,10 @@
    desc.Alignment = 0;
    desc.Width = GetKey().GetWidth();
    desc.Height = GetKey().GetHeight();
@@ -14,10 +14,10 @@ index 71bc1cc684ea8dbe9f74529ad01ae9ab56024be5..2e56b522f3a9019f2dc11f32a70aa6d5
    desc.MipLevels = 1;
    desc.Format = d3d12_cache.GetDXGIResourceFormat(GetKey());
 diff --git a/src/gpu/xenos/vulkan/texture_cache.cpp b/src/gpu/xenos/vulkan/texture_cache.cpp
-index c2ec3a4d4f482c2356a13fb263b9f5cfe1e92bb1..31f657641e2233890ca156c89b6a01219fbe4f27 100644
+index b5e5fa0bacace89dbcaa24a2ea1f122e4b5b777f..c71440dbd39daa2c07537772ae94749abef07430 100644
 --- a/src/gpu/xenos/vulkan/texture_cache.cpp
 +++ b/src/gpu/xenos/vulkan/texture_cache.cpp
-@@ -1870,7 +1870,10 @@ VkImageView VulkanTextureCache::VulkanTexture::GetOrCreate3DAs2DImageView(bool i
+@@ -1897,7 +1897,10 @@
          .flags = 0,
          .imageType = VK_IMAGE_TYPE_2D,
          .format = texture_3d_as_2d_format,

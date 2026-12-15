@@ -20,10 +20,10 @@ index 319a0a87fdffe19ac7bf821b47ec2ef992056ca7..8f73bb2980579097441e477667df1549
  
  }  // namespace rex::filesystem
 diff --git a/include/rex/filesystem/file_system_factory.h b/include/rex/filesystem/file_system_factory.h
-index 2342c3c21ce2db0266237e69194408d1db53f82a..dcdeb1129a1f52e74a86225a12e4304f7aa15c97 100644
+index a32051f1d5e073b88d6d42a101afd522595fed73..5730a29f275b45d9e7a7de31e671a120c34b7fc1 100644
 --- a/include/rex/filesystem/file_system_factory.h
 +++ b/include/rex/filesystem/file_system_factory.h
-@@ -28,7 +28,7 @@ class IContainerImage;
+@@ -31,7 +31,7 @@
  struct XContentPackageHeader;
  
  /** Creates file systems and parsers. Its objects must be destroyed before the module unloads. */
@@ -51,10 +51,10 @@ index fc7df2dbeb940dcdf59de9d7b09df05d77de4b3d..0cb15ffba8b28eb59be56df599fe6cee
  
  template <>
 diff --git a/include/rex/kernel/title_paths.h b/include/rex/kernel/title_paths.h
-index 4f95a8200457ae2b43149b6d822956dea9669c4d..5e0a780c2aa53049e44d05b338407557c2733b4d 100644
+index d596000ba2556d1192ac4882dbdd367823dbfd8f..7db9c8348479d4532c9d5e762d3acbb35c9e0245 100644
 --- a/include/rex/kernel/title_paths.h
 +++ b/include/rex/kernel/title_paths.h
-@@ -28,6 +28,8 @@ class REX_KERNEL_API TitlePaths final : public SettingOwner {
+@@ -28,6 +28,8 @@
                "Host folder, package or disc image laid over game: as a VFS overlay. Its files win "
                "over the game source, empty for none",
                kLockedInGame);
@@ -239,10 +239,10 @@ index d27c6f1bdd595ad62812a12a598442a8b84cce59..21744a5e45762ddb2ae08d2087213181
  
  }  // namespace rex::filesystem
 diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
-index ae0c7be2ee366145be46439dd05e0a3cb44e8454..8d7e9dc6d058bef8852c91b16ed21bb6d3c74f40 100644
+index debdb6a668a044bf4ec5163dacfb8c8a54ba17fe..3f4e7b1169fbf07e539974c7142242b7803d6432 100644
 --- a/src/kernel/title_state.cpp
 +++ b/src/kernel/title_state.cpp
-@@ -2,6 +2,7 @@
+@@ -3,6 +3,7 @@
  #include <bit>
  #include <format>
  #include <system_error>
@@ -250,7 +250,7 @@ index ae0c7be2ee366145be46439dd05e0a3cb44e8454..8d7e9dc6d058bef8852c91b16ed21bb6
  
  #include <rex/chrono.h>
  #include <rex/platform/file.h>
-@@ -282,6 +283,31 @@ Result<void> TitleState::LoadKernel() {
+@@ -284,6 +285,31 @@
      }
    }
  

@@ -43,10 +43,10 @@ index 2cf7c3106387b8304f81cda5d9b03a6fd45d6cb2..67e32e9a5e47c3c7e3d577ddec66a0b0
 +
 +REX_XAM_FORWARD(__imp__XamWriteGamerTileEx)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 29419efd4fb24b970f3870c51d5e42fca5b5cdbc..a2aa376e49842f90113e711a9c83bd22b3421a66 100644
+index 16b1ab4407b53b0dae1000bfdf4c96daf49db28f..369d759d4ce2e49fb6e3f5fbc2ee6179d6c784e3 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -756,7 +756,6 @@ REX_EXPORT_STUB(__imp__XamWebInstrumentationSendReport);
+@@ -755,7 +755,6 @@
  REX_EXPORT_STUB(__imp__XamWebInstrumentationSetUserVar);
  REX_EXPORT_STUB(__imp__XamWebInstrumentationSetUserVarNoEscape);
  REX_EXPORT_STUB(__imp__XamWriteBiometricData);

@@ -69,10 +69,10 @@ index de6327c010de1ee19a1f7b007005ebe215360e4c..39eb2e116808e8352294495e6181d1c0
 +  CHECK(next == lowest);
  }
 diff --git a/tests/unit/kernel/heap_allocation_test.cpp b/tests/unit/kernel/heap_allocation_test.cpp
-index 108c60d356e8566bc5c05b8da14760385a4749f9..c635f5e06ae368f0a937d2ae74893a4b243e8df9 100644
+index 4dd1113eaea68783fbab659592d6584cc8bb5d58..ffab27024f74500e71ddad13e07a29cb27b97436 100644
 --- a/tests/unit/kernel/heap_allocation_test.cpp
 +++ b/tests/unit/kernel/heap_allocation_test.cpp
-@@ -805,7 +805,7 @@ REX_TEST_CASE("Heap queries reject the page past the heap end", "[kernel][heap]"
+@@ -962,7 +962,7 @@
    CHECK_FALSE(heap->QueryRegionInfo(past_end, &info));
  }
  
@@ -81,7 +81,7 @@ index 108c60d356e8566bc5c05b8da14760385a4749f9..c635f5e06ae368f0a937d2ae74893a4b
    auto& memory = GetTestMemory();
    constexpr u32 kFlags =
        rex::kernel::kMemoryAllocationReserve | rex::kernel::kMemoryAllocationCommit;
-@@ -816,8 +816,14 @@ REX_TEST_CASE("The title range of a virtual heap ends below its system range", "
+@@ -973,8 +973,14 @@
      u32 title = 0;
      u32 system = 0;
      REQUIRE(heap->Alloc(0x10000, 0x10000, kFlags, kProtect, true, &title));

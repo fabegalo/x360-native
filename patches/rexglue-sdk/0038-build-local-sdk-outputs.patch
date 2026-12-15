@@ -1,8 +1,8 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index ed80e5d7b745cea4e1cafbf8d6c10809c7d32224..2d360519d2fdb5554a6cd021c0c52ac0002ec3bc 100644
+index 7cb5de8fc9a3827e1065de6fd6d1d72a4825ba03..7f677cff25487419d38520917000e707342201eb 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -272,7 +272,7 @@ configure_file(
+@@ -272,7 +272,7 @@
  )
  
  # Output directories (multi-config appends /<Config>/ automatically)

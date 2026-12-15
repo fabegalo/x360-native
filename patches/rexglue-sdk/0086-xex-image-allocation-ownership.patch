@@ -1,8 +1,8 @@
 diff --git a/include/rex/kernel/module.h b/include/rex/kernel/module.h
-index ffa97479005392033ea93ceb37012d78e4fe9ac8..51ee9132060606a393862de2f1a455494b4e2096 100644
+index b489314a9b87ed6f00ae4ab88cd00c2002e1aa60..544d77123a4283956c02a1456255f7c768e8c3a7 100644
 --- a/include/rex/kernel/module.h
 +++ b/include/rex/kernel/module.h
-@@ -290,6 +290,7 @@ class REX_KERNEL_API XEXModule : public GuestModule {
+@@ -298,6 +298,7 @@
    std::vector<u8> pending_image_;
    std::vector<ImportLibrary> import_libs_;
  
@@ -11,10 +11,10 @@ index ffa97479005392033ea93ceb37012d78e4fe9ac8..51ee9132060606a393862de2f1a45549
    bool finished_load_ = false;
  
 diff --git a/src/kernel/xex_module.cpp b/src/kernel/xex_module.cpp
-index 8b1b0df6a544726093b8b666a15b9248a0c5c985..d4155590ac38a2cb9c7f98de772ac2e243240062 100644
+index 541a9a571d86cf657a7ed36e30348d29a13f658f..4193b03fd5587a1683197b0433d5cc4f928a1fa8 100644
 --- a/src/kernel/xex_module.cpp
 +++ b/src/kernel/xex_module.cpp
-@@ -199,6 +199,8 @@ bool XEXModule::Load(const std::string_view name, const std::string_view path, c
+@@ -203,6 +203,8 @@
    }
    REX_ASSERT(!loaded_);
    loaded_ = true;
@@ -23,7 +23,7 @@ index 8b1b0df6a544726093b8b666a15b9248a0c5c985..d4155590ac38a2cb9c7f98de772ac2e2
    image_ = std::move(*parsed);
  
    base_address_ = image_->GetOptHeaderValue(kXEXHeaderImageBaseAddress)
-@@ -207,6 +209,7 @@ bool XEXModule::Load(const std::string_view name, const std::string_view path, c
+@@ -211,6 +213,7 @@
    path_ = path;
  
    if (image_->IsPatch()) {
@@ -31,7 +31,7 @@ index 8b1b0df6a544726093b8b666a15b9248a0c5c985..d4155590ac38a2cb9c7f98de772ac2e2
      return true;
    }
  
-@@ -220,7 +223,8 @@ bool XEXModule::Load(const std::string_view name, const std::string_view path, c
+@@ -224,7 +227,8 @@
  
    auto* heap = GetAddressSpace()->LookupHeap(base_address_);
    HeapAllocation occupant{};
@@ -41,7 +41,7 @@ index 8b1b0df6a544726093b8b666a15b9248a0c5c985..d4155590ac38a2cb9c7f98de772ac2e2
        occupant.region_size < rex::RoundUpPow2(alloc_size, heap->GetPageSize())) {
      REXSYS_FAIL(false,
                  "XEX image range {:08X}-{:08X} is in use, the module holding it must be "
-@@ -233,6 +237,7 @@ bool XEXModule::Load(const std::string_view name, const std::string_view path, c
+@@ -237,6 +241,7 @@
      REXSYS_FAIL(false, "Unable to allocate XEX memory at {:08X} with size {:08X}.", base_address_,
                  alloc_size);
    }
@@ -49,7 +49,7 @@ index 8b1b0df6a544726093b8b666a15b9248a0c5c985..d4155590ac38a2cb9c7f98de772ac2e2
    pending_image_.assign(alloc_size, 0);
    std::span<u8> buffer(pending_image_);
    if (auto decoded = image_->Decode(file, buffer); !decoded) {
-@@ -242,6 +247,7 @@ bool XEXModule::Load(const std::string_view name, const std::string_view path, c
+@@ -246,6 +251,7 @@
    if (image_->GetKey() != filesystem::XEXKey::kRetail) {
      REXSYS_WARN("XEX decoded with a non retail key ({})", static_cast<u32>(image_->GetKey()));
    }
@@ -57,7 +57,7 @@ index 8b1b0df6a544726093b8b666a15b9248a0c5c985..d4155590ac38a2cb9c7f98de772ac2e2
    return true;
  }
  
-@@ -309,10 +315,12 @@ bool XEXModule::Unload() {
+@@ -313,10 +319,12 @@
      return true;
    }
    loaded_ = false;
@@ -65,8 +65,9 @@ index 8b1b0df6a544726093b8b666a15b9248a0c5c985..d4155590ac38a2cb9c7f98de772ac2e2
 -    REX_ASSERT(base_address_ != 0);
 +  if (image_memory_allocated_) {
      GetAddressSpace()->LookupHeap(base_address_)->Release(base_address_);
+-  }
 +    image_memory_allocated_ = false;
-   }
++  }
 +  finished_load_ = false;
 +  import_libs_.clear();
    image_.reset();

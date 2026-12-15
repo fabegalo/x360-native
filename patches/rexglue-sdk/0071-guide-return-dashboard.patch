@@ -9,10 +9,10 @@ index 6d08352dc09ab0d69eb5d0769a8839c6b613626b..a19ee8119c6e287935e48be989a43215
 +
 +REX_XAM_FORWARD(__imp__XamLoaderRebootToDash)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 9a96e688ded081f50f7c1e0a7e620c97e93d2ff5..2855870d1d6ceab733fba4db0ba758272a218d70 100644
+index 0b5cea18b3ff622b605624989dec7106608e0159..8a951efac16a5452aea4a683a9400bfc7330e0bc 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -533,7 +533,7 @@ REX_EXPORT_STUB(__imp__XamLoaderIsTitleTerminatePending);
+@@ -532,7 +532,7 @@
  REX_EXPORT_STUB(__imp__XamLoaderLaunchTitleEx);
  REX_EXPORT_STUB(__imp__XamLoaderLaunchTitleForReason);
  REX_EXPORT_STUB(__imp__XamLoaderLaunchTitleOnDvd);

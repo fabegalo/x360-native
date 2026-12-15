@@ -9,10 +9,10 @@ index a698da545ba2e1905385fbec3ad4912fb5df725d..c1efd41938633277817a4c1d8579f9f5
 +
 +REX_XAM_FORWARD(__imp__XamGetLanguageLocaleFallbackString)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 67509278a3636bd8a4178a2f7a796aaf282c4a72..679ae0d4f6a806eda8a61f6a63d3fe91cae9edb0 100644
+index e044c21db23b06435fd6c4d5aad7e6eb8fb35140..d4f20a4cf8ea37fbcf6d8583c518822edffb7668 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1120,7 +1120,6 @@ REX_EXPORT_STUB(__imp__XamFormatMessage);
+@@ -1119,7 +1119,6 @@
  REX_EXPORT_STUB(__imp__XamFormatSystemDateString);
  REX_EXPORT_STUB(__imp__XamGetCountry);
  REX_EXPORT_STUB(__imp__XamGetCurrencyFormat);

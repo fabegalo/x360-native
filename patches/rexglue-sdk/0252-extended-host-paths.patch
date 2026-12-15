@@ -16,10 +16,10 @@ index 00b673c421cfe7cf82f7d170197ed8c91d003fce..fe3639b0baaf39d60046254daba652ae
   * @return The absolute path, or empty when the host does not report it.
   */
 diff --git a/src/app/title_app.cpp b/src/app/title_app.cpp
-index 26572853984b8bfd309c116d0630adbeaf59f987..8318aa4ff3746c95d31f9981c3adc87f5c53eab2 100644
+index 28edbf39962afdb21900132b8002bd4a2a75bcf2..513021a6755f8a6f9e526f676f6dbac3baa57b17 100644
 --- a/src/app/title_app.cpp
 +++ b/src/app/title_app.cpp
-@@ -144,7 +144,7 @@ Result<void> TitleApp::LaunchTitle() {
+@@ -159,7 +159,7 @@
      }
      // A folder with the game files, or a package or disc image file.
      std::error_code exists_ec;
@@ -126,10 +126,10 @@ index 025c4b390c728975b986e2e021f8c5681e44548f..500fa7c8ee9a5fcf5b895e3a47c55cda
  VolumeStat HostLayer::GetVolume() const {
    return {"STFS", 0, 255, kAllocationUnits, kAllocationUnits, 1, kBytesPerSector};
 diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
-index 7b9175de85ace65f1979b61bec83aa2293cf8056..e25ca6f13a7fd48a3ecb07ef6fec7d4ffe1296c9 100644
+index 097d9e62a0fb894990d7a0775059657051b42698..c3b23acffa1836fd9ecd872cfd8eb75e6684e5c4 100644
 --- a/src/kernel/title_state.cpp
 +++ b/src/kernel/title_state.cpp
-@@ -4,6 +4,7 @@
+@@ -5,6 +5,7 @@
  #include <system_error>
  
  #include <rex/chrono.h>
@@ -137,7 +137,7 @@ index 7b9175de85ace65f1979b61bec83aa2293cf8056..e25ca6f13a7fd48a3ecb07ef6fec7d4f
  #include <rex/chrono/frame_timing.h>
  #include <rex/filesystem/mount.h>
  #include <rex/filesystem/file_system.h>
-@@ -105,14 +106,14 @@ TitleState::~TitleState() {
+@@ -107,14 +108,14 @@
  
  void TitleState::ResolveRoots() {
    const TitlePaths& paths = GetTitlePaths();
@@ -158,7 +158,7 @@ index 7b9175de85ace65f1979b61bec83aa2293cf8056..e25ca6f13a7fd48a3ecb07ef6fec7d4f
  }
  
  filesystem::IFileSystem* TitleState::GetFileSystem() const {
-@@ -866,7 +867,7 @@ Result<void> TitleState::CreateXAM() {
+@@ -1025,7 +1026,7 @@
      }
    }
    auto content_root = GetTitlePaths().content_root.Get();
@@ -250,10 +250,10 @@ index a8c8664177560ba4d3b958bcfa608ace1bec3f5a..af1f27dbccc3115e8f3533b5bb5520c9
 +  CHECK(std::filesystem::is_regular_file(HostPath(log)));
 +}
 diff --git a/tests/unit/kernel/title_runtime_test.cpp b/tests/unit/kernel/title_runtime_test.cpp
-index fc9f87e4d53cc5f70874d2f2e0f1a9e4310e4022..2dc8fd76f906867b8ebed6d49bf7f4790467660d 100644
+index 0007def71a521e78b2d3fa04dd033c06a3db3282..e09b8a97ad6a344fc5a016a6ec054e2451b82aa7 100644
 --- a/tests/unit/kernel/title_runtime_test.cpp
 +++ b/tests/unit/kernel/title_runtime_test.cpp
-@@ -842,3 +842,19 @@ REX_TEST_CASE("successive runtimes use the same console hard drive without movin
+@@ -849,3 +849,19 @@
    }
    CHECK(std::filesystem::is_directory(disk.path / "0000000000000000/12345678/000D0000/shared-package"));
  }

@@ -205,7 +205,7 @@ X360N_PROBE_MAIN {
     x360n::io::ofstream(output / "replay.json") << json;
     std::cout << json;
     backend.reset(); // Release physical write watches before the canonical runtime unloads.
-    runtime.Unload();
+    runtime.Unload(rex::kernel::TitleUnloadReason::kAppStop);
     app.Shutdown();
     return result.equivalent() && result.repeatable() ? 0 : 3;
   } catch (const std::exception& error) { std::cerr << error.what() << '\n'; return 1; }

@@ -37,10 +37,10 @@ index 3c8a19000c7a3fd04d837eeaa75847f34bfcd24d..bbddd1b50a871f2dc45334723907a2b5
 +
 +REX_XAM_FORWARD(__imp__XamUserReadUserPreference)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 94226bc415b1dbd2e964ffe7574064833f7f4c6b..736010bdc3a886f09199e8dcd884d1955da1c033 100644
+index 5fc920bf28f52062cf4c084893a8e1e990edf135..5af00331d2e38e4bd4c1641a9743ca89e87d44e7 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1508,7 +1508,7 @@ REX_EXPORT_STUB(__imp__XamUserOverrideGlobalState);
+@@ -1507,7 +1507,7 @@
  REX_EXPORT_STUB(__imp__XamUserOverrideUserInfo);
  REX_EXPORT_STUB(__imp__XamUserPrefetchProfileSettings);
  REX_EXPORT_STUB(__imp__XamUserProfileSync);

@@ -22,10 +22,10 @@ index a19ee8119c6e287935e48be989a432156905682d..be5bd88bee2c68619280cf359423faa4
 +
 +REX_XAM_FORWARD(__imp__XamProfileDelete)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 2855870d1d6ceab733fba4db0ba758272a218d70..d2be80a6a6cadfd0f99538e7d2376595e2494811 100644
+index 8a951efac16a5452aea4a683a9400bfc7330e0bc..c70c3e7fd03ab957cc82747eb5b738d97864145e 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -647,7 +647,7 @@ REX_EXPORT_STUB(__imp__XamProfileClose);
+@@ -646,7 +646,7 @@
  REX_EXPORT_STUB(__imp__XamProfileControlPec);
  
  

@@ -78,10 +78,10 @@ index fceddc7326a33d9ce5670747ba25d61963fc0354..c6875684042d6eef5c01fe038093f607
 +
 +REX_XAM_FORWARD(__imp__XamEnableSystemAppInput)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index c2f3c482d8e27399e2ba667864c4594f0205a328..cb6cd62aaddd8639e658cae0b33887e20de13019 100644
+index b192ef171a91a83bce15aa91fa4494c79e4c5e85..e1b7d609d0ca318c3f1cf98a377fbc04efa2e808 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -123,7 +123,7 @@ REX_EXPORT_STUB(__imp__GetOverlappedResult);
+@@ -123,7 +123,7 @@
  REX_EXPORT_STUB(__imp__GetProcessHeap);
  REX_EXPORT_STUB(__imp__GetSystemTime);
  
@@ -90,7 +90,7 @@ index c2f3c482d8e27399e2ba667864c4594f0205a328..cb6cd62aaddd8639e658cae0b33887e2
  REX_EXPORT_STUB(__imp__GetTimeZoneInformation);
  REX_EXPORT_STUB(__imp__InjectConnectionServerNotification);
  REX_EXPORT_STUB(__imp__IsBadReadPtr);
-@@ -291,8 +291,8 @@ REX_EXPORT_STUB(__imp__XamAppReportError);
+@@ -290,8 +290,8 @@
  REX_EXPORT_STUB(__imp__XamAppRequestLoad);
  REX_EXPORT_STUB(__imp__XamAppRequestLoadEx);
  REX_EXPORT_STUB(__imp__XamAppSetTestOption);
@@ -101,7 +101,7 @@ index c2f3c482d8e27399e2ba667864c4594f0205a328..cb6cd62aaddd8639e658cae0b33887e2
  REX_EXPORT_STUB(__imp__XamAppUnrequestLoad);
  
  REX_EXPORT_STUB(__imp__XamAskUserForCSVDrainagePermission);
-@@ -389,7 +389,7 @@ REX_EXPORT_STUB(__imp__XamDownloadInSingleItemMode);
+@@ -388,7 +388,7 @@
  REX_EXPORT_STUB(__imp__XamDownloadMarketplaceStoresList);
  REX_EXPORT_STUB(__imp__XamDownloadSingleItem);
  REX_EXPORT_STUB(__imp__XamEnableOverdraw);
@@ -110,7 +110,7 @@ index c2f3c482d8e27399e2ba667864c4594f0205a328..cb6cd62aaddd8639e658cae0b33887e2
  REX_EXPORT_STUB(__imp__XamEtxFlushLogs);
  REX_EXPORT_STUB(__imp__XamExecuteChallenge);
  REX_EXPORT_STUB(__imp__XamExecutingOnBehalfOfTitle);
-@@ -1096,7 +1096,7 @@ REX_EXPORT_STUB(__imp__XamInputEnableAutobind);
+@@ -1095,7 +1095,7 @@
  
  REX_EXPORT_STUB(__imp__XamInputGetFailedConnectionOrBind);
  REX_EXPORT_STUB(__imp__XamInputGetKeyLocks);

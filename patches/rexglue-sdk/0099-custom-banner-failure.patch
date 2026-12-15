@@ -9,10 +9,10 @@ index ba285cca27c1af1837a82db54a56cb0d02f93e27..dc1af3eb47b28bad901db045c320b55d
 +
 +REX_XAM_FORWARD(__imp__XCustomGetBannerImage)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 124425bf8e732a63a3424a974f49b75538a1adf1..e7f5b9fae246e783d068e7120cf81dba4956bdaa 100644
+index 312937efcd670292bf3f767349319ca8deee0c74..8749c28ac1181bfabb75de77f93c58e5c2882a60 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -203,7 +203,7 @@ REX_EXPORT_STUB(__imp__XAutomationpInputXenonButton);
+@@ -202,7 +202,7 @@
  REX_EXPORT_STUB(__imp__XAutomationpUnbindController);
  REX_EXPORT_STUB(__imp__XCustomBroadcastActionEvent);
  REX_EXPORT_STUB(__imp__XCustomBroadcastGamercardEvent);

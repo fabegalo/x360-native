@@ -9,10 +9,10 @@ index dc641043aa21786fc240221290e59500ea2829a2..71dd114af938107cedcb4dfa072d0956
 +
 +REX_XAM_FORWARD(__imp__XamShowOptionsUI)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 75afe3c3eba3b4645201d779828feb7343ba4b9b..1526bc5d3c944bc898b13992b373c983cb3779fa 100644
+index 0ab56b4cbd53d24a789f7e1580a40c5a9f52d180..b152e2d121c4f8b4511cde0a7384e1b0bcdefa1d 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1427,7 +1427,7 @@ REX_EXPORT_STUB(__imp__XamShowNuiSigninUI);
+@@ -1426,7 +1426,7 @@
  REX_EXPORT_STUB(__imp__XamShowNuiVideoRichPresenceUI);
  REX_EXPORT_STUB(__imp__XamShowOptionalMediaUpdateRequiredUI);
  REX_EXPORT_STUB(__imp__XamShowOptionalMediaUpdateRequiredUIEx);

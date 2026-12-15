@@ -387,7 +387,7 @@ TEST_CASE("Session handoff preserves launch data exit reasons and first-event ow
     });
     runtime.GetTitleExit().ExitTitle(rex::kernel::TitleExitReason::kNormalExit);
     CHECK(exported_while_loaded);
-    runtime.Unload();
+    runtime.Unload(rex::kernel::TitleUnloadReason::kAppStop);
     CHECK_FALSE(runtime.IsLoaded());
     x360n::LaunchRequest result; REQUIRE(x360n::ReadLaunchRequest(output, result));
     CHECK(result.kind == x360n::LaunchRequest::TitleTerminate);

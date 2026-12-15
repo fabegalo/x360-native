@@ -4,6 +4,7 @@
 #include "gpu/xenos/host/vulkan/vulkan_device.h"
 #include "gpu/xenos/host/vulkan/vulkan_objects.h"
 #include "gpu/xenos/vulkan/deferred_command_buffer.h"
+#include <rex/platform/perf.h>
 #include <algorithm>
 #include <cstdint>
 #include <iostream>

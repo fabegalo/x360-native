@@ -1,5 +1,5 @@
 diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
-index 2d7b7ece6701e8ebe16ccbb79b0254fccabfe2f6..a6622e30d4b9564b6ae4e943384c4e89b83e64e2 100644
+index e927dac75f66c0c43a48b75d1aa9fe5771727d36..f5d8a128346f3d3cd52cbaffc3b7b78803e7179d 100644
 --- a/src/gpu/xenos/d3d12/command_processor.cpp
 +++ b/src/gpu/xenos/d3d12/command_processor.cpp
 @@ -9,6 +9,7 @@
@@ -10,7 +10,7 @@ index 2d7b7ece6701e8ebe16ccbb79b0254fccabfe2f6..a6622e30d4b9564b6ae4e943384c4e89
  #include "gpu/xenos/d3d12/inactive_vertex_fetch.h"
  #include <bit>
  #include "gpu/xenos/zpd_report.h"
-@@ -2188,6 +2189,34 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
+@@ -2188,6 +2189,34 @@
    }
    bool memexport_used = memexport_used_vertex || memexport_used_pixel;
  
@@ -45,7 +45,7 @@ index 2d7b7ece6701e8ebe16ccbb79b0254fccabfe2f6..a6622e30d4b9564b6ae4e943384c4e89
    if (!BeginSubmission(true)) {
      return false;
    }
-@@ -2455,13 +2484,6 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
+@@ -2456,39 +2485,6 @@
      }
    }
  
@@ -56,19 +56,45 @@ index 2d7b7ece6701e8ebe16ccbb79b0254fccabfe2f6..a6622e30d4b9564b6ae4e943384c4e89
 -  if (memexport_used_pixel) {
 -    draw_state::AddMemExportRanges(regs, *pixel_shader, memexport_ranges_);
 -  }
+-
+-  const Shader::ConstantRegisterMap& constant_map_vertex = vertex_shader->GetConstantRegisterMap();
+-  draw_request_ranges_.clear();
+-  u64 vfetch_gathered[2] = {};
+-  const VertexFetchGatherResult vfetch_gather = GatherVertexFetchRanges(
+-      constant_map_vertex.vertex_fetch_bitmap, vertex_buffers_in_sync_,
+-      GetXenosSettings().allow_invalid_fetch_constants.Get(),
+-      [&regs](u32 index) { return regs.GetVertexFetch(index); }, draw_request_ranges_,
+-      vfetch_gathered);
+-  switch (vfetch_gather.error) {
+-    case VertexFetchGatherError::kNone:
+-      break;
+-    case VertexFetchGatherError::kInvalidType:
+-      REXGPU_WARN(
+-          "Vertex fetch constant {} ({:08X} {:08X}) has \"invalid\" type! "
+-          "This is incorrect behavior, but you can try bypassing this by "
+-          "setting xenos.allow_invalid_fetch_constants=true.",
+-          vfetch_gather.index, vfetch_gather.fetch.dword_0, vfetch_gather.fetch.dword_1);
+-      return false;
+-    case VertexFetchGatherError::kNotVertex:
+-      REXGPU_WARN("Vertex fetch constant {} ({:08X} {:08X}) is completely invalid!",
+-                  vfetch_gather.index, vfetch_gather.fetch.dword_0, vfetch_gather.fetch.dword_1);
+-      return false;
+-  }
+-  REX_PERF_ADD("vertex_fetch_range_requests", static_cast<i64>(draw_request_ranges_.size()));
+-
    for (const draw_state::MemExportRange& memexport_range : memexport_ranges_) {
-     if (!shared_memory_->RequestRange(memexport_range.base_address_dwords << 2,
-                                       memexport_range.size_bytes)) {
-@@ -2479,6 +2501,8 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
+     draw_request_ranges_.emplace_back(memexport_range.base_address_dwords << 2,
+                                       memexport_range.size_bytes);
+@@ -2507,6 +2503,8 @@
+                   "memexport destinations");
      }
    }
- 
-+  if (memexport_total_size) BeginMemexportReadback(memexport_total_size, memexport_fast);
 +
++  if (memexport_total_size) BeginMemexportReadback(memexport_total_size, memexport_fast);
+ 
    D3D_PRIMITIVE_TOPOLOGY primitive_topology;
    if (primitive_processing_result.IsTessellated()) {
-     switch (primitive_processing_result.host_primitive_type) {
-@@ -2646,84 +2670,24 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
+@@ -2675,84 +2673,24 @@
        }
      } else {
        // Stream constants can be invalid or dynamic, so destinations may be unknown.
@@ -87,12 +113,14 @@ index 2d7b7ece6701e8ebe16ccbb79b0254fccabfe2f6..a6622e30d4b9564b6ae4e943384c4e89
 -          IssueDrawMemexportReadbackFullPath(memexport_total_size);
 -        }
 -      }
--    }
--  }
--
--  return true;
--}
--
++    if (memexport_total_size && !EndMemexportReadback(memexport_total_size, memexport_fast)) {
++      return false;
+     }
+   }
+ 
+   return true;
+ }
+ 
 -bool D3D12CommandProcessor::IssueDrawMemexportReadbackFullPath(u32 total_size) {
 -  if (!total_size || memexport_ranges_.empty()) {
 -    return true;
@@ -132,17 +160,15 @@ index 2d7b7ece6701e8ebe16ccbb79b0254fccabfe2f6..a6622e30d4b9564b6ae4e943384c4e89
 -            GetPhysicalForWrite(physical_memory_, memexport_range.base_address_dwords << 2,
 -                                memexport_range.size_bytes)) {
 -      std::memcpy(memexport_destination, readback_bytes, memexport_range.size_bytes);
-+    if (memexport_total_size && !EndMemexportReadback(memexport_total_size, memexport_fast)) {
-+      return false;
-     }
+-    }
 -    readback_bytes += memexport_range.size_bytes;
-   }
- 
+-  }
+-
 -  D3D12_RANGE readback_write_range = {};
 -  readback_buffer->Unmap(0, &readback_write_range);
-   return true;
- }
- 
+-  return true;
+-}
+-
 -bool D3D12CommandProcessor::IssueDrawMemexportReadbackFastPath(u32 total_size) {
 -  if (!total_size || memexport_ranges_.empty()) {
 -    return true;
@@ -162,7 +188,7 @@ index 2d7b7ece6701e8ebe16ccbb79b0254fccabfe2f6..a6622e30d4b9564b6ae4e943384c4e89
    auto prepare_readback_slot = [&](u32 index, u32 size) -> bool {
      if (readback.buffers[index] && readback.mapped_data[index] && size <= readback.sizes[index]) {
        return true;
-@@ -2764,51 +2728,91 @@ bool D3D12CommandProcessor::IssueDrawMemexportReadbackFastPath(u32 total_size) {
+@@ -2793,51 +2731,91 @@
      readback.sizes[index] = size;
      readback.submission_written[index] = 0;
      readback.written_size[index] = 0;
@@ -175,6 +201,8 @@ index 2d7b7ece6701e8ebe16ccbb79b0254fccabfe2f6..a6622e30d4b9564b6ae4e943384c4e89
 -  const u32 readback_size = AlignReadbackBufferSize(total_size);
 -  if (!prepare_readback_slot(write_index, readback_size)) {
 -    return IssueDrawMemexportReadbackFullPath(total_size);
+-  }
+-
 +  CheckSubmissionFence(0);
 +  // A slot may still be referenced by a previous submission even if its
 +  // allocation is large enough. Do not overwrite either snapshot before it retires.
@@ -183,12 +211,12 @@ index 2d7b7ece6701e8ebe16ccbb79b0254fccabfe2f6..a6622e30d4b9564b6ae4e943384c4e89
 +  if (!prepare_readback_slot(write_index, AlignReadbackBufferSize(total_size * 2))) {
 +    REXGPU_ERROR("Failed to allocate MEMEXPORT before/after readback");
 +    return false;
-   }
++  }
 +  readback.written_size[write_index] = 0;
 +  readback.memexport_ranges_[write_index] = memexport_ranges_;
 +  return true;
 +}
- 
++
 +void D3D12CommandProcessor::BeginMemexportReadback(u32 total_size, bool fast) {
 +  // Synchronous readback needs one reusable allocation, not two per stream.
 +  // The reserved key cannot collide with a physical address/size key.
@@ -255,6 +283,10 @@ index 2d7b7ece6701e8ebe16ccbb79b0254fccabfe2f6..a6622e30d4b9564b6ae4e943384c4e89
 -            GetPhysicalForWrite(physical_memory_, memexport_range.base_address_dwords << 2,
 -                                memexport_range.size_bytes)) {
 -      std::memcpy(memexport_destination, readback_bytes, memexport_range.size_bytes);
+-    }
+-    readback_bytes += memexport_range.size_bytes;
+-  }
+-  readback.current_index = read_index;
 +// The key is intentionally compact, so validate every range before using
 +  // a delayed slot. Equal first-address and byte-count do not identify a layout.
 +  const bool previous_ready = fast && readback.mapped_data[previous_index] &&
@@ -273,19 +305,17 @@ index 2d7b7ece6701e8ebe16ccbb79b0254fccabfe2f6..a6622e30d4b9564b6ae4e943384c4e89
 +    if (auto published = physical_memory_.NotifyPhysicalWrite({range.base_address_dwords << 2, range.size_bytes}); !published) {
 +      REXGPU_ERROR("Failed to publish MEMEXPORT memory: {}", published.error().GetDescription());
 +      return false;
-     }
--    readback_bytes += memexport_range.size_bytes;
++    }
 +    const auto size = range.size_bytes;
 +    before += size;
 +    after += size;
-   }
--  readback.current_index = read_index;
++  }
 +  readback.current_index = fast ? previous_index : 0;
 +
    return true;
  }
  
-@@ -4692,8 +4696,13 @@ void D3D12CommandProcessor::EvictOldReadbackBuffers(
+@@ -4752,8 +4730,13 @@
                                         : 0;
    for (auto it = buffer_map.begin(); it != buffer_map.end();) {
      ReadbackBuffer& readback = it->second;
@@ -302,10 +332,10 @@ index 2d7b7ece6701e8ebe16ccbb79b0254fccabfe2f6..a6622e30d4b9564b6ae4e943384c4e89
        ++it;
        continue;
 diff --git a/src/gpu/xenos/d3d12/command_processor.h b/src/gpu/xenos/d3d12/command_processor.h
-index 2feb96d4c605346f91c41ec413be8cd775759d38..54fa965ce9855161083f7728de5d1f359913439a 100644
+index 6487903ed1028bc7e7d25c6cfb0aa0df8aa873e6..9915c8b345f54f935601c8315aa11282366225e9 100644
 --- a/src/gpu/xenos/d3d12/command_processor.h
 +++ b/src/gpu/xenos/d3d12/command_processor.h
-@@ -406,8 +406,12 @@ class D3D12CommandProcessor : public CommandProcessor {
+@@ -409,8 +409,12 @@
    bool UpdateBindings(const D3D12Shader* vertex_shader, const D3D12Shader* pixel_shader,
                        ID3D12RootSignature* root_signature, bool shared_memory_is_uav);
    bool IssueCopyReadbackResolvePath();
@@ -320,7 +350,7 @@ index 2feb96d4c605346f91c41ec413be8cd775759d38..54fa965ce9855161083f7728de5d1f35
  
    /** Returns a COPY_DEST buffer for reading GPU data back, synchronized right after use. */
    ID3D12Resource* RequestReadbackBuffer(u32 size);
-@@ -417,6 +421,7 @@ class D3D12CommandProcessor : public CommandProcessor {
+@@ -420,6 +424,7 @@
      void* mapped_data[2] = {nullptr, nullptr};
      u64 submission_written[2] = {0, 0};
      u32 written_size[2] = {0, 0};
@@ -387,7 +417,7 @@ index 0000000000000000000000000000000000000000..bd193d0c8b595ac44d295faea5dd9355
 +}
 +}  // namespace rex::gpu
 diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
-index 359f92c8ec9e7a3f530d991f93325539452a889b..dc86d1a5eeb14ec7fe8084542a7d1dd880fb1fbf 100644
+index a140dd16feda447f078438f3d92ab75ee17adfd7..99e6ce0b369ad8712f44e5c2d681f17393779c99 100644
 --- a/src/gpu/xenos/vulkan/command_processor.cpp
 +++ b/src/gpu/xenos/vulkan/command_processor.cpp
 @@ -9,6 +9,7 @@
@@ -398,7 +428,7 @@ index 359f92c8ec9e7a3f530d991f93325539452a889b..dc86d1a5eeb14ec7fe8084542a7d1dd8
  #include "gpu/xenos/vulkan/depth_bias.h"
  #include "gpu/xenos/pipeline/shader/inactive_vertex_fetch.h"
  #include <algorithm>
-@@ -3757,6 +3758,27 @@ bool VulkanCommandProcessor::IssueDraw(xenos::PrimitiveType prim_type, u32 index
+@@ -3759,6 +3760,27 @@
    VulkanShader::VulkanTranslation* pixel_shader_translation;
    bool memexport_writes_possible = memexport_used_vertex || memexport_used_pixel;
  
@@ -426,16 +456,16 @@ index 359f92c8ec9e7a3f530d991f93325539452a889b..dc86d1a5eeb14ec7fe8084542a7d1dd8
    // 2 iterations because awaiting a submission on sampler overflow invalidates earlier updates.
    for (u32 i = 0; i < 2; ++i) {
      if (!BeginSubmission(true)) {
-@@ -4101,6 +4123,8 @@ bool VulkanCommandProcessor::IssueDraw(xenos::PrimitiveType prim_type, u32 index
+@@ -4116,6 +4138,8 @@
+                   "memexport destinations");
      }
    }
- 
-+  if (memexport_total_size) BeginMemexportReadback(memexport_total_size, memexport_fast);
 +
++  if (memexport_total_size) BeginMemexportReadback(memexport_total_size, memexport_fast);
+ 
    ScratchBufferAcquisition guest_dma_index_scratch_buffer;
    if (primitive_processing_result.index_buffer_type ==
-           PrimitiveProcessor::ProcessedIndexBufferType::kGuestDMA &&
-@@ -4256,119 +4280,24 @@ bool VulkanCommandProcessor::IssueDraw(xenos::PrimitiveType prim_type, u32 index
+@@ -4272,119 +4296,24 @@
      shared_memory_->RangeWrittenByGPU(0, SharedMemory::kBufferSize);
    }
  
@@ -452,20 +482,24 @@ index 359f92c8ec9e7a3f530d991f93325539452a889b..dc86d1a5eeb14ec7fe8084542a7d1dd8
 -        IssueDrawMemexportReadbackFullPath(memexport_total_size);
 -      }
 -    }
--  }
--
--  return true;
--}
--
++  if (memexport_total_size && !EndMemexportReadback(memexport_total_size, memexport_fast)) {
++    return false;
+   }
+ 
+   return true;
+ }
+ 
 -bool VulkanCommandProcessor::IssueDrawMemexportReadbackFullPath(u32 total_size) {
 -  if (!total_size || memexport_ranges_.empty()) {
 -    return true;
 -  }
 -
--  const gpu::vulkan::VulkanDevice* const vulkan_device = GetVulkanDevice();
++bool VulkanCommandProcessor::PrepareMemexportReadback(u32 total_size, bool fast) {
+   const gpu::vulkan::VulkanDevice* const vulkan_device = GetVulkanDevice();
 -  const gpu::vulkan::VulkanDevice::Functions& dfn = vulkan_device->GetFunctions();
--  const VkDevice device = vulkan_device->GetDevice();
--
++  const auto& dfn = vulkan_device->GetFunctions();
+   const VkDevice device = vulkan_device->GetDevice();
+ 
 -  VkBuffer readback_buffer = VK_NULL_HANDLE;
 -  VkDeviceMemory readback_memory = VK_NULL_HANDLE;
 -  u32 readback_memory_type = UINT32_MAX;
@@ -521,10 +555,8 @@ index 359f92c8ec9e7a3f530d991f93325539452a889b..dc86d1a5eeb14ec7fe8084542a7d1dd8
 -                                     vulkan_device->GetProperties().nonCoherentAtomSize),
 -                 readback_memory_size);
 -    dfn.vkInvalidateMappedMemoryRanges(device, 1, &readback_memory_range);
-+  if (memexport_total_size && !EndMemexportReadback(memexport_total_size, memexport_fast)) {
-+    return false;
-   }
- 
+-  }
+-
 -  const u8* readback_bytes = reinterpret_cast<const u8*>(readback_mapping);
 -  for (const draw_state::MemExportRange& memexport_range : memexport_ranges_) {
 -    if (u8* memexport_destination =
@@ -537,20 +569,18 @@ index 359f92c8ec9e7a3f530d991f93325539452a889b..dc86d1a5eeb14ec7fe8084542a7d1dd8
 -  dfn.vkUnmapMemory(device, readback_memory);
 -  dfn.vkDestroyBuffer(device, readback_buffer, nullptr);
 -  dfn.vkFreeMemory(device, readback_memory, nullptr);
-   return true;
- }
- 
+-  return true;
+-}
+-
 -bool VulkanCommandProcessor::IssueDrawMemexportReadbackFastPath(u32 total_size) {
 -  if (!total_size || memexport_ranges_.empty()) {
 -    return true;
 -  }
 -
-+bool VulkanCommandProcessor::PrepareMemexportReadback(u32 total_size, bool fast) {
-   const gpu::vulkan::VulkanDevice* const vulkan_device = GetVulkanDevice();
+-  const gpu::vulkan::VulkanDevice* const vulkan_device = GetVulkanDevice();
 -  const gpu::vulkan::VulkanDevice::Functions& dfn = vulkan_device->GetFunctions();
-+  const auto& dfn = vulkan_device->GetFunctions();
-   const VkDevice device = vulkan_device->GetDevice();
- 
+-  const VkDevice device = vulkan_device->GetDevice();
+-
 -  const u64 readback_key =
 -      BuildMemexportReadbackKey(memexport_ranges_.front().base_address_dwords, total_size);
 -  ReadbackBuffer& readback = memexport_readback_buffers_[readback_key];
@@ -564,7 +594,7 @@ index 359f92c8ec9e7a3f530d991f93325539452a889b..dc86d1a5eeb14ec7fe8084542a7d1dd8
    auto acquire_readback_slot = [&](u32 index, u32 size) -> bool {
      if (readback.buffers[index] != VK_NULL_HANDLE && readback.memories[index] != VK_NULL_HANDLE &&
          readback.mapped_data[index] != nullptr && size <= readback.sizes[index]) {
-@@ -4414,66 +4343,113 @@ bool VulkanCommandProcessor::IssueDrawMemexportReadbackFastPath(u32 total_size)
+@@ -4430,66 +4359,113 @@
      readback.sizes[index] = size;
      readback.submission_written[index] = 0;
      readback.written_size[index] = 0;
@@ -577,6 +607,8 @@ index 359f92c8ec9e7a3f530d991f93325539452a889b..dc86d1a5eeb14ec7fe8084542a7d1dd8
 -  const u32 readback_size = AlignReadbackBufferSize(total_size);
 -  if (!acquire_readback_slot(write_index, readback_size)) {
 -    return IssueDrawMemexportReadbackFullPath(total_size);
+-  }
+-
 +  CheckSubmissionFenceAndDeviceLoss(0);
 +  // A slot may still be referenced by a previous submission even if its
 +  // allocation is large enough. Do not overwrite either snapshot before it retires.
@@ -585,12 +617,12 @@ index 359f92c8ec9e7a3f530d991f93325539452a889b..dc86d1a5eeb14ec7fe8084542a7d1dd8
 +  if (!acquire_readback_slot(write_index, AlignReadbackBufferSize(total_size * 2))) {
 +    REXGPU_ERROR("Failed to allocate MEMEXPORT before/after readback");
 +    return false;
-   }
++  }
 +  readback.written_size[write_index] = 0;
 +  readback.memexport_ranges_[write_index] = memexport_ranges_;
 +  return true;
 +}
- 
++
 +void VulkanCommandProcessor::BeginMemexportReadback(u32 total_size, bool fast) {
 +  // Synchronous readback needs one reusable allocation, not two per stream.
 +  // The reserved key cannot collide with a physical address/size key.
@@ -600,6 +632,13 @@ index 359f92c8ec9e7a3f530d991f93325539452a889b..dc86d1a5eeb14ec7fe8084542a7d1dd8
 +  const u32 write_index = readback.current_index;
    shared_memory_->Use(VulkanSharedMemory::Usage::kRead);
    SubmitBarriers(true);
+-
+-  u32 readback_offset = 0;
+-  for (const draw_state::MemExportRange& memexport_range : memexport_ranges_) {
+-    VkBufferCopy readback_region = {};
+-    readback_region.srcOffset = memexport_range.base_address_dwords << 2;
+-    readback_region.dstOffset = readback_offset;
+-    readback_region.size = memexport_range.size_bytes;
 +  u32 offset = 0;
 +  for (const auto& range : memexport_ranges_) {
 +    const u32 size = range.size_bytes;
@@ -607,7 +646,11 @@ index 359f92c8ec9e7a3f530d991f93325539452a889b..dc86d1a5eeb14ec7fe8084542a7d1dd8
 +    region.srcOffset = range.base_address_dwords << 2;
 +    region.dstOffset = offset;
 +    region.size = size;
-+    deferred_command_buffer_.CmdVkCopyBuffer(shared_memory_->GetBuffer(),
+     deferred_command_buffer_.CmdVkCopyBuffer(shared_memory_->GetBuffer(),
+-                                             readback.buffers[write_index], 1, &readback_region);
+-    readback_offset += memexport_range.size_bytes;
+-  }
+-  PushBufferMemoryBarrier(readback.buffers[write_index], 0, total_size,
 +                                            readback.buffers[write_index], 1, &region);
 +    offset += size;
 +  }
@@ -615,13 +658,7 @@ index 359f92c8ec9e7a3f530d991f93325539452a889b..dc86d1a5eeb14ec7fe8084542a7d1dd8
 +  // an error aborts the draw before the after-copy can mark the slot complete.
 +  readback.submission_written[write_index] = GetCurrentSubmission();
 +}
- 
--  u32 readback_offset = 0;
--  for (const draw_state::MemExportRange& memexport_range : memexport_ranges_) {
--    VkBufferCopy readback_region = {};
--    readback_region.srcOffset = memexport_range.base_address_dwords << 2;
--    readback_region.dstOffset = readback_offset;
--    readback_region.size = memexport_range.size_bytes;
++
 +bool VulkanCommandProcessor::EndMemexportReadback(u32 total_size, bool fast) {
 +  const gpu::vulkan::VulkanDevice* const vulkan_device = GetVulkanDevice();
 +  const auto& dfn = vulkan_device->GetFunctions();
@@ -642,13 +679,10 @@ index 359f92c8ec9e7a3f530d991f93325539452a889b..dc86d1a5eeb14ec7fe8084542a7d1dd8
 +    region.srcOffset = range.base_address_dwords << 2;
 +    region.dstOffset = offset;
 +    region.size = size;
-     deferred_command_buffer_.CmdVkCopyBuffer(shared_memory_->GetBuffer(),
--                                             readback.buffers[write_index], 1, &readback_region);
--    readback_offset += memexport_range.size_bytes;
++    deferred_command_buffer_.CmdVkCopyBuffer(shared_memory_->GetBuffer(),
 +                                            readback.buffers[write_index], 1, &region);
 +    offset += size;
-   }
--  PushBufferMemoryBarrier(readback.buffers[write_index], 0, total_size,
++  }
 +  PushBufferMemoryBarrier(readback.buffers[write_index], 0, total_size * 2,
                            VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT,
                            VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_HOST_READ_BIT);
@@ -666,6 +700,26 @@ index 359f92c8ec9e7a3f530d991f93325539452a889b..dc86d1a5eeb14ec7fe8084542a7d1dd8
 -    IssueDrawMemexportReadbackFullPath(total_size);
 -    readback.current_index = read_index;
 -    return true;
+-  }
+-
+-  VkMappedMemoryRange readback_memory_range = {};
+-  readback_memory_range.sType = VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE;
+-  readback_memory_range.memory = readback.memories[read_index];
+-  readback_memory_range.offset = 0;
+-  readback_memory_range.size = VK_WHOLE_SIZE;
+-  dfn.vkInvalidateMappedMemoryRanges(device, 1, &readback_memory_range);
+-
+-  const u8* readback_bytes = reinterpret_cast<const u8*>(readback.mapped_data[read_index]);
+-  for (const draw_state::MemExportRange& memexport_range : memexport_ranges_) {
+-    if (u8* memexport_destination =
+-            GetPhysicalForWrite(physical_memory_, memexport_range.base_address_dwords << 2,
+-                                memexport_range.size_bytes)) {
+-      std::memcpy(memexport_destination, readback_bytes, memexport_range.size_bytes);
+-    }
+-    readback_bytes += memexport_range.size_bytes;
+-  }
+-
+-  readback.current_index = read_index;
 +// The key is intentionally compact, so validate every range before using
 +  // a delayed slot. Equal first-address and byte-count do not identify a layout.
 +  const bool previous_ready = fast && readback.mapped_data[previous_index] &&
@@ -682,21 +736,7 @@ index 359f92c8ec9e7a3f530d991f93325539452a889b..dc86d1a5eeb14ec7fe8084542a7d1dd8
 +  if (dfn.vkInvalidateMappedMemoryRanges(device, 1, &mapped_range) != VK_SUCCESS) {
 +    REXGPU_ERROR("Failed to invalidate MEMEXPORT readback memory");
 +    return false;
-   }
--
--  VkMappedMemoryRange readback_memory_range = {};
--  readback_memory_range.sType = VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE;
--  readback_memory_range.memory = readback.memories[read_index];
--  readback_memory_range.offset = 0;
--  readback_memory_range.size = VK_WHOLE_SIZE;
--  dfn.vkInvalidateMappedMemoryRanges(device, 1, &readback_memory_range);
--
--  const u8* readback_bytes = reinterpret_cast<const u8*>(readback.mapped_data[read_index]);
--  for (const draw_state::MemExportRange& memexport_range : memexport_ranges_) {
--    if (u8* memexport_destination =
--            GetPhysicalForWrite(physical_memory_, memexport_range.base_address_dwords << 2,
--                                memexport_range.size_bytes)) {
--      std::memcpy(memexport_destination, readback_bytes, memexport_range.size_bytes);
++  }
 +  const auto* before = static_cast<const u8*>(readback.mapped_data[read_index]);
 +  const auto* after = before + total_size;
 +  for (const auto& range : readback.memexport_ranges_[read_index]) {
@@ -706,19 +746,17 @@ index 359f92c8ec9e7a3f530d991f93325539452a889b..dc86d1a5eeb14ec7fe8084542a7d1dd8
 +    if (auto published = physical_memory_.NotifyPhysicalWrite({range.base_address_dwords << 2, range.size_bytes}); !published) {
 +      REXGPU_ERROR("Failed to publish MEMEXPORT memory: {}", published.error().GetDescription());
 +      return false;
-     }
--    readback_bytes += memexport_range.size_bytes;
++    }
 +    const auto size = range.size_bytes;
 +    before += size;
 +    after += size;
-   }
++  }
 +  readback.current_index = fast ? previous_index : 0;
- 
--  readback.current_index = read_index;
++
    return true;
  }
  
-@@ -4802,8 +4778,13 @@ void VulkanCommandProcessor::EvictOldReadbackBuffers(
+@@ -4816,8 +4792,13 @@
    const VkDevice device = vulkan_device->GetDevice();
    for (auto it = buffer_map.begin(); it != buffer_map.end();) {
      ReadbackBuffer& readback = it->second;
@@ -735,10 +773,10 @@ index 359f92c8ec9e7a3f530d991f93325539452a889b..dc86d1a5eeb14ec7fe8084542a7d1dd8
        ++it;
        continue;
 diff --git a/src/gpu/xenos/vulkan/command_processor.h b/src/gpu/xenos/vulkan/command_processor.h
-index f71075cd00143b7e5bbaf4c2ce32ee702986156d..420eae415877455114d6c13692bc4b264c88b590 100644
+index 955884c269c4e2de0d347ad60da0a2c0197cc486..b1ede4a696acb6709231f2a28ff839c8677a1ea8 100644
 --- a/src/gpu/xenos/vulkan/command_processor.h
 +++ b/src/gpu/xenos/vulkan/command_processor.h
-@@ -545,8 +545,9 @@ class VulkanCommandProcessor : public CommandProcessor {
+@@ -550,8 +550,9 @@
  
    void ClearTransientDescriptorPools();
    bool IssueCopyReadbackResolvePath();
@@ -750,7 +788,7 @@ index f71075cd00143b7e5bbaf4c2ce32ee702986156d..420eae415877455114d6c13692bc4b26
  
    void SplitPendingBarrier();
  
-@@ -559,6 +560,7 @@ class VulkanCommandProcessor : public CommandProcessor {
+@@ -564,6 +565,7 @@
      u32 sizes[2] = {0, 0};
      u64 submission_written[2] = {0, 0};
      u32 written_size[2] = {0, 0};

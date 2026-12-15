@@ -1,8 +1,8 @@
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
-index 96c57c16ea16902a85c1259daa1edec8f0c8b030..2c8f65fe12fe7c6ede74a9c4f750a9a5641c64b0 100644
+index ccc5209b64d5fa20b4f40f1b9f0c86b4fd55b331..981b15a0e3a422f2ec5ba8ed43e95c6ca2b078b1 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
-@@ -96,7 +96,7 @@ ShaderModificationKey SPIRVShaderTranslator::GetDefaultPixelShaderModification(
+@@ -96,7 +96,7 @@
  
  std::vector<u8> SPIRVShaderTranslator::CreateDepthOnlyFragmentShader(
      Modification::DepthStencilMode depth_stencil_mode, bool fsi_sample_counts,
@@ -11,7 +11,7 @@ index 96c57c16ea16902a85c1259daa1edec8f0c8b030..2c8f65fe12fe7c6ede74a9c4f750a9a5
    is_depth_only_fragment_shader_ = true;
    // TODO(Triang3l): Handle in a nicer way (is_depth_only_fragment_shader_ is a
    // leftover from when a Shader object wasn't used during translation).
-@@ -107,6 +107,7 @@ std::vector<u8> SPIRVShaderTranslator::CreateDepthOnlyFragmentShader(
+@@ -107,6 +107,7 @@
    modification.pixel.depth_stencil_mode = depth_stencil_mode;
    modification.pixel.fsi_sample_counts = fsi_sample_counts;
    if (visibility_only) modification.value |= Modification::kNativeVisibilityQuery;
@@ -19,7 +19,7 @@ index 96c57c16ea16902a85c1259daa1edec8f0c8b030..2c8f65fe12fe7c6ede74a9c4f750a9a5
    Shader::Translation& translation = *shader.GetOrCreateTranslation(modification.value);
    TranslateAnalyzedShader(translation);
    is_depth_only_fragment_shader_ = false;
-@@ -338,6 +339,7 @@ void SPIRVShaderTranslator::StartTranslation() {
+@@ -338,6 +339,7 @@
         type_float4},
        {"param_gen_window_offset",
         offsetof(SystemConstants, param_gen_window_offset), type_float2},
@@ -27,7 +27,7 @@ index 96c57c16ea16902a85c1259daa1edec8f0c8b030..2c8f65fe12fe7c6ede74a9c4f750a9a5
        {"texture_integer_scale_bits", offsetof(SystemConstants, texture_integer_scale_bits),
         type_uint4_array_8},
    };
-@@ -2682,12 +2684,43 @@ void SPIRVShaderTranslator::StartFragmentShaderBeforeMain() {
+@@ -2682,9 +2684,40 @@
                                               type_edram, "xe_edram");
      builder_->addDecoration(buffer_edram_, spv::DecorationDescriptorSet,
                              static_cast<int>(kDescriptorSetSharedMemoryAndEDRAM));
@@ -35,9 +35,9 @@ index 96c57c16ea16902a85c1259daa1edec8f0c8b030..2c8f65fe12fe7c6ede74a9c4f750a9a5
 +    builder_->addDecoration(buffer_edram_, spv::DecorationBinding, 2);
      if (features_.spirv_version >= spv::Spv_1_4) {
        main_interface_.push_back(buffer_edram_);
-     }
-   }
- 
++    }
++  }
++
 +  if ((GetSPIRVShaderModification().value & Modification::kXenosZPD) ||
 +      GetSPIRVShaderModification().pixel.zpd_total) {
 +    // ZPD counter buffer uint[], for FSI and hybrid queries.
@@ -66,13 +66,10 @@ index 96c57c16ea16902a85c1259daa1edec8f0c8b030..2c8f65fe12fe7c6ede74a9c4f750a9a5
 +    builder_->addDecoration(buffer_zpd_counter_, spv::DecorationBinding, 1);
 +    if (features_.spirv_version >= spv::Spv_1_4) {
 +      main_interface_.push_back(buffer_zpd_counter_);
-+    }
-+  }
-+
-   bool param_gen_needed =
-       !is_depth_only_fragment_shader_ && GetPSParamGenInterpolator() != UINT32_MAX;
+     }
+   }
  
-@@ -2755,7 +2788,8 @@ void SPIRVShaderTranslator::StartFragmentShaderBeforeMain() {
+@@ -2755,7 +2788,8 @@
      main_interface_.push_back(input_front_facing_);
    }
  
@@ -82,7 +79,7 @@ index 96c57c16ea16902a85c1259daa1edec8f0c8b030..2c8f65fe12fe7c6ede74a9c4f750a9a5
        (alpha_to_coverage_possible && features_.sample_rate_shading)) {
      // SampleMask depends on SampleRateShading in some SPIR-V revisions.
      builder_->addCapability(spv::CapabilitySampleRateShading);
-@@ -2767,7 +2801,7 @@ void SPIRVShaderTranslator::StartFragmentShaderBeforeMain() {
+@@ -2767,7 +2801,7 @@
      builder_->addDecoration(input_sample_id_, spv::DecorationBuiltIn, spv::BuiltInSampleId);
      main_interface_.push_back(input_sample_id_);
    }
@@ -91,7 +88,7 @@ index 96c57c16ea16902a85c1259daa1edec8f0c8b030..2c8f65fe12fe7c6ede74a9c4f750a9a5
      input_sample_mask_ = builder_->createVariable(
          spv::NoPrecision, spv::StorageClassInput,
          builder_->makeArrayType(type_int, builder_->makeUintConstant(1), 0), "gl_SampleMaskIn");
-@@ -2821,6 +2855,32 @@ void SPIRVShaderTranslator::StartFragmentShaderBeforeMain() {
+@@ -2821,6 +2855,32 @@
  }
  
  void SPIRVShaderTranslator::StartFragmentShaderInMain() {
@@ -125,21 +122,21 @@ index 96c57c16ea16902a85c1259daa1edec8f0c8b030..2c8f65fe12fe7c6ede74a9c4f750a9a5
      if (features_.demote_to_helper_invocation) {
        builder_->addExtension("SPV_EXT_demote_to_helper_invocation");
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-index d373a9f23e55fbc63ccba87f7d110050a4e0421b..6901c078107f9af6f8c719fbdc88322b7f3b0373 100644
+index 34d9204e504250d4c10168d5b7df96a7bef53f2b..54fa4c3519e58f14052ad45fcc64b264706df83b 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-@@ -47,6 +47,10 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -51,6 +51,10 @@
+     static constexpr ShaderModificationKey kNativeVisibilityQuery{0, static_cast<u64>(1) << 3};
      // Native opt-in for PA_SU_SC_MODE_CNTL.persp_corr_dis.
      static constexpr ShaderModificationKey kInterpolatorNoPerspective{0, static_cast<u64>(1) << 1};
- 
++
 +    static constexpr ShaderModificationKey kXenosZPD{0, static_cast<u64>(1) << 7};
 +    static constexpr ShaderModificationKey kXenosZPDFullCounters{0, static_cast<u64>(1) << 8};
 +    static constexpr ShaderModificationKey kXenosVIZSurvey{0, static_cast<u64>(1) << 9};
-+
+ 
      static constexpr ShaderModificationKey kScaledTextureOffsetsDisabled{0, u64{1} << 17};
  
-     enum class DepthStencilMode : u32 {
-@@ -96,7 +100,8 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -101,7 +105,8 @@
        /** Host render targets, from draw_state::GetMinMaxSourceAlphaPremultiply. */
        u32 rt0_premultiply_color_by_source_alpha : 1;
        u32 rt0_premultiply_alpha_by_source_alpha : 1;
@@ -149,7 +146,7 @@ index d373a9f23e55fbc63ccba87f7d110050a4e0421b..6901c078107f9af6f8c719fbdc88322b
        // Local counters occupy high-word bit 16, independently of Canary fields.
        u32 : 16;
        u32 fsi_sample_counts : 1;
-@@ -310,7 +315,8 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -315,7 +320,8 @@
      f32 tessellation_factor_range_min;
      f32 tessellation_factor_range_max;
      f32 param_gen_window_offset[2];
@@ -159,7 +156,7 @@ index d373a9f23e55fbc63ccba87f7d110050a4e0421b..6901c078107f9af6f8c719fbdc88322b
  
      /**
       * Integer num_format on fixed-point textures, accessed as uint4[8] (std140). Each dword
-@@ -425,7 +431,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -430,7 +436,7 @@
    std::vector<u8> CreateDepthOnlyFragmentShader(
        Modification::DepthStencilMode depth_stencil_mode =
            Modification::DepthStencilMode::kNoModifiers, bool fsi_sample_counts = false,
@@ -168,7 +165,7 @@ index d373a9f23e55fbc63ccba87f7d110050a4e0421b..6901c078107f9af6f8c719fbdc88322b
  
    // Common functions useful not only for the translator, but also for EDRAM
    // emulation via conventional render targets.
-@@ -586,7 +592,8 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -634,7 +640,8 @@
      return IsPixelShader() &&
             GetSPIRVShaderModification().pixel.depth_stencil_mode ==
                 Modification::DepthStencilMode::kEarlyHint &&
@@ -178,7 +175,7 @@ index d373a9f23e55fbc63ccba87f7d110050a4e0421b..6901c078107f9af6f8c719fbdc88322b
    }
    bool IsWritingFloat24Depth() const {
      REX_ASSERT(IsPixelShader());
-@@ -906,6 +913,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -998,6 +1005,7 @@
    }
    void FSILoadSampleMask(spv::Id msaa_samples);
    void FSI_AccumulateSampleCount(spv::Id category, spv::Id count);
@@ -186,7 +183,7 @@ index d373a9f23e55fbc63ccba87f7d110050a4e0421b..6901c078107f9af6f8c719fbdc88322b
    void FSILoadEDRAMOffsets(spv::Id msaa_samples);
    // The address must be a signed int. Whether the render target is 64bpp, if
    // present at all, must be a bool (if it's NoResult, 32bpp will be assumed).
-@@ -1127,6 +1135,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -1224,6 +1232,7 @@
      kSystemConstantEDRAMRTClamp,
      kSystemConstantEDRAMBlendConstant,
      kSystemConstantParamGenWindowOffset,
@@ -194,7 +191,7 @@ index d373a9f23e55fbc63ccba87f7d110050a4e0421b..6901c078107f9af6f8c719fbdc88322b
      kSystemConstantTextureIntegerScaleBits,
    };
    spv::Id uniform_system_constants_;
-@@ -1136,6 +1145,10 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -1233,6 +1242,10 @@
  
    spv::Id buffers_shared_memory_;
    spv::Id buffer_edram_;
@@ -205,7 +202,7 @@ index d373a9f23e55fbc63ccba87f7d110050a4e0421b..6901c078107f9af6f8c719fbdc88322b
  
    /**
     * Separate images and samplers, as maxPerStageDescriptorSamplers is often lower than
-@@ -1257,8 +1270,12 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -1354,8 +1367,12 @@
     * for samples whose early depth and stencil result must be written after the shader. Early
     * rejection of the pixel is possible when bits 0:3 and 4:7 are both zero.
     */
@@ -220,10 +217,10 @@ index d373a9f23e55fbc63ccba87f7d110050a4e0421b..6901c078107f9af6f8c719fbdc88322b
    /** Excludes the render target base. */
    spv::Id main_fsi_offset_32bpp_;
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
-index 99ab1e8f71ff4cb5a2a462c18ab6ebdd7fd094c0..a0e08008f4f254a3d93ff7a86a1d1117a1d4beec 100644
+index 34a92c75ce6c5216fc8435ac1669ad31cc2c6a6c..6742c56a3c09266c0adf6a9453d35810fe28f353 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
-@@ -18,6 +18,7 @@
+@@ -19,6 +19,7 @@
  #include <rex/assert.h>
  #include "gpu/xenos/pipeline/render_target/cache.h"
  #include "gpu/xenos/pipeline/shader/spirv_translator.h"
@@ -231,7 +228,7 @@ index 99ab1e8f71ff4cb5a2a462c18ab6ebdd7fd094c0..a0e08008f4f254a3d93ff7a86a1d1117
  #include "gpu/xenos/draw_state.h"
  #include <rex/bit.h>
  
-@@ -656,6 +657,11 @@ void SPIRVShaderTranslator::CompleteFragmentShaderInMain() {
+@@ -713,6 +714,11 @@
          if (edram_fragment_shader_interlock_) {
            fsi_sample_mask_in_rt_0_alpha_tests = alpha_to_coverage_mask;
          } else {
@@ -243,17 +240,17 @@ index 99ab1e8f71ff4cb5a2a462c18ab6ebdd7fd094c0..a0e08008f4f254a3d93ff7a86a1d1117
            SPIRVBuilder::IfBuilder alpha_to_coverage_kill_if(
                builder_->createBinOp(spv::OpIEqual, type_bool, alpha_to_coverage_mask,
                                      const_uint_0_),
-@@ -690,6 +696,9 @@ void SPIRVShaderTranslator::CompleteFragmentShaderInMain() {
+@@ -746,6 +752,9 @@
+       main_fsi_sample_mask_ = builder_->createOp(spv::OpPhi, type_uint, id_vector_temp_);
      }
    }
- 
++
 +  if (!edram_fragment_shader_interlock_ && GetSPIRVShaderModification().pixel.zpd_total)
 +    FBO_AddMSAASamplesToZPDTotal();
-+
+ 
    spv::Block* block_fsi_if_after_kill = nullptr;
    spv::Block* block_fsi_if_after_kill_merge = nullptr;
- 
-@@ -764,7 +773,8 @@ void SPIRVShaderTranslator::CompleteFragmentShaderInMain() {
+@@ -823,7 +832,8 @@
        }
      }
  
@@ -263,7 +260,7 @@ index 99ab1e8f71ff4cb5a2a462c18ab6ebdd7fd094c0..a0e08008f4f254a3d93ff7a86a1d1117
        // Count only the surviving guest samples, after kill, alpha/coverage and
        // depth/stencil; bits 4:7 are deferred writes, not passing samples.
        spv::Id passed = builder_->createUnaryOp(
-@@ -1314,7 +1324,101 @@ spv::Id SPIRVShaderTranslator::LoadMSAASamplesFromFlags() {
+@@ -1441,7 +1451,101 @@
                                 builder_->makeUintConstant(2));
  }
  
@@ -365,7 +362,7 @@ index 99ab1e8f71ff4cb5a2a462c18ab6ebdd7fd094c0..a0e08008f4f254a3d93ff7a86a1d1117
    std::unique_ptr<SPIRVBuilder::IfBuilder> scale_guard;
    if ((draw_resolution_scale_x_ != 1 || draw_resolution_scale_y_ != 1) &&
        !(GetSPIRVShaderModification().value & Modification::kNativeVisibilityQuery)) {
-@@ -2061,7 +2165,8 @@ void SPIRVShaderTranslator::FSIDepthStencilTest(spv::Id msaa_samples,
+@@ -2235,7 +2339,8 @@
      // coverage if not.
      spv::Id depth_stencil_passed =
          builder_->createBinOp(spv::OpLogicalAnd, type_bool, depth_passed, stencil_passed);
@@ -376,10 +373,10 @@ index 99ab1e8f71ff4cb5a2a462c18ab6ebdd7fd094c0..a0e08008f4f254a3d93ff7a86a1d1117
        // Count here even when early rejection skips the remaining shader.
        SPIRVBuilder::IfBuilder if_failed(
 diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
-index 5b3cabac367c07274e899b165186c719f3b4f886..879bd8c45963030e50e6243ac80fd6ac192a96fa 100644
+index c2aef6423fde2c08525ec308381bd3ab4c545a8a..13c3bbb81872cd08cf1af2dbd9e4cf9e5dc11bc6 100644
 --- a/src/gpu/xenos/vulkan/command_processor.cpp
 +++ b/src/gpu/xenos/vulkan/command_processor.cpp
-@@ -607,69 +607,7 @@ void VulkanCommandProcessor::InitializeShaderStorage(const std::filesystem::path
+@@ -610,69 +610,7 @@
    pipeline_cache_->InitializeShaderStorage(cache_root, title_id, blocking);
  }
  
@@ -416,7 +413,7 @@ index 5b3cabac367c07274e899b165186c719f3b4f886..879bd8c45963030e50e6243ac80fd6ac
 -                                          : 0);
 -    return true;
 -  };
- 
+-
 -  bool is_end_via_z_pass =
 -      sample_counts->ZPass_A == kQueryFinished || sample_counts->ZPass_B == kQueryFinished;
 -  bool is_end_via_z_fail =
@@ -446,10 +443,11 @@ index 5b3cabac367c07274e899b165186c719f3b4f886..879bd8c45963030e50e6243ac80fd6ac
 -  }
 -  return true;
 -}
++
  
  bool VulkanCommandProcessor::CompileGLSLToSPIRV(VkShaderStageFlagBits stage,
                                                  std::string_view source,
-@@ -884,37 +822,64 @@ bool VulkanCommandProcessor::SetupContext() {
+@@ -889,37 +827,64 @@
      REXGPU_FAIL(false, "Failed to initialize the render target cache");
    }
  
@@ -490,7 +488,17 @@ index 5b3cabac367c07274e899b165186c719f3b4f886..879bd8c45963030e50e6243ac80fd6ac
    shared_memory_and_edram_descriptor_set_layout_create_info.flags = 0;
    shared_memory_and_edram_descriptor_set_layout_create_info.pBindings =
        shared_memory_and_edram_descriptor_set_layout_bindings;
--  if (edram_fragment_shader_interlock) {
++  if (zpd_counter_binding_used) {
++    // ZPD counter, used by FSI and hybrid queries.
++    VkDescriptorSetLayoutBinding& zpd_counter_binding =
++        shared_memory_and_edram_descriptor_set_layout_bindings[1];
++    zpd_counter_binding.binding = 1;
++    zpd_counter_binding.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
++    zpd_counter_binding.descriptorCount = 1;
++    zpd_counter_binding.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
++    zpd_counter_binding.pImmutableSamplers = nullptr;
++  }
+   if (edram_fragment_shader_interlock) {
 -    shared_memory_and_edram_descriptor_set_layout_bindings[1].binding = 1;
 -    shared_memory_and_edram_descriptor_set_layout_bindings[1].descriptorType =
 -        VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
@@ -501,17 +509,7 @@ index 5b3cabac367c07274e899b165186c719f3b4f886..879bd8c45963030e50e6243ac80fd6ac
 -    shared_memory_and_edram_descriptor_set_layout_create_info.bindingCount = 2;
 -  } else {
 -    shared_memory_and_edram_descriptor_set_layout_create_info.bindingCount = 1;
-+  if (zpd_counter_binding_used) {
-+    // ZPD counter, used by FSI and hybrid queries.
-+    VkDescriptorSetLayoutBinding& zpd_counter_binding =
-+        shared_memory_and_edram_descriptor_set_layout_bindings[1];
-+    zpd_counter_binding.binding = 1;
-+    zpd_counter_binding.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
-+    zpd_counter_binding.descriptorCount = 1;
-+    zpd_counter_binding.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
-+    zpd_counter_binding.pImmutableSamplers = nullptr;
-   }
-+  if (edram_fragment_shader_interlock) {
+-  }
 +    // EDRAM.
 +    VkDescriptorSetLayoutBinding& edram_binding =
 +        shared_memory_and_edram_descriptor_set_layout_bindings[2];
@@ -531,7 +529,7 @@ index 5b3cabac367c07274e899b165186c719f3b4f886..879bd8c45963030e50e6243ac80fd6ac
            &descriptor_set_layout_shared_memory_and_edram_) != VK_SUCCESS) {
      REXGPU_FAIL(false,
                  "Failed to create a Vulkan descriptor set layout for the shared memory "
-@@ -922,7 +887,7 @@ bool VulkanCommandProcessor::SetupContext() {
+@@ -927,7 +892,7 @@
    }
  
    pipeline_cache_ = std::make_unique<VulkanPipelineCache>(
@@ -540,7 +538,7 @@ index 5b3cabac367c07274e899b165186c719f3b4f886..879bd8c45963030e50e6243ac80fd6ac
    if (!pipeline_cache_->Initialize()) {
      REXGPU_FAIL(false, "Failed to initialize the graphics pipeline cache");
    }
-@@ -935,77 +900,142 @@ bool VulkanCommandProcessor::SetupContext() {
+@@ -940,77 +905,142 @@
      REXGPU_FAIL(false, "Failed to initialize the texture cache");
    }
  
@@ -703,11 +701,14 @@ index 5b3cabac367c07274e899b165186c719f3b4f886..879bd8c45963030e50e6243ac80fd6ac
  
    gamma_ramp_256_entry_table_current_frame_ = UINT32_MAX;
    gamma_ramp_pwl_current_frame_ = UINT32_MAX;
-@@ -1746,7 +1776,12 @@ bool VulkanCommandProcessor::SetupContext() {
+@@ -1751,10 +1781,12 @@
      REXGPU_WARN("Failed to create Vulkan resolve downscale pipeline layout");
    }
  
 -  occlusion_query_resources_available_ = InitializeOcclusionQueryResources();
+-#ifdef REXGLUE_ENABLE_PERF_COUNTERS
+-  InitializeGPUTiming();
+-#endif
 +  host_query_pool_ = std::make_unique<VulkanQueryPool>();
 +  EnsureQueryResources();
 +  system_constants_.zpd_counter_index = UINT32_MAX;
@@ -717,18 +718,21 @@ index 5b3cabac367c07274e899b165186c719f3b4f886..879bd8c45963030e50e6243ac80fd6ac
  
    // Not to expose uninitialized memory.
    // Just not to expose uninitialized memory.
-@@ -1893,7 +1928,9 @@ void VulkanCommandProcessor::ShutdownContext() {
+@@ -1901,10 +1933,9 @@
    AwaitAllQueueOperationsCompletion();
    ShutdownSubmissionThread();
    InvalidateAllVertexBufferResidency();
 -  ShutdownOcclusionQueryResources();
+-#ifdef REXGLUE_ENABLE_PERF_COUNTERS
+-  ShutdownGPUTiming();
+-#endif
 +  ShutdownQueryResources();
 +  host_query_pool_.reset();
 +  ShutdownVIZQueryResources();
  
    const gpu::vulkan::VulkanDevice* const vulkan_device = GetVulkanDevice();
    const gpu::vulkan::VulkanDevice::Functions& dfn = vulkan_device->GetFunctions();
-@@ -2013,8 +2050,12 @@ void VulkanCommandProcessor::ShutdownContext() {
+@@ -2024,8 +2055,12 @@
    gpu::vulkan::objects::DestroyAndNullHandle(dfn.vkDestroyBuffer, device, gamma_ramp_buffer_);
    gpu::vulkan::objects::DestroyAndNullHandle(dfn.vkFreeMemory, device, gamma_ramp_buffer_memory_);
  
@@ -742,7 +746,7 @@ index 5b3cabac367c07274e899b165186c719f3b4f886..879bd8c45963030e50e6243ac80fd6ac
  
    texture_cache_.reset();
  
-@@ -3080,15 +3121,9 @@ void VulkanCommandProcessor::SubmitBarriersAndEnterRenderTargetCacheRenderPass(
+@@ -3092,15 +3127,9 @@
      }
    }
  
@@ -761,15 +765,15 @@ index 5b3cabac367c07274e899b165186c719f3b4f886..879bd8c45963030e50e6243ac80fd6ac
  
    current_render_pass_ = use_dynamic_rendering ? VK_NULL_HANDLE : render_pass;
    current_framebuffer_ = framebuffer;
-@@ -3142,6 +3177,7 @@ void VulkanCommandProcessor::SubmitBarriersAndEnterRenderTargetCacheRenderPass(
-         (framebuffer->render_pass_key.depth_and_color_used & 1) != 0);
+@@ -3155,6 +3184,7 @@
    }
+   REX_PERF_INC("render_passes_begun");
    in_render_pass_ = true;
 +  OpenQuerySegment(false);
  }
  
  void VulkanCommandProcessor::SubmitBarriersAndEnterRenderTargetCacheRenderPass(
-@@ -3165,15 +3201,9 @@ void VulkanCommandProcessor::SubmitBarriersAndEnterRenderTargetCacheRenderPass(
+@@ -3178,15 +3208,9 @@
      }
    }
  
@@ -788,15 +792,15 @@ index 5b3cabac367c07274e899b165186c719f3b4f886..879bd8c45963030e50e6243ac80fd6ac
  
    current_render_pass_ = use_dynamic_rendering ? VK_NULL_HANDLE : render_pass;
    current_framebuffer_ = framebuffer;
-@@ -3266,6 +3296,7 @@ void VulkanCommandProcessor::MarkSharedMemoryReadInRenderPass(u32 start, u32 len
- 
+@@ -3281,6 +3305,7 @@
  void VulkanCommandProcessor::EndRenderPass() {
+   REX_PROFILE_SCOPE("gpu");
    REX_ASSERT(submission_open_);
 +  if (active_segment_.segment_active && !active_query_is_fsi_) CloseQuerySegment();
    if (!in_render_pass_) {
      return;
    }
-@@ -3279,6 +3310,7 @@ void VulkanCommandProcessor::EndRenderPass() {
+@@ -3294,6 +3319,7 @@
    current_transfer_dest_view_ = VK_NULL_HANDLE;
    in_render_pass_ = false;
    hoist_render_pass_ = false;
@@ -804,7 +808,7 @@ index 5b3cabac367c07274e899b165186c719f3b4f886..879bd8c45963030e50e6243ac80fd6ac
  }
  
  VkDescriptorSet VulkanCommandProcessor::AllocateSingleTransientDescriptor(
-@@ -3584,6 +3616,8 @@ void VulkanCommandProcessor::SetScissor(const VkRect2D& scissor) {
+@@ -3593,6 +3619,8 @@
  }
  
  void VulkanCommandProcessor::OnPrimaryBufferEnd() {
@@ -813,11 +817,10 @@ index 5b3cabac367c07274e899b165186c719f3b4f886..879bd8c45963030e50e6243ac80fd6ac
    if (GetVulkanSettings().submit_on_primary_buffer_end.Get() && submission_open_ &&
        CanEndSubmissionImmediately()) {
      EndSubmission(false);
-@@ -3600,9 +3634,15 @@ bool VulkanCommandProcessor::IssueDraw(xenos::PrimitiveType prim_type, u32 index
+@@ -3608,8 +3636,15 @@
+ bool VulkanCommandProcessor::IssueDraw(xenos::PrimitiveType prim_type, u32 index_count,
                                         IndexBuffer* index_buffer_info, bool major_mode_explicit) {
- #if REXGPU_FINE_GRAINED_DRAW_SCOPES
    REX_PROFILE_SCOPE("gpu");
--#endif  // REXGPU_FINE_GRAINED_DRAW_SCOPES
 +#endif  // XE_GPU_FINE_GRAINED_DRAW_SCOPES
  
    const xenos::RegisterFile& regs = *register_file_;
@@ -830,10 +833,11 @@ index 5b3cabac367c07274e899b165186c719f3b4f886..879bd8c45963030e50e6243ac80fd6ac
    (void)index_buffer_info;
    auto draw_fail = [&](const char* stage) {
      auto vgt_draw_initiator = regs.Get<xenos::reg::VGT_DRAW_INITIATOR>();
-@@ -3743,6 +3783,25 @@ bool VulkanCommandProcessor::IssueDraw(xenos::PrimitiveType prim_type, u32 index
+@@ -3749,6 +3784,25 @@
+                                                    *pixel_shader, interpolator_mask,
                                                     ps_param_gen_pos, normalized_depth_control)
                                               : SPIRVShaderTranslator::Modification(0);
- 
++
 +    if (query_fsi) {
 +      pixel_shader_modification.value |= T::Modification::kXenosZPD;
 +      if (viz_survey) {
@@ -852,11 +856,10 @@ index 5b3cabac367c07274e899b165186c719f3b4f886..879bd8c45963030e50e6243ac80fd6ac
 +            ? VulkanPipelineCache::QueryDepthShader::kTotalFloat24Rounding
 +            : VulkanPipelineCache::QueryDepthShader::kTotalFloat24Truncating;
 +    }
-+
+ 
      // Translate the shaders now to obtain the sampler bindings.
      vertex_shader_translation = static_cast<VulkanShader::VulkanTranslation*>(
-         vertex_shader->GetOrCreateTranslation(vertex_shader_modification.value));
-@@ -3832,7 +3891,7 @@ bool VulkanCommandProcessor::IssueDraw(xenos::PrimitiveType prim_type, u32 index
+@@ -3850,7 +3904,7 @@
                                            primitive_processing_result, normalized_depth_control,
                                            normalized_color_mask,
                                            render_target_cache_->GetLastUpdateRenderPassKey(),
@@ -865,7 +868,7 @@ index 5b3cabac367c07274e899b165186c719f3b4f886..879bd8c45963030e50e6243ac80fd6ac
      return draw_fail("configure_pipeline");
    }
    // One-shot offscreen draws and memory exports cannot be replayed next frame.
-@@ -3883,6 +3942,9 @@ bool VulkanCommandProcessor::IssueDraw(xenos::PrimitiveType prim_type, u32 index
+@@ -3901,6 +3955,9 @@
    u32 draw_resolution_scale_x = texture_cache_->GetDrawResolutionScaleX();
    u32 draw_resolution_scale_y = texture_cache_->GetDrawResolutionScaleY();
  
@@ -875,7 +878,7 @@ index 5b3cabac367c07274e899b165186c719f3b4f886..879bd8c45963030e50e6243ac80fd6ac
    draw_state::HostViewport viewport_info;
    // maxViewportDimensions alone suffices since viewportBoundsRange[1] is at least twice as large.
    // directly to pixel address and to things like ps_param_gen.
-@@ -4078,6 +4140,14 @@ bool VulkanCommandProcessor::IssueDraw(xenos::PrimitiveType prim_type, u32 index
+@@ -4099,6 +4156,14 @@
        render_target_cache_->GetLastUpdateRenderPass(),
        render_target_cache_->GetLastUpdateFramebuffer());
  
@@ -890,10 +893,12 @@ index 5b3cabac367c07274e899b165186c719f3b4f886..879bd8c45963030e50e6243ac80fd6ac
    // What this draw reads from the shared memory: no upload into it can go before this render
    // pass any more (CanHoistSharedMemoryUpload).
    if (hoist_render_pass_) {
-@@ -4113,7 +4183,10 @@ bool VulkanCommandProcessor::IssueDraw(xenos::PrimitiveType prim_type, u32 index
+@@ -4134,9 +4199,10 @@
    if (primitive_processing_result.index_buffer_type ==
            PrimitiveProcessor::ProcessedIndexBufferType::kNone ||
        shader_32bit_index_dma) {
+-    REX_PERF_INC("draw_calls");
+-    REX_PERF_ADD("vertices_processed", primitive_processing_result.host_draw_vertex_count);
 +    if (predicate_buffer != VK_NULL_HANDLE)
 +      deferred_command_buffer_.CmdVkBeginConditionalRenderingEXT(predicate_buffer, predicate_offset, 0);
      deferred_command_buffer_.CmdVkDraw(primitive_processing_result.host_draw_vertex_count, 1, 0, 0);
@@ -901,24 +906,28 @@ index 5b3cabac367c07274e899b165186c719f3b4f886..879bd8c45963030e50e6243ac80fd6ac
    } else {
      std::pair<VkBuffer, VkDeviceSize> index_buffer;
      switch (primitive_processing_result.index_buffer_type) {
-@@ -4144,10 +4217,16 @@ bool VulkanCommandProcessor::IssueDraw(xenos::PrimitiveType prim_type, u32 index
+@@ -4167,12 +4233,16 @@
          primitive_processing_result.host_index_format == xenos::IndexFormat::kInt16
              ? VK_INDEX_TYPE_UINT16
              : VK_INDEX_TYPE_UINT32);
+-    REX_PERF_INC("draw_calls");
+-    REX_PERF_ADD("vertices_processed", primitive_processing_result.host_draw_vertex_count);
 +    if (predicate_buffer != VK_NULL_HANDLE)
 +      deferred_command_buffer_.CmdVkBeginConditionalRenderingEXT(predicate_buffer, predicate_offset, 0);
      deferred_command_buffer_.CmdVkDrawIndexed(primitive_processing_result.host_draw_vertex_count, 1,
                                                0, 0, 0);
+-  }
+-
 +    if (predicate_buffer != VK_NULL_HANDLE) deferred_command_buffer_.CmdVkEndConditionalRenderingEXT();
-   }
- 
++  }
++
 +  OnVIZSurveyDraw(true);
 +
 +  // Invalidate textures in memexported memory and watch for changes.
    if (!memexport_ranges_.empty()) {
      for (const draw_state::MemExportRange& memexport_range : memexport_ranges_) {
        shared_memory_->RangeWrittenByGPU(memexport_range.base_address_dwords << 2,
-@@ -4731,200 +4810,19 @@ void VulkanCommandProcessor::EvictOldReadbackBuffers(
+@@ -4754,268 +4824,19 @@
    }
  }
  
@@ -974,11 +983,11 @@ index 5b3cabac367c07274e899b165186c719f3b4f886..879bd8c45963030e50e6243ac80fd6ac
 -
 -void VulkanCommandProcessor::ShutdownOcclusionQueryResources() {
 -  DisableHostOcclusionQueries();
- 
+-
 -  const gpu::vulkan::VulkanDevice* vulkan_device = GetVulkanDevice();
 -  const gpu::vulkan::VulkanDevice::Functions& dfn = vulkan_device->GetFunctions();
 -  VkDevice device = vulkan_device->GetDevice();
- 
+-
 -  if (occlusion_query_readback_mapping_ && occlusion_query_readback_memory_ != VK_NULL_HANDLE) {
 -    dfn.vkUnmapMemory(device, occlusion_query_readback_memory_);
 -  }
@@ -992,13 +1001,81 @@ index 5b3cabac367c07274e899b165186c719f3b4f886..879bd8c45963030e50e6243ac80fd6ac
 -  if (occlusion_query_pool_ != VK_NULL_HANDLE) {
 -    dfn.vkDestroyQueryPool(device, occlusion_query_pool_, nullptr);
 -  }
- 
+-
 -  occlusion_query_pool_ = VK_NULL_HANDLE;
 -  occlusion_query_readback_buffer_ = VK_NULL_HANDLE;
 -  occlusion_query_readback_memory_ = VK_NULL_HANDLE;
 -  occlusion_query_readback_memory_type_ = UINT32_MAX;
 -  occlusion_query_readback_memory_size_ = 0;
 -}
+-
+-#ifdef REXGLUE_ENABLE_PERF_COUNTERS
+-void VulkanCommandProcessor::InitializeGPUTiming() {
+-  gpu_timing_ = false;
+-  gpu_time_counters_ = {};
+-  if (!rex::platform::IsGPUTimingRequested()) {
+-    rex::platform::SetRunInfo("gpu_timing", "off");
+-    return;
+-  }
+-  const gpu::vulkan::VulkanDevice* const vulkan_device = GetVulkanDevice();
+-  const u32 valid_bits =
+-      vulkan_device->GetQueueFamilies()[vulkan_device->GetQueueFamilyGraphicsCompute()]
+-          .timestamp_valid_bits;
+-  if (valid_bits == 0) {
+-    REXGPU_WARN("perf.gpu_timing: the Vulkan queue has no timestamps");
+-    rex::platform::SetRunInfo("gpu_timing", "unavailable");
+-    return;
+-  }
+-  VkQueryPoolCreateInfo pool_info = {};
+-  pool_info.sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO;
+-  pool_info.queryType = VK_QUERY_TYPE_TIMESTAMP;
+-  pool_info.queryCount = 2 * GPUTimestampRing::kSlotCount;
+-  if (vulkan_device->GetFunctions().vkCreateQueryPool(
+-          vulkan_device->GetDevice(), &pool_info, nullptr, &gpu_timestamp_pool_) != VK_SUCCESS) {
+-    gpu_timestamp_pool_ = VK_NULL_HANDLE;
+-    REXGPU_WARN("perf.gpu_timing: failed to create the Vulkan timestamp query pool");
+-    rex::platform::SetRunInfo("gpu_timing", "unavailable");
+-    return;
+-  }
+-  gpu_timing_ = true;
+-  gpu_timestamp_ring_.Configure(valid_bits, vulkan_device->GetProperties().timestampPeriod);
+-  rex::platform::SetRunInfo("gpu_timing", "on");
+-}
+-
+-void VulkanCommandProcessor::ShutdownGPUTiming() {
+-  gpu_timing_ = false;
+-  if (gpu_timestamp_pool_ != VK_NULL_HANDLE) {
+-    const gpu::vulkan::VulkanDevice* const vulkan_device = GetVulkanDevice();
+-    vulkan_device->GetFunctions().vkDestroyQueryPool(vulkan_device->GetDevice(),
+-                                                     gpu_timestamp_pool_, nullptr);
+-    gpu_timestamp_pool_ = VK_NULL_HANDLE;
+-  }
+-}
+-
+-void VulkanCommandProcessor::CollectGPUTimestamps(u64 first_submission, u64 last_submission) {
+-  const gpu::vulkan::VulkanDevice* const vulkan_device = GetVulkanDevice();
+-  const gpu::vulkan::VulkanDevice::Functions& dfn = vulkan_device->GetFunctions();
+-  const VkDevice device = vulkan_device->GetDevice();
+-  for (u64 submission = first_submission + 1; submission <= last_submission; ++submission) {
+-    const u32 slot = gpu_timestamp_ring_.SlotOf(submission);
+-    if (slot == GPUTimestampRing::kNoSlot) {
+-      continue;
+-    }
+-    u64 ticks[2];
+-    if (dfn.vkGetQueryPoolResults(device, gpu_timestamp_pool_, 2 * slot, 2, sizeof(ticks), ticks,
+-                                  sizeof(u64), VK_QUERY_RESULT_64_BIT) == VK_SUCCESS) {
+-      gpu_timestamp_ring_.Complete(submission, ticks[0], ticks[1]);
+-    } else {
+-      gpu_timestamp_ring_.Drop(submission);
+-    }
+-  }
+-  if (!gpu_time_counters_.Add(gpu_timestamp_ring_.TakeTotals())) {
+-    REXGPU_WARN("perf.gpu_timing: most Vulkan timestamp results are implausible, timing stopped");
+-    rex::platform::SetRunInfo("gpu_timing", "unavailable");
+-    gpu_timing_ = false;
+-  }
+-}
+-#endif
 -
 -void VulkanCommandProcessor::DisableHostOcclusionQueries() {
 -  if (active_occlusion_query_.valid && occlusion_query_pool_ != VK_NULL_HANDLE) {
@@ -1043,36 +1120,36 @@ index 5b3cabac367c07274e899b165186c719f3b4f886..879bd8c45963030e50e6243ac80fd6ac
 -  active_occlusion_query_.valid = true;
 -  return true;
 -}
- 
+-
 -bool VulkanCommandProcessor::EndGuestOcclusionQuery(u32 sample_count_address) {
 -  if (!GetXenosSettings().occlusion_query_enable.Get() || !occlusion_query_resources_available_ ||
 -      !active_occlusion_query_.valid || occlusion_query_pool_ == VK_NULL_HANDLE ||
 -      occlusion_query_readback_mapping_ == nullptr) {
 -    return false;
 -  }
- 
+-
 -  u32 host_index = active_occlusion_query_.host_index;
 -  active_occlusion_query_ = {};
- 
+-
 -  if (!BeginSubmission(true)) {
 -    return false;
 -  }
- 
+-
 -  EndRenderPass();
- 
+-
 -  DeferredCommandBuffer& command_buffer = GetDeferredCommandBuffer();
 -  command_buffer.CmdVkEndQuery(occlusion_query_pool_, host_index);
 -  command_buffer.CmdVkCopyQueryPoolResults(
 -      occlusion_query_pool_, host_index, 1, occlusion_query_readback_buffer_,
 -      sizeof(u64) * host_index, sizeof(u64), VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WAIT_BIT);
- 
+-
 -  if (!EndSubmission(false)) {
 -    return false;
 -  }
 -  if (!AwaitAllQueueOperationsCompletion()) {
 -    return false;
 -  }
- 
+-
 -  const gpu::vulkan::VulkanDevice* vulkan_device = GetVulkanDevice();
 -  const gpu::vulkan::VulkanDevice::Functions& dfn = vulkan_device->GetFunctions();
 -  const VkDevice device = vulkan_device->GetDevice();
@@ -1088,13 +1165,13 @@ index 5b3cabac367c07274e899b165186c719f3b4f886..879bd8c45963030e50e6243ac80fd6ac
 -                 occlusion_query_readback_memory_size_);
 -    dfn.vkInvalidateMappedMemoryRanges(device, 1, &memory_range);
 -  }
- 
+-
 -  const u64* results = reinterpret_cast<const u64*>(occlusion_query_readback_mapping_);
 -  u64 samples = NormalizeOcclusionSamples(results[host_index]);
 -  WriteGuestOcclusionResult(sample_count_address, samples);
 -  return true;
 -}
- 
+-
 -u64 VulkanCommandProcessor::NormalizeOcclusionSamples(u64 samples) const {
 -  if (samples == 0 || !texture_cache_) {
 -    return samples;
@@ -1107,7 +1184,7 @@ index 5b3cabac367c07274e899b165186c719f3b4f886..879bd8c45963030e50e6243ac80fd6ac
 -  }
 -  return XenosZPDReport::FromNativeQuery(samples).Normalized(static_cast<u32>(scale)).z_pass;
 -}
- 
+-
 -void VulkanCommandProcessor::WriteGuestOcclusionResult(u32 sample_count_address, u64 samples) {
 -  auto* sample_counts = GetPhysicalForWrite<xenos::DepthSampleCounts>(
 -      physical_memory_, sample_count_address, sizeof(xenos::DepthSampleCounts));
@@ -1116,10 +1193,23 @@ index 5b3cabac367c07274e899b165186c719f3b4f886..879bd8c45963030e50e6243ac80fd6ac
 -  }
 -  XenosZPDReport::FromNativeQuery(samples).WriteTo(sample_counts);
 -}
++
++
++
++
++
++
++
++
++
++
++
++
++
  
  void VulkanCommandProcessor::CheckSubmissionFenceAndDeviceLoss(u64 await_submission) {
    // Reported once, retrying a wait that cannot succeed is pointless.
-@@ -5278,6 +5176,7 @@ bool VulkanCommandProcessor::EndSubmission(bool is_swap) {
+@@ -5409,6 +5230,7 @@
    bool is_closing_frame = is_swap && frame_open_;
  
    if (is_closing_frame) {
@@ -1127,7 +1217,7 @@ index 5b3cabac367c07274e899b165186c719f3b4f886..879bd8c45963030e50e6243ac80fd6ac
      texture_cache_->EndFrame();
  
      primitive_processor_->EndFrame();
-@@ -5286,13 +5185,11 @@ bool VulkanCommandProcessor::EndSubmission(bool is_swap) {
+@@ -5417,13 +5239,11 @@
    if (submission_open_) {
      REX_ASSERT(!scratch_buffer_used_);
  
@@ -1144,10 +1234,11 @@ index 5b3cabac367c07274e899b165186c719f3b4f886..879bd8c45963030e50e6243ac80fd6ac
  
      pipeline_cache_->EndSubmission();
  
-@@ -5925,7 +5822,15 @@ void VulkanCommandProcessor::UpdateSystemConstantValues(
+@@ -6058,7 +5878,15 @@
    }
  
    bool dirty = false;
+-
 +  u32 zpd_counter_index = UINT32_MAX;
 +  if (active_segment_.segment_active && (active_query_is_fsi_ || active_segment_.hybrid))
 +    zpd_counter_index = active_query_index_;
@@ -1155,12 +1246,12 @@ index 5b3cabac367c07274e899b165186c719f3b4f886..879bd8c45963030e50e6243ac80fd6ac
 +  system_constants_.zpd_counter_index = zpd_counter_index;
 +  zpd_counter_index_force_update_ = false;
 +
- 
++
 +  // Flags.
    u32 flags = 0;
    if (shader_32bit_index_dma) {
      flags |= SPIRVShaderTranslator::kSysFlagVertexIndexLoad;
-@@ -6780,4 +6685,506 @@ u32 VulkanCommandProcessor::WriteTransientTextureBindings(
+@@ -6952,4 +6780,506 @@
    return descriptor_set_write_count;
  }
  
@@ -1668,7 +1759,7 @@ index 5b3cabac367c07274e899b165186c719f3b4f886..879bd8c45963030e50e6243ac80fd6ac
 +
  }  // namespace rex::gpu::vulkan
 diff --git a/src/gpu/xenos/vulkan/command_processor.h b/src/gpu/xenos/vulkan/command_processor.h
-index 6f186d4d19b00dd10aa777562d73755a9e58e192..a8bea2952f814688fb6d3ee5606ddf39c4fb3ad6 100644
+index ff882d663229592fcf887df76c2738aa09498629..9ebccfeaffd6532c4b61bf25d58e8b01a50d2854 100644
 --- a/src/gpu/xenos/vulkan/command_processor.h
 +++ b/src/gpu/xenos/vulkan/command_processor.h
 @@ -11,6 +11,8 @@
@@ -1680,7 +1771,7 @@ index 6f186d4d19b00dd10aa777562d73755a9e58e192..a8bea2952f814688fb6d3ee5606ddf39
  #include <rex/platform/thread.h>
  #include "gpu/xenos/vulkan/upload_hazard_tracker.h"
  #include "gpu/xenos/readback_resolve_key.h"
-@@ -298,8 +300,7 @@ class VulkanCommandProcessor : public CommandProcessor {
+@@ -303,8 +305,7 @@
  
    void WriteRegister(u32 index, u32 value) override;
    void WriteRegistersFromMem(u32 start_index, u32* base, u32 num_registers) override;
@@ -1690,10 +1781,11 @@ index 6f186d4d19b00dd10aa777562d73755a9e58e192..a8bea2952f814688fb6d3ee5606ddf39
  
    void OnGammaRamp256EntryTableValueWritten() override;
    void OnGammaRampPWLValueWritten() override;
-@@ -337,6 +338,56 @@ class VulkanCommandProcessor : public CommandProcessor {
+@@ -341,6 +342,56 @@
+     size_t bind_offset;
      u32 bind_count;
    };
- 
++
 +  // Query segments backend for both ZPD occlusion query reports and
 +  // VIZ visibility surveys & conditional rendering.
 +  //
@@ -1743,16 +1835,22 @@ index 6f186d4d19b00dd10aa777562d73755a9e58e192..a8bea2952f814688fb6d3ee5606ddf39
 +    viz_predicate_buffer_failed_ = false;
 +  }
 +  void PollCompletedSubmission() override;
-+
+ 
    // Threaded submission (vulkan_threaded_submission): EndSubmission hands the closed
    // submission to a thread that records its deferred commands into the Vulkan command buffer
-   // and submits it, while the command processor goes on with the next packets. Before, that
-@@ -500,13 +551,7 @@ class VulkanCommandProcessor : public CommandProcessor {
+@@ -505,20 +556,7 @@
    void SplitPendingBarrier();
  
    void DestroyScratchBuffer();
 -  bool InitializeOcclusionQueryResources();
 -  void ShutdownOcclusionQueryResources();
+-#ifdef REXGLUE_ENABLE_PERF_COUNTERS
+-  /** Creates the timestamp query pool when perf.gpu_timing is set and the queue has timestamps. */
+-  void InitializeGPUTiming();
+-  void ShutdownGPUTiming();
+-  /** Reads the timestamps of the submissions after first_submission up to last_submission. */
+-  void CollectGPUTimestamps(u64 first_submission, u64 last_submission);
+-#endif
 -  bool BeginGuestOcclusionQuery(u32 sample_count_address);
 -  bool EndGuestOcclusionQuery(u32 sample_count_address);
 -  void DisableHostOcclusionQueries();
@@ -1762,7 +1860,7 @@ index 6f186d4d19b00dd10aa777562d73755a9e58e192..a8bea2952f814688fb6d3ee5606ddf39
    struct ReadbackBuffer {
      VkBuffer buffers[2] = {VK_NULL_HANDLE, VK_NULL_HANDLE};
      VkDeviceMemory memories[2] = {VK_NULL_HANDLE, VK_NULL_HANDLE};
-@@ -763,18 +808,41 @@ class VulkanCommandProcessor : public CommandProcessor {
+@@ -775,18 +813,41 @@
    u64 scratch_buffer_last_usage_submission_ = 0;
    bool scratch_buffer_used_ = false;
  
@@ -1817,10 +1915,10 @@ index 6f186d4d19b00dd10aa777562d73755a9e58e192..a8bea2952f814688fb6d3ee5606ddf39
    std::unordered_map<u64, ReadbackBuffer> memexport_readback_buffers_;
  
 diff --git a/src/gpu/xenos/vulkan/pipeline_cache.cpp b/src/gpu/xenos/vulkan/pipeline_cache.cpp
-index 6ca52892e34dc4bd00be336fc29d22513603c810..9f17ea7432e2ccefab98800f194ca6278a563885 100644
+index 4f0f9e5f6dca47ea5ed01be330698bba255a8314..411798bea4146dd25888a024a53295ca2a3da644 100644
 --- a/src/gpu/xenos/vulkan/pipeline_cache.cpp
 +++ b/src/gpu/xenos/vulkan/pipeline_cache.cpp
-@@ -72,11 +72,12 @@ void main() {
+@@ -64,11 +64,12 @@
  VulkanPipelineCache::VulkanPipelineCache(VulkanCommandProcessor& command_processor,
                                           const xenos::RegisterFile& register_file,
                                           VulkanRenderTargetCache& render_target_cache,
@@ -1835,10 +1933,12 @@ index 6ca52892e34dc4bd00be336fc29d22513603c810..9f17ea7432e2ccefab98800f194ca627
  
  void VulkanPipelineCache::AnalyzeShaderUCode(Shader& shader) {
    if (shader.IsUcodeAnalyzed()) {
-@@ -157,6 +158,33 @@ bool VulkanPipelineCache::Initialize() {
+@@ -157,6 +158,51 @@
+                   "VulkanPipelineCache: Failed to create the float24 rounding "
+                   "depth-only fragment shader");
      }
-   }
- 
++  }
++
 +  using T = SPIRVShaderTranslator;
 +  auto make_query_shader = [&](QueryDepthShader mode, ShaderModificationKey flags,
 +      bool total = false, T::Modification::DepthStencilMode depth = T::Modification::DepthStencilMode::kNoModifiers) {
@@ -1866,10 +1966,26 @@ index 6ca52892e34dc4bd00be336fc29d22513603c810..9f17ea7432e2ccefab98800f194ca627
 +    }
 +  }
 +
-   std::vector<u32> placeholder_pixel_shader_spirv;
-   std::string placeholder_pixel_shader_compile_error;
-   if (command_processor_.CompileGLSLToSPIRV(
-@@ -628,8 +656,11 @@ void VulkanPipelineCache::Shutdown() {
++  std::vector<u32> placeholder_pixel_shader_spirv;
++  std::string placeholder_pixel_shader_compile_error;
++  if (command_processor_.CompileGLSLToSPIRV(
++          VK_SHADER_STAGE_FRAGMENT_BIT, kPlaceholderPixelShaderSource,
++          placeholder_pixel_shader_spirv, placeholder_pixel_shader_compile_error)) {
++    placeholder_pixel_shader_ = gpu::vulkan::objects::CreateShaderModule(
++        vulkan_device, placeholder_pixel_shader_spirv.data(),
++        placeholder_pixel_shader_spirv.size() * sizeof(u32));
++  } else {
++    REXGPU_WARN("VulkanPipelineCache: Failed to compile placeholder pixel shader: {}",
++                placeholder_pixel_shader_compile_error);
++  }
++  if (placeholder_pixel_shader_ == VK_NULL_HANDLE) {
++    REXGPU_WARN(
++        "VulkanPipelineCache: Failed to create placeholder pixel shader. "
++        "Async placeholder hot swap will be unavailable");
+   }
+ 
+   u32 logical_processor_count = rex::platform::GetLogicalProcessorCount();
+@@ -620,8 +666,11 @@
    }
    pipelines_.clear();
  
@@ -1882,24 +1998,24 @@ index 6ca52892e34dc4bd00be336fc29d22513603c810..9f17ea7432e2ccefab98800f194ca627
    gpu::vulkan::objects::DestroyAndNullHandle(dfn.vkDestroyShaderModule, device,
                                               depth_float24_truncate_fragment_shader_);
    gpu::vulkan::objects::DestroyAndNullHandle(dfn.vkDestroyShaderModule, device,
-@@ -839,7 +870,7 @@ bool VulkanPipelineCache::ConfigurePipeline(
+@@ -835,7 +884,7 @@
      VulkanShader::VulkanTranslation* vertex_shader, VulkanShader::VulkanTranslation* pixel_shader,
      const PrimitiveProcessor::ProcessingResult& primitive_processing_result,
      xenos::reg::RB_DEPTHCONTROL normalized_depth_control, u32 normalized_color_mask,
 -    VulkanRenderTargetCache::RenderPassKey render_pass_key, VkPipeline& pipeline_out,
 +    VulkanRenderTargetCache::RenderPassKey render_pass_key, QueryDepthShader query_depth_shader, VkPipeline& pipeline_out,
      const IPipelineLayoutProvider*& pipeline_layout_out, void** pipeline_handle_out) {
- #if REXGPU_FINE_GRAINED_DRAW_SCOPES
    REX_PROFILE_SCOPE("gpu");
-@@ -886,6 +917,7 @@ bool VulkanPipelineCache::ConfigurePipeline(
+ 
+@@ -880,6 +929,7 @@
                  static_cast<u32>(primitive_processing_result.host_primitive_reset_enabled),
                  render_pass_key.key);
    }
 +  description.query_depth_shader = query_depth_shader;
    if (last_pipeline_ && last_pipeline_->first == description) {
+     bool last_pending = last_pipeline_->second.is_placeholder.load(std::memory_order_acquire);
      VkPipeline last_pipeline = last_pipeline_->second.pipeline.load(std::memory_order_acquire);
-     const IPipelineLayoutProvider* last_pipeline_layout =
-@@ -2804,7 +2836,12 @@ bool VulkanPipelineCache::CreatePipeline(const PipelineCreationArguments& creati
+@@ -2769,7 +2819,12 @@
      shader_stage_fragment.module = creation_arguments.pixel_shader->GetShaderModule();
      REX_ASSERT(shader_stage_fragment.module != VK_NULL_HANDLE);
    } else {
@@ -1914,10 +2030,10 @@ index 6ca52892e34dc4bd00be336fc29d22513603c810..9f17ea7432e2ccefab98800f194ca627
      } else if (render_target_cache_.IsDepthFloat24ConvertedInPixelShader() &&
                 (description.render_pass_key.depth_and_color_used & 1) &&
 diff --git a/src/gpu/xenos/vulkan/pipeline_cache.h b/src/gpu/xenos/vulkan/pipeline_cache.h
-index 1c8a137b170ff0b6762cac8d320dfc3a7b0433a8..02e6eb54aa3233b120dcd031b2b183b2de1d8b6b 100644
+index ec8c49d0b27e7d67fb13b4036c0a54af85b81cb6..15e1cf25fd19047a21cb92f640171079937d981a 100644
 --- a/src/gpu/xenos/vulkan/pipeline_cache.h
 +++ b/src/gpu/xenos/vulkan/pipeline_cache.h
-@@ -56,6 +56,9 @@ class VulkanCommandProcessor;
+@@ -57,6 +57,9 @@
  class VulkanPipelineCache {
   public:
    static constexpr size_t kLayoutUIDEmpty = 0;
@@ -1927,7 +2043,7 @@ index 1c8a137b170ff0b6762cac8d320dfc3a7b0433a8..02e6eb54aa3233b120dcd031b2b183b2
  
    class IPipelineLayoutProvider : public NonCopyable {
     public:
-@@ -67,10 +70,9 @@ class VulkanPipelineCache {
+@@ -68,10 +71,9 @@
      IPipelineLayoutProvider() = default;
    };
  
@@ -1940,16 +2056,16 @@ index 1c8a137b170ff0b6762cac8d320dfc3a7b0433a8..02e6eb54aa3233b120dcd031b2b183b2
    ~VulkanPipelineCache();
  
    bool Initialize();
-@@ -98,7 +100,7 @@ class VulkanPipelineCache {
+@@ -99,7 +101,7 @@
        VulkanShader::VulkanTranslation* vertex_shader, VulkanShader::VulkanTranslation* pixel_shader,
        const PrimitiveProcessor::ProcessingResult& primitive_processing_result,
        xenos::reg::RB_DEPTHCONTROL normalized_depth_control, u32 normalized_color_mask,
 -      VulkanRenderTargetCache::RenderPassKey render_pass_key, VkPipeline& pipeline_out,
 +      VulkanRenderTargetCache::RenderPassKey render_pass_key, QueryDepthShader query_depth_shader, VkPipeline& pipeline_out,
        const IPipelineLayoutProvider*& pipeline_layout_out, void** pipeline_handle_out = nullptr);
-   bool IsCreatingPipelines() const;
-   void GetPipelineAndLayoutByHandle(void* handle, VkPipeline& pipeline_out,
-@@ -117,7 +119,7 @@ class VulkanPipelineCache {
+   /** Waits until the creation threads have created every queued pipeline. */
+   void AwaitPipelineCreation();
+@@ -119,7 +121,7 @@
      u32 ucode_dword_count : 31;
      xenos::ShaderType type : 1;
  
@@ -1958,7 +2074,7 @@ index 1c8a137b170ff0b6762cac8d320dfc3a7b0433a8..02e6eb54aa3233b120dcd031b2b183b2
    });
  
    // NOLINTNEXTLINE(performance-enum-size): packed key bit field, MSVC packs per type
-@@ -210,10 +212,13 @@ class VulkanPipelineCache {
+@@ -193,10 +195,13 @@
      xenos::CompareFunction stencil_front_compare_op : 3;
      xenos::StencilOp stencil_back_fail_op : 3;
  
@@ -1976,7 +2092,7 @@ index 1c8a137b170ff0b6762cac8d320dfc3a7b0433a8..02e6eb54aa3233b120dcd031b2b183b2
      u32 padding : 16;
  
      /** Filled only for the attachments present in the render pass object. */
-@@ -414,8 +419,13 @@ class VulkanPipelineCache {
+@@ -397,7 +402,13 @@
                       TessellationControlShaderKey::Hasher>
        tessellation_control_shaders_;
  
@@ -1985,7 +2101,7 @@ index 1c8a137b170ff0b6762cac8d320dfc3a7b0433a8..02e6eb54aa3233b120dcd031b2b183b2
 +  bool zpd_hybrid_supported_ = false;
 +  VkShaderModule query_depth_only_fragment_shaders_[7] = {};
    VkShaderModule depth_only_fragment_shader_ = VK_NULL_HANDLE;
-   VkShaderModule placeholder_pixel_shader_ = VK_NULL_HANDLE;
++  VkShaderModule placeholder_pixel_shader_ = VK_NULL_HANDLE;
 +  // Depth-only shaders for float24 emulation when no Xenos pixel shader is
    VkShaderModule depth_float24_truncate_fragment_shader_ = VK_NULL_HANDLE;
    VkShaderModule depth_float24_round_fragment_shader_ = VK_NULL_HANDLE;

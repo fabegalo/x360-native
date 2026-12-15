@@ -1,21 +1,21 @@
 diff --git a/include/rex/apu/audio_system.h b/include/rex/apu/audio_system.h
-index b90656b784bdd062cf7ee97bb67390fa43e82bb0..b78bd4106ec50d4cbac676230dd62215a4ecf2a0 100644
+index c4ae8f4eb308442190e8e34330f9de1c9e5b5801..8effb8e56c0893c1fc66ff334e58c588907e7d1d 100644
 --- a/include/rex/apu/audio_system.h
 +++ b/include/rex/apu/audio_system.h
-@@ -83,6 +83,13 @@ REX_DECLARE_INTERFACE(IAudioSystem, 4)
-    */
+@@ -84,6 +84,13 @@
    virtual void CloseStream(AudioStreamID stream) = 0;
  
-+  /**
+   /**
 +   * Waits at most two seconds for submitted frames to leave the mixer. The producer must
 +   * already be stopped. This is not a guarantee of audible playback on the host device.
 +   * Returns an error on timeout, stream replacement or a stopped mixer.
 +   */
 +  [[nodiscard]] virtual Result<void> DrainStream(AudioStreamID stream) = 0;
 +
-   /**
++  /**
     * Queues a copy of a frame. Never waits for the device.
     *
+    * @return Ok, or an error when the stream is unknown or holds max_queued_frames.
 diff --git a/src/apu/audio_system.cpp b/src/apu/audio_system.cpp
 index c90b8cb25b97e47f21a1aff7a5e2be1dea01d188..6a3313fb8232e460ebdd7e893f6cb3a4049211f4 100644
 --- a/src/apu/audio_system.cpp
@@ -179,10 +179,10 @@ index 0ace9d18359466a1b025b675fb961248957e7202..53e48ccbd9fbf5e1ced7156ba7470c23
                                      rex::apu::AudioFrame frame) override;
    u32 GetOutputChannels() const override;
 diff --git a/src/apu/sdl3/sdl3_audio_driver.cpp b/src/apu/sdl3/sdl3_audio_driver.cpp
-index 966bb1546684bdf0d711b9ca55feb3377782626c..c44cc4c3a1d5be62524f37cbf43ddfc6cc107e56 100644
+index 9dd2ca89e584a9041aa4060dd795a8fc755c4f6b..f3d13568065202f1235cfba53b0454906b6d836f 100644
 --- a/src/apu/sdl3/sdl3_audio_driver.cpp
 +++ b/src/apu/sdl3/sdl3_audio_driver.cpp
-@@ -99,6 +99,30 @@ Result<u32> SDL3AudioDriver::OpenDevice(u32 channels, AudioFill fill) {
+@@ -99,6 +99,30 @@
  
  void SDL3AudioDriver::CloseDevice() {
    if (stream_) {
@@ -238,10 +238,10 @@ index 370d87f3f391050a8acb2d08dced20210b0bc07e..1365613343f41f936e0f3d38c552a105
    StateOf(runtime_).GetAddressSpace()->SystemHeapFree(clients_[index].wrapped_callback_arg);
    clients_[index] = {};
 diff --git a/tests/unit/apu/audio_system_test.cpp b/tests/unit/apu/audio_system_test.cpp
-index 8ae0a26aa9fc361cf8173742422b370499984421..a4e3923241088749d4be598524938ffb46921584 100644
+index 3e0b595e923679cd2e07f95c5a90147d7e4f2f42..dab7679388134d1c8c3926d5fd75dc486e24d6c2 100644
 --- a/tests/unit/apu/audio_system_test.cpp
 +++ b/tests/unit/apu/audio_system_test.cpp
-@@ -742,3 +742,76 @@ REX_TEST_CASE("the driver setting is frozen and the gain setting is not", "[apu]
+@@ -749,3 +749,76 @@
      CHECK_FALSE(REX_SETTINGS().Find("apu.gain").value()->IsFrozen());
    });
  }

@@ -100,10 +100,10 @@ index 4df58433a67982cd3ff014fb7212e0e34d58803f..91edaf3091857ce67b48af943a6557de
 +
 +REX_XAM_FORWARD(__imp__XamUnregisterSysApp)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 6f8bd1782f3c43a4e495513770db541f5beb990e..5eb21e582a4653432e9386709ab803a141d27259 100644
+index 36adf3f676b47f85bffb3b31062b5d40b48b56f2..03a367d795895dc48b1eaf6f4379091c7370d640 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -680,7 +680,7 @@ REX_EXPORT_STUB(__imp__XamReadTileEx);
+@@ -679,7 +679,7 @@
  REX_EXPORT_STUB(__imp__XamReadTileToTextureEx);
  REX_EXPORT_STUB(__imp__XamRegisterSMCNotification);
  REX_EXPORT_STUB(__imp__XamRegisterScreenSaverCallback);
@@ -112,7 +112,7 @@ index 6f8bd1782f3c43a4e495513770db541f5beb990e..5eb21e582a4653432e9386709ab803a1
  REX_EXPORT_STUB(__imp__XamReleaseCameraPreviewStuff);
  REX_EXPORT_STUB(__imp__XamReloadSysApp);
  REX_EXPORT_STUB(__imp__XamReminderClearCache);
-@@ -732,7 +732,7 @@ REX_EXPORT_STUB(__imp__XamTestShowNuiTroubleshooterUI);
+@@ -731,7 +731,7 @@
  REX_EXPORT_STUB(__imp__XamUIThreadDisableFontPatching);
  REX_EXPORT_STUB(__imp__XamUIThreadEnableFontPatching);
  REX_EXPORT_STUB(__imp__XamUnloadSysApp);

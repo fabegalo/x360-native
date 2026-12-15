@@ -11,10 +11,10 @@ index 8f262fc36972b50a0829dbc8c5745d7cb77f10ab..59325ade8fec04f81428babdea2b9ae8
 +
 +REX_XAM_FORWARD(__imp__XamGetCachedTitleNameEx)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index ffa329725ac8d629ed0d686ab2c9ee1f4766fa12..d81eafa761b404e851b3b924a283aeb0bbf1e0f8 100644
+index 265103a925a046fe41fe47c3027ccbfa002bfe06..3f63222f8e3fdac3620f3d9001fe9ccb7006ae68 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -432,8 +432,8 @@ REX_EXPORT_STUB(__imp__XamGetAdaptersCollection);
+@@ -431,8 +431,8 @@
  REX_EXPORT_STUB(__imp__XamGetAppliesTo);
  REX_EXPORT_STUB(__imp__XamGetCachedGamerTag);
  REX_EXPORT_STUB(__imp__XamGetCachedGamerTagW);

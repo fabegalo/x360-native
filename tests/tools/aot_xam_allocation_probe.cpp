@@ -67,14 +67,14 @@ class ProbeOpeningChord final : public rex::hid::IInputDriver {
  private:
   unsigned next_=0,polls_=0;uint16_t buttons_=rex::hid::kPadGuide;
 };
-class ProbePadModule final : public rex::IModule,public rex::IDriverModule {
+class ProbePadModule final : public rex::Module,public rex::IDriverModule {
  public:
   std::string_view GetName() const override {return "1888-probe-input";}
   rex::Result<void> Connect(rex::IInterfaceFactory&) override {return {};}
   void Disconnect() override {}
   rex::Result<void> Init() override {return {};}
   void Shutdown() override {}
-  rex::IInterface* QueryInterface(std::string_view name,rex::u32 version) override {return rex::FindModuleInterface<rex::IDriverModule>(*this,name,version);}
+  REX_SERVES(rex::IDriverModule)
   std::span<const rex::DriverRegistration> GetDrivers() const override {
     static const std::array drivers{rex::DriverRegistration{rex::DriverType::kInput,"opening-chord",{},[]{return std::unique_ptr<rex::IDriver>(new ProbeOpeningChord);}}};return drivers;
   }

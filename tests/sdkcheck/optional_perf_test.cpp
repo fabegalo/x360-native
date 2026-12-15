@@ -111,19 +111,28 @@ TEST_CASE("CSV capture owns optional counters and retains elapsed CPU and snapsh
   CloseCSV(); CHECK_FALSE(CSVLoggingActive()); CHECK_FALSE(CountersEnabled());
   const auto lines = Lines(path);
   REQUIRE(lines.size() == 3);
-  CHECK(lines[0].starts_with("runtime_elapsed_us,process_cpu_us,frame_time_us,fps"));
+  CHECK(lines[0].starts_with("frame_index,frame_time_us,fps"));
+  REQUIRE(lines[0].ends_with(",runtime_elapsed_us,process_cpu_us"));
   uint64_t previous = 0;
   for (size_t i = 1; i < lines.size(); ++i) {
     CHECK(std::count(lines[i].begin(), lines[i].end(), ',') == std::count(lines[0].begin(), lines[0].end(), ','));
     std::istringstream fields(lines[i]);
-    std::string elapsed, cpu, duration, fps;
-    REQUIRE(std::getline(fields, elapsed, ',')); REQUIRE(std::getline(fields, cpu, ','));
+    std::string index, duration, fps;
+    REQUIRE(std::getline(fields, index, ','));
+    CHECK(std::stoull(index) == i - 1);
+    const auto last = lines[i].rfind(',');
+    REQUIRE(last != std::string::npos);
+    const auto prior = lines[i].rfind(',', last - 1);
+    REQUIRE(prior != std::string::npos);
+    const auto elapsed = lines[i].substr(prior + 1, last - prior - 1);
+    const auto cpu = lines[i].substr(last + 1);
     REQUIRE(std::getline(fields, duration, ',')); REQUIRE(std::getline(fields, fps, ','));
     CHECK(std::stoull(elapsed) >= previous); previous = std::stoull(elapsed);
     CHECK_FALSE(cpu.empty()); CHECK(std::stoll(cpu) >= 0);
     CHECK(std::stoi(duration) == static_cast<int>(i) * 1000); CHECK(fps == "60");
   }
-  SetCSVLogPath(rex::string::PathToUTF8(folder.path / "missing" / "capture.csv"));
+  // The SDK now creates missing directories. A file cannot be a parent.
+  SetCSVLogPath(rex::string::PathToUTF8(path / "capture.csv"));
   CHECK_FALSE(CSVLoggingActive()); CHECK_FALSE(CountersEnabled());
 }
 

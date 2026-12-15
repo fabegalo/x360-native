@@ -36,10 +36,10 @@ index 860d5fd1a60f0d6c19e86227de11f906df0badd8..2cf7c3106387b8304f81cda5d9b03a6f
 +REX_XAM_FORWARD(__imp__XamContentMoveInternal)
 +REX_XAM_FORWARD(__imp__XamContentRegisterChangeCallback)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index d06419107e5e56705797df1a041220a5ef459f51..29419efd4fb24b970f3870c51d5e42fca5b5cdbc 100644
+index 3bf06fdbcd31a63cf1d7ff02dd55796cb51c0824..16b1ab4407b53b0dae1000bfdf4c96daf49db28f 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1047,7 +1047,6 @@ REX_EXPORT_STUB(__imp__XamAvatarSetManifest);
+@@ -1046,7 +1046,6 @@
  REX_EXPORT_STUB(__imp__XamAvatarSetMocks);
  REX_EXPORT_STUB(__imp__XamAvatarWearNow);
  REX_EXPORT_STUB(__imp__XamContentClosePackageFile);
@@ -47,7 +47,7 @@ index d06419107e5e56705797df1a041220a5ef459f51..29419efd4fb24b970f3870c51d5e42fc
  REX_EXPORT_STUB(__imp__XamContentCreateAndMountPackage);
  REX_EXPORT_STUB(__imp__XamContentCreateEnumeratorInternal);
  REX_EXPORT_STUB(__imp__XamContentDismountAndClosePackage);
-@@ -1071,11 +1070,9 @@ REX_EXPORT_STUB(__imp__XamContentLaunchImageInternal);
+@@ -1070,11 +1069,9 @@
  REX_EXPORT_STUB(__imp__XamContentLockUnlockPackageHeaders);
  REX_EXPORT_STUB(__imp__XamContentMountInstalledGame);
  REX_EXPORT_STUB(__imp__XamContentMountPackage);

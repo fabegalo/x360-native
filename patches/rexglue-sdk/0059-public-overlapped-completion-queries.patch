@@ -11,10 +11,10 @@ index 50a8b35fffe6b14cc3627effe0ee91e60f7efc6b..f4bad09f4c573be523d20a1232fe9adf
 +
 +REX_XAM_FORWARD(__imp__XGetOverlappedResult)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index bf30c1c101aadf15001602b2f9b6175954c9d8d3..870659ecef8831ce6308a84fb625404b5882089b 100644
+index fa00f1b2e2d8bba3d67b477a02bad80f4cfd3afb..a78ce294a53597e9d0978e40e48802a78b3b341d 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -220,8 +220,8 @@ REX_EXPORT_STUB(__imp__XGSetTextureHeader);
+@@ -219,8 +219,8 @@
  REX_EXPORT_STUB(__imp__XGSetTextureHeaderEx);
  REX_EXPORT_STUB(__imp__XGetAudioFlags);
  REX_EXPORT_STUB(__imp__XGetDisplaySize);

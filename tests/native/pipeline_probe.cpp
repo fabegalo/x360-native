@@ -135,7 +135,7 @@ X360N_PROBE_MAIN {
     rex::ScopeGuard detach([&] { graphics.DetachTitle(); });
     Run(*gpu, *memory, draws);
     detach.Reset();
-    runtime.Unload();
+    runtime.Unload(rex::kernel::TitleUnloadReason::kAppStop);
     app.Shutdown();
     return 0;
   } catch (const std::exception& error) { std::cerr << error.what() << '\n'; return 1; }

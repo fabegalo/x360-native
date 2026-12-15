@@ -3,6 +3,6 @@
 
 class ImportedGameApp : public x360n::SessionTitleApp {
  public:
-  ImportedGameApp() : SessionTitleApp("@TITLE@", kPPCImageConfig, @HOST_DISPATCH@ != 0) {}
+  ImportedGameApp() : SessionTitleApp("@TITLE@", GetRecompiledModule(), @HOST_DISPATCH@ != 0) {}
 };
 REX_TITLE_APP(ImportedGameApp)

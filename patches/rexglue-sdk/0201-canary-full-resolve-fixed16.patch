@@ -1,8 +1,8 @@
 diff --git a/src/gpu/xenos/d3d12/render_target_cache.cpp b/src/gpu/xenos/d3d12/render_target_cache.cpp
-index 39cce0c79997a04837e854ae10b081fb07cf4af6..e7216c8abb77945b07d81f6e9189d4de95f260a8 100644
+index 163586ce1690f042723fc956bf06e1115cddcc86..700cb49c299b35a97187fc59608396847657a607 100644
 --- a/src/gpu/xenos/d3d12/render_target_cache.cpp
 +++ b/src/gpu/xenos/d3d12/render_target_cache.cpp
-@@ -70,15 +70,25 @@ namespace shaders {
+@@ -71,15 +71,25 @@
  #include "../shaders/bytecode/d3d12_5_1/resolve_full_8bpp_cs.h"
  #include "../shaders/bytecode/d3d12_5_1/resolve_full_8bpp_scaled_cs.h"
  #include "../shaders/bytecode/d3d12_5_1/resolve_gamma_8bpp_cs.h"
@@ -28,7 +28,7 @@ index 39cce0c79997a04837e854ae10b081fb07cf4af6..e7216c8abb77945b07d81f6e9189d4de
  }  // namespace shaders
  
  const D3D12RenderTargetCache::ResolveCopyShaderCode
-@@ -115,6 +125,16 @@ const D3D12RenderTargetCache::ResolveCopyShaderCode
+@@ -116,6 +126,16 @@
           shaders::resolve_gamma_64bpp_scaled_cs, sizeof(shaders::resolve_gamma_64bpp_scaled_cs)},
          {shaders::resolve_gamma_128bpp_cs, sizeof(shaders::resolve_gamma_128bpp_cs),
           shaders::resolve_gamma_128bpp_scaled_cs, sizeof(shaders::resolve_gamma_128bpp_scaled_cs)},
@@ -45,7 +45,7 @@ index 39cce0c79997a04837e854ae10b081fb07cf4af6..e7216c8abb77945b07d81f6e9189d4de
  };
  
  const u32 D3D12RenderTargetCache::kTransferUsedRootParameters[static_cast<size_t>(
-@@ -320,7 +340,8 @@ bool D3D12RenderTargetCache::Initialize() {
+@@ -321,7 +341,8 @@
      const draw_state::ResolveCopyShaderTraits& resolve_copy_shader_info =
          draw_state::kResolveCopyShaderInfo[
              i < static_cast<size_t>(draw_state::ResolveCopyShaderIndex::kCount)
@@ -55,7 +55,7 @@ index 39cce0c79997a04837e854ae10b081fb07cf4af6..e7216c8abb77945b07d81f6e9189d4de
      const ResolveCopyShaderCode& resolve_copy_shader_code = kResolveCopyShaders[i];
      // Somewhat verification whether resolve_copy_shaders_ is up to date.
      REX_ASSERT(resolve_copy_shader_code.unscaled && resolve_copy_shader_code.unscaled_size &&
-@@ -1222,8 +1243,15 @@ bool D3D12RenderTargetCache::Resolve(IPhysicalMemory& memory, D3D12SharedMemory&
+@@ -1228,8 +1249,15 @@
            const bool gamma = !resolve_info.IsCopyingDepth() &&
                xenos::ColorRenderTargetFormat(resolve_info.color_edram_info.format) ==
                    xenos::ColorRenderTargetFormat::k_8_8_8_8_GAMMA;
@@ -73,10 +73,10 @@ index 39cce0c79997a04837e854ae10b081fb07cf4af6..e7216c8abb77945b07d81f6e9189d4de
            command_processor_.SubmitBarriers();
            command_list.D3DDispatch(copy_group_count_x, copy_group_count_y, 1);
 diff --git a/src/gpu/xenos/d3d12/render_target_cache.h b/src/gpu/xenos/d3d12/render_target_cache.h
-index c07a41ddf6d609ca4f8d5e3e0a07c4c2a3393bd9..c33f7866f704778273050788bd847ec81f83c81c 100644
+index f065dbd6c10b968d58978b16d5947a1d910ca9ab..ff8a46f61ec684e9014234001e483672099ef26f 100644
 --- a/src/gpu/xenos/d3d12/render_target_cache.h
 +++ b/src/gpu/xenos/d3d12/render_target_cache.h
-@@ -181,13 +181,12 @@ class D3D12RenderTargetCache final : public RenderTargetCache {
+@@ -183,13 +183,12 @@
      const void* scaled;
      size_t scaled_size;
    };
@@ -93,10 +93,10 @@ index c07a41ddf6d609ca4f8d5e3e0a07c4c2a3393bd9..c33f7866f704778273050788bd847ec8
    ID3D12PipelineState* resolve_copy_pipelines_[kResolveCopyShaderCount] =
        {};
 diff --git a/src/gpu/xenos/vulkan/render_target_cache.cpp b/src/gpu/xenos/vulkan/render_target_cache.cpp
-index d0ea5f0eea3d2ef46618f9b7b3b548bec6b2504a..bdde456fcbff4842210e13faeedac9dcd24da120 100644
+index 7daeb32f3e1b32265ace7ec3fc86f545e168839b..db54d073ffb9f4203862c112884f88b5eaad307c 100644
 --- a/src/gpu/xenos/vulkan/render_target_cache.cpp
 +++ b/src/gpu/xenos/vulkan/render_target_cache.cpp
-@@ -71,15 +71,25 @@ namespace shaders {
+@@ -73,15 +73,25 @@
  #include "../shaders/vulkan_spirv/resolve_full_8bpp_cs.h"
  #include "../shaders/vulkan_spirv/resolve_full_8bpp_scaled_cs.h"
  #include "../shaders/vulkan_spirv/resolve_gamma_8bpp_cs.h"
@@ -122,7 +122,7 @@ index d0ea5f0eea3d2ef46618f9b7b3b548bec6b2504a..bdde456fcbff4842210e13faeedac9dc
  }  // namespace shaders
  
  const VulkanRenderTargetCache::ResolveCopyShaderCode
-@@ -116,6 +126,16 @@ const VulkanRenderTargetCache::ResolveCopyShaderCode
+@@ -118,6 +128,16 @@
           shaders::resolve_gamma_64bpp_scaled_cs, sizeof(shaders::resolve_gamma_64bpp_scaled_cs)},
          {shaders::resolve_gamma_128bpp_cs, sizeof(shaders::resolve_gamma_128bpp_cs),
           shaders::resolve_gamma_128bpp_scaled_cs, sizeof(shaders::resolve_gamma_128bpp_scaled_cs)},
@@ -139,7 +139,7 @@ index d0ea5f0eea3d2ef46618f9b7b3b548bec6b2504a..bdde456fcbff4842210e13faeedac9dc
  };
  
  const VulkanRenderTargetCache::TransferPipelineLayoutInfo
-@@ -584,7 +604,8 @@ bool VulkanRenderTargetCache::Initialize(u32 shared_memory_binding_count) {
+@@ -586,7 +606,8 @@
      const draw_state::ResolveCopyShaderTraits& resolve_copy_shader_info =
          draw_state::kResolveCopyShaderInfo[
              i < static_cast<size_t>(draw_state::ResolveCopyShaderIndex::kCount)
@@ -149,7 +149,7 @@ index d0ea5f0eea3d2ef46618f9b7b3b548bec6b2504a..bdde456fcbff4842210e13faeedac9dc
      const ResolveCopyShaderCode& resolve_copy_shader_code = kResolveCopyShaders[i];
      // Somewhat verification whether resolve_copy_shaders_ is up to date.
      REX_ASSERT(resolve_copy_shader_code.unscaled && resolve_copy_shader_code.unscaled_size_bytes &&
-@@ -1195,8 +1216,15 @@ bool VulkanRenderTargetCache::Resolve(IPhysicalMemory& memory, VulkanSharedMemor
+@@ -1227,8 +1248,15 @@
            const bool gamma = !resolve_info.IsCopyingDepth() &&
                xenos::ColorRenderTargetFormat(resolve_info.color_edram_info.format) ==
                    xenos::ColorRenderTargetFormat::k_8_8_8_8_GAMMA;
@@ -167,10 +167,10 @@ index d0ea5f0eea3d2ef46618f9b7b3b548bec6b2504a..bdde456fcbff4842210e13faeedac9dc
            VkDescriptorSet descriptor_sets[kResolveCopyDescriptorSetCount] = {};
            descriptor_sets[kResolveCopyDescriptorSetEDRAM] = edram_storage_buffer_descriptor_set_;
 diff --git a/src/gpu/xenos/vulkan/render_target_cache.h b/src/gpu/xenos/vulkan/render_target_cache.h
-index 8d1ac5e1f489e9ac351a3f5e2eb4f634eb269cac..99c7fd8e64303a158f13909505af7a6bb7bc1f75 100644
+index 1bb73638c275115eee91d6e98ad3739204b69494..42ff7abf067e5e1a87d04add3b94aee2de6ed331 100644
 --- a/src/gpu/xenos/vulkan/render_target_cache.h
 +++ b/src/gpu/xenos/vulkan/render_target_cache.h
-@@ -256,13 +256,12 @@ class VulkanRenderTargetCache final : public RenderTargetCache {
+@@ -260,13 +260,12 @@
    VkDescriptorSet edram_storage_buffer_descriptor_set_;
  
    VkPipelineLayout resolve_copy_pipeline_layout_ = VK_NULL_HANDLE;

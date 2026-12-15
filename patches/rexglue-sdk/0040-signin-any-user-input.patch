@@ -32,10 +32,10 @@ index c6875684042d6eef5c01fe038093f607a8e7c68e..e107f780414dd2881ad42467d363f45d
 +
 +REX_XAM_FORWARD(__imp__XamInputGetKeystrokeHudEx)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index cb6cd62aaddd8639e658cae0b33887e20de13019..1cd63cec1724a81b06bb891a276e6ddecb76a3a3 100644
+index e1b7d609d0ca318c3f1cf98a377fbc04efa2e808..664d81879359eb66737e3bd4f9023480ca55ad48 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1097,7 +1097,7 @@ REX_EXPORT_STUB(__imp__XamInputEnableAutobind);
+@@ -1096,7 +1096,7 @@
  REX_EXPORT_STUB(__imp__XamInputGetFailedConnectionOrBind);
  REX_EXPORT_STUB(__imp__XamInputGetKeyLocks);
  

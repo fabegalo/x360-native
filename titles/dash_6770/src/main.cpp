@@ -6,7 +6,7 @@
 
 class Dash6770App : public x360n::SessionTitleApp {
  public:
-  Dash6770App() : SessionTitleApp("dash_6770", kPPCImageConfig) {}
+  Dash6770App() : SessionTitleApp("dash_6770", GetRecompiledModule()) {}
   ~Dash6770App() override { Shutdown(); }
  protected:
   rex::Result<void> OnConfigure(rex::SettingsRegistry& settings) override {

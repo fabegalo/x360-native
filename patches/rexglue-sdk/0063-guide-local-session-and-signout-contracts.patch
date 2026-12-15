@@ -11,10 +11,10 @@ index 1c6d1c307e574b556d72d68f47384efabeafe1f9..7428c36a5c96232094efbd56fc960699
 +
 +REX_XAM_FORWARD(__imp__XamHudGetUserIndex)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 4d51881a2ff188e5ce19a5cd26c7dd89c4b7d474..59f0bae93154ac07b15dbbd6635465b66345e9a0 100644
+index 1e3c21eb1841a8190a2b431a6a7d757c95b1a055..a06c7b09f57a41d40aec9763be2bcc81ab2db562 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -479,7 +479,7 @@ REX_EXPORT_STUB(__imp__XamGetUserShowMessengerFriends);
+@@ -478,7 +478,7 @@
  REX_EXPORT_STUB(__imp__XamGetWCNConfigFile);
  REX_EXPORT_STUB(__imp__XamGetXSTSTokenExpiryPeriodMS);
  REX_EXPORT_STUB(__imp__XamGetXTweakManager);
@@ -23,7 +23,7 @@ index 4d51881a2ff188e5ce19a5cd26c7dd89c4b7d474..59f0bae93154ac07b15dbbd6635465b6
  REX_EXPORT_STUB(__imp__XamHudSetUserIndex);
  REX_EXPORT_STUB(__imp__XamInactivityEnablePowerDown);
  REX_EXPORT_STUB(__imp__XamInactivityGetInactivityInterruptTime);
-@@ -1445,7 +1445,7 @@ REX_EXPORT_STUB(__imp__XamShowRecentMessageUI);
+@@ -1444,7 +1444,7 @@
  REX_EXPORT_STUB(__imp__XamShowRecentMessageUIEx);
  REX_EXPORT_STUB(__imp__XamShowReputationUI);
  REX_EXPORT_STUB(__imp__XamShowSigninUIEx);

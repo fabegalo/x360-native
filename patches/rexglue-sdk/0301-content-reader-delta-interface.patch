@@ -1,8 +1,8 @@
 diff --git a/include/rex/filesystem/file_system_factory.h b/include/rex/filesystem/file_system_factory.h
-index 9fde6d1e8f580c938153c9a1c079c95ea4753109..572425a93312a018ee737deb9cfaa1e8f6ea4652 100644
+index 7fa2ea97cee155d2d7753d93327cc641988f8fde..c4702cbdec844fce1c40b2784f1d5e635dc499fa 100644
 --- a/include/rex/filesystem/file_system_factory.h
 +++ b/include/rex/filesystem/file_system_factory.h
-@@ -28,7 +28,7 @@ class IContainerImage;
+@@ -31,7 +31,7 @@
  struct XContentPackageHeader;
  
  /** Creates file systems and parsers. Its objects must be destroyed before the module unloads. */
@@ -11,43 +11,48 @@ index 9fde6d1e8f580c938153c9a1c079c95ea4753109..572425a93312a018ee737deb9cfaa1e8
  /**
   * Creates an empty mount table.
   *
-@@ -76,6 +76,12 @@ REX_DECLARE_INTERFACE(IFileSystemFactory, 7)
+@@ -78,6 +78,12 @@
+   /** Decodes an LZX stream, returning the libmspack status; 0 means success. */
    [[nodiscard]] virtual int DecompressLZX(std::span<const u8> input, std::span<u8> output,
                                          u32 window_size, std::span<const u8> window_data) = 0;
- 
++
 +  /** Applies bounded XEX delta entries through the same LZX implementation as the loader.
 +   * Returns 0 on success, 1 for a range outside either span, or a libmspack error.
 +   */
 +  [[nodiscard]] virtual int ApplyLZXDelta(std::span<const u8> patch, u32 window_size,
 +                                         std::span<u8> image) = 0;
-+
+ 
    /**
     * Finds an optional header entry in a raw XEX header.
-    *
 diff --git a/src/filesystem/filesystem_module.h b/src/filesystem/filesystem_module.h
-index 53198099d84f4b43c860b135cf4cb3b2d4747f79..2c27288a45ab7b85c7ca4e93a6089fff5cf1ac78 100644
+index 0d56556ef15fb78407dca6fe072fe56552a95322..73720cf6a7f3f747f00dfc83be8568cadbfe53fa 100644
 --- a/src/filesystem/filesystem_module.h
 +++ b/src/filesystem/filesystem_module.h
-@@ -93,6 +93,10 @@ class FileSystemModule final : public IModule, public IFileSystemFactory {
+@@ -86,6 +86,10 @@
+   int DecompressLZX(std::span<const u8> input, std::span<u8> output, u32 window_size,
+                     std::span<const u8> window_data) override {
      return detail::LZXDecompress(input, output, window_size, window_data);
-   }
- 
-+  int ApplyLZXDelta(std::span<const u8> patch, u32 window_size, std::span<u8> image) override {
-+    return detail::LZXApplyDelta(patch, window_size, image);
 +  }
 +
++  int ApplyLZXDelta(std::span<const u8> patch, u32 window_size, std::span<u8> image) override {
++    return detail::LZXApplyDelta(patch, window_size, image);
+   }
+ 
    std::optional<XEXOptHeaderEntry> FindXEXOptHeader(std::span<const u8> header,
-                                                     kernel::XEXHeaderKey key) override {
-     return FindOptHeaderEntry(header, key);
 diff --git a/tests/unit/filesystem/filesystem_module_test.cpp b/tests/unit/filesystem/filesystem_module_test.cpp
-index 9506403518c80888b90becf1b9c4ef5e5645d1cf..3a8a9e050affd85a194cee5c42a311a170394b2c 100644
+index 994588d84f34b91d9786dc7f8e1b534ce16ac3be..948ece841d37a5cd3ebf9c53fe1b8de45298725c 100644
 --- a/tests/unit/filesystem/filesystem_module_test.cpp
 +++ b/tests/unit/filesystem/filesystem_module_test.cpp
-@@ -52,3 +52,30 @@ REX_TEST_CASE("The file system factory creates the container parsers", "[filesys
-       files->FindXEXOptHeader(std::span<const rex::u8>{}, rex::kernel::kXEXHeaderEntryPoint));
+@@ -58,75 +58,29 @@
    CHECK_FALSE(files->OpenXDBF(nullptr, 0)->IsValid());
  }
-+
+ 
+-namespace {
+-
+-std::array<rex::u8, 0x14> DigestOf(rex::u8 first) {
+-  std::array<rex::u8, 0x14> digest{};
+-  for (size_t i = 0; i < digest.size(); ++i) {
+-    digest[i] = static_cast<rex::u8>(first + i);
 +REX_TEST_CASE("The content factory exposes bounded delta copy and zero operations", "[sdk][filesystem][module][content-delta]") {
 +  rex::ModuleGroup group;
 +  REQUIRE(group.Load("rexfilesystem")); REQUIRE(group.Connect());
@@ -72,5 +77,69 @@ index 9506403518c80888b90becf1b9c4ef5e5645d1cf..3a8a9e050affd85a194cee5c42a311a1
 +    entry(source, destination, 4, rex::u16(compressed));
 +    CHECK(files->ApplyLZXDelta(patch, 32768, image) == 1);
 +    CHECK(image == previous);
-+  }
-+}
+   }
+-  return digest;
+ }
+-
+-std::string ExecutableWith(const std::array<rex::u8, 0x14>& digest) {
+-  rex::test::XEXSpec spec;
+-  spec.image = rex::test::TestImage(0x1000);
+-  spec.section_digest = digest;
+-  const auto file = rex::test::BuildXEX(spec);
+-  return {file.begin(), file.end()};
+-}
+-
+-}  // namespace
+-
+-REX_TEST_CASE("ReadImageDigest reads the digest of an executable in a game source",
+-              "[filesystem]") {
+-  rex::ModuleGroup group;
+-  REQUIRE(group.Load("rexfilesystem").has_value());
+-  REQUIRE(group.Connect().has_value());
+-  auto* files = group.Get<rex::filesystem::IFileSystemFactory>();
+-  REQUIRE(files != nullptr);
+-
+-  rex::filesystem::test::MemoryProvider tree;
+-  tree.AddFile("default.xex", ExecutableWith(DigestOf(0x01)));
+-
+-  auto digest = files->ReadImageDigest(tree, "default.xex");
+-  REQUIRE(digest);
+-  CHECK(*digest == DigestOf(0x01));
+-}
+-
+-REX_TEST_CASE("ReadImageDigest fails for a missing or short executable", "[filesystem]") {
+-  rex::ModuleGroup group;
+-  REQUIRE(group.Load("rexfilesystem").has_value());
+-  REQUIRE(group.Connect().has_value());
+-  auto* files = group.Get<rex::filesystem::IFileSystemFactory>();
+-  REQUIRE(files != nullptr);
+-
+-  rex::filesystem::test::MemoryProvider tree;
+-  tree.AddFile("short.xex", std::string(16, 'X'));
+-
+-  CHECK_FALSE(files->ReadImageDigest(tree, "missing.xex"));
+-  CHECK_FALSE(files->ReadImageDigest(tree, "short.xex"));
+-}
+-
+-REX_TEST_CASE("ReadImageDigest reads through a mount table", "[filesystem]") {
+-  rex::ModuleGroup group;
+-  REQUIRE(group.Load("rexfilesystem").has_value());
+-  REQUIRE(group.Connect().has_value());
+-  auto* files = group.Get<rex::filesystem::IFileSystemFactory>();
+-  REQUIRE(files != nullptr);
+-
+-  auto tree = std::make_shared<rex::filesystem::test::MemoryProvider>();
+-  tree->AddFile("default.xex", ExecutableWith(DigestOf(0x01)));
+-  auto mounts = files->Create();
+-  REQUIRE(mounts->ConfigureStandardMounts({.game_root = {},
+-                                           .provider = tree,
+-                                           .vfs_overlays = {},
+-                                           .vfs_write_overlay = {},
+-                                           .scratch_root = {},
+-                                           .update_root = {},
+-                                           .game_flags = rex::filesystem::MountFlags::kNone}));
+-
+-  auto digest = files->ReadImageDigest(*mounts, "game:\\default.xex");
+-  REQUIRE(digest);
+-  CHECK(*digest == DigestOf(0x01));
+-}

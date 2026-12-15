@@ -24,10 +24,10 @@ index 59325ade8fec04f81428babdea2b9ae80c643067..3acf515931ce3c3e7eb4b195f31c1dca
 +
 +REX_XAM_FORWARD(__imp__XamUserGetCachedUserFlags)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index d81eafa761b404e851b3b924a283aeb0bbf1e0f8..41e5f3a7d4b1cf9b37b67e8cf808c14fcb9c1621 100644
+index 3f63222f8e3fdac3620f3d9001fe9ccb7006ae68..2f60f94803ad8ed81ea2f79e90819425d35df60b 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1467,7 +1467,6 @@ REX_EXPORT_STUB(__imp__XamUserCreateTitlesPlayedEnumerator);
+@@ -1466,7 +1466,6 @@
  
  REX_EXPORT_STUB(__imp__XamUserGetAge);
  REX_EXPORT_STUB_RETURN(__imp__XamUserGetAgeGroup, rex::kernel::X_ERROR_FUNCTION_FAILED);
@@ -35,7 +35,7 @@ index d81eafa761b404e851b3b924a283aeb0bbf1e0f8..41e5f3a7d4b1cf9b37b67e8cf808c14f
  
  
  REX_EXPORT_STUB(__imp__XamUserGetMembershipTierFromXUID);
-@@ -1484,7 +1483,6 @@ REX_EXPORT_STUB(__imp__XamUserGetUserTenure);
+@@ -1483,7 +1482,6 @@
  REX_EXPORT_STUB(__imp__XamUserGetUsersMissingAvatars);
  REX_EXPORT_STUB(__imp__XamUserGetXUIDForTFA);
  REX_EXPORT_STUB(__imp__XamUserInvalidateProfileSetting);

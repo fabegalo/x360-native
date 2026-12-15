@@ -15,10 +15,10 @@ index ad7a77a17259406b5bc9af1a4af3569ee4a22ce3..319a0a87fdffe19ac7bf821b47ec2ef9
     * Starts a walk of the children of a directory.
     *
 diff --git a/include/rex/filesystem/file_system_factory.h b/include/rex/filesystem/file_system_factory.h
-index 572425a93312a018ee737deb9cfaa1e8f6ea4652..2342c3c21ce2db0266237e69194408d1db53f82a 100644
+index c4702cbdec844fce1c40b2784f1d5e635dc499fa..a32051f1d5e073b88d6d42a101afd522595fed73 100644
 --- a/include/rex/filesystem/file_system_factory.h
 +++ b/include/rex/filesystem/file_system_factory.h
-@@ -28,7 +28,7 @@ class IContainerImage;
+@@ -31,7 +31,7 @@
  struct XContentPackageHeader;
  
  /** Creates file systems and parsers. Its objects must be destroyed before the module unloads. */

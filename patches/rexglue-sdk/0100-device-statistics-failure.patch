@@ -9,10 +9,10 @@ index dc1af3eb47b28bad901db045c320b55d54b04ddd..d1cf21d5939ced6b789fe412e0c661fb
 +
 +REX_XAM_FORWARD(__imp__XamInputGetDeviceStats)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index e7f5b9fae246e783d068e7120cf81dba4956bdaa..59179de40978af77d0a75ed79301b37257b47ef7 100644
+index 8749c28ac1181bfabb75de77f93c58e5c2882a60..6d08850e659c48d56ef61e2fc5477f792954d93c 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1093,7 +1093,7 @@ REX_EXPORT_STUB(__imp__XamContentGetLocalizedDeviceData);
+@@ -1092,7 +1092,7 @@
  REX_EXPORT_STUB(__imp__XamContentRemoveCacheDevice);
  REX_EXPORT_STUB(__imp__XamInputControl);
  REX_EXPORT_STUB(__imp__XamInputEnableAutobind);

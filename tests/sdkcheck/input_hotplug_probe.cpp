@@ -36,16 +36,14 @@ class HotplugPad final : public IInputDriver {
   mutable std::atomic<unsigned> generation{1};
 };
 std::unique_ptr<rex::IDriver> CreatePad() {return std::make_unique<HotplugPad>();}
-class Provider final : public rex::IModule,public rex::IDriverModule {
+class Provider final : public rex::Module,public rex::IDriverModule {
  public:
   std::string_view GetName() const override {return "hotplug_probe";}
   rex::Result<void> Connect(rex::IInterfaceFactory&) override {return {};}
   void Disconnect() override {}
   rex::Result<void> Init() override {return {};}
   void Shutdown() override {}
-  rex::IInterface* QueryInterface(std::string_view name,rex::u32 version) override {
-    return rex::FindModuleInterface<rex::IDriverModule>(*this,name,version);
-  }
+  REX_SERVES(rex::IDriverModule)
   std::span<const rex::DriverRegistration> GetDrivers() const override {return drivers;}
  private:
   static constexpr std::array drivers{rex::DriverRegistration{rex::DriverType::kInput,"hotplug",{},CreatePad}};

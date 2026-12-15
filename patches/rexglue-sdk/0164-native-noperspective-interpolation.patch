@@ -1,8 +1,8 @@
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
-index fefd5e7b4378370ad303ab9ec3df032572450c99..e703c21ec44e2dc5b8827144273de1085c258614 100644
+index c7da142bf20e6db7581f122eb07f1462e73191e5..d8c4024fe6a28667cf75a71898cdf6218cc78207 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
-@@ -2876,9 +2876,13 @@ void DXBCShaderTranslator::WriteShaderCode() {
+@@ -2876,9 +2876,13 @@
          break;
        }
        ao_.OpDclInputPS(
@@ -20,10 +20,10 @@ index fefd5e7b4378370ad303ab9ec3df032572450c99..e703c21ec44e2dc5b8827144273de108
        ++interpolator_register_index;
      }
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-index 64c8fb12c38b1459cf2065f6add9970187670a34..5f7dcba5de9d8668b02e43b640638974c303dfb4 100644
+index daaabb3703e32019399ef344f1a761cc9f3ef0a3..9c098ae793935e2ab4058b8c7f754a3130e55673 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-@@ -76,6 +76,8 @@ class DXBCShaderTranslator : public ShaderTranslator {
+@@ -79,6 +79,8 @@
      // synchronize writes when eA is computed rather than a known stream MAD.
      // Bit 63 is outside both stage layouts. Zero preserves existing bytecode.
      static constexpr u64 kMemExportDynamicAddress = static_cast<u64>(1) << 63;
@@ -33,10 +33,10 @@ index 64c8fb12c38b1459cf2065f6add9970187670a34..5f7dcba5de9d8668b02e43b640638974
      enum class DepthStencilMode : u32 {
        kNoModifiers,
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
-index b8ac038f8bd6a30fb8925b933e9ab1ac6f156630..410fedeb7e9390da3df823e2c8072baac91244ff 100644
+index 41e7bb78249987f27a43866187dd18a698956ea1..0bd844318cf4814671f7c3f2af8c26a3849f3d79 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
-@@ -2698,6 +2698,9 @@ void SPIRVShaderTranslator::StartFragmentShaderBeforeMain() {
+@@ -2698,6 +2698,9 @@
          spv::Id interpolator = builder_->createVariable(
              spv::NoPrecision, spv::StorageClassInput, type_float4,
              std::format("xe_in_interpolator_{}", interpolator_index).c_str());
@@ -47,10 +47,10 @@ index b8ac038f8bd6a30fb8925b933e9ab1ac6f156630..410fedeb7e9390da3df823e2c8072baa
          builder_->addDecoration(interpolator, spv::DecorationLocation,
                                  static_cast<int>(input_location));
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-index 2c78bce8fb72dff6d8d3a4a224021bf26d052b9e..19fe697367371ae17d3062cebe88b5641e17f5a6 100644
+index a4c17d4a1a74e34064835e1ed8432150e83660e5..edd1a800362fbf37efb66c6d493036e4220cfd04 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-@@ -39,6 +39,8 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -44,6 +44,8 @@
      // synchronize writes when eA is computed rather than a known stream MAD.
      // Bit 63 is outside both stage layouts. Zero preserves existing bytecode.
      static constexpr u64 kMemExportDynamicAddress = static_cast<u64>(1) << 63;

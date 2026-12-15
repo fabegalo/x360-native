@@ -27,10 +27,10 @@ index 46dd6c48e500650460021d50f47add79f6db0c88..5e4406c41cb300281490c9906543bc5a
    u32 bytes_per_sector = 0;
  };
 diff --git a/include/rex/filesystem/file_system_factory.h b/include/rex/filesystem/file_system_factory.h
-index 5b2528f678abe26e07faca1dc13e37de629577d6..a0e98872a383359d3d48c7f6697f705ae8635cc0 100644
+index 19d8024103a3062c2f2d6f91dc57c01ac17428a1..89020a0a8df5b24f52649188a5b60a619148809b 100644
 --- a/include/rex/filesystem/file_system_factory.h
 +++ b/include/rex/filesystem/file_system_factory.h
-@@ -28,7 +28,7 @@ class IContainerImage;
+@@ -31,7 +31,7 @@
  struct XContentPackageHeader;
  
  /** Creates file systems and parsers. Its objects must be destroyed before the module unloads. */
@@ -210,10 +210,10 @@ index cb6895019a44e1655a08c480b63fb0a174d3da9d..860d5fd1a60f0d6c19e86227de11f906
 +REX_XAM_FORWARD(__imp__XamContentGetDefaultDevice)
 +REX_XAM_FORWARD(__imp__XamContentGetLocalizedDeviceData)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index a37d4ac3fce55a5b430a350710c7eb1b80ff45c4..d06419107e5e56705797df1a041220a5ef459f51 100644
+index 1c25ed1c51e92493f471ce9999a9c07c25f980f9..3bf06fdbcd31a63cf1d7ff02dd55796cb51c0824 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1083,10 +1083,10 @@ REX_EXPORT_STUB(__imp__XamContentSetThumbnailInternal);
+@@ -1082,10 +1082,10 @@
  REX_EXPORT_STUB(__imp__XamContentWritePackageHeader);
  REX_EXPORT_STUB(__imp__XamContentAddCacheDevice);
  REX_EXPORT_STUB(__imp__XamContentDeviceCheckUpdates);

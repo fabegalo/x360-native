@@ -1,8 +1,8 @@
 diff --git a/src/codegen/builder/context.cpp b/src/codegen/builder/context.cpp
-index f432c9d1323f12ba329130c4d269e811a2b33c48..e8a9505bc4fddfdd76832cb056ae6eecab006510 100644
+index b23c1cfd6b3b925bcd2b55a645ec06d312030ddc..0e0f4b54233f91ec26caad70c0570eb22b20009a 100644
 --- a/src/codegen/builder/context.cpp
 +++ b/src/codegen/builder/context.cpp
-@@ -383,7 +383,7 @@ void BuilderContext::EmitFunctionCall(u32 address) {
+@@ -384,7 +384,7 @@
  void BuilderContext::EmitConditionalBranch(bool negate, std::string_view cond) {
    u32 target = insn.operands[1];
  
@@ -12,10 +12,10 @@ index f432c9d1323f12ba329130c4d269e811a2b33c48..e8a9505bc4fddfdd76832cb056ae6eec
    switch (type) {
      case TargetType::kInternalLabel:
 diff --git a/src/codegen/builder/control_flow.cpp b/src/codegen/builder/control_flow.cpp
-index 3184f34060977d6d9b56e7d0ae7216d28e6f916d..3689ffe0c5977913a1fcb4ac517fb742c546b4ee 100644
+index 5f069963e3d54c17638144a74700e23ecf5b1d8d..bb3fd6571c13a6bb9332f41ea262800d9e56471a 100644
 --- a/src/codegen/builder/control_flow.cpp
 +++ b/src/codegen/builder/control_flow.cpp
-@@ -41,7 +41,7 @@ template <>
+@@ -41,7 +41,7 @@
  bool Build<PPC_INST_B>(BuilderContext& ctx) {
    u32 target = ctx.insn.operands[0];
  
@@ -24,7 +24,7 @@ index 3184f34060977d6d9b56e7d0ae7216d28e6f916d..3689ffe0c5977913a1fcb4ac517fb742
  
    switch (type) {
      case TargetType::kInternalLabel:
-@@ -74,7 +74,7 @@ template <>
+@@ -74,7 +74,7 @@
  bool Build<PPC_INST_BL>(BuilderContext& ctx) {
    u32 target = ctx.insn.operands[0];
  
@@ -33,7 +33,7 @@ index 3184f34060977d6d9b56e7d0ae7216d28e6f916d..3689ffe0c5977913a1fcb4ac517fb742
  
    if (!ctx.GetConfig().skip_lr || type == TargetType::kImport)
      ctx.Println("\tctx.lr = 0x{:X};", ctx.base + 4);
-@@ -141,7 +141,7 @@ bool Build<PPC_INST_BCTR>(BuilderContext& ctx) {
+@@ -141,7 +141,7 @@
          continue;
        }
  
@@ -43,10 +43,10 @@ index 3184f34060977d6d9b56e7d0ae7216d28e6f916d..3689ffe0c5977913a1fcb4ac517fb742
          case TargetType::kInternalLabel:
            ctx.Println("\t\tgoto loc_{:X};", label);
 diff --git a/src/codegen/function_graph.cpp b/src/codegen/function_graph.cpp
-index 5b34048995f3246e60f0511c0a166fced6317643..c02701667af85c9c9898679544a62a0d034b0839 100644
+index 2bcc994f4f1dd3611c3095e18ae53db21a803e6b..c48a140a7097a7593d51312bb79c957b9cc07919 100644
 --- a/src/codegen/function_graph.cpp
 +++ b/src/codegen/function_graph.cpp
-@@ -1496,7 +1496,15 @@ bool FunctionGraph::IsMergeableEntryPoint(u32 addr) const {
+@@ -1502,7 +1502,15 @@
   */
  TargetType FunctionGraph::ClassifyTarget(u32 target, u32 caller_addr,
                                           bool is_call_instruction) const {

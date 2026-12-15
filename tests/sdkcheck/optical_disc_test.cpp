@@ -187,7 +187,7 @@ TEST_CASE("Runtime parses the supervisor optical descriptor before loading the e
   REQUIRE(app.Init(rex::CLIArgList::Parse(std::vector<std::string>{"--app.config_file="})));
   rex::kernel::TitleRuntime runtime(rex::ppc::PPCImage{});
   auto& settings = runtime.GetTitlePaths();
-  rex::ScopeGuard cleanup([&] { runtime.Unload(); CHECK(settings.optical_discs.Reset()); CHECK(settings.game_root.Reset()); CHECK(settings.entry.Reset()); });
+  rex::ScopeGuard cleanup([&] { runtime.Unload(rex::kernel::TitleUnloadReason::kAppStop); CHECK(settings.optical_discs.Reset()); CHECK(settings.game_root.Reset()); CHECK(settings.entry.Reset()); });
   REQUIRE(settings.game_root.Set(media / "disc-1")); REQUIRE(settings.entry.Set("default.xex"));
   toml::array array;
   for (const auto& disc : Discs(media)) array.push_back(toml::table{{"number", disc.number},
@@ -201,7 +201,7 @@ TEST_CASE("Runtime parses the supervisor optical descriptor before loading the e
   REQUIRE(runtime.GetFileSystem().SwapOpticalDisc(2));
   CHECK(runtime.GetTitleID() == 0x12345678);
   CHECK(runtime.GetMembase().TranslateVirtual<uint8_t*>(resident)[0] == 0x5A);
-  runtime.Unload();
+  runtime.Unload(rex::kernel::TitleUnloadReason::kAppStop);
   REQUIRE(settings.optical_discs.Set("discs = [invalid"));
   CHECK_FALSE(runtime.Load());
 }

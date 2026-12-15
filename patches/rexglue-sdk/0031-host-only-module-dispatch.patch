@@ -40,12 +40,12 @@ index c8121591ad561aef9a7a3c05e7a50e8fc9dea4f9..84279a51dd71e603b0c87f5817553234
  #define REX_RESOLVE_INDIRECT_FUNC(x)                                                       \
    REX_PROFILE_INDIRECT_DISPATCH();                                                         \
 diff --git a/resources/templates/codegen/register_cpp.inja b/resources/templates/codegen/register_cpp.inja
-index c471b35464b476236a23694d8a9a2af8626867b1..7aa9286cd9929d37e1fc45d558416c2db9ef7bf0 100644
+index d0d30e4cef1ea6dc94852f8be78deb66452d1152..519778fc3311101c5286bf72c34cca8a2168b1b1 100644
 --- a/resources/templates/codegen/register_cpp.inja
 +++ b/resources/templates/codegen/register_cpp.inja
-@@ -32,4 +32,14 @@ extern "C" REX_MODULE_EXPORT
+@@ -32,4 +32,14 @@
  const rex::ppc::PPCImage* ReXGetModuleImage() {
-   return &kPPCImageConfig;
+   return &{{ image_name }};
  }
 +
 +// Keep the public PPCImage layout unchanged; the loader queries this capability.
@@ -214,10 +214,10 @@ index 078f8c737e7aa1f299f893da878f09d7637dbb3c..e5d965c0cffef114530e78d79530ef1b
    }
  
 diff --git a/src/kernel/module_registry.cpp b/src/kernel/module_registry.cpp
-index 11efe8b927b99d7b54b9962c858682c0ccec7795..6037fb2ac17a9a9ce7f4eeb9ad8f2374a15696c3 100644
+index f9f1d65384a2f567e36f916e37d82417b4d7f5c6..812f80e2dfc8bc7c78c00229fc390753e2fedcf3 100644
 --- a/src/kernel/module_registry.cpp
 +++ b/src/kernel/module_registry.cpp
-@@ -465,6 +465,9 @@ Result<X_HANDLE> ModuleRegistry::LoadUserModule(std::string_view raw_name, bool
+@@ -466,6 +466,9 @@
        using GetImageInfoFn = const rex::ppc::PPCImage* (*)();
        auto get_image_info =
            reinterpret_cast<GetImageInfoFn>(library_local.GetRawSymbol("ReXGetModuleImage"));
@@ -227,8 +227,8 @@ index 11efe8b927b99d7b54b9962c858682c0ccec7795..6037fb2ac17a9a9ce7f4eeb9ad8f2374
        if (!register_func) {
          REXSYS_ERROR("ReXRegisterModule not found in '{}'", recomp->shared_lib_name);
        } else if (!get_image_info) {
-@@ -486,8 +489,9 @@ Result<X_HANDLE> ModuleRegistry::LoadUserModule(std::string_view raw_name, bool
-               xex->GetBaseAddress() + xex->GetImageSize());
+@@ -495,8 +498,9 @@
+               ppc::FormatSectionDigest(xex->GetSectionDigest()));
          } else if (!StateOf(runtime_).GetFunctionDispatcher()->InitializeFunctionTable(
                         image_info->code_base, image_info->code_size, image_info->image_base,
 -                       image_info->image_size, /*is_entrypoint=*/false,

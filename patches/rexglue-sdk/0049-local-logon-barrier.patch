@@ -9,10 +9,10 @@ index 9c772055a73a9d2e0f0aa66c662db4525a54217d..4df58433a67982cd3ff014fb7212e0e3
 +
 +REX_XAM_FORWARD(__imp__XamUserFlushLogonQueue)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index b533a6e472eda613279ea415d0773c0b4f9ec345..6f8bd1782f3c43a4e495513770db541f5beb990e 100644
+index 8423fba5666a9776eeec4f1fb572ba4e0b36f792..36adf3f676b47f85bffb3b31062b5d40b48b56f2 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1464,7 +1464,7 @@ REX_EXPORT_STUB(__imp__XamUserAllowedToPostToSocialNetwork);
+@@ -1463,7 +1463,7 @@
  REX_EXPORT_STUB(__imp__XamUserCreateAvatarAssetEnumerator);
  REX_EXPORT_STUB(__imp__XamUserCreatePlayerEnumerator);
  REX_EXPORT_STUB(__imp__XamUserCreateTitlesPlayedEnumerator);

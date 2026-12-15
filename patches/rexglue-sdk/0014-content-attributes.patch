@@ -31,33 +31,24 @@ index 86e361bada43fef7f467ed08f565124004b004aa..46dd6c48e500650460021d50f47add79
    std::string name;          /**< Last path component. */
    std::string path;          /**< Path relative to the mount. */
 diff --git a/include/rex/filesystem/file_system_factory.h b/include/rex/filesystem/file_system_factory.h
-index 1a4df36a5e6aea28bca990c8111719a431efde6d..97a385be1a9f5442eee4f49bc4cc7351564c46d6 100644
+index ef32c9ec21946d6d6eb9146db2b032745af2fb77..865b8464c2294e6dab5149994811a6055cf1705d 100644
 --- a/include/rex/filesystem/file_system_factory.h
 +++ b/include/rex/filesystem/file_system_factory.h
-@@ -28,7 +28,7 @@ class IContainerImage;
- struct XContentPackageHeader;
- 
- /** Creates file systems and parsers. Its objects must be destroyed before the module unloads. */
--REX_DECLARE_INTERFACE(IFileSystemFactory, 3)
-+REX_DECLARE_INTERFACE(IFileSystemFactory, 4)
- /**
-  * Creates an empty mount table.
-  *
-@@ -36,6 +36,9 @@ REX_DECLARE_INTERFACE(IFileSystemFactory, 3)
+@@ -38,6 +38,9 @@
+  * @return The file system, which must be destroyed before the module unloads.
   */
    [[nodiscard]] virtual std::unique_ptr<IFileSystem> Create() = 0;
- 
++
 +  /** Native metadata, empty when unreadable. Does not mount, copy or mutate the path. */
 +  [[nodiscard]] virtual std::optional<HostFileStat> StatHostPath(const std::filesystem::path& path) = 0;
-+
+ 
    /**
     * Parses the header of an XEX1 or XEX2 file.
-    *
 diff --git a/src/filesystem/filesystem_module.h b/src/filesystem/filesystem_module.h
-index 1faba71608ad7fecc0daeca939926ce14fde0bae..53198099d84f4b43c860b135cf4cb3b2d4747f79 100644
+index bb54bcf1c5d80383a45e08dd65f6cd475a1bd6be..0d56556ef15fb78407dca6fe072fe56552a95322 100644
 --- a/src/filesystem/filesystem_module.h
 +++ b/src/filesystem/filesystem_module.h
-@@ -15,6 +15,7 @@
+@@ -18,6 +18,7 @@
  
  #include "filesystem/container.h"
  #include "filesystem/file_system.h"
@@ -65,7 +56,7 @@ index 1faba71608ad7fecc0daeca939926ce14fde0bae..53198099d84f4b43c860b135cf4cb3b2
  #include "filesystem/xdbf_title_data.h"
  #include "filesystem/xex_image.h"
  #include <rex/kernel/types/xex.h>
-@@ -62,6 +63,7 @@ class FileSystemModule final : public IModule, public IFileSystemFactory {
+@@ -57,6 +58,7 @@
    }
  
    std::unique_ptr<IFileSystem> Create() override { return std::make_unique<FileSystem>(); }
@@ -115,10 +106,10 @@ index 5e31f18b9277c6ce2675b4dbe1bc8657e31e5cbb..e4e62f06586a51b9dbe0df44c0e4e95e
 +
 +REX_XAM_FORWARD(__imp__XamContentGetAttributesInternal)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 32618eb4a3599118f2402e76edfe4dabd5d63461..bd136f28d604b3ebb64efd22eb5dee43452a0371 100644
+index ef9befc861c44307b55be94e02f2dfd425571a8c..582638560cf21addb511212c741ae6c0f20e4da5 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1058,7 +1058,7 @@ REX_EXPORT_STUB(__imp__XamContentDuplicateFileHandle);
+@@ -1057,7 +1057,7 @@
  REX_EXPORT_STUB(__imp__XamContentExistsOnDeviceInternal);
  REX_EXPORT_STUB(__imp__XamContentFlushPackage);
  REX_EXPORT_STUB(__imp__XamContentGetAttributes);

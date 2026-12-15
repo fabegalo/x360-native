@@ -1,11 +1,12 @@
 diff --git a/include/rex/app/app.h b/include/rex/app/app.h
-index a26730ce2b5416aa6a4b4ef04679f57094d272c7..672263132d672646769907564b9ad50643c93cdc 100644
+index c21eed0d689c2f53fb5214812e4635802bd59ffa..a2d54a3dc99eb9421467b20de263db1ecfee529f 100644
 --- a/include/rex/app/app.h
 +++ b/include/rex/app/app.h
-@@ -199,6 +199,14 @@ class REX_APP_API App : public SettingOwner {
+@@ -198,6 +198,14 @@
+    * Returns the command line actions this program accepts, such as --version. The default has none.
     */
    virtual std::span<const CLIAction> GetActions() const;
- 
++
 +  /**
 +   * Runs after config, environment and CLI values settle, before driver selection and startup
 +   * settings freeze. Validate inputs or derive paths here. Skipped for an early shutdown action.
@@ -13,15 +14,14 @@ index a26730ce2b5416aa6a4b4ef04679f57094d272c7..672263132d672646769907564b9ad506
 +   */
 +  [[nodiscard]] virtual Result<void> OnSettingsLoaded(SettingsRegistry& settings);
 +
-+
+ 
    /**
     * Init, after the command line is read, once for each action given. A shutdown or restart
-    * requested here ends startup once the log file is open, before any driver module loads.
 diff --git a/src/app/app.cpp b/src/app/app.cpp
-index 81abc3d15f275fbb199930359fad2b5345cc4305..3cc954377c0d7f1b06ba0d555e649039597cef38 100644
+index f216d0eea3a5a717f40750e8b7546282dcab5fe7..61c4f00d0f84670c412eccaa077586f10725934f 100644
 --- a/src/app/app.cpp
 +++ b/src/app/app.cpp
-@@ -328,6 +328,10 @@ void App::OnModules(std::vector<std::string>&) {}
+@@ -342,6 +342,10 @@
  
  void App::OnRegisterModules(std::vector<IModule*>&) {}
  
@@ -32,7 +32,7 @@ index 81abc3d15f275fbb199930359fad2b5345cc4305..3cc954377c0d7f1b06ba0d555e649039
  Result<void> App::OnInit() {
    return Ok();
  }
-@@ -534,6 +538,12 @@ Result<void> App::Init(const CLIArgList& args) {
+@@ -550,6 +554,12 @@
        state.lock.emplace(std::move(*lock));
      }
  
@@ -43,5 +43,5 @@ index 81abc3d15f275fbb199930359fad2b5345cc4305..3cc954377c0d7f1b06ba0d555e649039
 +    }
 +
      logger_control.ApplySettled();
-     if (auto opened = logger_control.OpenFile(log_root.Get(), state.name); !opened) {
-       REXLOG_WARN("{}", opened.error().GetDescription());
+     if (!logger_control.IsFileOpen()) {
+       if (auto opened = logger_control.OpenFile(log_root.Get(), state.name); !opened) {

@@ -1,8 +1,8 @@
 diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipeline/render_target/cache.cpp
-index a597758948535373eba8035c95e5e7ac53dfe400..50e4c70cbf1fa32f84eb5fd46f19699b97d7171a 100644
+index 38b5f8ee63b3172e9aee0e72f52b55ad1973475d..324b3b67a689b09ec2c90d84fd09042aa7c7e29a 100644
 --- a/src/gpu/xenos/pipeline/render_target/cache.cpp
 +++ b/src/gpu/xenos/pipeline/render_target/cache.cpp
-@@ -78,8 +78,7 @@ void RenderTargetCache::GetPSIColorClampsAndKeepMasks(xenos::ColorRenderTargetFo
+@@ -79,8 +79,7 @@
        // k_16_16 (the render target is fixed-point). There's one deviation from
        // how Direct3D 11.3 functional specification defines SNorm conversion
        // (NaN should be 0, not the lowest negative number), and that needs to be
@@ -12,7 +12,7 @@ index a597758948535373eba8035c95e5e7ac53dfe400..50e4c70cbf1fa32f84eb5fd46f19699b
        clamp_rgb_low = clamp_alpha_low = -32.0f;
        clamp_rgb_high = clamp_alpha_high = 32767.0f / 1024.0f;
        if (!(write_mask & 0b0001)) {
-@@ -101,8 +100,11 @@ void RenderTargetCache::GetPSIColorClampsAndKeepMasks(xenos::ColorRenderTargetFo
+@@ -102,8 +101,11 @@
        break;
      case xenos::ColorRenderTargetFormat::k_16_16_FLOAT:
      case xenos::ColorRenderTargetFormat::k_16_16_16_16_FLOAT:
@@ -26,7 +26,7 @@ index a597758948535373eba8035c95e5e7ac53dfe400..50e4c70cbf1fa32f84eb5fd46f19699b
        if (!(write_mask & 0b0001)) {
          keep_mask_low |= 0xFFFFu;
        }
-@@ -121,14 +123,18 @@ void RenderTargetCache::GetPSIColorClampsAndKeepMasks(xenos::ColorRenderTargetFo
+@@ -122,14 +124,18 @@
        }
        break;
      case xenos::ColorRenderTargetFormat::k_32_FLOAT:
@@ -48,10 +48,10 @@ index a597758948535373eba8035c95e5e7ac53dfe400..50e4c70cbf1fa32f84eb5fd46f19699b
        if (!(write_mask & 0b0001)) {
          keep_mask_low = ~static_cast<u32>(0);
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-index f98b0fb5fb6ccd3387d1edbab6c172055e4d98a6..0ff1bb7f463d16472ce76267fc242c95c4036a97 100644
+index d1a0ce2343cf1b85b6e3107f40c012d2f52c57d8..8798fcf2e90b6a4f6809dbe18222bb95498d6c10 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-@@ -790,8 +790,11 @@ class DXBCShaderTranslator : public ShaderTranslator {
+@@ -863,8 +863,11 @@
    bool ROV_BeginSampleCountScaleGuard();
    // Unpacks a 32bpp or a 64bpp color in packed_temp.packed_temp_components to
    // color_temp, using 2 temporary VGPRs.
@@ -556,16 +556,45 @@ index dc9435684d67b33eea211f83388e82c19692b369..26044b4b3660e657a03c6c8c123874d7
        a_.OpEndIf();
      }
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
-index dc1546c4e8c928820f7a303cf2d019940be9d6a1..b45537053c2a4ae4309e9aa1ae2ae2ad7c86824f 100644
+index 6c45a97321ac2b0f1c15984e06b405e2a418fbfc..6f024ac425ec6f0728de876423172a42482ac21c 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
-@@ -671,46 +671,129 @@ void DXBCShaderTranslator::ROVDepthStencilTest() {
+@@ -692,133 +692,208 @@
    PopSystemTemp();
  }
  
--void DXBCShaderTranslator::ROVUnpackColor(u32 rt_index, u32 packed_temp, u32 packed_temp_components,
--                                          u32 color_temp, u32 temp1, u32 temp1_component, u32 temp2,
--                                          u32 temp2_component) {
+-namespace {
+-
+-/**
+- * Emits the cases of a switch over the PSI color format flags, calling emit_format with one format
+- * of each case. The default case covers k_32_FLOAT and k_32_32_FLOAT.
+- */
+-template <typename EmitFormat>
+-void EmitROVColorFormatCases(dxbc::Assembler& a, bool with_default, EmitFormat&& emit_format) {
+-  using Format = xenos::ColorRenderTargetFormat;
+-  static constexpr Format kCases[][2] = {
+-      {Format::k_8_8_8_8, Format::k_8_8_8_8},
+-      {Format::k_8_8_8_8_GAMMA, Format::k_8_8_8_8_GAMMA},
+-      {Format::k_2_10_10_10, Format::k_2_10_10_10_AS_10_10_10_10},
+-      {Format::k_2_10_10_10_FLOAT, Format::k_2_10_10_10_FLOAT_AS_16_16_16_16},
+-      {Format::k_16_16, Format::k_16_16},
+-      {Format::k_16_16_16_16, Format::k_16_16_16_16},
+-      {Format::k_16_16_FLOAT, Format::k_16_16_FLOAT},
+-      {Format::k_16_16_16_16_FLOAT, Format::k_16_16_16_16_FLOAT},
+-  };
+-  for (const Format* formats : kCases) {
+-    a.OpCase(dxbc::Src::LU(RenderTargetCache::AddPSIColorFormatFlags(formats[0])));
+-    if (formats[1] != formats[0]) {
+-      a.OpCase(dxbc::Src::LU(RenderTargetCache::AddPSIColorFormatFlags(formats[1])));
+-    }
+-    emit_format(formats[0]);
+-    a.OpBreak();
+-  }
+-  if (with_default) {
+-    a.OpDefault();
+-    emit_format(Format::k_32_FLOAT);
+-    a.OpBreak();
+-  }
 +void DXBCShaderTranslator::Float16ExtendedRangeTo32(u32 reg,
 +                                                    u32 components) {
 +  u32 reduced_temp = PushSystemTemp();
@@ -589,8 +618,13 @@ index dc1546c4e8c928820f7a303cf2d019940be9d6a1..b45537053c2a4ae4309e9aa1ae2ae2ad
 +            dxbc::Src::R(reduced_temp), dxbc::Src::R(reg));
 +  // Release reduced_temp and mask_temp.
 +  PopSystemTemp(2);
-+}
-+
+ }
+ 
+-}  // namespace
+-
+-void DXBCShaderTranslator::ROVUnpackColor(u32 rt_index, u32 packed_temp, u32 packed_temp_components,
+-                                          u32 color_temp, u32 temp1, u32 temp1_component, u32 temp2,
+-                                          u32 temp2_component) {
 +void DXBCShaderTranslator::Float32ToF16ExtendedRange(u32 reg,
 +                                                     u32 components) {
 +  u32 quantized = PushSystemTemp();
@@ -636,19 +670,81 @@ index dc1546c4e8c928820f7a303cf2d019940be9d6a1..b45537053c2a4ae4309e9aa1ae2ae2ad
    REX_ASSERT(color_temp != packed_temp || packed_temp_components == 0);
  
 -  dxbc::Src packed_temp_low(dxbc::Src::R(packed_temp).Select(packed_temp_components));
+-
+-  a_.OpMov(dxbc::Dest::R(color_temp, 0b1100), dxbc::Src::LF(0.0f, 0.0f, 0.0f, 1.0f));
+-
+-  auto unpack = [&](xenos::ColorRenderTargetFormat format) {
+-    using Format = xenos::ColorRenderTargetFormat;
+-    switch (format) {
+-      case Format::k_8_8_8_8:
+-      case Format::k_8_8_8_8_GAMMA:
+-        a_.OpUBFE(dxbc::Dest::R(color_temp), dxbc::Src::LU(8), dxbc::Src::LU(0, 8, 16, 24),
+-                  packed_temp_low);
+-        a_.OpUToF(dxbc::Dest::R(color_temp), dxbc::Src::R(color_temp));
+-        a_.OpMul(dxbc::Dest::R(color_temp), dxbc::Src::R(color_temp), dxbc::Src::LF(1.0f / 255.0f));
+-        if (format == Format::k_8_8_8_8_GAMMA) {
+-          for (u32 j = 0; j < 3; ++j) {
+-            PWLGammaToLinear(a_, color_temp, j, color_temp, j, true, temp1, temp1_component, temp2,
+-                             temp2_component);
+-          }
+-        }
+-        break;
+-      case Format::k_2_10_10_10:
+-      case Format::k_2_10_10_10_AS_10_10_10_10:
+-        a_.OpUBFE(dxbc::Dest::R(color_temp), dxbc::Src::LU(10, 10, 10, 2),
+-                  dxbc::Src::LU(0, 10, 20, 30), packed_temp_low);
+-        a_.OpUToF(dxbc::Dest::R(color_temp), dxbc::Src::R(color_temp));
+-        a_.OpMul(dxbc::Dest::R(color_temp), dxbc::Src::R(color_temp),
+-                 dxbc::Src::LF(1.0f / 1023.0f, 1.0f / 1023.0f, 1.0f / 1023.0f, 1.0f / 3.0f));
+-        break;
+-      case Format::k_2_10_10_10_FLOAT:
+-      case Format::k_2_10_10_10_FLOAT_AS_16_16_16_16:
+-        a_.OpUBFE(dxbc::Dest::R(color_temp, 0b1000), dxbc::Src::LU(2), dxbc::Src::LU(30),
+-                  packed_temp_low);
+-        a_.OpUToF(dxbc::Dest::R(color_temp, 0b1000), dxbc::Src::R(color_temp, dxbc::Src::kWWWW));
+-        a_.OpMul(dxbc::Dest::R(color_temp, 0b1000), dxbc::Src::R(color_temp, dxbc::Src::kWWWW),
+-                 dxbc::Src::LF(1.0f / 3.0f));
+-        // Process in reverse, color_temp.r holds the packed color when packed_temp is color_temp.
+-        for (i32 i = 2; i >= 0; --i) {
+-          Float7e3To32(a_, dxbc::Dest::R(color_temp, 1 << i), packed_temp, packed_temp_components,
+-                       i * 10, color_temp, i, temp1, temp1_component);
+-        }
+-        break;
+-      case Format::k_16_16:
+-      case Format::k_16_16_16_16: {
+-        dxbc::Dest color_components_dest(
+-            dxbc::Dest::R(color_temp, format == Format::k_16_16_16_16 ? 0b1111 : 0b0011));
+-        a_.OpIBFE(color_components_dest, dxbc::Src::LU(16), dxbc::Src::LU(0, 16, 0, 16),
+-                  dxbc::Src::R(packed_temp, 0b01010000 + packed_temp_components * 0b01010101));
+-        a_.OpIToF(color_components_dest, dxbc::Src::R(color_temp));
+-        a_.OpMul(color_components_dest, dxbc::Src::R(color_temp), dxbc::Src::LF(32.0f / 32767.0f));
+-      } break;
+-      case Format::k_16_16_FLOAT:
+-      case Format::k_16_16_16_16_FLOAT: {
+-        dxbc::Dest color_components_dest(
+-            dxbc::Dest::R(color_temp, format == Format::k_16_16_16_16_FLOAT ? 0b1111 : 0b0011));
+-        a_.OpUBFE(color_components_dest, dxbc::Src::LU(16), dxbc::Src::LU(0, 16, 0, 16),
+-                  dxbc::Src::R(packed_temp, 0b01010000 + packed_temp_components * 0b01010101));
+-        a_.OpF16ToF32(color_components_dest, dxbc::Src::R(color_temp));
+-      } break;
+-      default:
+-        if (packed_temp != color_temp) {
+-          a_.OpMov(dxbc::Dest::R(color_temp, 0b0011),
+-                   dxbc::Src::R(packed_temp, 0b0100 + packed_temp_components * 0b0101));
+-        }
+-        break;
+-    }
+-  }
+-  a_.OpBreak();
 +  dxbc::Src packed_temp_low(
 +      dxbc::Src::R(packed_temp).Select(packed_temp_components));
- 
--  a_.OpMov(dxbc::Dest::R(color_temp, 0b1100), dxbc::Src::LF(0.0f, 0.0f, 0.0f, 1.0f));
++
 +  // components. The rest of the function will write at least RG (k_32_FLOAT and
 +  // k_32_32_FLOAT handled with the same default label), and if packed_temp is
 +  // the same as color_temp, the packed color won't be touched.
 +  a_.OpMov(dxbc::Dest::R(color_temp, 0b1100),
 +           dxbc::Src::LF(0.0f, 0.0f, 0.0f, 1.0f));
- 
--  a_.OpSwitch(LoadSystemConstant(
--      SystemConstants::Index::kEDRAMRTFormatFlags,
--      offsetof(SystemConstants, edram_rt_format_flags) + sizeof(u32) * rt_index, dxbc::Src::kXXXX));
++
 +  // Choose the packing based on the render target's format.
 +  a_.OpSwitch(
 +      LoadSystemConstant(SystemConstants::Index::kEDRAMRTFormatFlags,
@@ -657,64 +753,57 @@ index dc1546c4e8c928820f7a303cf2d019940be9d6a1..b45537053c2a4ae4309e9aa1ae2ae2ad
 +                         dxbc::Src::kXXXX));
  
    for (u32 i = 0; i < 2; ++i) {
-     a_.OpCase(dxbc::Src::LU(RenderTargetCache::AddPSIColorFormatFlags(
-         i ? xenos::ColorRenderTargetFormat::k_8_8_8_8_GAMMA
-           : xenos::ColorRenderTargetFormat::k_8_8_8_8)));
--    a_.OpUBFE(dxbc::Dest::R(color_temp), dxbc::Src::LU(8), dxbc::Src::LU(0, 8, 16, 24),
--              packed_temp_low);
+-    a_.OpCase(dxbc::Src::LU(
+-        RenderTargetCache::AddPSIColorFormatFlags(i ? xenos::ColorRenderTargetFormat::k_16_16_16_16
+-                                                    : xenos::ColorRenderTargetFormat::k_16_16)));
+-    dxbc::Dest color_components_dest(dxbc::Dest::R(color_temp, i ? 0b1111 : 0b0011));
+-    a_.OpIBFE(color_components_dest, dxbc::Src::LU(16), dxbc::Src::LU(0, 16, 0, 16),
+-              dxbc::Src::R(packed_temp, 0b01010000 + packed_temp_components * 0b01010101));
++    a_.OpCase(dxbc::Src::LU(RenderTargetCache::AddPSIColorFormatFlags(
++        i ? xenos::ColorRenderTargetFormat::k_8_8_8_8_GAMMA
++          : xenos::ColorRenderTargetFormat::k_8_8_8_8)));
 +    // Unpack the components.
 +    a_.OpUBFE(dxbc::Dest::R(color_temp), dxbc::Src::LU(8),
 +              dxbc::Src::LU(0, 8, 16, 24), packed_temp_low);
 +    // Convert from fixed-point.
-     a_.OpUToF(dxbc::Dest::R(color_temp), dxbc::Src::R(color_temp));
--    a_.OpMul(dxbc::Dest::R(color_temp), dxbc::Src::R(color_temp), dxbc::Src::LF(1.0f / 255.0f));
++    a_.OpUToF(dxbc::Dest::R(color_temp), dxbc::Src::R(color_temp));
 +    // Normalize.
 +    a_.OpMul(dxbc::Dest::R(color_temp), dxbc::Src::R(color_temp),
 +             dxbc::Src::LF(1.0f / 255.0f));
-     if (i) {
-       for (u32 j = 0; j < 3; ++j) {
--        PWLGammaToLinear(a_, color_temp, j, color_temp, j, true, temp1, temp1_component, temp2,
--                         temp2_component);
++    if (i) {
++      for (u32 j = 0; j < 3; ++j) {
 +        PWLGammaToLinear(a_, color_temp, j, color_temp, j, true, temp1,
 +                         temp1_component, temp2, temp2_component);
-       }
-     }
-     a_.OpBreak();
-   }
- 
--  a_.OpCase(dxbc::Src::LU(
--      RenderTargetCache::AddPSIColorFormatFlags(xenos::ColorRenderTargetFormat::k_2_10_10_10)));
++      }
++    }
++    a_.OpBreak();
++  }
++
 +  // k_2_10_10_10
 +  // k_2_10_10_10_AS_10_10_10_10
 +  // ***************************************************************************
 +  a_.OpCase(dxbc::Src::LU(RenderTargetCache::AddPSIColorFormatFlags(
 +      xenos::ColorRenderTargetFormat::k_2_10_10_10)));
-   a_.OpCase(dxbc::Src::LU(RenderTargetCache::AddPSIColorFormatFlags(
-       xenos::ColorRenderTargetFormat::k_2_10_10_10_AS_10_10_10_10)));
-   {
--    a_.OpUBFE(dxbc::Dest::R(color_temp), dxbc::Src::LU(10, 10, 10, 2), dxbc::Src::LU(0, 10, 20, 30),
--              packed_temp_low);
++  a_.OpCase(dxbc::Src::LU(RenderTargetCache::AddPSIColorFormatFlags(
++      xenos::ColorRenderTargetFormat::k_2_10_10_10_AS_10_10_10_10)));
++  {
 +    // Unpack the components.
 +    a_.OpUBFE(dxbc::Dest::R(color_temp), dxbc::Src::LU(10, 10, 10, 2),
 +              dxbc::Src::LU(0, 10, 20, 30), packed_temp_low);
 +    // Convert from fixed-point.
-     a_.OpUToF(dxbc::Dest::R(color_temp), dxbc::Src::R(color_temp));
++    a_.OpUToF(dxbc::Dest::R(color_temp), dxbc::Src::R(color_temp));
 +    // Normalize.
-     a_.OpMul(dxbc::Dest::R(color_temp), dxbc::Src::R(color_temp),
--             dxbc::Src::LF(1.0f / 1023.0f, 1.0f / 1023.0f, 1.0f / 1023.0f, 1.0f / 3.0f));
++    a_.OpMul(dxbc::Dest::R(color_temp), dxbc::Src::R(color_temp),
 +             dxbc::Src::LF(1.0f / 1023.0f, 1.0f / 1023.0f, 1.0f / 1023.0f,
 +                           1.0f / 3.0f));
-   }
-   a_.OpBreak();
- 
-@@ -719,30 +802,49 @@ void DXBCShaderTranslator::ROVUnpackColor(u32 rt_index, u32 packed_temp, u32 pac
-   a_.OpCase(dxbc::Src::LU(RenderTargetCache::AddPSIColorFormatFlags(
-       xenos::ColorRenderTargetFormat::k_2_10_10_10_FLOAT_AS_16_16_16_16)));
-   {
--    a_.OpUBFE(dxbc::Dest::R(color_temp, 0b1000), dxbc::Src::LU(2), dxbc::Src::LU(30),
--              packed_temp_low);
--    a_.OpUToF(dxbc::Dest::R(color_temp, 0b1000), dxbc::Src::R(color_temp, dxbc::Src::kWWWW));
--    a_.OpMul(dxbc::Dest::R(color_temp, 0b1000), dxbc::Src::R(color_temp, dxbc::Src::kWWWW),
++  }
++  a_.OpBreak();
++
++  a_.OpCase(dxbc::Src::LU(RenderTargetCache::AddPSIColorFormatFlags(
++      xenos::ColorRenderTargetFormat::k_2_10_10_10_FLOAT)));
++  a_.OpCase(dxbc::Src::LU(RenderTargetCache::AddPSIColorFormatFlags(
++      xenos::ColorRenderTargetFormat::k_2_10_10_10_FLOAT_AS_16_16_16_16)));
++  {
 +    // Unpack the alpha.
 +    a_.OpUBFE(dxbc::Dest::R(color_temp, 0b1000), dxbc::Src::LU(2),
 +              dxbc::Src::LU(30), packed_temp_low);
@@ -726,31 +815,23 @@ index dc1546c4e8c928820f7a303cf2d019940be9d6a1..b45537053c2a4ae4309e9aa1ae2ae2ad
 +    // Normalize the alpha.
 +    a_.OpMul(dxbc::Dest::R(color_temp, 0b1000),
 +             dxbc::Src::R(color_temp, dxbc::Src::kWWWW),
-              dxbc::Src::LF(1.0f / 3.0f));
++             dxbc::Src::LF(1.0f / 3.0f));
 +    // Process the components in reverse order because color_temp.r stores the
 +    // packed color which shouldn't be touched until G and B are converted if
-     // Process in reverse, color_temp.r holds the packed color when packed_temp is color_temp.
++    // Process in reverse, color_temp.r holds the packed color when packed_temp is color_temp.
 +    // packed color which shouldn't be touched until G and B are converted if
 +    // packed_temp and color_temp are the same.
-     for (i32 i = 2; i >= 0; --i) {
--      Float7e3To32(a_, dxbc::Dest::R(color_temp, 1 << i), packed_temp, packed_temp_components,
--                   i * 10, color_temp, i, temp1, temp1_component);
++    for (i32 i = 2; i >= 0; --i) {
 +      Float7e3To32(a_, dxbc::Dest::R(color_temp, 1 << i), packed_temp,
 +                   packed_temp_components, i * 10, color_temp, i, temp1,
 +                   temp1_component);
-     }
-   }
-   a_.OpBreak();
- 
++    }
++  }
++  a_.OpBreak();
++
 +  // k_16_16_16_16 (64bpp)
 +  // ***************************************************************************
-   for (u32 i = 0; i < 2; ++i) {
--    a_.OpCase(dxbc::Src::LU(
--        RenderTargetCache::AddPSIColorFormatFlags(i ? xenos::ColorRenderTargetFormat::k_16_16_16_16
--                                                    : xenos::ColorRenderTargetFormat::k_16_16)));
--    dxbc::Dest color_components_dest(dxbc::Dest::R(color_temp, i ? 0b1111 : 0b0011));
--    a_.OpIBFE(color_components_dest, dxbc::Src::LU(16), dxbc::Src::LU(0, 16, 0, 16),
--              dxbc::Src::R(packed_temp, 0b01010000 + packed_temp_components * 0b01010101));
++  for (u32 i = 0; i < 2; ++i) {
 +    a_.OpCase(dxbc::Src::LU(RenderTargetCache::AddPSIColorFormatFlags(
 +        i ? xenos::ColorRenderTargetFormat::k_16_16_16_16
 +          : xenos::ColorRenderTargetFormat::k_16_16)));
@@ -771,14 +852,14 @@ index dc1546c4e8c928820f7a303cf2d019940be9d6a1..b45537053c2a4ae4309e9aa1ae2ae2ad
      a_.OpBreak();
    }
  
-@@ -750,41 +852,59 @@ void DXBCShaderTranslator::ROVUnpackColor(u32 rt_index, u32 packed_temp, u32 pac
-     a_.OpCase(dxbc::Src::LU(RenderTargetCache::AddPSIColorFormatFlags(
-         i ? xenos::ColorRenderTargetFormat::k_16_16_16_16_FLOAT
-           : xenos::ColorRenderTargetFormat::k_16_16_FLOAT)));
--    dxbc::Dest color_components_dest(dxbc::Dest::R(color_temp, i ? 0b1111 : 0b0011));
--    a_.OpUBFE(color_components_dest, dxbc::Src::LU(16), dxbc::Src::LU(0, 16, 0, 16),
--              dxbc::Src::R(packed_temp, 0b01010000 + packed_temp_components * 0b01010101));
--    a_.OpF16ToF32(color_components_dest, dxbc::Src::R(color_temp));
+-  const std::optional<xenos::ColorRenderTargetFormat> format = GetROVColorFormat(rt_index);
+-  if (format) {
+-    unpack(*format);
+-    return;
++  for (u32 i = 0; i < 2; ++i) {
++    a_.OpCase(dxbc::Src::LU(RenderTargetCache::AddPSIColorFormatFlags(
++        i ? xenos::ColorRenderTargetFormat::k_16_16_16_16_FLOAT
++          : xenos::ColorRenderTargetFormat::k_16_16_FLOAT)));
 +    dxbc::Dest color_components_dest(
 +        dxbc::Dest::R(color_temp, i ? 0b1111 : 0b0011));
 +    // Unpack the components.
@@ -790,20 +871,20 @@ index dc1546c4e8c928820f7a303cf2d019940be9d6a1..b45537053c2a4ae4309e9aa1ae2ae2ad
 +    // Convert from extended-range float16, exponent 31 holds finite values on
 +    // the guest.
 +    Float16ExtendedRangeTo32(color_temp, i ? 0b1111 : 0b0011);
-     a_.OpBreak();
-   }
- 
-   if (packed_temp != color_temp) {
++    a_.OpBreak();
++  }
++
++  if (packed_temp != color_temp) {
 +    // Assume k_32_FLOAT or k_32_32_FLOAT for the rest.
-     a_.OpDefault();
--    a_.OpMov(dxbc::Dest::R(color_temp, 0b0011),
--             dxbc::Src::R(packed_temp, 0b0100 + packed_temp_components * 0b0101));
++    a_.OpDefault();
 +    a_.OpMov(
 +        dxbc::Dest::R(color_temp, 0b0011),
 +        dxbc::Src::R(packed_temp, 0b0100 + packed_temp_components * 0b0101));
-     a_.OpBreak();
++    a_.OpBreak();
    }
  
+   a_.OpSwitch(LoadSystemConstant(
+@@ -828,87 +903,79 @@
    a_.OpEndSwitch();
  }
  
@@ -831,31 +912,68 @@ index dc1546c4e8c928820f7a303cf2d019940be9d6a1..b45537053c2a4ae4309e9aa1ae2ae2ad
    dxbc::Src temp1_src(dxbc::Src::R(temp1).Select(temp1_component));
  
 -  a_.OpMov(dxbc::Dest::R(packed_temp, 1 << (packed_temp_components + 1)), dxbc::Src::LU(0));
+-
+-  auto pack = [&](xenos::ColorRenderTargetFormat format) {
+-    using Format = xenos::ColorRenderTargetFormat;
+-    switch (format) {
+-      case Format::k_8_8_8_8:
+-      case Format::k_8_8_8_8_GAMMA:
+-        for (u32 j = 0; j < 4; ++j) {
+-          if (format == Format::k_8_8_8_8_GAMMA && j < 3) {
+-            PreSaturatedLinearToPWLGamma(a_, temp1, temp1_component, color_temp, j, temp1,
+-                                         temp1_component, temp2, temp2_component);
+-            a_.OpMAd(temp1_dest, temp1_src, dxbc::Src::LF(255.0f), dxbc::Src::LF(0.5f));
+-          } else {
+-            a_.OpMAd(temp1_dest, dxbc::Src::R(color_temp).Select(j), dxbc::Src::LF(255.0f),
+-                     dxbc::Src::LF(0.5f));
+-          }
+-          a_.OpFToU(j ? temp1_dest : packed_dest_low, temp1_src);
+-          if (j) {
+-            a_.OpBFI(packed_dest_low, dxbc::Src::LU(8), dxbc::Src::LU(j * 8), temp1_src,
+-                     packed_src_low);
+-          }
+-        }
+-        break;
+-      case Format::k_2_10_10_10:
+-      case Format::k_2_10_10_10_AS_10_10_10_10:
+-        for (u32 i = 0; i < 4; ++i) {
+-          a_.OpMAd(temp1_dest, dxbc::Src::R(color_temp).Select(i),
+-                   dxbc::Src::LF(i < 3 ? 1023.0f : 3.0f), dxbc::Src::LF(0.5f));
+-          a_.OpFToU(i ? temp1_dest : packed_dest_low, temp1_src);
+-          if (i) {
+-            a_.OpBFI(packed_dest_low, dxbc::Src::LU(i < 3 ? 10 : 2), dxbc::Src::LU(i * 10),
+-                     temp1_src, packed_src_low);
+-          }
+-        }
+-        break;
+-      case Format::k_2_10_10_10_FLOAT:
+-      case Format::k_2_10_10_10_FLOAT_AS_16_16_16_16:
+-        // PreClampedFloat32To7e3 allows the destination to be the source.
+-        PreClampedFloat32To7e3(a_, packed_temp, packed_temp_components, color_temp, 0, temp1,
+-                               temp1_component);
+-        for (u32 i = 1; i < 3; ++i) {
+-          PreClampedFloat32To7e3(a_, temp1, temp1_component, color_temp, i, temp2, temp2_component);
+-          a_.OpBFI(packed_dest_low, dxbc::Src::LU(10), dxbc::Src::LU(i * 10), temp1_src,
+-                   packed_src_low);
+-        }
+-        a_.OpMAd(temp1_dest, dxbc::Src::R(color_temp, dxbc::Src::kWWWW), dxbc::Src::LF(3.0f),
 +  // Break register dependency after 32bpp cases.
 +  a_.OpMov(dxbc::Dest::R(packed_temp, 1 << (packed_temp_components + 1)),
 +           dxbc::Src::LU(0));
- 
--  a_.OpSwitch(LoadSystemConstant(
--      SystemConstants::Index::kEDRAMRTFormatFlags,
--      offsetof(SystemConstants, edram_rt_format_flags) + sizeof(u32) * rt_index, dxbc::Src::kXXXX));
++
 +  // Choose the packing based on the render target's format.
 +  a_.OpSwitch(
 +      LoadSystemConstant(SystemConstants::Index::kEDRAMRTFormatFlags,
 +                         offsetof(SystemConstants, edram_rt_format_flags) +
 +                             sizeof(u32) * rt_index,
 +                         dxbc::Src::kXXXX));
- 
-   for (u32 i = 0; i < 2; ++i) {
-     a_.OpCase(dxbc::Src::LU(RenderTargetCache::AddPSIColorFormatFlags(
-@@ -792,33 +912,45 @@ void DXBCShaderTranslator::ROVPackPreClampedColor(u32 rt_index, u32 color_temp,
-           : xenos::ColorRenderTargetFormat::k_8_8_8_8)));
-     for (u32 j = 0; j < 4; ++j) {
-       if (i && j < 3) {
--        PreSaturatedLinearToPWLGamma(a_, temp1, temp1_component, color_temp, j, temp1,
--                                     temp1_component, temp2, temp2_component);
--        a_.OpMAd(temp1_dest, temp1_src, dxbc::Src::LF(255.0f), dxbc::Src::LF(0.5f));
--      } else {
--        a_.OpMAd(temp1_dest, dxbc::Src::R(color_temp).Select(j), dxbc::Src::LF(255.0f),
++
++  for (u32 i = 0; i < 2; ++i) {
++    a_.OpCase(dxbc::Src::LU(RenderTargetCache::AddPSIColorFormatFlags(
++        i ? xenos::ColorRenderTargetFormat::k_8_8_8_8_GAMMA
++          : xenos::ColorRenderTargetFormat::k_8_8_8_8)));
++    for (u32 j = 0; j < 4; ++j) {
++      if (i && j < 3) {
 +        PreSaturatedLinearToPWLGamma(a_, temp1, temp1_component, color_temp, j,
 +                                     temp1, temp1_component, temp2,
 +                                     temp2_component);
@@ -863,11 +981,12 @@ index dc1546c4e8c928820f7a303cf2d019940be9d6a1..b45537053c2a4ae4309e9aa1ae2ae2ad
 +        // Denormalize and add 0.5 for rounding.
 +        a_.OpMAd(temp1_dest, temp1_src, dxbc::Src::LF(255.0f),
                   dxbc::Src::LF(0.5f));
+-      }
 +      } else {
 +        // Denormalize and add 0.5 for rounding.
 +        a_.OpMAd(temp1_dest, dxbc::Src::R(color_temp).Select(j),
 +                 dxbc::Src::LF(255.0f), dxbc::Src::LF(0.5f));
-       }
++      }
 +      // Convert to fixed-point.
        a_.OpFToU(j ? temp1_dest : packed_dest_low, temp1_src);
 +      // Pack the upper components.
@@ -906,7 +1025,7 @@ index dc1546c4e8c928820f7a303cf2d019940be9d6a1..b45537053c2a4ae4309e9aa1ae2ae2ad
      }
    }
    a_.OpBreak();
-@@ -828,38 +960,49 @@ void DXBCShaderTranslator::ROVPackPreClampedColor(u32 rt_index, u32 color_temp,
+@@ -918,38 +985,49 @@
    a_.OpCase(dxbc::Src::LU(RenderTargetCache::AddPSIColorFormatFlags(
        xenos::ColorRenderTargetFormat::k_2_10_10_10_FLOAT_AS_16_16_16_16)));
    {
@@ -921,26 +1040,30 @@ index dc1546c4e8c928820f7a303cf2d019940be9d6a1..b45537053c2a4ae4309e9aa1ae2ae2ad
 -      PreClampedFloat32To7e3(a_, temp1, temp1_component, color_temp, i, temp2, temp2_component);
 -      a_.OpBFI(packed_dest_low, dxbc::Src::LU(10), dxbc::Src::LU(i * 10), temp1_src,
 -               packed_src_low);
+-    }
+-    a_.OpMAd(temp1_dest, dxbc::Src::R(color_temp, dxbc::Src::kWWWW), dxbc::Src::LF(3.0f),
+-             dxbc::Src::LF(0.5f));
 +      // Convert green and blue to a temporary register and insert them into the
 +      // result.
 +      PreClampedFloat32To7e3(a_, temp1, temp1_component, color_temp, i, temp2,
 +                             temp2_component);
 +      a_.OpBFI(packed_dest_low, dxbc::Src::LU(10), dxbc::Src::LU(i * 10),
 +               temp1_src, packed_src_low);
-     }
--    a_.OpMAd(temp1_dest, dxbc::Src::R(color_temp, dxbc::Src::kWWWW), dxbc::Src::LF(3.0f),
--             dxbc::Src::LF(0.5f));
++    }
 +    // Denormalize the alpha and convert it to fixed-point.
 +    a_.OpMAd(temp1_dest, dxbc::Src::R(color_temp, dxbc::Src::kWWWW),
 +             dxbc::Src::LF(3.0f), dxbc::Src::LF(0.5f));
      a_.OpFToU(temp1_dest, temp1_src);
 -    a_.OpBFI(packed_dest_low, dxbc::Src::LU(2), dxbc::Src::LU(30), temp1_src, packed_src_low);
+-  }
+-  a_.OpBreak();
+-
 +    // Pack the alpha.
 +    a_.OpBFI(packed_dest_low, dxbc::Src::LU(2), dxbc::Src::LU(30), temp1_src,
 +             packed_src_low);
-   }
-   a_.OpBreak();
- 
++  }
++  a_.OpBreak();
++
 +  // k_16_16_16_16 (64bpp)
 +  // ***************************************************************************
    for (u32 i = 0; i < 2; ++i) {
@@ -974,7 +1097,7 @@ index dc1546c4e8c928820f7a303cf2d019940be9d6a1..b45537053c2a4ae4309e9aa1ae2ae2ad
        }
      }
      a_.OpBreak();
-@@ -869,13 +1012,20 @@ void DXBCShaderTranslator::ROVPackPreClampedColor(u32 rt_index, u32 color_temp,
+@@ -959,13 +1037,20 @@
      a_.OpCase(dxbc::Src::LU(RenderTargetCache::AddPSIColorFormatFlags(
          i ? xenos::ColorRenderTargetFormat::k_16_16_16_16_FLOAT
            : xenos::ColorRenderTargetFormat::k_16_16_FLOAT)));
@@ -997,21 +1120,27 @@ index dc1546c4e8c928820f7a303cf2d019940be9d6a1..b45537053c2a4ae4309e9aa1ae2ae2ad
 +        a_.OpMov(packed_dest_half, dxbc::Src::R(color_temp).Select(j));
        }
      }
-     a_.OpBreak();
+   };
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-index 6901c078107f9af6f8c719fbdc88322b7f3b0373..d1c6d88d1949aac07184af80091cb0236ff1857d 100644
+index 54fa4c3519e58f14052ad45fcc64b264706df83b..3b67bd28829f0f2da6a7b1a7faaf0ed5d0c847cb 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-@@ -946,9 +946,12 @@ class SPIRVShaderTranslator : public ShaderTranslator {
-    *
+@@ -1039,13 +1039,12 @@
     * @param format_with_flags Uint ID of the color format with flags.
+    * @param format The known format, to emit only its code, or empty to switch on the flags.
     */
+-  std::array<spv::Id, 2> FSIClampAndPackColor(
+-      spv::Id color_float4, spv::Id format_with_flags,
+-      std::optional<xenos::ColorRenderTargetFormat> format = std::nullopt);
+-  /** As FSIClampAndPackColor, the other way. */
+-  std::array<spv::Id, 4> FSIUnpackColor(
+-      std::array<spv::Id, 2> color_packed, spv::Id format_with_flags,
+-      std::optional<xenos::ColorRenderTargetFormat> format = std::nullopt);
 +  // Returns the first and the second 32 bits as two uints.
-   std::array<spv::Id, 2> FSIClampAndPackColor(spv::Id color_float4, spv::Id format_with_flags);
++  std::array<spv::Id, 2> FSIClampAndPackColor(spv::Id color_float4, spv::Id format_with_flags);
 +  spv::Id UnpackFloat16x2ExtendedRange(spv::Id packed_uint);
 +  spv::Id PackFloat16x2ExtendedRange(spv::Id float2_value);
-   std::array<spv::Id, 4> FSIUnpackColor(std::array<spv::Id, 2> color_packed,
--                                        spv::Id format_with_flags);
++  std::array<spv::Id, 4> FSIUnpackColor(std::array<spv::Id, 2> color_packed,
 +                                         spv::Id format_with_flags);
    /**
     * The bounds must have the same component count as the color or alpha.
@@ -1062,13 +1191,14 @@ index 99b3af3839010095f9db81ab50e4ce00d2c5a120..4d8f019e6736b13cc6af8078edcf072b
        }
        id_vector_temp_.clear();
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
-index a0e08008f4f254a3d93ff7a86a1d1117a1d4beec..375220a7a5ec999b07c5265e1d65b3aa1f948230 100644
+index 6742c56a3c09266c0adf6a9453d35810fe28f353..ad6ff38c2e35e574a0ff60170be441f6a4c5133b 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
-@@ -2500,28 +2500,14 @@ std::array<spv::Id, 2> SPIRVShaderTranslator::FSIClampAndPackColor(spv::Id color
-   std::array<spv::Id, 2> packed_16_float;
-   {
-     builder_->setBuildPoint(&block_format_16_float);
+@@ -2594,30 +2594,17 @@
+     return packed;
+   };
+ 
+-  auto pack_16_float = [&]() -> std::array<spv::Id, 2> {
 -    id_vector_temp_.clear();
 -    id_vector_temp_.resize(4, builder_->makeFloatConstant(-65504.0f));
 -    spv::Id const_float4_minus_float16_max =
@@ -1083,12 +1213,16 @@ index a0e08008f4f254a3d93ff7a86a1d1117a1d4beec..375220a7a5ec999b07c5265e1d65b3aa
 -                              builder_->createUnaryOp(spv::OpIsNan, type_bool4, color_float4),
 -                              const_float4_0, color_float4),
 -        const_float4_minus_float16_max, const_float4_float16_max);
+-    std::array<spv::Id, 2> packed;
++  std::array<spv::Id, 2> packed_16_float;
++  {
++    builder_->setBuildPoint(&block_format_16_float);
 +    // NaN is flushed to 0 inside PackFloat16x2ExtendedRange.
      for (u32 i = 0; i < 2; ++i) {
        uint_vector_temp_.clear();
        uint_vector_temp_.push_back(2 * i);
        uint_vector_temp_.push_back(2 * i + 1);
--      packed_16_float[i] = builder_->CreateUnaryBuiltinCall(
+-      packed[i] = builder_->CreateUnaryBuiltinCall(
 -          type_uint, ext_inst_glsl_std_450_, GLSLstd450PackHalf2x16,
 -          builder_->createRvalueSwizzle(spv::NoPrecision, type_float2, color_clamped,
 -                                        uint_vector_temp_));
@@ -1096,12 +1230,145 @@ index a0e08008f4f254a3d93ff7a86a1d1117a1d4beec..375220a7a5ec999b07c5265e1d65b3aa
 +          PackFloat16x2ExtendedRange(builder_->createRvalueSwizzle(
 +              spv::NoPrecision, type_float2, color_float4, uint_vector_temp_));
      }
-     builder_->createBranch(&block_format_merge);
-   }
-@@ -2576,6 +2562,132 @@ std::array<spv::Id, 2> SPIRVShaderTranslator::FSIClampAndPackColor(spv::Id color
+     return packed;
+   };
+@@ -2787,139 +2774,134 @@
    return packed;
  }
  
+-std::array<spv::Id, 4> SPIRVShaderTranslator::FSIUnpackColor(
+-    std::array<spv::Id, 2> color_packed, spv::Id format_with_flags,
+-    std::optional<xenos::ColorRenderTargetFormat> format) {
+-  auto unpack_8_8_8_8 = [&](bool gamma) -> std::array<spv::Id, 4> {
+-    std::array<spv::Id, 4> unpacked;
+-    spv::Id component_width = builder_->makeUintConstant(8);
+-    spv::Id component_scale = builder_->makeFloatConstant(1.0f / 255.0f);
+-    for (u32 j = 0; j < 4; ++j) {
+-      spv::Id component = builder_->CreateNoContractionBinOp(
+-          spv::OpFMul, type_float,
+-          builder_->createUnaryOp(
+-              spv::OpConvertUToF, type_float,
+-              builder_->createTriOp(spv::OpBitFieldUExtract, type_uint, color_packed[0],
+-                                    builder_->makeUintConstant(8 * j), component_width)),
+-          component_scale);
+-      if (gamma && j <= 2) {
+-        component = PWLGammaToLinear(component, true);
+-      }
+-      unpacked[j] = component;
+-    }
+-    return unpacked;
+-  };
+-
+-  auto unpack_2_10_10_10 = [&]() -> std::array<spv::Id, 4> {
+-    std::array<spv::Id, 4> unpacked;
+-    spv::Id rgb_width = builder_->makeUintConstant(10);
+-    spv::Id alpha_width = builder_->makeUintConstant(2);
+-    spv::Id rgb_scale = builder_->makeFloatConstant(1.0f / 1023.0f);
+-    spv::Id alpha_scale = builder_->makeFloatConstant(1.0f / 3.0f);
+-    for (u32 i = 0; i < 4; ++i) {
+-      unpacked[i] = builder_->CreateNoContractionBinOp(
+-          spv::OpFMul, type_float,
+-          builder_->createUnaryOp(
+-              spv::OpConvertUToF, type_float,
+-              builder_->createTriOp(spv::OpBitFieldUExtract, type_uint, color_packed[0],
+-                                    builder_->makeUintConstant(10 * i),
+-                                    i == 3 ? alpha_width : rgb_width)),
+-          i == 3 ? alpha_scale : rgb_scale);
+-    }
+-    return unpacked;
+-  };
+-
+-  auto unpack_2_10_10_10_float = [&]() -> std::array<spv::Id, 4> {
+-    std::array<spv::Id, 4> unpacked;
+-    spv::Id rgb_width = builder_->makeUintConstant(10);
+-    for (u32 i = 0; i < 3; ++i) {
+-      unpacked[i] =
+-          Float7e3To32(*builder_,
+-                       builder_->createTriOp(spv::OpBitFieldUExtract, type_uint, color_packed[0],
+-                                             builder_->makeUintConstant(10 * i), rgb_width),
+-                       0, false, ext_inst_glsl_std_450_);
+-    }
+-    unpacked[3] = builder_->CreateNoContractionBinOp(
+-        spv::OpFMul, type_float,
+-        builder_->createUnaryOp(
+-            spv::OpConvertUToF, type_float,
+-            builder_->createTriOp(spv::OpBitFieldUExtract, type_uint, color_packed[0],
+-                                  builder_->makeUintConstant(30), builder_->makeUintConstant(2))),
+-        builder_->makeFloatConstant(1.0f / 3.0f));
+-    return unpacked;
+-  };
+-
+-  auto unpack_16 = [&](bool is_64bpp) -> std::array<spv::Id, 4> {
+-    std::array<spv::Id, 4> unpacked = {const_float_0, const_float_0, const_float_0, const_float_1};
+-    spv::Id component_width = builder_->makeUintConstant(16);
+-    spv::Id component_scale = builder_->makeFloatConstant(32.0f / 32767.0f);
+-    spv::Id component_min = builder_->makeFloatConstant(-1.0f);
+-    std::array<spv::Id, 2> color_packed_signed;
+-    for (u32 j = 0; j <= static_cast<u32>(is_64bpp); ++j) {
+-      color_packed_signed[j] = builder_->createUnaryOp(spv::OpBitcast, type_int, color_packed[j]);
+-    }
+-    for (u32 j = 0; j < (is_64bpp ? 4u : 2u); ++j) {
+-      spv::Id component = builder_->CreateNoContractionBinOp(
+-          spv::OpFMul, type_float,
+-          builder_->createUnaryOp(
+-              spv::OpConvertSToF, type_float,
+-              builder_->createTriOp(spv::OpBitFieldSExtract, type_int, color_packed_signed[j >> 1],
+-                                    builder_->makeUintConstant(16 * (j & 1)), component_width)),
+-          component_scale);
+-      component = builder_->CreateBinBuiltinCall(type_float, ext_inst_glsl_std_450_, GLSLstd450FMax,
+-                                                 component_min, component);
+-      unpacked[j] = component;
+-    }
+-    return unpacked;
+-  };
+-
+-  auto unpack_16_float = [&](bool is_64bpp) -> std::array<spv::Id, 4> {
+-    std::array<spv::Id, 4> unpacked = {const_float_0, const_float_0, const_float_0, const_float_1};
+-    for (u32 j = 0; j <= static_cast<u32>(is_64bpp); ++j) {
+-      spv::Id components_float2 = builder_->CreateUnaryBuiltinCall(
+-          type_float2, ext_inst_glsl_std_450_, GLSLstd450UnpackHalf2x16, color_packed[j]);
+-      for (u32 k = 0; k < 2; ++k) {
+-        unpacked[2 * j + k] = builder_->createCompositeExtract(components_float2, type_float, k);
+-      }
+-    }
+-    return unpacked;
+-  };
+-
+-  auto unpack_32_float = [&](bool is_64bpp) -> std::array<spv::Id, 4> {
+-    std::array<spv::Id, 4> unpacked = {const_float_0, const_float_0, const_float_0, const_float_1};
+-    for (u32 j = 0; j <= static_cast<u32>(is_64bpp); ++j) {
+-      unpacked[j] = builder_->createUnaryOp(spv::OpBitcast, type_float, color_packed[j]);
+-    }
+-    return unpacked;
+-  };
+-
+-  if (format) {
+-    switch (*format) {
+-      case xenos::ColorRenderTargetFormat::k_8_8_8_8:
+-        return unpack_8_8_8_8(false);
+-      case xenos::ColorRenderTargetFormat::k_8_8_8_8_GAMMA:
+-        return unpack_8_8_8_8(true);
+-      case xenos::ColorRenderTargetFormat::k_2_10_10_10:
+-      case xenos::ColorRenderTargetFormat::k_2_10_10_10_AS_10_10_10_10:
+-        return unpack_2_10_10_10();
+-      case xenos::ColorRenderTargetFormat::k_2_10_10_10_FLOAT:
+-      case xenos::ColorRenderTargetFormat::k_2_10_10_10_FLOAT_AS_16_16_16_16:
+-        return unpack_2_10_10_10_float();
+-      case xenos::ColorRenderTargetFormat::k_16_16:
+-        return unpack_16(false);
+-      case xenos::ColorRenderTargetFormat::k_16_16_16_16:
+-        return unpack_16(true);
+-      case xenos::ColorRenderTargetFormat::k_16_16_FLOAT:
+-        return unpack_16_float(false);
+-      case xenos::ColorRenderTargetFormat::k_16_16_16_16_FLOAT:
+-        return unpack_16_float(true);
+-      case xenos::ColorRenderTargetFormat::k_32_32_FLOAT:
+-        return unpack_32_float(true);
+-      default:
+-        return unpack_32_float(false);
+-    }
+-  }
+-
 +spv::Id SPIRVShaderTranslator::UnpackFloat16x2ExtendedRange(
 +    spv::Id packed_uint) {
 +  // Inverse of PackFloat16x2ExtendedRange. Exponent 31 lanes are large finite
@@ -1228,18 +1495,34 @@ index a0e08008f4f254a3d93ff7a86a1d1117a1d4beec..375220a7a5ec999b07c5265e1d65b3aa
 +                               result_upper);
 +}
 +
- std::array<spv::Id, 4> SPIRVShaderTranslator::FSIUnpackColor(std::array<spv::Id, 2> color_packed,
-                                                              spv::Id format_with_flags) {
++std::array<spv::Id, 4> SPIRVShaderTranslator::FSIUnpackColor(std::array<spv::Id, 2> color_packed,
++                                                             spv::Id format_with_flags) {
    spv::Block& block_format_head = *builder_->getBuildPoint();
-@@ -2752,9 +2864,9 @@ std::array<spv::Id, 4> SPIRVShaderTranslator::FSIUnpackColor(std::array<spv::Id,
-   {
-     for (u32 i = 0; i < 2; ++i) {
-       builder_->setBuildPoint(i ? &block_format_16_16_16_16_float : &block_format_16_16_float);
+   spv::Block& block_format_8_8_8_8 = builder_->makeNewBlock();
+   spv::Block& block_format_8_8_8_8_gamma = builder_->makeNewBlock();
+@@ -3038,11 +3020,20 @@
+ 
+   std::array<std::array<spv::Id, 4>, 2> unpacked_16_float;
+   std::array<spv::Block*, 2> block_format_16_float_end;
+-  for (u32 i = 0; i < 2; ++i) {
+-    builder_->setBuildPoint(i ? &block_format_16_16_16_16_float : &block_format_16_16_float);
+-    unpacked_16_float[i] = unpack_16_float(i != 0);
+-    builder_->createBranch(&block_format_merge);
+-    block_format_16_float_end[i] = builder_->getBuildPoint();
++  {
++    for (u32 i = 0; i < 2; ++i) {
++      builder_->setBuildPoint(i ? &block_format_16_16_16_16_float : &block_format_16_16_float);
 +      // TODO(Triang3l): Xenos extended-range float16.
-       for (u32 j = 0; j <= i; ++j) {
--        spv::Id components_float2 = builder_->CreateUnaryBuiltinCall(
--            type_float2, ext_inst_glsl_std_450_, GLSLstd450UnpackHalf2x16, color_packed[j]);
++      for (u32 j = 0; j <= i; ++j) {
 +        spv::Id components_float2 = UnpackFloat16x2ExtendedRange(color_packed[j]);
-         for (u32 k = 0; k < 2; ++k) {
-           unpacked_16_float[i][2 * j + k] =
-               builder_->createCompositeExtract(components_float2, type_float, k);
++        for (u32 k = 0; k < 2; ++k) {
++          unpacked_16_float[i][2 * j + k] =
++              builder_->createCompositeExtract(components_float2, type_float, k);
++        }
++      }
++      builder_->createBranch(&block_format_merge);
++      block_format_16_float_end[i] = builder_->getBuildPoint();
++    }
+   }
+ 
+   std::array<std::array<spv::Id, 4>, 2> unpacked_32_float;

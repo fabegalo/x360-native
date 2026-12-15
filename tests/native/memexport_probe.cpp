@@ -679,7 +679,7 @@ X360N_PROBE_MAIN {
         runtime.GetPhysicalWriteWatch(), runtime.GetGuestInterrupts());
     if (!attached) throw std::runtime_error(attached.error().GetDescription());
     rex::ScopeGuard detach([&] { graphics.DetachTitle(); });
-    Run(*gpu, *memory, runtime.GetPhysicalMemory(), runtime.GetPhysicalWriteWatch(), precision, mulsc_rtz, textures, snap, legacy_unorm8, scaled_3d); detach.Reset(); runtime.Unload(); app.Shutdown();
+    Run(*gpu, *memory, runtime.GetPhysicalMemory(), runtime.GetPhysicalWriteWatch(), precision, mulsc_rtz, textures, snap, legacy_unorm8, scaled_3d); detach.Reset(); runtime.Unload(rex::kernel::TitleUnloadReason::kAppStop); app.Shutdown();
     return 0;
   } catch (const std::exception& error) { std::cerr << error.what() << '\n'; return 1; }
 }

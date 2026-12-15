@@ -58,7 +58,7 @@ TEST_CASE("real installed Arcade license controls Games Played in both dashboard
       });
       rex::kernel::TitleRuntime rt(rex::ppc::PPCImage{});
       rex::ScopeGuard unload([&] {
-        rt.Unload(); CHECK(rt.GetTitlePaths().game_root.Reset());
+        rt.Unload(rex::kernel::TitleUnloadReason::kAppStop); CHECK(rt.GetTitlePaths().game_root.Reset());
         CHECK(rt.GetTitlePaths().entry.Reset()); CHECK(rt.GetTitlePaths().imports.Reset());
       });
       REQUIRE(rt.GetTitlePaths().game_root.Set(image.parent_path()));

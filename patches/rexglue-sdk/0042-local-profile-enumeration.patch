@@ -27,10 +27,10 @@ index 428035a97dc3e17bafc49e442b7de2c7524ec3f8..41eeb26d134171f93c5410a3fe47e77e
 +
 +REX_XAM_FORWARD(__imp__lstrcpynW)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 65805f68465502eda8701d9301f5dafba7b1cc54..2345c98135b781ba4ad27f40e4fcc8b1be026a72 100644
+index 9de93732d922d124ca8c39463aac0c467a4f4400..3a6680572a1ff440081257346fb610a31b5f3340 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -225,10 +225,10 @@ REX_EXPORT_STUB(__imp__XGetOverlappedResult);
+@@ -224,10 +224,10 @@
  REX_EXPORT_STUB(__imp__XGetSSLCertBypassEnabled);
  REX_EXPORT_STUB(__imp__XMPRegisterCodec);
  
@@ -43,7 +43,7 @@ index 65805f68465502eda8701d9301f5dafba7b1cc54..2345c98135b781ba4ad27f40e4fcc8b1
  REX_EXPORT_STUB(__imp__XMemSize);
  REX_EXPORT_STUB(__imp__XNetLogonClearTicketCaches);
  REX_EXPORT_STUB(__imp__XNetLogonGetDnsString);
-@@ -646,17 +646,17 @@ REX_EXPORT_STUB(__imp__XamPrepareGamerTiles);
+@@ -645,17 +645,17 @@
  REX_EXPORT_STUB(__imp__XamProfileClose);
  REX_EXPORT_STUB(__imp__XamProfileControlPec);
  REX_EXPORT_STUB(__imp__XamProfileCreate);
@@ -65,7 +65,7 @@ index 65805f68465502eda8701d9301f5dafba7b1cc54..2345c98135b781ba4ad27f40e4fcc8b1
  REX_EXPORT_STUB(__imp__XamProfileLoadWindowsLiveCredentials);
  REX_EXPORT_STUB(__imp__XamProfileOpen);
  REX_EXPORT_STUB(__imp__XamProfileRecoverTitle);
-@@ -1022,7 +1022,7 @@ REX_EXPORT_STUB(__imp__lstrcatW);
+@@ -1021,7 +1021,7 @@
  REX_EXPORT_STUB(__imp__lstrcpyA);
  REX_EXPORT_STUB(__imp__lstrcpyW);
  REX_EXPORT_STUB(__imp__lstrcpynA);
@@ -74,7 +74,7 @@ index 65805f68465502eda8701d9301f5dafba7b1cc54..2345c98135b781ba4ad27f40e4fcc8b1
  REX_EXPORT_STUB(__imp__lstrlenA);
  REX_EXPORT_STUB(__imp__lstrlenW);
  REX_EXPORT_STUB(__imp__wsprintfA);
-@@ -1468,8 +1468,8 @@ REX_EXPORT_STUB(__imp__XamUserFlushLogonQueue);
+@@ -1467,8 +1467,8 @@
  REX_EXPORT_STUB(__imp__XamUserGetAge);
  REX_EXPORT_STUB_RETURN(__imp__XamUserGetAgeGroup, rex::kernel::X_ERROR_FUNCTION_FAILED);
  REX_EXPORT_STUB(__imp__XamUserGetCachedUserFlags);
@@ -85,7 +85,7 @@ index 65805f68465502eda8701d9301f5dafba7b1cc54..2345c98135b781ba4ad27f40e4fcc8b1
  REX_EXPORT_STUB(__imp__XamUserGetMembershipTierFromXUID);
  REX_EXPORT_STUB(__imp__XamUserGetOnlineCountryFromXUID);
  REX_EXPORT_STUB(__imp__XamUserGetOnlineLanguageFromXUID);
-@@ -1479,7 +1479,7 @@ REX_EXPORT_STUB(__imp__XamUserGetRequestedUserIndexMask);
+@@ -1478,7 +1478,7 @@
  REX_EXPORT_STUB(__imp__XamUserGetSubscriptionType);
  REX_EXPORT_STUB(__imp__XamUserGetUserFlags);
  REX_EXPORT_STUB(__imp__XamUserGetUserFlagsFromXUID);

@@ -54,16 +54,14 @@ class GuideDiagnostic final : public rex::hid::IInputDriver {
   bool close_with_b_;
   std::chrono::steady_clock::time_point start_;
 };
-class GuideDiagnosticProvider final : public rex::IModule, public rex::IDriverModule {
+class GuideDiagnosticProvider final : public rex::Module, public rex::IDriverModule {
  public:
   std::string_view GetName() const override { return "dash1888-diagnostic"; }
   rex::Result<void> Connect(rex::IInterfaceFactory&) override { return rex::Ok(); }
   void Disconnect() override {}
   rex::Result<void> Init() override { return rex::Ok(); }
   void Shutdown() override {}
-  rex::IInterface* QueryInterface(std::string_view name, rex::u32 version) override {
-    return rex::FindModuleInterface<rex::IDriverModule>(*this, name, version);
-  }
+  REX_SERVES(rex::IDriverModule)
   std::span<const rex::DriverRegistration> GetDrivers() const override { return drivers_; }
  private:
   static std::unique_ptr<rex::IDriver> Create() {

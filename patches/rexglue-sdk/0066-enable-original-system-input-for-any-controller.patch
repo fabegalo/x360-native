@@ -120,7 +120,7 @@ index 54c2a4ac6f0d33c32ad699ebcb3bfded0d4b7241..d9777b37621ebe8caf2a9e3cab8f87ab
    rex::ui::IUISystem& GetUI();
    ui::IUIControl* GetUIControl();
 diff --git a/tests/unit/kernel/xam_input_test.cpp b/tests/unit/kernel/xam_input_test.cpp
-index 60f7aeaaa84e30a0cf4e63061ab54ab11da67908..995f74b018bacce4f5ae5dbc805b05574596c01f 100644
+index 62571f77b6957e776578759a7b94f122d99545ff..4a983f6f0d8c26bdabda5516ed2860eef04d5fa5 100644
 --- a/tests/unit/kernel/xam_input_test.cpp
 +++ b/tests/unit/kernel/xam_input_test.cpp
 @@ -16,6 +16,8 @@
@@ -132,7 +132,7 @@ index 60f7aeaaa84e30a0cf4e63061ab54ab11da67908..995f74b018bacce4f5ae5dbc805b0557
  
  namespace {
  
-@@ -150,3 +152,64 @@ REX_TEST_CASE("a keystroke query without the gamepad bit still returns a keyboar
+@@ -184,3 +186,64 @@
    CHECK(user == 0);
    app.Shutdown();
  }

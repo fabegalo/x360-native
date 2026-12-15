@@ -12,11 +12,11 @@ index a177a1a947caa89912547cae89963a3da9afc7b2..cd073210845726a27a357c39cf47c6c9
    const uintmax_t* Data() const { return stream_.data(); }
  
 diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
-index a56df2e08628fe658465dff4414404861fd6f4f5..cd7dfea81c57c663fb54818660596bb009f9b82a 100644
+index 983f24ee74205283f1cf106a659cd86ee479c4fa..875cff1b204a5838f504ccdebf2c594cc4e6548a 100644
 --- a/src/gpu/xenos/vulkan/command_processor.cpp
 +++ b/src/gpu/xenos/vulkan/command_processor.cpp
-@@ -1749,13 +1749,149 @@ bool VulkanCommandProcessor::SetupContext() {
-   occlusion_query_resources_available_ = InitializeOcclusionQueryResources();
+@@ -1757,13 +1757,149 @@
+ #endif
  
    // Not to expose uninitialized memory.
 +  // Just not to expose uninitialized memory.
@@ -37,8 +37,8 @@ index a56df2e08628fe658465dff4414404861fd6f4f5..cd7dfea81c57c663fb54818660596bb0
 +
 +
    return true;
- }
- 
++}
++
 +void VulkanCommandProcessor::SubmissionThread() {
 +  const gpu::vulkan::VulkanDevice* const vulkan_device = GetVulkanDevice();
 +  const gpu::vulkan::VulkanDevice::Functions& dfn = vulkan_device->GetFunctions();
@@ -157,15 +157,15 @@ index a56df2e08628fe658465dff4414404861fd6f4f5..cd7dfea81c57c663fb54818660596bb0
 +  }
 +  submission_thread_jobs_.clear();
 +  submission_thread_free_streams_.clear();
-+}
-+
+ }
+ 
  void VulkanCommandProcessor::ShutdownContext() {
    AwaitAllQueueOperationsCompletion();
 +  ShutdownSubmissionThread();
    InvalidateAllVertexBufferResidency();
    ShutdownOcclusionQueryResources();
- 
-@@ -2754,10 +2890,16 @@ void VulkanCommandProcessor::IssueSwap([[maybe_unused]] u32 frontbuffer_ptr, u32
+ #ifdef REXGLUE_ENABLE_PERF_COUNTERS
+@@ -2765,9 +2901,15 @@
          }
  
          // Everything submits before the image returns to the presenter, release barrier included.
@@ -177,13 +177,12 @@ index a56df2e08628fe658465dff4414404861fd6f4f5..cd7dfea81c57c663fb54818660596bb0
 +        AwaitSubmissionThread(GetCurrentSubmission() - 1);
 +        return !submission_thread_failed_.load(std::memory_order_acquire);
        });
- 
-+  // End the frame even if did not present for any reason (the image refresher
 +
++  // End the frame even if did not present for any reason (the image refresher
+ 
    // The frame ends even without presenting, otherwise per frame resources leak.
    EndSubmission(true);
- }
-@@ -3957,7 +4099,8 @@ bool VulkanCommandProcessor::IssueDraw(xenos::PrimitiveType prim_type, u32 index
+@@ -3978,7 +4120,8 @@
          }
        }
      }
@@ -193,7 +192,7 @@ index a56df2e08628fe658465dff4414404861fd6f4f5..cd7dfea81c57c663fb54818660596bb0
      MarkSharedMemoryReadInRenderPass(guest_index_range.first, guest_index_range.second);
      if (memexport_writes_possible) {
        // Dynamic eA writes are not necessarily represented by the static ranges.
-@@ -4803,6 +4946,26 @@ void VulkanCommandProcessor::CheckSubmissionFenceAndDeviceLoss(u64 await_submiss
+@@ -4894,6 +5037,26 @@
  
    size_t fences_total = submissions_in_flight_fences_.size();
    size_t fences_awaited = 0;
@@ -220,7 +219,7 @@ index a56df2e08628fe658465dff4414404861fd6f4f5..cd7dfea81c57c663fb54818660596bb0
    if (await_submission > submission_completed_) {
      // Waiting on many fences in one call fails on some drivers, so wait in chunks.
      constexpr size_t kFenceWaitChunkSize = 32;
-@@ -5141,7 +5304,14 @@ bool VulkanCommandProcessor::EndSubmission(bool is_swap) {
+@@ -5272,7 +5435,14 @@
  
      uniform_buffer_pool_->FlushWrites();
  
@@ -235,7 +234,7 @@ index a56df2e08628fe658465dff4414404861fd6f4f5..cd7dfea81c57c663fb54818660596bb0
        sparse_buffer_bind_infos_temp_.clear();
        sparse_buffer_bind_infos_temp_.reserve(sparse_buffer_binds_.size());
        for (const SparseBufferBind& sparse_buffer_bind : sparse_buffer_binds_) {
-@@ -5190,58 +5360,95 @@ bool VulkanCommandProcessor::EndSubmission(bool is_swap) {
+@@ -5321,74 +5491,95 @@
  
      REX_ASSERT(!command_buffers_writable_.empty());
      CommandBuffer command_buffer = command_buffers_writable_.back();
@@ -250,7 +249,23 @@ index a56df2e08628fe658465dff4414404861fd6f4f5..cd7dfea81c57c663fb54818660596bb0
 -    if (dfn.vkBeginCommandBuffer(command_buffer.buffer, &command_buffer_begin_info) != VK_SUCCESS) {
 -      REXGPU_FAIL(false, "Failed to begin a Vulkan command buffer");
 -    }
+-#ifdef REXGLUE_ENABLE_PERF_COUNTERS
+-    const u32 timestamp_slot = gpu_timing_
+-                                   ? gpu_timestamp_ring_.BeginSubmission(GetCurrentSubmission())
+-                                   : GPUTimestampRing::kNoSlot;
+-    if (timestamp_slot != GPUTimestampRing::kNoSlot) {
+-      dfn.vkCmdResetQueryPool(command_buffer.buffer, gpu_timestamp_pool_, 2 * timestamp_slot, 2);
+-      dfn.vkCmdWriteTimestamp(command_buffer.buffer, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+-                              gpu_timestamp_pool_, 2 * timestamp_slot);
+-    }
+-#endif
 -    deferred_command_buffer_.Execute(command_buffer.buffer);
+-#ifdef REXGLUE_ENABLE_PERF_COUNTERS
+-    if (timestamp_slot != GPUTimestampRing::kNoSlot) {
+-      dfn.vkCmdWriteTimestamp(command_buffer.buffer, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
+-                              gpu_timestamp_pool_, 2 * timestamp_slot + 1);
+-    }
+-#endif
 -    if (dfn.vkEndCommandBuffer(command_buffer.buffer) != VK_SUCCESS) {
 -      REXGPU_FAIL(false, "Failed to end a Vulkan command buffer");
 -    }
@@ -377,10 +392,10 @@ index a56df2e08628fe658465dff4414404861fd6f4f5..cd7dfea81c57c663fb54818660596bb0
 +        return false;
 +      }
      }
+     REX_PERF_INC("gpu_submissions");
      u64 submission_current = GetCurrentSubmission();
-     current_submission_wait_stage_masks_.clear();
 diff --git a/src/gpu/xenos/vulkan/command_processor.h b/src/gpu/xenos/vulkan/command_processor.h
-index 31ffcbc3c793021b0443568889bb87f507f2de24..83c4addc237d528860ad216ffc7ab768f2860c46 100644
+index 7f057b051963c349c1610a820f19cae26492e424..6ed3da40db35c1a3f51eaef58d01a88857624191 100644
 --- a/src/gpu/xenos/vulkan/command_processor.h
 +++ b/src/gpu/xenos/vulkan/command_processor.h
 @@ -11,14 +11,18 @@
@@ -402,7 +417,7 @@ index 31ffcbc3c793021b0443568889bb87f507f2de24..83c4addc237d528860ad216ffc7ab768
  #include <string>
  #include <string_view>
  #include <unordered_map>
-@@ -333,6 +337,24 @@ class VulkanCommandProcessor : public CommandProcessor {
+@@ -338,6 +342,24 @@
      u32 bind_count;
    };
  
@@ -427,10 +442,11 @@ index 31ffcbc3c793021b0443568889bb87f507f2de24..83c4addc237d528860ad216ffc7ab768
    union TextureDescriptorSetLayoutKey {
      u32 key;
      struct {
-@@ -571,6 +593,20 @@ class VulkanCommandProcessor : public CommandProcessor {
+@@ -582,6 +604,20 @@
+   std::vector<CommandBuffer> command_buffers_writable_;
    std::deque<std::pair<u64, CommandBuffer>> command_buffers_submitted_;
    DeferredCommandBuffer deferred_command_buffer_;
- 
++
 +  // Threaded submission (SubmissionJob). A submission's fence may only be waited for once the
 +  // thread has submitted it (submission_thread_submitted_).
 +  std::unique_ptr<rex::platform::Thread> submission_thread_;
@@ -444,15 +460,14 @@ index 31ffcbc3c793021b0443568889bb87f507f2de24..83c4addc237d528860ad216ffc7ab768
 +  std::atomic<u64> submission_thread_submitted_{0};
 +  std::atomic<bool> submission_thread_failed_{false};
 +  std::atomic<bool> submission_thread_device_lost_{false};
-+
+ 
    std::vector<VkSparseMemoryBind> sparse_memory_binds_;
    std::vector<SparseBufferBind> sparse_buffer_binds_;
-   /** Filled from SparseBufferBind on submission because pBinds must point into a stable vector. */
 diff --git a/src/gpu/xenos/vulkan/deferred_command_buffer.cpp b/src/gpu/xenos/vulkan/deferred_command_buffer.cpp
-index c24389b31eb18ef9506f3abc2b994e1c21a8f501..89c12e2d8bb96e2ebbc960476e88a153f92ed0d6 100644
+index 0c13a949421037c66a4454826a2370071ae9eb71..1b6d67dbb061087af84598527a88b606fb9b61aa 100644
 --- a/src/gpu/xenos/vulkan/deferred_command_buffer.cpp
 +++ b/src/gpu/xenos/vulkan/deferred_command_buffer.cpp
-@@ -55,11 +55,13 @@ void DeferredCommandBuffer::Execute(VkCommandBuffer command_buffer) {
+@@ -54,11 +54,13 @@
    REX_PROFILE_SCOPE("gpu");
  #endif  // XE_GPU_FINE_GRAINED_DRAW_SCOPES
  
@@ -468,7 +483,7 @@ index c24389b31eb18ef9506f3abc2b994e1c21a8f501..89c12e2d8bb96e2ebbc960476e88a153
    const gpu::vulkan::VulkanDevice::Functions& dfn =
        command_processor_.GetVulkanDevice()->GetFunctions();
    std::vector<VkImageMemoryBarrier> image_barriers_with_sample_locations_;
-@@ -409,8 +411,8 @@ void DeferredCommandBuffer::ExecuteStream(VkCommandBuffer command_buffer, const
+@@ -408,8 +410,8 @@
        case Command::kHoistedCommands: {
          auto& args = *reinterpret_cast<const ArgsHoistedCommands*>(stream);
          if (args.end > args.begin) {

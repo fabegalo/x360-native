@@ -1,8 +1,8 @@
 diff --git a/include/rex/kernel/heap.h b/include/rex/kernel/heap.h
-index b6f9f04d22901450cabb602fc609b18e75e8d91e..5cb9f528288b2bd24449ebfef8fca12ea38d894c 100644
+index 0a7432bdb08a3246181b2d51929e3ee4c24c291e..ad7be530caa21a91ddb621115c90be65c15075f5 100644
 --- a/include/rex/kernel/heap.h
 +++ b/include/rex/kernel/heap.h
-@@ -971,6 +971,12 @@ class REX_KERNEL_API GuestAddressSpace : public ISystemHeap {
+@@ -1016,6 +1016,12 @@
    friend class PhysicalHeap;
    /** Calls the read callbacks if a page of the range is read watched, then unwatches it. */
    void DeliverPhysicalMemoryReadsLocked(u32 physical_address, u32 length);
@@ -16,10 +16,10 @@ index b6f9f04d22901450cabb602fc609b18e75e8d91e..5cb9f528288b2bd24449ebfef8fca12e
    std::vector<std::unique_ptr<std::pair<PhysicalMemoryInvalidationCallback, void*>>>
        physical_memory_invalidation_callbacks_;
 diff --git a/src/kernel/memory.cpp b/src/kernel/memory.cpp
-index 8de956927367b70028cb2fd43cb143e7fa326f84..7964e1d7ee29a220c294828e6b9b0bda729028e8 100644
+index e6ef95a79a1512e40858f410c62269bfd3051fbc..24d690be221930f66ee5066952a3909953173eff 100644
 --- a/src/kernel/memory.cpp
 +++ b/src/kernel/memory.cpp
-@@ -772,8 +772,12 @@ void GuestAddressSpace::DeliverPhysicalMemoryReadsLocked(u32 physical_address, u
+@@ -772,8 +772,12 @@
      }
    }
    // Every view aliases the provided bytes, so none of them may fault for them again.
@@ -34,7 +34,7 @@ index 8de956927367b70028cb2fd43cb143e7fa326f84..7964e1d7ee29a220c294828e6b9b0bda
    }
  }
  
-@@ -2173,6 +2177,7 @@ bool PhysicalHeap::Decommit(u32 address, u32 size) {
+@@ -2210,6 +2214,7 @@
      return false;
    }
    ObservePhysicalHeap();
@@ -42,15 +42,19 @@ index 8de956927367b70028cb2fd43cb143e7fa326f84..7964e1d7ee29a220c294828e6b9b0bda
  
    return BaseHeap::DecommitLocked(address, size);
  }
-@@ -2190,6 +2195,7 @@ bool PhysicalHeap::Release(u32 base_address, u32* out_region_size) {
+@@ -2226,9 +2231,8 @@
+   if (parent_heap_->QueryRegionInfo(parent_base_address, &parent_info) && parent_info.state &&
        parent_info.allocation_base == (parent_base_address & ~(parent_heap_->GetPageSize() - 1)) &&
        QuerySize(base_address, &region_size)) {
-     TriggerCallbacksLocked(base_address, region_size, true, true);
+-    // A page that was read only when it became valid has no armed watch, so call the listeners
+-    // for the whole range.
+-    TriggerCallbacksLocked(base_address, region_size, true, true, true, true);
++    TriggerCallbacksLocked(base_address, region_size, true, true);
 +    memory_->UnwatchPhysicalMemoryReadsLocked(parent_base_address, region_size);
    }
  
    std::lock_guard<std::recursive_mutex> heap_lock(heap_mutex_);
-@@ -2210,6 +2216,9 @@ bool PhysicalHeap::Protect(u32 address, u32 size, u32 protect, u32* old_protect)
+@@ -2249,6 +2253,9 @@
    // run outside the heap locks, before either heap changes.
    if (protect & kernel::kMemoryProtectWrite) {
      TriggerCallbacksLocked(address, size, true, true, false, true);

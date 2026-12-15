@@ -1,8 +1,8 @@
 diff --git a/src/kernel/memory.cpp b/src/kernel/memory.cpp
-index 7497ff6558d75933e93efbfae6afd77d8c392b8d..d6baa2cc6836d3a39e7b29c2ce3ad10b036e6822 100644
+index 3424727817367b87fa8140b5098bf079d8993fa2..e6dc6d48b1b463ed5e366347ab8a3535a166ecd6 100644
 --- a/src/kernel/memory.cpp
 +++ b/src/kernel/memory.cpp
-@@ -1367,7 +1367,8 @@ bool BaseHeap::AllocRangeLocked(u32 low_address, u32 high_address, u32 size, u32
+@@ -1367,7 +1367,8 @@
    alignment = rex::RoundUpNonZero(alignment, page_size_);
    u32 page_count = GetPageCount(size, page_size_, page_size_shift_);
    low_address = std::max(heap_base_, rex::RoundUpPow2(low_address, alignment));

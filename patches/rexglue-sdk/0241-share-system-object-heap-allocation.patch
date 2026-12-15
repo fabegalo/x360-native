@@ -1,8 +1,8 @@
 diff --git a/include/rex/kernel/heap.h b/include/rex/kernel/heap.h
-index 7747544fe4c0e0bc738adb77afeaae266c99933e..45b2cc72e2b18863406efcc82747fff9a16b92fb 100644
+index 3c47de3948d554e1104cbbeb9e6219b48547eac8..4f440b943a66a0c483d874d6c788dc7fef95481e 100644
 --- a/include/rex/kernel/heap.h
 +++ b/include/rex/kernel/heap.h
-@@ -247,7 +247,7 @@ class REX_KERNEL_API BaseHeap {
+@@ -247,7 +247,7 @@
                            u32 allocation_type, u32 protect, bool top_down, u32* out_address);
  
    /**
@@ -12,10 +12,10 @@ index 7747544fe4c0e0bc738adb77afeaae266c99933e..45b2cc72e2b18863406efcc82747fff9
     * @param allocation_type MemoryAllocationFlag bits.
     * @param protect MemoryProtectFlag bits.
 diff --git a/src/kernel/memory.cpp b/src/kernel/memory.cpp
-index cd982e6b93e42f7e799911f905ffe73a485d64bf..7497ff6558d75933e93efbfae6afd77d8c392b8d 100644
+index 47bb92ffdd48da399d5113645f6ce68b38dcaa0b..3424727817367b87fa8140b5098bf079d8993fa2 100644
 --- a/src/kernel/memory.cpp
 +++ b/src/kernel/memory.cpp
-@@ -1222,9 +1222,7 @@ bool BaseHeap::AllocSystemHeap(u32 size, u32 alignment, u32 allocation_type, u32
+@@ -1222,9 +1222,7 @@
    alignment = rex::RoundUpNonZero(alignment, page_size_);
  
    u32 low_address = heap_base_;

@@ -1,8 +1,8 @@
 diff --git a/include/rex/kernel/title_runtime.h b/include/rex/kernel/title_runtime.h
-index 5b0cf950c70b64af276c4cab15be9bdd328ec54d..9894ce01baa2614c9e6f98b3c53207214c51fa1e 100644
+index 67750b0efdd92f83dbffce68e3260903ca8d197e..5ef08eede7a8f795482670c7343f955580be58a7 100644
 --- a/include/rex/kernel/title_runtime.h
 +++ b/include/rex/kernel/title_runtime.h
-@@ -22,6 +22,7 @@
+@@ -24,6 +24,7 @@
  #include <rex/kernel/types/content.h>
  #include <rex/types.h>
  #include <rex/result.h>
@@ -10,7 +10,7 @@ index 5b0cf950c70b64af276c4cab15be9bdd328ec54d..9894ce01baa2614c9e6f98b3c5320721
  #include <rex/kernel/title_exit.h>
  #include <rex/kernel/title_debug_output.h>
  
-@@ -211,6 +212,13 @@ class REX_KERNEL_API TitleRuntime final : public rex::NonCopyable {
+@@ -240,6 +241,13 @@
    kernel::IThreadRegistry& GetThreadRegistry();
  
    kernel::ISystemHeap& GetGuestHeap();
@@ -25,10 +25,10 @@ index 5b0cf950c70b64af276c4cab15be9bdd328ec54d..9894ce01baa2614c9e6f98b3c5320721
    kernel::ITitleWorkspace& GetGuestWorkspace();
  
 diff --git a/src/kernel/title_runtime.cpp b/src/kernel/title_runtime.cpp
-index 733e3907d0c64271e262cc2b987b916fc71679fb..43a924aa7622f3b65b3df0a4485547bc353d90a7 100644
+index b0d7b5669cacad59bfc0fdcd2409148cd298d5ba..e64d64a18df399fd61876f6cd379f5a866ad4849 100644
 --- a/src/kernel/title_runtime.cpp
 +++ b/src/kernel/title_runtime.cpp
-@@ -154,6 +154,10 @@ kernel::ITitleWorkspace& TitleRuntime::GetGuestWorkspace() {
+@@ -158,6 +158,10 @@
  kernel::ISystemHeap& TitleRuntime::GetGuestHeap() {
    return *state_->GetAddressSpace();
  }
@@ -40,10 +40,10 @@ index 733e3907d0c64271e262cc2b987b916fc71679fb..43a924aa7622f3b65b3df0a4485547bc
  rex::memory::GuestMembase TitleRuntime::GetMembase() {
    return state_->GetAddressSpace()->GetMembase();
 diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
-index 21313882c5ccd6ce5d8121a83c78f8e1cbd1207b..9388dab68f63c40629cad538ffe66bb11c9ec315 100644
+index 4eec14fad46368d0933795880a99ef4ae6c0b5f4..676b7417cccf6dbb3a73de64feb299c83ce4918e 100644
 --- a/src/kernel/title_state.cpp
 +++ b/src/kernel/title_state.cpp
-@@ -194,6 +194,19 @@ std::optional<std::filesystem::path> TitleState::FindMetadataPath(
+@@ -196,6 +196,19 @@
    return std::nullopt;
  }
  
@@ -63,7 +63,7 @@ index 21313882c5ccd6ce5d8121a83c78f8e1cbd1207b..9388dab68f63c40629cad538ffe66bb1
  Result<void> TitleState::LoadKernel() {
    if (GetActive() != nullptr) {
      return Err(SetupError(X_STATUS_UNSUCCESSFUL, "another runtime is active"));
-@@ -285,6 +298,7 @@ Result<void> TitleState::LoadKernel() {
+@@ -287,6 +300,7 @@
        return fail(X_STATUS_UNSUCCESSFUL, linked.error().message);
    }
  
@@ -71,7 +71,7 @@ index 21313882c5ccd6ce5d8121a83c78f8e1cbd1207b..9388dab68f63c40629cad538ffe66bb1
    setup_complete_ = true;
    g_active.store(&owner_, std::memory_order_release);
    if (tool_mode_) {
-@@ -324,7 +338,6 @@ Result<void> TitleState::AttachSystems(gpu::IGraphicsControl* graphics, rex::ui:
+@@ -326,7 +340,6 @@
      apu_.reset();
    }
  
@@ -80,10 +80,10 @@ index 21313882c5ccd6ce5d8121a83c78f8e1cbd1207b..9388dab68f63c40629cad538ffe66bb1
    if (graphics_) {
      if (auto status = graphics_->AttachTitle(GetTitleInfo(), *title_context_, *title_context_,
 diff --git a/src/kernel/title_state.h b/src/kernel/title_state.h
-index f46c7456f0d89227032216bc4045da5bf1a79263..a5f450b7136aab066c5c8bffa8842232ceb95187 100644
+index 38531ffd5c4bf7dc201173b61dac9c55e5e1e918..3e4a5856d9e3bbb51b20d71681a8244923473a8e 100644
 --- a/src/kernel/title_state.h
 +++ b/src/kernel/title_state.h
-@@ -198,6 +198,10 @@ class TitleState : public ITitleExit,
+@@ -211,6 +211,10 @@
    kernel::GuestAddressSpace* GetAddressSpace() const { return memory_.get(); }
  
    GuestMemory& GetGuestMemory() const { return *guest_memory_; }

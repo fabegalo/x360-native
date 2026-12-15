@@ -1,8 +1,8 @@
 diff --git a/src/hid/sdl3/sdl3_input_driver.cpp b/src/hid/sdl3/sdl3_input_driver.cpp
-index 20fbe197d4509298aa853e73914d4c67a7083f3a..e547f3daacc9a76cd29d1461d2baa5547ea7cc08 100644
+index cce7678723fd349070cd41f9327b4047255c3c49..c9fd8dc759374de34ed68d7a6474e87aff75b759 100644
 --- a/src/hid/sdl3/sdl3_input_driver.cpp
 +++ b/src/hid/sdl3/sdl3_input_driver.cpp
-@@ -160,7 +160,7 @@ i32 GetXInputSlot([[maybe_unused]] SDL_Gamepad* gamepad) {
+@@ -160,7 +160,7 @@
  
  }  // namespace
  
@@ -11,7 +11,7 @@ index 20fbe197d4509298aa853e73914d4c67a7083f3a..e547f3daacc9a76cd29d1461d2baa554
    struct Controller {
      SDL_Gamepad* sdl = nullptr;
      SDL_JoystickID instance = 0;
-@@ -174,6 +174,7 @@ struct SDL3InputDriver::State {
+@@ -174,6 +174,7 @@
    std::atomic<u64> revision{1};
    std::atomic<bool> running{false};
    std::atomic<size_t> unflushed{0};
@@ -19,7 +19,7 @@ index 20fbe197d4509298aa853e73914d4c67a7083f3a..e547f3daacc9a76cd29d1461d2baa554
  
    std::mutex event_mutex;
    std::vector<SDL_Event> pending;
-@@ -196,7 +197,7 @@ struct SDL3InputDriver::State {
+@@ -196,7 +197,7 @@
    void OnButtonLocked(const SDL_Event& event);
    Controller* FindByInstance(SDL_JoystickID instance);
    Controller* FindByID(PadDeviceID id);
@@ -28,7 +28,7 @@ index 20fbe197d4509298aa853e73914d4c67a7083f3a..e547f3daacc9a76cd29d1461d2baa554
  };
  
  bool SDL3InputDriver::State::EventWatch(void* userdata, SDL_Event* event) {
-@@ -402,12 +403,19 @@ SDL3InputDriver::State::Controller* SDL3InputDriver::State::FindByID(PadDeviceID
+@@ -402,12 +403,19 @@
    return nullptr;
  }
  

@@ -614,7 +614,7 @@ int wmain(int argc, wchar_t** argv) {
       Require(!driver_cache, "driver cache probe requires Vulkan build");
 #endif
       PredicatedFetchDraws(*gpu, *memory, output);
-      detach.Reset(); runtime.Unload(); app.Shutdown();
+      detach.Reset(); runtime.Unload(rex::kernel::TitleUnloadReason::kAppStop); app.Shutdown();
 #if X360N_PROBE_HAS_VULKAN
       if (driver_cache) {
         Require(DriverCacheProbe::calls.load() != 0, "no graphics pipelines observed");
@@ -632,7 +632,7 @@ int wmain(int argc, wchar_t** argv) {
       ReplayDraw(*gpu, *memory, argv[4], output, replay_mode, &registry_gate,
                  queue_timestamps ? &*queue_timestamps : nullptr);
       queue_timestamps.reset();  // Its D3D12 objects go before the provider's device.
-      detach.Reset(); runtime.Unload(); app.Shutdown();
+      detach.Reset(); runtime.Unload(rex::kernel::TitleUnloadReason::kAppStop); app.Shutdown();
       std::cout << "PASS isolated draw capture\n"; return 0;
     }
     const bool replay = argc == 5 && std::wstring_view(argv[3]) == L"--replay";
@@ -846,7 +846,7 @@ int wmain(int argc, wchar_t** argv) {
     memory->SystemHeapFree(image); memory->SystemHeapFree(ring); memory->SystemHeapFree(done);
     if (overlay_image) memory->SystemHeapFree(overlay_image);
     if (system_list) { memory->SystemHeapFree(system_list); memory->SystemHeapFree(system_fence); }
-    runtime.Unload(); app.Shutdown();
+    runtime.Unload(rex::kernel::TitleUnloadReason::kAppStop); app.Shutdown();
     std::cout << "PASS plugin=" << plugin << " frames=" << (replay ? 1 : 48) << " checked_channels=" << tested
               << " elapsed_ms=" << std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now()-start).count()
               << " shutdown=clean (diagnostic, not an FPS benchmark)\n";

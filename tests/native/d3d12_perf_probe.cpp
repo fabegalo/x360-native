@@ -886,7 +886,7 @@ int main(int argc, char** argv) {
       Render recreated(*provider,settings,watch); recreated.SetSampleCounts({},false); recreated.Flush(false);
     }
     memory.SystemHeapFree(output); memory.SystemHeapFree(vertices);
-    runtime.Unload(); app.Shutdown();
+    runtime.Unload(rex::kernel::TitleUnloadReason::kAppStop); app.Shutdown();
     return 0;
   } catch(const std::exception& error) {std::cerr<<"FAIL "<<error.what()<<"\n";return 1;}
 }

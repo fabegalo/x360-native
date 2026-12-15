@@ -8,7 +8,7 @@ void UnregisterXamAotProbeSettings(rex::SettingsRegistry& registry);
 
 class MotocrossMadnessApp : public x360n::SessionTitleApp {
  public:
-  MotocrossMadnessApp() : SessionTitleApp("motocross_madness", kPPCImageConfig) {}
+  MotocrossMadnessApp() : SessionTitleApp("motocross_madness", GetRecompiledModule()) {}
   ~MotocrossMadnessApp() override { Shutdown(); }
 
  protected:

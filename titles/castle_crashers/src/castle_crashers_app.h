@@ -3,5 +3,5 @@
 
 class CastleCrashersApp : public x360n::SessionTitleApp {
  public:
-  CastleCrashersApp() : SessionTitleApp("castle_crashers", kPPCImageConfig) {}
+  CastleCrashersApp() : SessionTitleApp("castle_crashers", GetRecompiledModule()) {}
 };

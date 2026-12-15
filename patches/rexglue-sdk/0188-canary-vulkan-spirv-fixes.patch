@@ -18,23 +18,37 @@ index d06b009db56b7fee1c294a459941679aafb3f1d8..511bacaeeca6b221b70d002424e77620
            {
              std::unique_ptr<spv::Instruction> z_phi_op =
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
-index b2116dac019dbce153b41d94e01ce28e35a9a963..5f3eb07404cc332c876ce792607c7edf4eb11dc7 100644
+index e92b297969c5d1f3e81d0ad9432fd7dffb37b2f9..86b200dd138b2ae54088a09af3242d91e6e2f85a 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
-@@ -1349,6 +1349,8 @@ void SPIRVShaderTranslator::FSILoadSampleMask(spv::Id msaa_samples) {
-         builder_->createUnaryOp(spv::OpBitReverse, type_uint, input_sample_mask_value),
-         builder_->makeUintConstant(32 - 2));
-   } else {
+@@ -1472,7 +1472,21 @@
+   builder_->createBranch(&block_msaa_merge);
+ 
+   builder_->setBuildPoint(&block_msaa_2x);
+-  spv::Id msaa_2x_sample_mask = sample_mask_2x();
++  spv::Id sample_mask_2x;
++  if (native_2x_msaa_no_attachments_) {
++    sample_mask_2x = builder_->createBinOp(
++        spv::OpShiftRightLogical, type_uint,
++        builder_->createUnaryOp(spv::OpBitReverse, type_uint, input_sample_mask_value),
++        builder_->makeUintConstant(32 - 2));
++  } else {
 +    // 0 and 3 to 0 and 1. Guest sample 1 comes from host sample 3 (Xenia
 +    // Canary 654a8cacf).
-     sample_mask_2x = builder_->CreateQuadOp(
-         spv::OpBitFieldInsert, type_uint, input_sample_mask_value,
-         builder_->createTriOp(spv::OpBitFieldUExtract, type_uint, input_sample_mask_value,
++    sample_mask_2x = builder_->CreateQuadOp(
++        spv::OpBitFieldInsert, type_uint, input_sample_mask_value,
++        builder_->createTriOp(spv::OpBitFieldUExtract, type_uint, input_sample_mask_value,
++                              builder_->makeUintConstant(3), const_uint_1),
++        const_uint_1, builder_->makeUintConstant(32 - 1));
++  }
+   builder_->createBranch(&block_msaa_merge);
+ 
+   builder_->setBuildPoint(&block_msaa_4x);
 diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
-index 5b0d02712e2a36eeb375962e11b4e4bd9542e7c9..673cf07222305cf53b180ebe2d3143f2e274d867 100644
+index 170e4edac683ed759fe98e9297f6e512c2955d24..b7449ef4b98a6a27c27989027debbdeaad36d1f4 100644
 --- a/src/gpu/xenos/vulkan/command_processor.cpp
 +++ b/src/gpu/xenos/vulkan/command_processor.cpp
-@@ -5435,10 +5435,13 @@ void VulkanCommandProcessor::UpdateDynamicState(
+@@ -5572,10 +5572,13 @@
            stencil_ref_mask_front_reg = xenos::Register::RB_STENCILREFMASK;
            stencil_ref_mask_back_reg = xenos::Register::RB_STENCILREFMASK_BF;
          } else {

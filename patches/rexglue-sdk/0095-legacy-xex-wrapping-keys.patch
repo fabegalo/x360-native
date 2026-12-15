@@ -11,10 +11,10 @@ index 9b4aa6afb6df6d51e489637b5d46165241b020d4..e012acbed2392080cc8ef6d4e87d5728
      {"xenos.readback_memexport", "gpu.xenos.readback_memexport"},
      {"xenos.query_occlusion_fake_sample_count", "gpu.xenos.query_occlusion_fake_sample_count"},
 diff --git a/src/filesystem/filesystem_module.h b/src/filesystem/filesystem_module.h
-index c4592ad3fa11296c58244d3292f6b46a08628ae7..1faba71608ad7fecc0daeca939926ce14fde0bae 100644
+index befbd8db57352a3f434ecc26fbdc392dd080c30f..bb54bcf1c5d80383a45e08dd65f6cd475a1bd6be 100644
 --- a/src/filesystem/filesystem_module.h
 +++ b/src/filesystem/filesystem_module.h
-@@ -11,6 +11,7 @@
+@@ -14,6 +14,7 @@
  #include <rex/logging/logger.h>
  #include <rex/memory/host.h>
  #include <rex/module.h>
@@ -22,14 +22,21 @@ index c4592ad3fa11296c58244d3292f6b46a08628ae7..1faba71608ad7fecc0daeca939926ce1
  
  #include "filesystem/container.h"
  #include "filesystem/file_system.h"
-@@ -29,17 +30,25 @@ class FileSystemModule final : public IModule, public IFileSystemFactory {
-   std::string_view GetName() const override { return "rexfilesystem"; }
+@@ -27,17 +28,30 @@
  
-   std::span<const InterfaceType> GetRequiredInterfaces() const override {
--    static constexpr InterfaceType kRequired[] = {ILogger::kInterface};
+ class FileSystemModule final : public Module, public IFileSystemFactory {
+  public:
+-  REX_MODULE_NAME("rexfilesystem")
+-  REX_SERVES(::rex::filesystem::IFileSystemFactory)
+-  REX_NEEDS(ILogger)
++  REX_MODULE_SERVES(::rex::filesystem::IFileSystemFactory)
++
++  std::string_view GetName() const override { return "rexfilesystem"; }
++
++  std::span<const InterfaceType> GetRequiredInterfaces() const override {
 +    static constexpr InterfaceType kRequired[] = {ILogger::kInterface, ISettingsRegistry::kInterface};
-     return kRequired;
-   }
++    return kRequired;
++  }
  
    [[nodiscard]] Result<void> Connect(IInterfaceFactory& factory) override {
      memory::SetTagName(kFilesystem, "Filesystem");
@@ -50,16 +57,16 @@ index c4592ad3fa11296c58244d3292f6b46a08628ae7..1faba71608ad7fecc0daeca939926ce1
      logger_->RemoveCategories(log::kFileSystemLog);
      logger_ = nullptr;
    }
-@@ -97,6 +106,7 @@ class FileSystemModule final : public IModule, public IFileSystemFactory {
+@@ -182,6 +196,7 @@
+   }
  
-  private:
    ILogger* logger_ = nullptr;
 +  ISettingsRegistry* settings_ = nullptr;
  };
  
  }  // namespace rex::filesystem
 diff --git a/src/filesystem/xex.cpp b/src/filesystem/xex.cpp
-index df2fcd4eb43764f6710c8e05e6ae339c6cf36ec0..d849105246e6a2f4a5ef9b4ba3a89cd645bcd5a9 100644
+index a905ba8ccac54a1318f5e0a91250a8b2d3534470..ba6afd961d78114271622fa20997473621824579 100644
 --- a/src/filesystem/xex.cpp
 +++ b/src/filesystem/xex.cpp
 @@ -1,6 +1,13 @@
@@ -76,7 +83,7 @@ index df2fcd4eb43764f6710c8e05e6ae339c6cf36ec0..d849105246e6a2f4a5ef9b4ba3a89cd6
  #include <cstring>
  
  #include <rex/logging/log_category.h>
-@@ -34,10 +41,51 @@ constexpr std::array<Key, 4> kMasterKeys = {{
+@@ -34,8 +41,49 @@
       0xD1},
  }};
  
@@ -94,8 +101,8 @@ index df2fcd4eb43764f6710c8e05e6ae339c6cf36ec0..d849105246e6a2f4a5ef9b4ba3a89cd6
 +
  const Key& MasterKey(XEXKey key) {
    return kMasterKeys[static_cast<size_t>(key)];
- }
- 
++}
++
 +Result<Key> ResolveMasterKey(XEXKey key) {
 +  if (key == XEXKey::kRetail || key == XEXKey::kDevKit) return MasterKey(key);
 +  auto path = XEXOptions().keys_file.Get();
@@ -123,12 +130,10 @@ index df2fcd4eb43764f6710c8e05e6ae339c6cf36ec0..d849105246e6a2f4a5ef9b4ba3a89cd6
 +  }
 +  if (!found) return Err<Key>(ErrorCategory::kCrypto, "Local XEX key file is missing " + wanted);
 +  return selected;
-+}
-+
+ }
+ 
  class CBCDecryptor {
-  public:
-   explicit CBCDecryptor(const Key& key) { ExCryptAesKey(&state_, key.data()); }
-@@ -79,7 +127,9 @@ template <typename T>
+@@ -79,7 +127,9 @@
    return Err<T>(ErrorCategory::kFormat, std::move(message));
  }
  
@@ -139,7 +144,7 @@ index df2fcd4eb43764f6710c8e05e6ae339c6cf36ec0..d849105246e6a2f4a5ef9b4ba3a89cd6
  
  std::optional<XEXOptHeaderEntry> FindOptHeaderEntry(std::span<const u8> header,
                                                      kernel::XEXHeaderKey key) {
-@@ -328,7 +378,10 @@ Result<void> XEXImage::Decode(std::span<const u8> file, std::span<u8> image) {
+@@ -332,7 +382,10 @@
    for (const auto key :
         {XEXKey::kRetail, XEXKey::kDevKit, XEXKey::kRetailXEX1, XEXKey::kDevKitXEX1}) {
      std::ranges::fill(image, u8{0});
@@ -151,7 +156,7 @@ index df2fcd4eb43764f6710c8e05e6ae339c6cf36ec0..d849105246e6a2f4a5ef9b4ba3a89cd6
      auto decoded = DecodeWith(*format, data, image);
      if (decoded && (IsExecutable(image) || IsResourceOnly(*this))) {
        key_ = key;
-@@ -449,6 +502,7 @@ XEXImage XEXImage::Clone() const {
+@@ -453,6 +506,7 @@
    copy.security_ = security_;
    copy.imports_ = imports_;
    copy.session_key_ = session_key_;
@@ -159,7 +164,7 @@ index df2fcd4eb43764f6710c8e05e6ae339c6cf36ec0..d849105246e6a2f4a5ef9b4ba3a89cd6
    copy.previous_session_key_ = previous_session_key_;
    copy.xex1_ = xex1_;
    copy.key_ = key_;
-@@ -524,7 +578,7 @@ Result<XEXImage> XEXImage::ApplyHeaderDeltaTo(const XEXImage& patch) const {
+@@ -528,7 +582,7 @@
    }
    REX_TRY_VOID(out.ReadHeader());
    out.previous_session_key_ = session_key_;

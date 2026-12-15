@@ -9,10 +9,10 @@ index 9611bce2efb4652448763bcacc62cd16ddfdb9c8..1c6d1c307e574b556d72d68f47384efa
 +
 +REX_XAM_FORWARD(__imp__XamShowGuideUI)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 6bedefe2d8c9f8b775ad1855cd359dfc89371ad1..4d51881a2ff188e5ce19a5cd26c7dd89c4b7d474 100644
+index 67c9cc3ae31dd14292316d4f5f620e286dfa34be..1e3c21eb1841a8190a2b431a6a7d757c95b1a055 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1384,7 +1384,7 @@ REX_EXPORT_STUB(__imp__XamShowGamesUI);
+@@ -1383,7 +1383,7 @@
  REX_EXPORT_STUB(__imp__XamShowGenericOnlineAppUI);
  REX_EXPORT_STUB(__imp__XamShowGoldUpgradeUI);
  REX_EXPORT_STUB(__imp__XamShowGraduateUserUI);

@@ -9,10 +9,10 @@ index d2dc5701012a922575a1b1412e47c83a258980aa..0ddfabb670a8973cea04c898c0a307f8
 +
 +REX_XAM_FORWARD(__imp__XNotifyBroadcast)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 64f148c81fcc02646fe3a6e75f864f197d6d4840..a56cd15ace59b951193db50884a54dc6e36a131b 100644
+index 374ebfb22dc44f4f039d226848e8ed4c1661f573..0fbc04d5095a7c65981efb3e3e63a9adb8ff4c8f 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1239,7 +1239,7 @@ REX_EXPORT_STUB(__imp__NetDll_XnpToolSetCallbacks);
+@@ -1238,7 +1238,7 @@
  REX_EXPORT_STUB(__imp__NetDll_XnpUnregisterKeyForCallerType);
  REX_EXPORT_STUB(__imp__NetDll_XnpUpdateConfigParams);
  REX_EXPORT_STUB(__imp__NetDll_getpeername);

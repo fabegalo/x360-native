@@ -11,10 +11,10 @@ index 3acf515931ce3c3e7eb4b195f31c1dca35368d71..59b3cc5f9f161611e84bb9f63f5cd323
 +
 +REX_XAM_FORWARD(__imp__XamReadTileEx)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 41e5f3a7d4b1cf9b37b67e8cf808c14fcb9c1621..e8368997de57a222ae32434ab218a118d8117f30 100644
+index 2f60f94803ad8ed81ea2f79e90819425d35df60b..6c414782f3f19c308398227f1a3bdcbe3b7eb8a1 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -675,8 +675,6 @@ REX_EXPORT_STUB(__imp__XamReadGameTileImage);
+@@ -674,8 +674,6 @@
  REX_EXPORT_STUB(__imp__XamReadImage);
  REX_EXPORT_STUB(__imp__XamReadString);
  REX_EXPORT_STUB(__imp__XamReadStrings);

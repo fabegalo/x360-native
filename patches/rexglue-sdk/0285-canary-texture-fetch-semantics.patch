@@ -40,10 +40,10 @@ index 0fe4daff0ec7d5482e2a12bc3d9e2f7530028022..f6b7fcf13dca44552f3969268fd71c02
      {"xenos.depth_bias_shader_offset", "gpu.xenos.depth_bias_shader_offset"},
      {"aliased_depth_read_only", "gpu.xenos.aliased_depth_read_only"},
 diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
-index fa50e963c9081bd8639028c5568a765cbb6b9ccc..2d7b7ece6701e8ebe16ccbb79b0254fccabfe2f6 100644
+index 58fe8c67c87cca9336a7a58dc01c5dce9aa1aa08..e927dac75f66c0c43a48b75d1aa9fe5771727d36 100644
 --- a/src/gpu/xenos/d3d12/command_processor.cpp
 +++ b/src/gpu/xenos/d3d12/command_processor.cpp
-@@ -3791,6 +3791,9 @@ void D3D12CommandProcessor::UpdateSystemConstantValues(
+@@ -3853,6 +3853,9 @@
    u32 texture_index;
    while (rex::bit_scan_forward(textures_remaining, &texture_index)) {
      textures_remaining &= ~(static_cast<u32>(1) << texture_index);
@@ -54,10 +54,10 @@ index fa50e963c9081bd8639028c5568a765cbb6b9ccc..2d7b7ece6701e8ebe16ccbb79b0254fc
      u32 texture_signs_shift = (texture_index & 3) * 8;
      u8 texture_signs = texture_cache_->GetActiveTextureSwizzledSigns(texture_index);
 diff --git a/src/gpu/xenos/d3d12/pipeline_cache.cpp b/src/gpu/xenos/d3d12/pipeline_cache.cpp
-index ea977ad0fea6fc6ad591f0ba741b82bab48736ed..c3b156de4ef29274f798c2bf8fd4c97f0db4dc51 100644
+index 1efeafe39df4e23fbfd9641beb9182e1eac0427d..38128486f25bebe7afccb6c0d797b3725b28cb07 100644
 --- a/src/gpu/xenos/d3d12/pipeline_cache.cpp
 +++ b/src/gpu/xenos/d3d12/pipeline_cache.cpp
-@@ -82,6 +82,7 @@ DXBCOptions PipelineCache::GetDXBCOptions() const {
+@@ -82,6 +82,7 @@
    options.use_switch = settings.dxbc_switch.Get();
    options.fuzzy_alpha_epsilon = settings.use_fuzzy_alpha_epsilon.Get();
    options.scaled_texture_offsets = command_processor_.GetXenosSettings().draw_resolution_scaled_texture_offsets.Get();
@@ -103,10 +103,10 @@ index 23677134a38f9bfc26f9bc3975a62443eefc0638..0313db9e336001fc78ec13a74b56e185
    REX_SETTING(bool, native_stencil_value_output_intel, false,
                "Native stencil value output for Intel");
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
-index 0b53d0e14cc42fbf5a49fb11ad403be93108a6e8..62bf13471ce1ae5ac38b2cbc092d2e9d2fe54310 100644
+index b1f0f3040f5e94293d1b6bfa1ac2fb0adfc7a5fd..a7529b0fb9f77bcb72faa1e5c4d202af73a3c022 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
-@@ -94,6 +94,7 @@ ShaderModificationKey DXBCShaderTranslator::GetDefaultVertexShaderModification(
+@@ -94,6 +94,7 @@
    if (settings_.mulsc_round_toward_zero.Get()) shader_modification.value |= Modification::kMulscRTZ;
    if (edram_tile_count_ == xenos::kEDRAMTileCountMax)
      shader_modification.value |= Modification::kExtendedEDRAM;
@@ -114,7 +114,7 @@ index 0b53d0e14cc42fbf5a49fb11ad403be93108a6e8..62bf13471ce1ae5ac38b2cbc092d2e9d
    return shader_modification.value;
  }
  
-@@ -111,6 +112,7 @@ ShaderModificationKey DXBCShaderTranslator::GetDefaultPixelShaderModification(
+@@ -111,6 +112,7 @@
    if (settings_.mulsc_round_toward_zero.Get()) shader_modification.value |= Modification::kMulscRTZ;
    if (edram_tile_count_ == xenos::kEDRAMTileCountMax)
      shader_modification.value |= Modification::kExtendedEDRAM;
@@ -122,7 +122,7 @@ index 0b53d0e14cc42fbf5a49fb11ad403be93108a6e8..62bf13471ce1ae5ac38b2cbc092d2e9d
    return shader_modification.value;
  }
  
-@@ -1693,6 +1695,7 @@ const DXBCShaderTranslator::SystemConstantRDEF
+@@ -1693,6 +1695,7 @@
  
          {"xe_edram_blend_constant", ShaderRDEFTypeIndex::kFloat4,
           sizeof(f32) * 4},
@@ -131,10 +131,10 @@ index 0b53d0e14cc42fbf5a49fb11ad403be93108a6e8..62bf13471ce1ae5ac38b2cbc092d2e9d
          {"xe_zpd_counter_index", ShaderRDEFTypeIndex::kUint, sizeof(u32), sizeof(u32)},
  
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-index 99cd02724296116eac9fa340c28bd6a5442fd209..70d1b460664b1726d080b9a8f8dd97f61112cdf4 100644
+index bf7a961f64d3f5ab24726eda9c10916bc923e246..f2ac8e402d79717a8bc3ca9003beaf5eee4d66ca 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-@@ -51,7 +51,8 @@ struct DXBCOptions {
+@@ -54,7 +54,8 @@
    bool use_switch = true;
    bool fuzzy_alpha_epsilon = false;
    bool scaled_texture_offsets = true;
@@ -144,7 +144,7 @@ index 99cd02724296116eac9fa340c28bd6a5442fd209..70d1b460664b1726d080b9a8f8dd97f6
  };
  
  class DXBCShaderTranslator : public ShaderTranslator {
-@@ -99,6 +100,7 @@ class DXBCShaderTranslator : public ShaderTranslator {
+@@ -102,6 +103,7 @@
      static constexpr ShaderModificationKey kScaledTextureOffsetsDisabled{0, u64{1} << 17};
      static constexpr ShaderModificationKey kMulscRTZ{0, u64{1} << 18};
      static constexpr ShaderModificationKey kExtendedEDRAM{0, u64{1} << 19};
@@ -152,7 +152,7 @@ index 99cd02724296116eac9fa340c28bd6a5442fd209..70d1b460664b1726d080b9a8f8dd97f6
  
      enum class DepthStencilMode : u32 {
        kNoModifiers,
-@@ -402,6 +404,8 @@ class DXBCShaderTranslator : public ShaderTranslator {
+@@ -449,6 +451,8 @@
  
      // The constant blend factor for the respective modes.
      f32 edram_blend_constant[4];
@@ -161,7 +161,7 @@ index 99cd02724296116eac9fa340c28bd6a5442fd209..70d1b460664b1726d080b9a8f8dd97f6
      f32 param_gen_window_offset[2];
      u32 zpd_counter_index;
      u32 param_gen_window_offset_padding;
-@@ -464,6 +468,7 @@ class DXBCShaderTranslator : public ShaderTranslator {
+@@ -511,6 +515,7 @@
        kEDRAMRTBlendFactorsOps,
  
        kEDRAMBlendConstant,
@@ -1824,19 +1824,19 @@ index 56314291e1afc579f810ce7df4e18a0c553517a6..50c60ab2976b51c729f2999e3c817cf4
    StoreResult(instr.result, dxbc::Src::R(system_temp_result_));
  }
 diff --git a/src/gpu/xenos/pipeline/shader/shader.h b/src/gpu/xenos/pipeline/shader/shader.h
-index 6fceb4794a8a74919a0973be99ab3d2682f82810..5d54a5579bcb8282d446097d9868ecdd93837f28 100644
+index 6791698def3d68abb01faff412404e1fe6057260..7fa8768e4779d4640957d4dac658064345c2922b 100644
 --- a/src/gpu/xenos/pipeline/shader/shader.h
 +++ b/src/gpu/xenos/pipeline/shader/shader.h
-@@ -42,6 +42,8 @@ namespace rex::gpu {
+@@ -41,6 +41,8 @@
+  * precision of Xenos is not known.
   */
  inline constexpr u32 kTranscendentalMantissaBits = 21;
- 
-+constexpr f32 kTextureCoordEpsilon = 1.5f / 1024.0f;
 +
++constexpr f32 kTextureCoordEpsilon = 1.5f / 1024.0f;
+ 
  // Portable variant identity: upstream fields and independent local extensions.
  struct ShaderModificationKey {
-   u64 low;
-@@ -457,8 +459,25 @@ struct REX_GPU_XENOS_API ParsedTextureFetchInstruction {
+@@ -457,8 +459,25 @@
    Attributes attributes;
  
    /** Returns which components of the result may be non zero, given the operation and filters. */
@@ -1863,10 +1863,10 @@ index 6fceb4794a8a74919a0973be99ab3d2682f82810..5d54a5579bcb8282d446097d9868ecdd
  };
  
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
-index 22032563bade5f1eab63027701299c7b07d5e983..311326ed21d6ec2e416b44c4fce39c4d3441d441 100644
+index 96a3a64a328d1f1c0718f0587c5dd782046c1ed6..887ee695ee372249ba05f5e41d1ed1b1efcbe6f4 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
-@@ -86,6 +86,7 @@ ShaderModificationKey SPIRVShaderTranslator::GetDefaultVertexShaderModification(
+@@ -86,6 +86,7 @@
    if (mulsc_round_toward_zero_) shader_modification.value |= Modification::kMulscRTZ;
    if (edram_tile_count_ == xenos::kEDRAMTileCountMax)
      shader_modification.value |= Modification::kExtendedEDRAM;
@@ -1874,7 +1874,7 @@ index 22032563bade5f1eab63027701299c7b07d5e983..311326ed21d6ec2e416b44c4fce39c4d
    return shader_modification.value;
  }
  
-@@ -99,6 +100,7 @@ ShaderModificationKey SPIRVShaderTranslator::GetDefaultPixelShaderModification(
+@@ -99,6 +100,7 @@
    if (mulsc_round_toward_zero_) shader_modification.value |= Modification::kMulscRTZ;
    if (edram_tile_count_ == xenos::kEDRAMTileCountMax)
      shader_modification.value |= Modification::kExtendedEDRAM;
@@ -1882,7 +1882,7 @@ index 22032563bade5f1eab63027701299c7b07d5e983..311326ed21d6ec2e416b44c4fce39c4d
    return shader_modification.value;
  }
  
-@@ -347,6 +349,7 @@ void SPIRVShaderTranslator::StartTranslation() {
+@@ -347,6 +349,7 @@
         type_float4_array_4},
        {"edram_blend_constant", offsetof(SystemConstants, edram_blend_constant),
         type_float4},
@@ -1891,10 +1891,10 @@ index 22032563bade5f1eab63027701299c7b07d5e983..311326ed21d6ec2e416b44c4fce39c4d
         offsetof(SystemConstants, param_gen_window_offset), type_float2},
        {"zpd_counter_index", offsetof(SystemConstants, zpd_counter_index), type_uint},
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-index 642610807c31bf55b7726d538f24aa8a32209bef..8bad9d3e735b950979d86ec29b993452fee42f50 100644
+index 2a3132e738daadfc8caf3764bb69ddd832a5261a..e0bd2a905c9725706c7b67400a8502025e6649ac 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-@@ -54,6 +54,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -59,6 +59,7 @@
      static constexpr ShaderModificationKey kScaledTextureOffsetsDisabled{0, u64{1} << 17};
      static constexpr ShaderModificationKey kMulscRTZ{0, u64{1} << 18};
      static constexpr ShaderModificationKey kExtendedEDRAM{0, u64{1} << 19};
@@ -1902,7 +1902,7 @@ index 642610807c31bf55b7726d538f24aa8a32209bef..8bad9d3e735b950979d86ec29b993452
  
      enum class DepthStencilMode : u32 {
        kNoModifiers,
-@@ -359,6 +360,8 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -364,6 +365,8 @@
      u32 vertex_index_max;
      f32 tessellation_factor_range_min;
      f32 tessellation_factor_range_max;
@@ -1911,7 +1911,7 @@ index 642610807c31bf55b7726d538f24aa8a32209bef..8bad9d3e735b950979d86ec29b993452
      f32 param_gen_window_offset[2];
      u32 zpd_counter_index;
      u32 param_gen_window_offset_padding;
-@@ -438,12 +441,13 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -443,12 +446,13 @@
    };
  
    void SetScaledTextureOffsets(bool enabled) { scaled_texture_offsets_ = enabled; }
@@ -1926,7 +1926,7 @@ index 642610807c31bf55b7726d538f24aa8a32209bef..8bad9d3e735b950979d86ec29b993452
        : features_(features),
          native_2x_msaa_with_attachments_(native_2x_msaa_with_attachments),
          native_2x_msaa_no_attachments_(native_2x_msaa_no_attachments),
-@@ -452,7 +456,8 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -457,7 +461,8 @@
          draw_resolution_scale_y_(draw_resolution_scale_y ? draw_resolution_scale_y : 1),
          edram_tile_count_(edram_tile_count),
          scaled_texture_offsets_(scaled_texture_offsets),
@@ -1936,7 +1936,7 @@ index 642610807c31bf55b7726d538f24aa8a32209bef..8bad9d3e735b950979d86ec29b993452
      REX_ASSERT(edram_tile_count == xenos::kEDRAMTileCount ||
                 edram_tile_count == xenos::kEDRAMTileCountMax);
    }
-@@ -1083,6 +1088,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -1176,6 +1181,7 @@
    // and stencil testing with fragment shader interlock.
    bool scaled_texture_offsets_;
    const bool mulsc_round_toward_zero_;
@@ -1944,7 +1944,7 @@ index 642610807c31bf55b7726d538f24aa8a32209bef..8bad9d3e735b950979d86ec29b993452
  
    bool is_depth_only_fragment_shader_ = false;
  
-@@ -1196,6 +1202,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -1289,6 +1295,7 @@
      kSystemConstantEDRAMRTKeepMask,
      kSystemConstantEDRAMRTClamp,
      kSystemConstantEDRAMBlendConstant,
@@ -4553,10 +4553,10 @@ index 6ddc9949f9fca032a3b63f5d88bdb080f032a654..df25cc14944c2b4c7c8e8a8ffeab1c9d
        id_vector_temp_.push_back(result[result_component_index]);
      }
 diff --git a/src/gpu/xenos/pipeline/shader/translator.cpp b/src/gpu/xenos/pipeline/shader/translator.cpp
-index 80e7050522da83ae2a85d30902e22b63947a1043..64d523b0803abbe91723151f3cfaddf7d424c9f2 100644
+index e73d4c806b2777b2ffea88712dd146f945c0a573..e77f6cf722461cf376ccf0aca171d8cf69bfe3b4 100644
 --- a/src/gpu/xenos/pipeline/shader/translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/translator.cpp
-@@ -1005,6 +1005,18 @@ bool ParseTextureFetchInstruction(const TextureFetchInstruction& op,
+@@ -1041,6 +1041,18 @@
    src_op.component_count = opcode_info.override_component_count
                                 ? opcode_info.override_component_count
                                 : xenos::GetFetchOpDimensionComponentCount(op.GetDimension());
@@ -4576,23 +4576,59 @@ index 80e7050522da83ae2a85d30902e22b63947a1043..64d523b0803abbe91723151f3cfaddf7
    for (u32 j = 0; j < src_op.component_count; ++j, swizzle >>= 2) {
      src_op.components[j] = GetSwizzleFromComponentIndex(swizzle & 0x3);
 diff --git a/src/gpu/xenos/pipeline/texture/cache.cpp b/src/gpu/xenos/pipeline/texture/cache.cpp
-index d4fc73fd3b10dee259ebb72ca5c2c73cf2fae635..165fe88a0ddc174c7397f81ad07d3bcf97d355c8 100644
+index 8f921483cdaa4d6b63670effbbe1dbc8fd58eea0..14db57cd91fe412ac717412166eefe73559c5a2c 100644
 --- a/src/gpu/xenos/pipeline/texture/cache.cpp
 +++ b/src/gpu/xenos/pipeline/texture/cache.cpp
-@@ -309,8 +309,10 @@ void TextureCache::RequestTextures(u32 used_texture_mask) {
+@@ -310,23 +310,31 @@
+         texture_bindings_in_sync_ &= ~(UINT32_C(1) << index);
+       }
      }
-     u32 old_host_swizzle = binding.host_swizzle;
-     binding.host_swizzle = GuestToHostSwizzle(fetch.swizzle, GetHostFormatSwizzle(binding.key));
--    binding.integer_scale_bits = GetIntegerScaleBits(fetch.format, fetch.num_format,
--                                                     binding.host_swizzle, binding.swizzled_signs);
+-    u32 textures_remaining = used_texture_mask & ~texture_bindings_in_sync_;
+-    while (rex::bit_scan_forward(textures_remaining, &index)) {
+-      u32 index_bit = UINT32_C(1) << index;
+-      textures_remaining &= ~index_bit;
+-      TextureBinding& binding = texture_bindings_[index];
+-      xenos::TextureFetch fetch = regs.GetTextureFetch(index);
+-      TextureKey old_key = binding.key;
+-      u32 old_integer_scale_bits = binding.integer_scale_bits;
+-      u8 old_swizzled_signs = binding.swizzled_signs;
+-      Texture* old_texture = binding.texture;
+-      Texture* old_texture_signed = binding.texture_signed;
+-      bool outdated = (outdated_check & index_bit) && IsTextureBindingOutdated(binding);
+-      GetTextureKeyFromFetchConstant(fetch, binding.key, &binding.swizzled_signs);
+-      texture_bindings_in_sync_ |= index_bit;
+-      if (!binding.key.is_valid) {
+-        if (old_key.is_valid) {
+-          bindings_changed |= index_bit;
++    u32 old_host_swizzle = binding.host_swizzle;
++    binding.host_swizzle = GuestToHostSwizzle(fetch.swizzle, GetHostFormatSwizzle(binding.key));
 +    binding.integer_scale_bits = xenos::GetTextureIntegerScaleBits(fetch, binding.swizzled_signs);
 +
 +    // Check if need to load the unsigned and the signed versions of the texture
 +    // (if the format is emulated with different host bit representations for
- 
-     bool key_changed = binding.key != old_key;
-     bool any_sign_was_not_signed = xenos::HasNonSignedComponent(old_swizzled_signs);
-@@ -761,20 +763,26 @@ void TextureCache::GetTextureKeyFromFetchConstant(const xenos::TextureFetch& fet
++
++    bool key_changed = binding.key != old_key;
++    bool any_sign_was_not_signed = xenos::HasNonSignedComponent(old_swizzled_signs);
++    bool any_sign_was_signed = xenos::HasSignedComponent(old_swizzled_signs);
++    bool any_sign_is_not_signed = xenos::HasNonSignedComponent(binding.swizzled_signs);
++    bool any_sign_is_signed = xenos::HasSignedComponent(binding.swizzled_signs);
++    if (key_changed || binding.integer_scale_bits != old_integer_scale_bits ||
++        binding.host_swizzle != old_host_swizzle ||
++        any_sign_is_not_signed != any_sign_was_not_signed ||
++        any_sign_is_signed != any_sign_was_signed) {
++      bindings_changed |= index_bit;
++    }
++    bool load_unsigned_data = false, load_signed_data = false;
++    if (IsSignedVersionSeparateForFormat(binding.key)) {
++      // Previous signedness, not binding.texture, is checked so failed loads are not retried.
++      if (any_sign_is_not_signed) {
++        if (key_changed || !any_sign_was_not_signed) {
++          binding.texture = FindOrCreateTexture(binding.key);
++          load_unsigned_data = true;
+         }
+         binding.Reset();
+         continue;
+@@ -795,20 +803,26 @@
  
    u32 width_minus_1, height_minus_1, depth_or_array_size_minus_1;
    u32 base_page, mip_page, mip_max_level;
@@ -4628,7 +4664,7 @@ index d4fc73fd3b10dee259ebb72ca5c2c73cf2fae635..165fe88a0ddc174c7397f81ad07d3bcf
      }
      REX_ASSERT(!fetch.tiled);
      if (fetch.tiled) {
-@@ -805,7 +813,7 @@ void TextureCache::GetTextureKeyFromFetchConstant(const xenos::TextureFetch& fet
+@@ -839,7 +853,7 @@
    key_out.width_minus_1 = width_minus_1;
    key_out.height_minus_1 = height_minus_1;
    key_out.depth_or_array_size_minus_1 = depth_or_array_size_minus_1;
@@ -4638,29 +4674,29 @@ index d4fc73fd3b10dee259ebb72ca5c2c73cf2fae635..165fe88a0ddc174c7397f81ad07d3bcf
    key_out.tiled = fetch.tiled;
    key_out.packed_mips = fetch.packed_mips;
 diff --git a/src/gpu/xenos/pipeline/texture/cache.h b/src/gpu/xenos/pipeline/texture/cache.h
-index 7ec5e6d7503303d4d2992f7f43bb9e6581e2ec30..a8e4f733910fe71ccb4d820b1b92d264c7c67c67 100644
+index c6f8b8d3cc38e2c8f2c857b301e9ae9991ba68a2..d3558bec89dbf26d134721a54574fbcfae5da1d2 100644
 --- a/src/gpu/xenos/pipeline/texture/cache.h
 +++ b/src/gpu/xenos/pipeline/texture/cache.h
-@@ -354,10 +354,11 @@ class REX_GPU_XENOS_API TextureCache : public rex::NonCopyable {
+@@ -354,10 +354,11 @@
  
    struct TextureBinding {
      TextureKey key;
 -    /** Packed integer num_format scale, 5 bits per component (see GetIntegerScaleBits). */
--    u32 integer_scale_bits;
 +    // Destination swizzle merged with guest to host format swizzle.
-     u32 host_swizzle;
++    u32 host_swizzle;
+     u32 integer_scale_bits;
+-    u32 host_swizzle;
 -    /** Packed TextureSign values, 2 bits per component, after the fetch constant swizzle. */
-+    u32 integer_scale_bits;
 +    // Packed TextureSign values, 2 bit per each component, with guest-side
 +    // destination swizzle from the fetch constant applied to them.
      u8 swizzled_signs;
      Texture* texture;        /**< Unsigned version, or signed if the data is identical. */
      Texture* texture_signed; /**< Signed version, when its host data differs. */
 diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
-index 591000104c81be0d9ae93e39f98ddc7b11d6f30d..359f92c8ec9e7a3f530d991f93325539452a889b 100644
+index 41a7752c95262760351b93aaedae8419aa10db8f..a140dd16feda447f078438f3d92ab75ee17adfd7 100644
 --- a/src/gpu/xenos/vulkan/command_processor.cpp
 +++ b/src/gpu/xenos/vulkan/command_processor.cpp
-@@ -6090,6 +6090,9 @@ void VulkanCommandProcessor::UpdateSystemConstantValues(
+@@ -6146,6 +6146,9 @@
      u32 texture_index;
      while (rex::bit_scan_forward(textures_remaining, &texture_index)) {
        textures_remaining &= ~(UINT32_C(1) << texture_index);
@@ -4671,10 +4707,10 @@ index 591000104c81be0d9ae93e39f98ddc7b11d6f30d..359f92c8ec9e7a3f530d991f93325539
        u32 texture_signs_shift = 8 * (texture_index & 3);
        u8 texture_signs = texture_cache_->GetActiveTextureSwizzledSigns(texture_index);
 diff --git a/src/gpu/xenos/vulkan/pipeline_cache.cpp b/src/gpu/xenos/vulkan/pipeline_cache.cpp
-index e63072368501d1c5312384fa1b3685d21d4162a0..462264eddb0040e19fdea697cde1debbe021f650 100644
+index 2a33e9ab7ead59a5ad420dd5bd8228ca5716c6ae..7d488be49174ea6cc8d92309952de1e794bb90f3 100644
 --- a/src/gpu/xenos/vulkan/pipeline_cache.cpp
 +++ b/src/gpu/xenos/vulkan/pipeline_cache.cpp
-@@ -119,7 +119,8 @@ bool VulkanPipelineCache::Initialize() {
+@@ -121,7 +121,8 @@
        render_target_cache_.GetDrawResolutionScaleY(),
        command_processor_.GetXenosSettings().draw_resolution_scaled_texture_offsets.Get(),
        command_processor_.GetXenosSettings().mulsc_round_toward_zero.Get(),
@@ -4684,7 +4720,7 @@ index e63072368501d1c5312384fa1b3685d21d4162a0..462264eddb0040e19fdea697cde1debb
  
    if (edram_fragment_shader_interlock) {
      std::vector<u8> depth_only_fragment_shader_code =
-@@ -724,6 +725,7 @@ SPIRVShaderTranslator::Modification VulkanPipelineCache::GetCurrentVertexShaderM
+@@ -732,6 +733,7 @@
      const Shader& shader, Shader::HostVertexShaderType host_vertex_shader_type,
      u32 interpolator_mask, bool ps_param_gen_used) const {
    shader_translator_->SetScaledTextureOffsets(command_processor_.GetXenosSettings().draw_resolution_scaled_texture_offsets.Get());
@@ -4692,7 +4728,7 @@ index e63072368501d1c5312384fa1b3685d21d4162a0..462264eddb0040e19fdea697cde1debb
    REX_ASSERT(shader.GetType() == xenos::ShaderType::kVertex);
    REX_ASSERT(shader.IsUcodeAnalyzed());
    const auto& regs = register_file_;
-@@ -779,6 +781,7 @@ SPIRVShaderTranslator::Modification VulkanPipelineCache::GetCurrentPixelShaderMo
+@@ -787,6 +789,7 @@
      const Shader& shader, u32 interpolator_mask, u32 param_gen_pos,
      xenos::reg::RB_DEPTHCONTROL normalized_depth_control, bool depth_bias_in_pixel_shader) const {
    shader_translator_->SetScaledTextureOffsets(command_processor_.GetXenosSettings().draw_resolution_scaled_texture_offsets.Get());
@@ -4701,10 +4737,10 @@ index e63072368501d1c5312384fa1b3685d21d4162a0..462264eddb0040e19fdea697cde1debb
    REX_ASSERT(shader.IsUcodeAnalyzed());
    const auto& regs = register_file_;
 diff --git a/src/gpu/xenos/xenos_settings.h b/src/gpu/xenos/xenos_settings.h
-index 4351013a92257b1f7c1aa43dda7f3be2efd00577..339e28ec707a63d4a0e15b4b36eb268253031650 100644
+index 922e43a4b03ea1169d009eacdc81dd5b19a161dc..b88b02f2eca7c977d5ce356a9c55f4fbd3f77ff0 100644
 --- a/src/gpu/xenos/xenos_settings.h
 +++ b/src/gpu/xenos/xenos_settings.h
-@@ -40,6 +40,8 @@ class XenosSettings : public SettingOwner {
+@@ -40,6 +40,8 @@
    REX_SETTING(i32, query_occlusion_fake_sample_count, 1000,
                "Fake sample count for occlusion queries", Range{1, 100000});
    REX_SETTING(bool, allow_invalid_fetch_constants, false, "Allow invalid fetch constants");

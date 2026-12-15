@@ -268,10 +268,10 @@ TEST_CASE("An older unload guard cannot remove the replacement cleanup",
     ++current;
   });
   old.Reset();
-  fixture.GetRuntime().Unload();
+  fixture.GetRuntime().Unload(rex::kernel::TitleUnloadReason::kAppStop);
   CHECK(stale == 0);
   CHECK(current == 1);
-  fixture.GetRuntime().Unload();
+  fixture.GetRuntime().Unload(rex::kernel::TitleUnloadReason::kAppStop);
   CHECK(current == 1);
 }
 
@@ -296,7 +296,7 @@ TEST_CASE("Resident host cleanup follows guest worker stop in a loaded tool runt
     CHECK(fixture.GetRuntime().IsLoaded());
     released = true;
   });
-  fixture.GetRuntime().Unload();
+  fixture.GetRuntime().Unload(rex::kernel::TitleUnloadReason::kAppStop);
   CHECK(released);
   CHECK(stopped.load());
 }
@@ -308,7 +308,7 @@ TEST_CASE("A host cleanup exception still releases the title runtime",
     auto release = fixture.GetRuntime().OnTitleUnload([] {
       throw std::runtime_error("synthetic resident service cleanup failure");
     });
-    CHECK_THROWS_WITH(fixture.GetRuntime().Unload(), "synthetic resident service cleanup failure");
+    CHECK_THROWS_WITH(fixture.GetRuntime().Unload(rex::kernel::TitleUnloadReason::kAppStop), "synthetic resident service cleanup failure");
     CHECK_FALSE(fixture.GetRuntime().IsLoaded());
     CHECK(REX_RUNTIME() == nullptr);
   }

@@ -1,8 +1,8 @@
 diff --git a/src/codegen/builder/context.cpp b/src/codegen/builder/context.cpp
-index e8a9505bc4fddfdd76832cb056ae6eecab006510..fb40cb8bc50bdde4a21e095daa0c6c499da98b82 100644
+index 0e0f4b54233f91ec26caad70c0570eb22b20009a..ab6b9b5da4d2f865dc8640b49b8f936116060706 100644
 --- a/src/codegen/builder/context.cpp
 +++ b/src/codegen/builder/context.cpp
-@@ -299,7 +299,9 @@ u32 BuilderContext::ResolveJumpThunk(u32 address) const {
+@@ -299,7 +299,9 @@
  bool BuilderContext::EmitTailCall(u32 address) {
    const auto& cfg = GetConfig();
    address = ResolveJumpThunk(address);
@@ -13,7 +13,7 @@ index e8a9505bc4fddfdd76832cb056ae6eecab006510..fb40cb8bc50bdde4a21e095daa0c6c49
      return false;
    }
    const auto* target = FindCallTarget(base);
-@@ -319,12 +321,14 @@ void BuilderContext::EmitFunctionCall(u32 address) {
+@@ -320,12 +322,14 @@
    const auto& cfg = GetConfig();
    address = ResolveJumpThunk(address);
  
@@ -45,10 +45,10 @@ index 3ac8f59dcb91b04b7f1f1591cb253d75a00e4911..1cbe613775e6c8282f6f658e1464347e
    /** Guest address the image is loaded at, copied from the BinaryView base address. */
    u64 load_address = 0;
 diff --git a/src/codegen/codegen_writer.cpp b/src/codegen/codegen_writer.cpp
-index fb0eb74ac8fe144f55aefc1f5c909c2d1b70e92f..85770f9f6f4a1a6408c51ba802b8e45b01d58c1c 100644
+index 9378bc08fdfb528dfb2e7e43ebf4c551b3e0ad37..ae564ccbecdd52ad28d05c7a1aab6956ec72f8c1 100644
 --- a/src/codegen/codegen_writer.cpp
 +++ b/src/codegen/codegen_writer.cpp
-@@ -345,6 +345,8 @@ bool CodegenWriter::Write(bool force, u32 threads) {
+@@ -422,6 +422,8 @@
  
    EmitContext emit_ctx{GetBinary(), GetConfig(), GetGraph(), ctx_.GetLimits(),
                         static_cast<u32>(GetAnalysisState().entry_point)};
@@ -72,10 +72,10 @@ index 411db6b6e067de88b3342d6a4afc832460fb9977..9517bb54e917d5599621c5276e826358
    void Reference(std::string_view name) const {
      if (referenced)
 diff --git a/src/codegen/phase_register.cpp b/src/codegen/phase_register.cpp
-index 8ea56921e0a111c5a8b2dfb0f9c25b5ce60746a1..6961adc96ce83389069d0bb13e3a230230b60f3e 100644
+index 22d758080d7fe65a9be5c5327802487bb7335982..da5fdbdeffd534d3cb20c6f1122a835ee64e9d66 100644
 --- a/src/codegen/phase_register.cpp
 +++ b/src/codegen/phase_register.cpp
-@@ -587,6 +587,71 @@ u32 FindRestoreHelper(const AnalysisState& state, const MillicodeEntry& entry) {
+@@ -587,6 +587,71 @@
    return 0;
  }
  
@@ -147,7 +147,7 @@ index 8ea56921e0a111c5a8b2dfb0f9c25b5ce60746a1..6961adc96ce83389069d0bb13e3a2302
  /**
   * Registers imports, millicode helpers, config functions and PDATA functions. An __except handler
   * is inline and becomes a label.
-@@ -614,6 +679,8 @@ u32 FindRestoreHelper(const AnalysisState& state, const MillicodeEntry& entry) {
+@@ -614,6 +679,8 @@
    }
  
    DetectMillicodeRuns(binary, state);

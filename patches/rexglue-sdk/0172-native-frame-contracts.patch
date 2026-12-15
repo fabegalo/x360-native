@@ -90,7 +90,7 @@ index 91d0546c53bcaabd40b4df4fb85165f52d84add8..633a3cb98e9a0237c25ed84802c6a548
    memory
    platform
 diff --git a/src/base/clock.cpp b/src/base/clock.cpp
-index 20ccd43dac7d339b5b45212fb7df194877946d5d..66a988fcd38ea3ac7ed8b1066ac5784cd5709263 100644
+index 260648536b8c64a36cd704a11c3e2279c31324bb..a69ae402b5192ad1043102c81364bbb6e20bc52e 100644
 --- a/src/base/clock.cpp
 +++ b/src/base/clock.cpp
 @@ -11,6 +11,11 @@
@@ -105,10 +105,15 @@ index 20ccd43dac7d339b5b45212fb7df194877946d5d..66a988fcd38ea3ac7ed8b1066ac5784c
  #include <cstdio>
  #include <limits>
  #include <mutex>
-@@ -28,6 +33,99 @@
- #include <intrin.h>
- #endif
+@@ -23,6 +28,103 @@
+ #include <rex/settings_registry.h>
  
+ #include "base/core_settings.h"
++
++#if REX_ARCH_ARM64 && REX_COMPILER_MSVC
++#include <intrin.h>
++#endif
++
 +
 +namespace rex::chrono {
 +NativeFrameSettings& GetNativeFrameSettings() {
@@ -201,23 +206,22 @@ index 20ccd43dac7d339b5b45212fb7df194877946d5d..66a988fcd38ea3ac7ed8b1066ac5784c
 +}
 +
 +}  // namespace rex::chrono
-+
+ 
  namespace rex {
  
- ClockSettings& GetClockSettings() {
 diff --git a/src/base/core_settings.h b/src/base/core_settings.h
-index 500ff43f6673ea65323ea0ccc386a96e31615578..3afd576b22f0b564a324adc6c09dd7faa20a7f9d 100644
+index e3356077dab8d1b178f65eddc86e782e6d10fe63..6b8acdd221e15de5d6626f0f4965b7661cb6bdc2 100644
 --- a/src/base/core_settings.h
 +++ b/src/base/core_settings.h
-@@ -11,6 +11,7 @@
- #pragma once
+@@ -13,6 +13,7 @@
+ #include <filesystem>
  
  #include <rex/path_settings.h>
 +#include <rex/chrono/frame_timing.h>
  #include <rex/setting.h>
  
  namespace rex {
-@@ -41,6 +42,7 @@ namespace detail {
+@@ -59,6 +60,7 @@
  
  inline void RegisterCoreSettings() {
    (void)GetClockSettings();
@@ -258,10 +262,10 @@ index 0a70a47c3da78ac7d10c67e0f8c7e05a9ac52093..1d76b2609a9cb3edaab91dad2f35b1c0
                            interval_ticks);
        DeliverVblanks(
 diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
-index cf26a9db645e4c5ef5a287a5e002c441c6f6f0b1..7b9175de85ace65f1979b61bec83aa2293cf8056 100644
+index cf725c0aef6b7c4c248a4b63d93cdb61c3a21c35..097d9e62a0fb894990d7a0775059657051b42698 100644
 --- a/src/kernel/title_state.cpp
 +++ b/src/kernel/title_state.cpp
-@@ -4,6 +4,7 @@
+@@ -5,6 +5,7 @@
  #include <system_error>
  
  #include <rex/chrono.h>
@@ -269,7 +273,7 @@ index cf26a9db645e4c5ef5a287a5e002c441c6f6f0b1..7b9175de85ace65f1979b61bec83aa22
  #include <rex/filesystem/mount.h>
  #include <rex/filesystem/file_system.h>
  #include "gpu/graphics_control.h"
-@@ -476,6 +477,7 @@ void TitleState::Shutdown() {
+@@ -503,6 +504,7 @@
      return;
    }
    StopThreads();

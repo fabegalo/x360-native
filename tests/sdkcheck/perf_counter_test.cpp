@@ -40,7 +40,8 @@ TEST_CASE("Performance counters are optional and preserve concurrent totals", "[
   std::ifstream input(path);
   std::string header, row;
   std::getline(input, header); std::getline(input, row);
-  REQUIRE(header.starts_with("runtime_elapsed_us,process_cpu_us,frame_time_us"));
+  REQUIRE(header.starts_with("frame_index,frame_time_us"));
+  REQUIRE(header.ends_with(",runtime_elapsed_us,process_cpu_us"));
   REQUIRE(header.find("shader_translation_us") != std::string::npos);
   REQUIRE_FALSE(row.empty());
   REQUIRE(GetSnapshotCounter(counter("shader_translations")) == 1);

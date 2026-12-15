@@ -12,37 +12,36 @@ index 9fb0ed18029bbe66f8cf24bd9fae4bfb1c9c874c..9d007da98ed092e6bf25b8c6617ffc81
      {"xenos.edram_tile_count", "gpu.xenos.edram_tile_count"},
      {"mulsc_round_toward_zero", "gpu.xenos.mulsc_round_toward_zero"},
 diff --git a/src/gpu/xenos/pipeline/render_target/cache.cpp b/src/gpu/xenos/pipeline/render_target/cache.cpp
-index 6cfe33944aa063b0cadc3cb90786dcbbf2ba5f27..bf24c3c9344ff798881e5400dfbe674ae3e4fc75 100644
+index d3c0f2572850a8c72309108728e717b61a364a65..e42bc62e2891b6f9f50e3507b0dc736e8102ab54 100644
 --- a/src/gpu/xenos/pipeline/render_target/cache.cpp
 +++ b/src/gpu/xenos/pipeline/render_target/cache.cpp
-@@ -347,29 +347,38 @@ void RenderTargetCache::ShutdownCommon() noexcept {
+@@ -351,19 +351,38 @@
  }
  
  void RenderTargetCache::ClearCache() {
 +  // Keep only render targets currently owning any EDRAM data.
    if (!render_targets_.empty()) {
 -    std::unordered_set<RenderTargetKey, RenderTargetKey::Hasher> used_render_targets;
+-    ForEachEDRAMOwner([&](RenderTargetKey owner) { used_render_targets.emplace(owner); });
 +    std::unordered_set<RenderTargetKey, RenderTargetKey::Hasher>
 +        used_render_targets;
-     for (const auto& ownership_range_pair : ownership_ranges_) {
-       const OwnershipRange& ownership_range = ownership_range_pair.second;
-       if (!ownership_range.render_target.IsEmpty()) {
-         used_render_targets.emplace(ownership_range.render_target);
-       }
++    for (const auto& ownership_range_pair : ownership_ranges_) {
++      const OwnershipRange& ownership_range = ownership_range_pair.second;
++      if (!ownership_range.render_target.IsEmpty()) {
++        used_render_targets.emplace(ownership_range.render_target);
++      }
 +      if (!ownership_range.depth_bits_target.IsEmpty()) {
 +        used_render_targets.emplace(ownership_range.depth_bits_target);
 +      }
-       if (!ownership_range.host_depth_render_target_unorm24.IsEmpty()) {
--        used_render_targets.emplace(ownership_range.host_depth_render_target_unorm24);
++      if (!ownership_range.host_depth_render_target_unorm24.IsEmpty()) {
 +        used_render_targets.emplace(
 +            ownership_range.host_depth_render_target_unorm24);
-       }
-       if (!ownership_range.host_depth_render_target_float24.IsEmpty()) {
--        used_render_targets.emplace(ownership_range.host_depth_render_target_float24);
++      }
++      if (!ownership_range.host_depth_render_target_float24.IsEmpty()) {
 +        used_render_targets.emplace(
 +            ownership_range.host_depth_render_target_float24);
-       }
-     }
++      }
++    }
      if (render_targets_.size() != used_render_targets.size()) {
        decltype(render_targets_)::iterator it_next;
 -      for (auto it = render_targets_.begin(); it != render_targets_.end(); it = it_next) {
@@ -54,12 +53,13 @@ index 6cfe33944aa063b0cadc3cb90786dcbbf2ba5f27..bf24c3c9344ff798881e5400dfbe674a
            continue;
          }
 -        if (used_render_targets.find(it->second->GetKey()) == used_render_targets.end()) {
+-          render_targets_host_memory_usage_ -= it->second->GetHostMemoryUsage();
 +        if (used_render_targets.find(it->second->GetKey()) ==
 +            used_render_targets.end()) {
            render_targets_.erase(it);
          }
        }
-@@ -482,6 +491,7 @@ bool RenderTargetCache::Update(bool is_rasterization_done,
+@@ -479,6 +498,7 @@
    u32 guest_bases[1 + xenos::kMaxColorRenderTargets];
    u32 resource_formats[1 + xenos::kMaxColorRenderTargets];
    u32 rts_are_64bpp = 0;
@@ -67,7 +67,7 @@ index 6cfe33944aa063b0cadc3cb90786dcbbf2ba5f27..bf24c3c9344ff798881e5400dfbe674a
    // Color targets that leave the depth bits untouched.
    if (is_rasterization_done) {
      if (normalized_depth_control.z_enable ||
-@@ -523,12 +533,56 @@ bool RenderTargetCache::Update(bool is_rasterization_done,
+@@ -520,11 +540,55 @@
          color_resource_format = GetColorResourceFormat(xenos::GetStorageColorFormat(color_format));
        }
        resource_formats[rt_bit_index] = static_cast<u32>(color_resource_format);
@@ -85,7 +85,7 @@ index 6cfe33944aa063b0cadc3cb90786dcbbf2ba5f27..bf24c3c9344ff798881e5400dfbe674a
  
    u32 rts_remaining;
    u32 rt_index;
- 
++
 +  bool keep_aliased_depth = false;
 +  if (!interlock_barrier_only && settings_.aliased_depth_read_only.Get() &&
 +      (depth_and_color_rts_used_bits & 1) &&
@@ -120,11 +120,10 @@ index 6cfe33944aa063b0cadc3cb90786dcbbf2ba5f27..bf24c3c9344ff798881e5400dfbe674a
 +
 +  // Eliminate other bound render targets if their EDRAM base conflicts with
 +  // another render target - it's an error in most host implementations to bind
-+
+ 
    rts_remaining = depth_and_color_rts_used_bits & ~(static_cast<u32>(1));
    while (rex::bit_scan_forward(rts_remaining, &rt_index)) {
-     rts_remaining &= ~(static_cast<u32>(1) << rt_index);
-@@ -540,6 +594,9 @@ bool RenderTargetCache::Update(bool is_rasterization_done,
+@@ -537,6 +601,9 @@
      while (rex::bit_scan_forward(rts_other_remaining, &rt_other_index)) {
        rts_other_remaining &= ~(static_cast<u32>(1) << rt_other_index);
        if (guest_bases[rt_other_index] == guest_base) {
@@ -134,7 +133,7 @@ index 6cfe33944aa063b0cadc3cb90786dcbbf2ba5f27..bf24c3c9344ff798881e5400dfbe674a
          depth_and_color_rts_used_bits &= ~(static_cast<u32>(1) << rt_other_index);
        }
      }
-@@ -588,12 +645,32 @@ bool RenderTargetCache::Update(bool is_rasterization_done,
+@@ -585,12 +652,32 @@
          height_used, GetRenderTargetHeight(pitch_tiles_at_32bpp, msaa_samples));
    }
  
@@ -153,13 +152,14 @@ index 6cfe33944aa063b0cadc3cb90786dcbbf2ba5f27..bf24c3c9344ff798881e5400dfbe674a
 +    depth_key.resource_format = resource_formats[0];
 +  }
 +
-+  // Sorted by EDRAM base and then by index in the pipeline - for simplicity,
-+  // treat render targets placed closer to the end of the EDRAM as truncating
-+  // the previous one (and in case multiple render targets are placed at the
-+
    // Sorted by EDRAM base and then by index in the pipeline - for simplicity,
    // treat render targets placed closer to the end of the EDRAM as truncating
- 
+-
++  // the previous one (and in case multiple render targets are placed at the
++
++  // Sorted by EDRAM base and then by index in the pipeline - for simplicity,
++  // treat render targets placed closer to the end of the EDRAM as truncating
++
 +  // multiple render targets are bound.
    std::pair<u32, u32> edram_bases_sorted[1 + xenos::kMaxColorRenderTargets];
    u32 edram_bases_sorted_count = 0;
@@ -168,7 +168,7 @@ index 6cfe33944aa063b0cadc3cb90786dcbbf2ba5f27..bf24c3c9344ff798881e5400dfbe674a
    while (rex::bit_scan_forward(rts_remaining, &rt_index)) {
      rts_remaining &= ~(static_cast<u32>(1) << rt_index);
      edram_bases_sorted[edram_bases_sorted_count++] =
-@@ -621,8 +698,8 @@ bool RenderTargetCache::Update(bool is_rasterization_done,
+@@ -618,8 +705,8 @@
    }
  
    // ranges used by each render target.
@@ -179,7 +179,7 @@ index 6cfe33944aa063b0cadc3cb90786dcbbf2ba5f27..bf24c3c9344ff798881e5400dfbe674a
    // Make sure all the needed render targets are created, and gather lengths of
    // ranges used by each render target.
    u32 rt_lengths_tiles[1 + xenos::kMaxColorRenderTargets];
-@@ -711,7 +788,33 @@ bool RenderTargetCache::Update(bool is_rasterization_done,
+@@ -708,7 +795,33 @@
      }
    }
  
@@ -213,7 +213,7 @@ index 6cfe33944aa063b0cadc3cb90786dcbbf2ba5f27..bf24c3c9344ff798881e5400dfbe674a
      // The full barrier may clear the ownership map, so check for an overlap needing it first.
      // barrier if an overlap is encountered later between pre-barrier and
      // post-barrier usages), check if any overlap requiring a barrier happens,
-@@ -753,7 +856,8 @@ bool RenderTargetCache::Update(bool is_rasterization_done,
+@@ -750,7 +863,8 @@
      ChangeOwnership(
          rt_keys[rt_bit_index], rt_starts_tiles[i], rt_lengths_tiles[i],
          interlock_barrier_only ? nullptr
@@ -223,7 +223,7 @@ index 6cfe33944aa063b0cadc3cb90786dcbbf2ba5f27..bf24c3c9344ff798881e5400dfbe674a
    }
  
    if (interlock_barrier_only) {
-@@ -1252,43 +1356,103 @@ bool RenderTargetCache::WouldOwnershipChangeRequireTransfers(RenderTargetKey des
+@@ -1317,43 +1431,103 @@
    return false;
  }
  
@@ -342,7 +342,7 @@ index 6cfe33944aa063b0cadc3cb90786dcbbf2ba5f27..bf24c3c9344ff798881e5400dfbe674a
          it->second.end_tiles = extent_end;
        }
        if (transfers_append_out) {
-@@ -1299,8 +1463,9 @@ void RenderTargetCache::ChangeOwnership(RenderTargetKey dest, u32 start_tiles_ba
+@@ -1364,8 +1538,9 @@
            u32 transfer_end_tiles =
                std::min(it->second.end_tiles, extent_end);
            if (!resolve_clear_cutout ||
@@ -354,7 +354,7 @@ index 6cfe33944aa063b0cadc3cb90786dcbbf2ba5f27..bf24c3c9344ff798881e5400dfbe674a
              RenderTargetKey transfer_host_depth_source =
                  host_depth_encoding_different
                      ? it->second.GetHostDepthRenderTarget(dest.GetDepthFormat())
-@@ -1318,7 +1483,8 @@ void RenderTargetCache::ChangeOwnership(RenderTargetKey dest, u32 start_tiles_ba
+@@ -1383,7 +1558,8 @@
                       transfer_host_depth_source)) {
                transfers_append_out->back().end_tiles = transfer_end_tiles;
              } else {
@@ -364,7 +364,7 @@ index 6cfe33944aa063b0cadc3cb90786dcbbf2ba5f27..bf24c3c9344ff798881e5400dfbe674a
                if (transfer_source_rt_it != render_targets_.end()) {
                  REX_ASSERT(transfer_source_rt_it->second != nullptr);
                  auto transfer_host_depth_source_rt_it =
-@@ -1340,14 +1506,20 @@ void RenderTargetCache::ChangeOwnership(RenderTargetKey dest, u32 start_tiles_ba
+@@ -1405,14 +1581,20 @@
            }
          }
        }
@@ -386,7 +386,7 @@ index 6cfe33944aa063b0cadc3cb90786dcbbf2ba5f27..bf24c3c9344ff798881e5400dfbe674a
            it->second.end_tiles = it_next->second.end_tiles;
            auto it_after = std::next(it_next);
            ownership_ranges_.erase(it_next);
-@@ -1367,16 +1539,17 @@ void RenderTargetCache::ChangeOwnership(RenderTargetKey dest, u32 start_tiles_ba
+@@ -1432,16 +1614,17 @@
        it = it_next;
      }
    };
@@ -409,10 +409,10 @@ index 6cfe33944aa063b0cadc3cb90786dcbbf2ba5f27..bf24c3c9344ff798881e5400dfbe674a
  }
  
 diff --git a/src/gpu/xenos/pipeline/render_target/cache.h b/src/gpu/xenos/pipeline/render_target/cache.h
-index fa556421806c56b022a5ef64d2586410ffaf0469..2c532e2b9cf64cea968d59fe3d359927c03f2bbd 100644
+index a6acfe1ce2141c08ce667a1a93ef4ce193821071..6a36d0feb2525fe4c41e237c19d74739cb6dace0 100644
 --- a/src/gpu/xenos/pipeline/render_target/cache.h
 +++ b/src/gpu/xenos/pipeline/render_target/cache.h
-@@ -530,7 +530,15 @@ class REX_GPU_XENOS_API RenderTargetCache : public rex::NonCopyable {
+@@ -555,7 +555,15 @@
    struct OwnershipRange {
      u32 end_tiles;
      /** Last using render target, a key as pixel shader interlock has no host render targets. */
@@ -428,7 +428,7 @@ index fa556421806c56b022a5ef64d2586410ffaf0469..2c532e2b9cf64cea968d59fe3d359927
      /**
       * Last host depth render target of the range, tracked only when the host encodes depth
       * differently. Empty when the range is unused (render_target.IsEmpty() == true).
-@@ -542,23 +550,30 @@ class REX_GPU_XENOS_API RenderTargetCache : public rex::NonCopyable {
+@@ -567,23 +575,30 @@
                     RenderTargetKey host_depth_render_target_float24)
          : end_tiles(end_tiles),
            render_target(render_target),
@@ -453,10 +453,11 @@ index fa556421806c56b022a5ef64d2586410ffaf0469..2c532e2b9cf64cea968d59fe3d359927
 +        xenos::DepthRenderTargetFormat resource_format) {
        return const_cast<RenderTargetKey&>(
 -          const_cast<const OwnershipRange*>(this)->GetHostDepthRenderTarget(resource_format));
+-    }
+-    bool IsOwnedBy(RenderTargetKey key, bool host_depth_encoding_different) const {
 +          const_cast<const OwnershipRange*>(this)->GetHostDepthRenderTarget(
 +              resource_format));
-     }
--    bool IsOwnedBy(RenderTargetKey key, bool host_depth_encoding_different) const {
++    }
 +    bool IsOwnedBy(RenderTargetKey key,
 +                   bool host_depth_encoding_different) const {
        if (render_target != key) {
@@ -465,7 +466,7 @@ index fa556421806c56b022a5ef64d2586410ffaf0469..2c532e2b9cf64cea968d59fe3d359927
          return false;
        }
        if (host_depth_encoding_different && key.is_depth &&
-@@ -569,8 +584,11 @@ class REX_GPU_XENOS_API RenderTargetCache : public rex::NonCopyable {
+@@ -594,8 +609,11 @@
      }
      bool AreOwnersSame(const OwnershipRange& other_range) const {
        return render_target == other_range.render_target &&
@@ -479,7 +480,7 @@ index fa556421806c56b022a5ef64d2586410ffaf0469..2c532e2b9cf64cea968d59fe3d359927
      }
    };
  
-@@ -594,19 +612,18 @@ class REX_GPU_XENOS_API RenderTargetCache : public rex::NonCopyable {
+@@ -627,19 +645,18 @@
     */
    bool WouldOwnershipChangeRequireTransfers(RenderTargetKey dest, u32 start_tiles_base_relative,
                                              u32 length_tiles) const;
@@ -509,13 +510,13 @@ index fa556421806c56b022a5ef64d2586410ffaf0469..2c532e2b9cf64cea968d59fe3d359927
 +  // If failed to create, may contain nullptr to prevent attempting to create a
 +  // render target twice.
  
-   /** May hold null after a failed creation, to prevent attempting to create it twice. */
-   std::unordered_map<RenderTargetKey, std::unique_ptr<RenderTarget>, RenderTargetKey::Hasher>
+   /**
+    * Calls function(RenderTargetKey) for each render target of each ownership range, host depth
 diff --git a/src/gpu/xenos/xenos_settings.h b/src/gpu/xenos/xenos_settings.h
-index 53e1ab3da5b1c09b9aba41d06dcb45299ff205a4..64730264699495180e93c05c0985cdbab1a4feef 100644
+index 71f3189c8401d67d379a053ccc0603f2994be8d4..0fadfe397a286d1dc6af470b881e9006d5bddfb7 100644
 --- a/src/gpu/xenos/xenos_settings.h
 +++ b/src/gpu/xenos/xenos_settings.h
-@@ -40,6 +40,8 @@ class XenosSettings : public SettingOwner {
+@@ -40,6 +40,8 @@
    REX_SETTING(i32, query_occlusion_fake_sample_count, 1000,
                "Fake sample count for occlusion queries", Range{1, 100000});
    REX_SETTING(bool, allow_invalid_fetch_constants, false, "Allow invalid fetch constants");

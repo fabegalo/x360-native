@@ -11,10 +11,10 @@ index 7428c36a5c96232094efbd56fc9606998f802cb8..5e31f18b9277c6ce2675b4dbe1bc8657
 +
 +REX_XAM_FORWARD(__imp__XamProfileGetCreationStatus)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 59f0bae93154ac07b15dbbd6635465b66345e9a0..32618eb4a3599118f2402e76edfe4dabd5d63461 100644
+index a06c7b09f57a41d40aec9763be2bcc81ab2db562..ef9befc861c44307b55be94e02f2dfd425571a8c 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -645,13 +645,13 @@ REX_EXPORT_STUB(__imp__XamPngEncodeEx);
+@@ -644,13 +644,13 @@
  REX_EXPORT_STUB(__imp__XamPrepareGamerTiles);
  REX_EXPORT_STUB(__imp__XamProfileClose);
  REX_EXPORT_STUB(__imp__XamProfileControlPec);

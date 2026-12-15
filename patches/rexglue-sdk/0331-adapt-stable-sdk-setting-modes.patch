@@ -1,8 +1,8 @@
 diff --git a/src/gpu/xenos/xenos_settings.h b/src/gpu/xenos/xenos_settings.h
-index c70d9aa894de8c31091cf2f7552bf488bfc8f57c..c58e63f8641e2422a1752bcb8f48dea95435ec53 100644
+index bb05fb45cf8673a96a78fe4a5393a4e069630c07..e9543440dff3f75302280b2d3b5bd542a1001b3f 100644
 --- a/src/gpu/xenos/xenos_settings.h
 +++ b/src/gpu/xenos/xenos_settings.h
-@@ -60,12 +60,12 @@ class XenosSettings : public SettingOwner {
+@@ -60,12 +60,12 @@
                "Keep current read-only depth when aliased color writes preserve its depth bits");
    REX_SETTING(std::string, edram_tile_count, "standard",
                "EDRAM capacity: standard 10 MiB or explicit extended 40 MiB",
@@ -17,9 +17,9 @@ index c70d9aa894de8c31091cf2f7552bf488bfc8f57c..c58e63f8641e2422a1752bcb8f48dea9
    REX_SETTING(bool, draw_resolution_scaled_texture_offsets, true,
                "Scale texture offsets with draw resolution");
    REX_SETTING(std::string, dump_shaders, "", "Path to dump shaders to");
-@@ -108,11 +108,11 @@ class XenosSettings : public SettingOwner {
-               "Refresh the page valid state from GPU written memory at frame end. Turning it off "
-               "lowers CPU cost but may break memory coherency");
+@@ -112,11 +112,11 @@
+               "Fewer texture reloads, more write faults",
+               kRequiresRestart);
    REX_SETTING(bool, occlusion_query_enable, true, "Enable host occlusion query handling");
 -  REX_SETTING(std::string, occlusion_query, "strict", "ZPD report mode", Allowed("fake", "fast", "fast-alt", "strict"), kRestart);
 -  REX_SETTING(bool, occlusion_query_viz, true, "Enable real visibility surveys and predication", kRestart);

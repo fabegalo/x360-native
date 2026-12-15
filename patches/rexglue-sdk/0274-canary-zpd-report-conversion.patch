@@ -1,5 +1,5 @@
 diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
-index 34a7beec7a78837da597d0270b548c0002b6d714..b5a533d4f297a8d9383e27a523c63e56caef65f5 100644
+index 73cab1f3437eab090800a713f5eae0689b0b0458..a9c815dde0ecbf0dec3b8e2c3f806dbffaf38c75 100644
 --- a/src/gpu/xenos/d3d12/command_processor.cpp
 +++ b/src/gpu/xenos/d3d12/command_processor.cpp
 @@ -10,6 +10,7 @@
@@ -10,7 +10,7 @@ index 34a7beec7a78837da597d0270b548c0002b6d714..b5a533d4f297a8d9383e27a523c63e56
  #include <algorithm>
  #include <cstdarg>
  #include <cstring>
-@@ -4701,7 +4702,7 @@ u64 D3D12CommandProcessor::NormalizeOcclusionSamples(u64 samples) const {
+@@ -4802,7 +4803,7 @@
    if (scale <= 1) {
      return samples;
    }
@@ -19,7 +19,7 @@ index 34a7beec7a78837da597d0270b548c0002b6d714..b5a533d4f297a8d9383e27a523c63e56
  }
  
  void D3D12CommandProcessor::WriteGuestOcclusionResult(xenos::DepthSampleCounts* sample_counts,
-@@ -4709,8 +4710,7 @@ void D3D12CommandProcessor::WriteGuestOcclusionResult(xenos::DepthSampleCounts*
+@@ -4810,8 +4811,7 @@
    if (!sample_counts) {
      return;
    }
@@ -30,7 +30,7 @@ index 34a7beec7a78837da597d0270b548c0002b6d714..b5a533d4f297a8d9383e27a523c63e56
  
  void D3D12CommandProcessor::WriteGammaRampSRV(bool is_pwl,
 diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
-index b71d83fbb2aaabcb0ed10c852801ee4e18805b41..477ce6f26580f445bd2d4635fcd5187649dbcc0e 100644
+index 65ec4346a905f783a17f037882467fb6f96903b1..337b61f4439b3ec5f5724a3edd4156cf515c6c15 100644
 --- a/src/gpu/xenos/vulkan/command_processor.cpp
 +++ b/src/gpu/xenos/vulkan/command_processor.cpp
 @@ -10,6 +10,7 @@
@@ -41,7 +41,7 @@ index b71d83fbb2aaabcb0ed10c852801ee4e18805b41..477ce6f26580f445bd2d4635fcd51876
  #include <array>
  #include <bit>
  #include <cstdint>
-@@ -4651,7 +4652,7 @@ u64 VulkanCommandProcessor::NormalizeOcclusionSamples(u64 samples) const {
+@@ -4730,7 +4731,7 @@
    if (scale <= 1) {
      return samples;
    }
@@ -50,7 +50,7 @@ index b71d83fbb2aaabcb0ed10c852801ee4e18805b41..477ce6f26580f445bd2d4635fcd51876
  }
  
  void VulkanCommandProcessor::WriteGuestOcclusionResult(u32 sample_count_address, u64 samples) {
-@@ -4660,8 +4661,7 @@ void VulkanCommandProcessor::WriteGuestOcclusionResult(u32 sample_count_address,
+@@ -4739,8 +4740,7 @@
    if (!sample_counts) {
      return;
    }

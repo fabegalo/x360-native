@@ -1,8 +1,8 @@
 diff --git a/include/rex/kernel/title_paths.h b/include/rex/kernel/title_paths.h
-index a51a576ba659740394b1f00ccd51fedb82c08445..4f95a8200457ae2b43149b6d822956dea9669c4d 100644
+index 14e0af70e7c584c3efe30634ce7bf78550ceaf76..d596000ba2556d1192ac4882dbdd367823dbfd8f 100644
 --- a/include/rex/kernel/title_paths.h
 +++ b/include/rex/kernel/title_paths.h
-@@ -28,6 +28,8 @@ class REX_KERNEL_API TitlePaths final : public SettingOwner {
+@@ -28,6 +28,8 @@
                "Host folder, package or disc image laid over game: as a VFS overlay. Its files win "
                "over the game source, empty for none",
                kLockedInGame);
@@ -60,10 +60,10 @@ index f6b7fcf13dca44552f3969268fd71c02cbd11104..abaf6a7a47b51ece380a53cf4e786194
      {"paths.cache_root", "app.cache_root"},
      {"paths.metadata_root", "title.metadata_root"},
 diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
-index dcb6e38ced4a28283022e9e7dbed28f29d4cc7f2..cf26a9db645e4c5ef5a287a5e002c441c6f6f0b1 100644
+index c2ce4e8f69c9c8fb6b886c96ad322c37de05ddde..cf725c0aef6b7c4c248a4b63d93cdb61c3a21c35 100644
 --- a/src/kernel/title_state.cpp
 +++ b/src/kernel/title_state.cpp
-@@ -863,6 +863,8 @@ Result<void> TitleState::CreateXAM() {
+@@ -1022,6 +1022,8 @@
                              std::format("user data root cannot be resolved, {}", ec.message())));
      }
    }
@@ -72,7 +72,7 @@ index dcb6e38ced4a28283022e9e7dbed28f29d4cc7f2..cf26a9db645e4c5ef5a287a5e002c441
    xam_ = GetKernelServices()->xam;
    xam_managers_ = GetKernelServices()->managers;
    if (auto attached = xam_->AttachTitle(rex::xam::XAMKernelInterfaces{
-@@ -874,6 +876,7 @@ Result<void> TitleState::CreateXAM() {
+@@ -1033,6 +1035,7 @@
            .file_system_factory = *GetKernelServices()->file_system,
            .membase = memory_->GetMembase(),
            .user_data_root = std::move(user_data_root),
@@ -96,10 +96,10 @@ index 9646edeee5cd3c59b4c245a96aa47132aeb1cc42..e6cd150fa349a502ca6c82517a0be0b4
  ContentManager::~ContentManager() = default;
  
 diff --git a/tests/unit/kernel/title_launch_test.cpp b/tests/unit/kernel/title_launch_test.cpp
-index f7faa47e6d9a72f007620c8db3251285abc8515c..ac5f996748f97d13ca4e416536903bd5406e03ea 100644
+index 3fcf2a456c425be11d2cb6c10222047c42a88c0c..6cd36c35a138e07b08308663e4c79914ab0de550 100644
 --- a/tests/unit/kernel/title_launch_test.cpp
 +++ b/tests/unit/kernel/title_launch_test.cpp
-@@ -96,6 +96,8 @@ class LaunchApp final : public rex::test::ObjectApp<rex::app::App> {
+@@ -203,6 +203,8 @@
  
    rex::Result<void> OnConfigure(rex::SettingsRegistry& settings) override {
      REX_TRY_VOID(settings.SetText(rex::SettingLayer::kTitle, "kernel.user_language", "0"));
@@ -109,7 +109,7 @@ index f7faa47e6d9a72f007620c8db3251285abc8515c..ac5f996748f97d13ca4e416536903bd5
                                    (folder_.path / "game").string()));
      REX_TRY_VOID(root.SetText(rex::SettingLayer::kTitle, folder_.path.string()));
 diff --git a/tests/unit/kernel/title_runtime_test.cpp b/tests/unit/kernel/title_runtime_test.cpp
-index b49dd80bb91703c961f035fddf7ce1f28b8cd497..fc9f87e4d53cc5f70874d2f2e0f1a9e4310e4022 100644
+index c028e11dd0a005b12f18537a2c7b3aa00d679245..0007def71a521e78b2d3fa04dd033c06a3db3282 100644
 --- a/tests/unit/kernel/title_runtime_test.cpp
 +++ b/tests/unit/kernel/title_runtime_test.cpp
 @@ -36,6 +36,7 @@
@@ -120,7 +120,7 @@ index b49dd80bb91703c961f035fddf7ce1f28b8cd497..fc9f87e4d53cc5f70874d2f2e0f1a9e4
  #include <filesystem>
  #include "kernel/apu.h"
  #include <algorithm>
-@@ -816,3 +817,28 @@ REX_TEST_CASE("tool analysis never mounts or creates a utility drive beside orig
+@@ -823,3 +824,28 @@
    CHECK_FALSE(tool->GetRuntime().GetFileSystem().FindLink("cache:"));
    CHECK(std::filesystem::is_empty(original.path));
  }

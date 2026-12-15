@@ -1,12 +1,20 @@
 diff --git a/include/rex/kernel/title_runtime.h b/include/rex/kernel/title_runtime.h
-index d28c79b83f3685917d6a2732c39385af3346dffb..5b0cf950c70b64af276c4cab15be9bdd328ec54d 100644
+index 8eb737c06cb2849b7da17c994ee6c8f9d7e2b995..67750b0efdd92f83dbffce68e3260903ca8d197e 100644
 --- a/include/rex/kernel/title_runtime.h
 +++ b/include/rex/kernel/title_runtime.h
-@@ -188,6 +188,16 @@ class REX_KERNEL_API TitleRuntime final : public rex::NonCopyable {
-    */
+@@ -218,15 +218,14 @@
    [[nodiscard]] rex::ScopeGuard OnTitleExit(rex::MoveOnlyFunction<void(TitleExitReason)> callback);
  
-+  /**
+   /**
+-   * Sets the function Unload calls after every guest thread has stopped and the modules that serve
+-   * ITitleEvents got OnTitleUnload, before the drivers detach and guest memory is freed. It runs on
+-   * the thread that called Unload. Guest memory is mapped and the service accessors work in it.
+-   * Unload removes it after the call. A failed Load does not call it.
+-   *
+-   * @param callback The function. A new callback replaces the earlier one.
+-   * @return The guard. Destroying it removes the callback.
+-   */
+-  [[nodiscard]] rex::ScopeGuard OnTitleStopped(rex::MoveOnlyFunction<void()> callback);
 +   * Registers one title-owned host cleanup after Load, on the UI thread. Teardown invokes it once after guest
 +   * threads stop and before services, modules or memory release, including a failed Launch.
 +   * It must not launch guest code or recursively unload. A new registration replaces the old;
@@ -15,30 +23,29 @@ index d28c79b83f3685917d6a2732c39385af3346dffb..5b0cf950c70b64af276c4cab15be9bdd
 +   */
 +  [[nodiscard]] rex::ScopeGuard OnTitleUnload(rex::MoveOnlyFunction<void()> callback);
 +
-+
+ 
    GuestMemory& GetGuestMemory() const;
  
-   kernel::IModuleRegistry& GetModuleRegistry();
 diff --git a/src/kernel/title_runtime.cpp b/src/kernel/title_runtime.cpp
-index 2b7ca1954b27fed677a783f00bad2724cd3a618a..733e3907d0c64271e262cc2b987b916fc71679fb 100644
+index 9ae4d669ab3573d9214ba074bdbb743c7d4a648f..b0d7b5669cacad59bfc0fdcd2409148cd298d5ba 100644
 --- a/src/kernel/title_runtime.cpp
 +++ b/src/kernel/title_runtime.cpp
-@@ -119,6 +119,10 @@ rex::ScopeGuard TitleRuntime::OnTitleExit(rex::MoveOnlyFunction<void(TitleExitRe
+@@ -123,8 +123,8 @@
    return state_->OnTitleExit(std::move(callback));
  }
  
+-rex::ScopeGuard TitleRuntime::OnTitleStopped(rex::MoveOnlyFunction<void()> callback) {
+-  return state_->OnTitleStopped(std::move(callback));
 +rex::ScopeGuard TitleRuntime::OnTitleUnload(rex::MoveOnlyFunction<void()> callback) {
 +  return state_->OnTitleUnload(std::move(callback));
-+}
-+
- GuestMemory& TitleRuntime::GetGuestMemory() const {
-   return state_->GetGuestMemory();
  }
+ 
+ GuestMemory& TitleRuntime::GetGuestMemory() const {
 diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
-index 318d9afe9d90be9adab8181b89e80cfd6287c78e..21313882c5ccd6ce5d8121a83c78f8e1cbd1207b 100644
+index 360f48389996646c728a150079f8a1febb00c0a5..4eec14fad46368d0933795880a99ef4ae6c0b5f4 100644
 --- a/src/kernel/title_state.cpp
 +++ b/src/kernel/title_state.cpp
-@@ -478,31 +478,39 @@ void TitleState::Shutdown() {
+@@ -505,55 +505,39 @@
      return;
    }
    StopThreads();
@@ -94,45 +101,76 @@ index 318d9afe9d90be9adab8181b89e80cfd6287c78e..21313882c5ccd6ce5d8121a83c78f8e1
      std::lock_guard lock(title_exit_mutex_);
 -    title_exit_callback_ = nullptr;
 -    title_exit_reported_ = false;
+-  }
+-  {
+-    std::lock_guard lock(title_stopped_mutex_);
+-    title_stopped_callback_ = nullptr;
+-  }
+-  load_finished_ = false;
+-  image_ = nullptr;
+-  func_mappings_ = nullptr;
+-  call_usage_ = nullptr;
+-  if (slots_ != nullptr) {
+-    for (u32 i = 0; i < slot_count_; ++i) {
+-      slots_[i].store(unbound_call_, std::memory_order_relaxed);
+-    }
+-  }
+-  slots_ = nullptr;
+-  slot_callers_ = nullptr;
+-  slot_count_ = 0;
+-  if (addresses_ != nullptr) {
+-    for (u32 i = 0; i < address_count_; ++i) {
+-      addresses_[i]->value.store(0, std::memory_order_relaxed);
+-    }
+-  }
+-  addresses_ = nullptr;
+-  address_count_ = 0;
+-  codegen_flags_ = {};
 +    release = std::move(title_unload_callback_);
-   }
++  }
 +  if (release) release();
  }
  
  void TitleState::SetAudioPaused(bool paused) {
-@@ -624,6 +632,19 @@ rex::ScopeGuard TitleState::OnTitleExit(rex::MoveOnlyFunction<void(TitleExitReas
+@@ -684,18 +668,16 @@
    });
  }
  
+-rex::ScopeGuard TitleState::OnTitleStopped(rex::MoveOnlyFunction<void()> callback) {
+-  u64 serial = 0;
 +rex::ScopeGuard TitleState::OnTitleUnload(rex::MoveOnlyFunction<void()> callback) {
 +  u64 serial;
-+  {
+   {
+-    std::lock_guard lock(title_stopped_mutex_);
+-    title_stopped_callback_ = std::move(callback);
+-    serial = ++title_stopped_serial_;
 +    std::lock_guard lock(title_exit_mutex_);
 +    title_unload_callback_ = std::move(callback);
 +    serial = ++title_unload_serial_;
-+  }
-+  return rex::ScopeGuard([this, serial] {
+   }
+   return rex::ScopeGuard([this, serial] {
+-    std::lock_guard lock(title_stopped_mutex_);
+-    if (title_stopped_serial_ == serial) {
+-      title_stopped_callback_ = nullptr;
+-    }
 +    std::lock_guard lock(title_exit_mutex_);
 +    if (title_unload_serial_ == serial) title_unload_callback_ = nullptr;
-+  });
-+}
-+
- KernelSettings& TitleState::GetKernelSettings() const {
-   const KernelServices* services = GetKernelServices();
-   REXSYS_CHECK(services, "the kernel settings exist while the kernel module is connected");
+   });
+ }
+ 
 diff --git a/src/kernel/title_state.h b/src/kernel/title_state.h
-index 502dbddbd854ab3d2c1661c24e9496ffe3abf712..f46c7456f0d89227032216bc4045da5bf1a79263 100644
+index ac1087eb34bc705f0b5d9a390ae5649312ce3d12..38531ffd5c4bf7dc201173b61dac9c55e5e1e918 100644
 --- a/src/kernel/title_state.h
 +++ b/src/kernel/title_state.h
-@@ -325,6 +325,7 @@ class TitleState : public ITitleExit,
+@@ -342,6 +342,7 @@
     * @return A guard that removes the callback.
     */
    [[nodiscard]] rex::ScopeGuard OnTitleExit(rex::MoveOnlyFunction<void(TitleExitReason)> callback);
 +  [[nodiscard]] rex::ScopeGuard OnTitleUnload(rex::MoveOnlyFunction<void()> callback);
  
-   /** Reports that the title exited. Only the first report reaches the callback. */
-   void ReportTitleExit(TitleExitReason reason);
-@@ -466,6 +467,8 @@ class TitleState : public ITitleExit,
+   /**
+    * Sets the function Shutdown calls after StopThreads and the OnTitleUnload of the modules, for a
+@@ -492,6 +493,8 @@
  
    std::mutex title_exit_mutex_;
    rex::MoveOnlyFunction<void(TitleExitReason)> title_exit_callback_;
@@ -140,4 +178,4 @@ index 502dbddbd854ab3d2c1661c24e9496ffe3abf712..f46c7456f0d89227032216bc4045da5b
 +  u64 title_unload_serial_ = 0;
    u64 title_exit_serial_ = 0;
    bool title_exit_reported_ = false;
-   std::atomic<bool> title_launched_{false};
+   std::mutex title_stopped_mutex_;

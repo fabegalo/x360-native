@@ -1211,15 +1211,24 @@ pela My Games e gameplay continuam pendentes. [Evidência histórica](docs/repor
 ## Plataforma e dependências
 
 Windows x64/D3D12 é o ambiente demonstrado. Linux, macOS, ARM64 e Windows limpo
-continuam sem aceite funcional completo. O pin atual é ReXGlue estável v0.14.0
-(`54dc932a`): 302 patches rebaseados, cinco substituídos por equivalentes oficiais
-comprovados e integração 0359, totalizando 303 entradas verificadas por hash e
-reaplicação limpa. As revisões estão no [lock](deps.lock.json) e em
+continuam sem aceite funcional completo. O pin atual é ReXGlue estável v0.15.0
+(`0a5135fa`). Foram preservados os 303 patches da v0.14.0 e acrescentada a
+integração 0360. A reaplicação a partir do índice limpo verificou os hashes
+dos 304 patches e de 539 arquivos. As revisões estão no [lock](deps.lock.json) e em
 [D1/D8](docs/architecture.md#6-decisões), preservando a arquitetura aprovada.
 O submódulo modificado pelos patches/materialização do libmspack é esperado.
 Nunca substituir módulos ou fontes originais entre versões de dashboard.
 
-Com esse pin, Release Windows x64 e as suítes de projeto/SDK passaram
+Na v0.15.0, Release Windows x64 compilou e os casos que falharam nas suítes
+locais passaram em retestes direcionados. A preparação AOT foi validada com
+1888, 17559, editor e Forza Horizon 2. Na RTX 4070, a intro e a dashboard 17559
+abriram em Xenos e Native D3D12. Em Xenos, Meus Jogos iniciou o Forza Horizon 2
+até a tela de Start. O Guide solicitado pelo diagnóstico XAM permitiu voltar
+à 17559 por Início do Xbox na mesma janela. O encerramento do jogo registrou
+dois avisos de handle inválido. Botão físico do Guide, gameplay, áudio e
+desempenho comparável seguem sem aceite nesta revisão.
+
+Na v0.14.0, Release Windows x64 e as suítes de projeto/SDK passaram
 (720/4.629 casos; oito/15 ignorados). CI aprovou Windows x64, Linux x64 e macOS
 ARM64; Native D3D12/WARP e Vulkan/lavapipe são evidência sintética. Na RTX 4070,
 17559/intro e Forza até Start foram observados em Native D3D12. Em Xenos D3D12,

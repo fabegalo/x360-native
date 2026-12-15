@@ -9,10 +9,10 @@ index 9b3fd06c495cf52d330f0c366a03f92eeb28dc1e..fc5a95ff2466bbf7b74d9eeaadf273e4
 +
 +REX_XAM_FORWARD(__imp__XamShowAvatarMiniCreatorUI)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 9df4e3eaee256aa62093353d261fab985e36577a..28a641960e07b3d94f2dd56d4a9e976874d89043 100644
+index d0a41e88e4522332b518a614888f1fae4bce415c..df646781820b4050a72456354af130715572bd22 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1352,7 +1352,7 @@ REX_EXPORT_STUB(__imp__XamOverrideHudOpenType);
+@@ -1351,7 +1351,7 @@
  REX_EXPORT_STUB(__imp__XamShowAndWaitForMessageBoxEx);
  
  REX_EXPORT_STUB(__imp__XamShowAvatarAwardsUI);

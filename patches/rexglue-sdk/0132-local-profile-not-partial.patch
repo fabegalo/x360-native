@@ -9,10 +9,10 @@ index 3c7db77323cfedb52ae3b963c0db82b36e16d062..9c772055a73a9d2e0f0aa66c662db452
 +
 +REX_XAM_FORWARD(__imp__XamUserIsPartialProfile)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 5bfd54c0f4583773b89437537c17c2327704577f..b533a6e472eda613279ea415d0773c0b4f9ec345 100644
+index a57d6944e44b539a0bf1d056d36daf8b316849cc..8423fba5666a9776eeec4f1fb572ba4e0b36f792 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1488,7 +1488,7 @@ REX_EXPORT_STUB(__imp__XamUserIsGuest);
+@@ -1487,7 +1487,7 @@
  REX_EXPORT_STUB(__imp__XamUserIsLogonPreviewModeEnabled);
  REX_EXPORT_STUB(__imp__XamUserIsParentalControlled);
  REX_EXPORT_STUB(__imp__XamUserIsPartial);

@@ -1,8 +1,8 @@
 diff --git a/src/gpu/xenos/draw_state.cpp b/src/gpu/xenos/draw_state.cpp
-index 6679ce9afbc41f9adacf8ad2c123af6f8115915c..80e8a42fd59f3b11819e3076c34aa6946bedf754 100644
+index 6c4a46e732498a91587587595c39957cef50335c..d071ea6ab0a1341df0e2c73183696845bd882217 100644
 --- a/src/gpu/xenos/draw_state.cpp
 +++ b/src/gpu/xenos/draw_state.cpp
-@@ -1187,22 +1187,28 @@ namespace rex::gpu::draw_state {
+@@ -1226,22 +1226,28 @@
  bool GetHostDepthPolygonOffsetIfNeeded(const XenosSettings& settings, const xenos::RegisterFile& regs, bool primitive_polygonal,
                                         xenos::reg::RB_DEPTHCONTROL normalized_depth_control,
                                         u32 normalized_color_mask,
@@ -43,7 +43,7 @@ index 6679ce9afbc41f9adacf8ad2c123af6f8115915c..80e8a42fd59f3b11819e3076c34aa694
    }
  
    auto pa_su_sc_mode_cntl = regs.Get<xenos::reg::PA_SU_SC_MODE_CNTL>();
-@@ -1215,8 +1221,14 @@ bool GetHostDepthPolygonOffsetIfNeeded(const XenosSettings& settings, const xeno
+@@ -1254,8 +1260,14 @@
      polygon_offset_out.back_offset = regs.Get<f32>(xenos::Register::PA_SU_POLY_OFFSET_BACK_OFFSET);
    }
  
@@ -61,10 +61,10 @@ index 6679ce9afbc41f9adacf8ad2c123af6f8115915c..80e8a42fd59f3b11819e3076c34aa694
    }
  
 diff --git a/src/gpu/xenos/draw_state.h b/src/gpu/xenos/draw_state.h
-index 7be2e4ea15e852e50266dcc81fe7edf824be8a1f..166306440894dc929bf20b77c29c4a617c63afdf 100644
+index a973e33bf0d09d2bf14057aabbda217af7b5a5fe..2ecf8b9ad760ae7d72b85a5a300558bec4f2bcbd 100644
 --- a/src/gpu/xenos/draw_state.h
 +++ b/src/gpu/xenos/draw_state.h
-@@ -695,8 +695,11 @@ struct HostDepthPolygonOffset {
+@@ -800,8 +800,11 @@
    f32 back_scale = 0.0f;
    f32 back_offset = 0.0f;
  };
@@ -78,27 +78,28 @@ index 7be2e4ea15e852e50266dcc81fe7edf824be8a1f..166306440894dc929bf20b77c29c4a61
 +                                       bool host_constant_offset_inexact = false);
  }  // namespace rex::gpu::draw_util  // namespace rex::gpu::draw_state
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-index 2f248fb4bd1ebdc2b27f37c8bf1ee737c22b2438..c953920119172594ef72052934ea0ac41848a1dc 100644
+index db0b9cc08c6522fb3c4a0772d575153cecfe3f93..a40bb17496114c15bf094c6499690a3d2db6ec6d 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-@@ -670,9 +670,11 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+@@ -718,10 +718,11 @@
             depth_stencil_mode == Modification::DepthStencilMode::kFloat24TruncatingPolygonOffset ||
             depth_stencil_mode == Modification::DepthStencilMode::kFloat24RoundingPolygonOffset;
    }
 +  // Depth from the rasterizer (float24 conversion or polygon offset) is per sample.
    bool IsSampleRate() const {
      REX_ASSERT(IsPixelShader());
--    return IsWritingFloat24Depth() && !GetCurrentShader().IsDepthWritten();
+-    return IsSampleRateShading(GetSPIRVShaderModification(), edram_fragment_shader_interlock_,
+-                               GetCurrentShader().IsDepthWritten());
 +    return (IsWritingFloat24Depth() || DSV_IsApplyingPolygonOffset()) &&
 +           !GetCurrentShader().IsDepthWritten();
    }
  
    u32 GetModificationInterpolatorMask() const {
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
-index 136fe90aa4669998cd6a73ecf5913663979bf100..1aa1c00695ec218e81a425ac6de2fe8c9a02061c 100644
+index c01e3d7bb532b865b905a13cc4ec77d169576f84..942353d4bf74d7c231d3702298876178f17c5e9e 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
-@@ -1656,6 +1656,9 @@ void SPIRVShaderTranslator::CompleteFragmentShader_DSV_DepthTo24Bit() {
+@@ -1783,6 +1783,9 @@
  
    if (!is_float24) {
      if (!shader_writes_depth) {
@@ -109,10 +110,10 @@ index 136fe90aa4669998cd6a73ecf5913663979bf100..1aa1c00695ec218e81a425ac6de2fe8c
        return;
      }
 diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
-index 0500bb4f69342fe9b2b57996da9383327aa0045d..ec9ee73487c186cfbacbba2a8b77159fb9e18f50 100644
+index 27212762802910b5fcc86c727e018b164b7e43e5..cdc2ec79e72e73adaed921d748e29e44f29d7464 100644
 --- a/src/gpu/xenos/vulkan/command_processor.cpp
 +++ b/src/gpu/xenos/vulkan/command_processor.cpp
-@@ -3900,9 +3900,14 @@ bool VulkanCommandProcessor::IssueDraw(xenos::PrimitiveType prim_type, u32 index
+@@ -3902,9 +3902,14 @@
    const bool depth_bias_in_pixel_shader =
        render_target_cache_->GetPath() == RenderTargetCache::Path::kHostRenderTargets &&
        pixel_shader && !pixel_shader->IsDepthWritten() &&

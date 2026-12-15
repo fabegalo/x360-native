@@ -593,7 +593,7 @@ X360N_PROBE_MAIN {
     });
     Run(*gpu, *memory, frames, extra_draws, extra_resolves, sample_counts, edram_base, clear_after_resolve, pipeline_cache, minmax_blend, vertex_aliases, depth_bias, depth_unorm, color64, depth_alias, resolved_indices, lazy_access, lazy);
     detach.Reset();
-    runtime.Unload();
+    runtime.Unload(rex::kernel::TitleUnloadReason::kAppStop);
     app.Shutdown();
     std::cout << "PASS frames=" << frames << '\n';
     return 0;

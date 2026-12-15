@@ -9,10 +9,10 @@ index d06b0da274cf377a102bc7893b8780766c4a84b6..3c7db77323cfedb52ae3b963c0db82b3
 +
 +REX_XAM_FORWARD(__imp__XamIsNuiAutomationEnabled)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 9e5d190c4b4fad410619708e2bff7a99d953c154..5bfd54c0f4583773b89437537c17c2327704577f 100644
+index 15036f496e55bc6d2ce2ebfd3eb4aad76c7a15ee..a57d6944e44b539a0bf1d056d36daf8b316849cc 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -507,7 +507,7 @@ REX_EXPORT_STUB(__imp__XamIsDvrRecording);
+@@ -506,7 +506,7 @@
  REX_EXPORT_STUB(__imp__XamIsIptvEnabled);
  REX_EXPORT_STUB(__imp__XamIsNatalPlaybackEnabled);
  REX_EXPORT_STUB(__imp__XamIsNetworkCaptivePortal);

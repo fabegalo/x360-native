@@ -66,8 +66,10 @@ TEST_CASE("a failed title load keeps host graphics until App shutdown", "[sdk][r
     CHECK(rex::test::g_counts.graphics_shutdown == 0);
     app.Shutdown();
     CHECK(rex::test::g_counts.graphics_shutdown == 1);
-    CHECK_FALSE(app.GetGraphics().HasDriver());
+    // App releases the graphics interface itself at Shutdown in 0.15.
+    CHECK(rex::test::g_counts.graphics_attach == rex::test::g_counts.graphics_detach);
   }
+  CHECK(rex::test::g_counts.graphics_shutdown == 1);
   SetupFailureApp again(image);
   REQUIRE(again.Init({}));
   CHECK(again.Shutdown() == 0);

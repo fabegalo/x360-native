@@ -1,8 +1,8 @@
 diff --git a/src/kernel/memory.cpp b/src/kernel/memory.cpp
-index b569155d49273c12e1c5ca7333a0977f70940dea..94fc11b7a92e03c534c8a1d8e4e778ec6dfd7ec5 100644
+index 2ed25283c42d5f0120c789a24fa22da3c6d1c757..0a76c5d2645bbd57f14d78902ffdc685a293bd8c 100644
 --- a/src/kernel/memory.cpp
 +++ b/src/kernel/memory.cpp
-@@ -2265,6 +2265,16 @@ void PhysicalHeap::EnableAccessCallbacks(u32 physical_address, u32 length,
+@@ -2352,6 +2352,16 @@
              static_cast<size_t>(i - protect_system_page_first) * system_page_size_, protect_access);
          protect_system_page_first = UINT32_MAX;
        }

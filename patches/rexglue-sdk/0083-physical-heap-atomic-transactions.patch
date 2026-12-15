@@ -1,8 +1,8 @@
 diff --git a/src/kernel/memory.cpp b/src/kernel/memory.cpp
-index 848d6f75ab75a0940f50260ab76932577c89c2cc..cd982e6b93e42f7e799911f905ffe73a485d64bf 100644
+index fe977fd738075d2bd4032ff26007dbdae28164e7..47bb92ffdd48da399d5113645f6ce68b38dcaa0b 100644
 --- a/src/kernel/memory.cpp
 +++ b/src/kernel/memory.cpp
-@@ -2400,12 +2400,8 @@ bool PhysicalHeap::TriggerCallbacksLocked(u32 virtual_address, u32 length, bool
+@@ -2533,12 +2533,8 @@
  }
  
  std::unique_lock<rex::platform::RankedMutex> PhysicalHeap::AcquireHostPageReconcileLock() const {

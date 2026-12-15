@@ -1,8 +1,8 @@
 diff --git a/src/codegen/builder/control_flow.cpp b/src/codegen/builder/control_flow.cpp
-index 3689ffe0c5977913a1fcb4ac517fb742c546b4ee..1c87686cb8294cad6ec0f746f6d163d9b3084299 100644
+index bb3fd6571c13a6bb9332f41ea262800d9e56471a..c4749e27b43e63a6115dfee80d57a20ee7423837 100644
 --- a/src/codegen/builder/control_flow.cpp
 +++ b/src/codegen/builder/control_flow.cpp
-@@ -130,11 +130,17 @@ bool Build<PPC_INST_BCTR>(BuilderContext& ctx) {
+@@ -130,11 +130,17 @@
    }
  
    if (jt) {
@@ -22,7 +22,7 @@ index 3689ffe0c5977913a1fcb4ac517fb742c546b4ee..1c87686cb8294cad6ec0f746f6d163d9
  
        if (label == 0) {
          ctx.Println("\t\t__builtin_trap(); // ERROR - detected jump to null value");
-@@ -175,7 +181,12 @@ bool Build<PPC_INST_BCTR>(BuilderContext& ctx) {
+@@ -176,7 +182,12 @@
      }
  
      ctx.Println("\tdefault:");
@@ -95,10 +95,10 @@ index 489ceb296324699c3145246a931338f20e426d5b..83c2130cb377dd15d5f6994c696d2dcb
    void ComputeCodeRegions();
  
 diff --git a/src/codegen/function_scanner.cpp b/src/codegen/function_scanner.cpp
-index e4e449effa3c2f1e446cac63f028d3f770d38748..1ae3efe761127fdc7e2e7d42e4ca27d72cc47923 100644
+index 0934fc5848b36813b4196f139aecddf4535690bd..42a6ab169fbca2f46969857c181ecb8f3d5f0f5c 100644
 --- a/src/codegen/function_scanner.cpp
 +++ b/src/codegen/function_scanner.cpp
-@@ -184,6 +184,75 @@ Bounds ScanForBounds(DecodedBinary& decoded, const Limits& limits, u32 bctr_addr
+@@ -406,6 +406,75 @@
  
  }  // anonymous namespace
  
@@ -174,11 +174,12 @@ index e4e449effa3c2f1e446cac63f028d3f770d38748..1ae3efe761127fdc7e2e7d42e4ca27d7
  /**
   * The scan runs back from the bctr through mtctr, the load, the optional add of a base, and the
   * lis and addi or ori pairs of the table and base addresses. It does not stop at conditional
-@@ -665,7 +734,19 @@ BlockDiscoveryResult DiscoverBlocks(
+@@ -911,8 +980,19 @@
              }
            }
            if (!jt) {
--            jt = DetectJumpTable(decoded, limits, addr, containing_region, entry_point, func_end);
+-            jt = DetectJumpTable(decoded, limits, addr, containing_region, entry_point, func_end,
+-                                 known_functions);
 +            jt = DetectByteDispatch(decoded, addr, entry_point, containing_region.end);
 +            if (jt) {
 +              u32 local_end = containing_region.end;

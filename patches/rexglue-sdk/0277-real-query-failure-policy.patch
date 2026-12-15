@@ -1,8 +1,8 @@
 diff --git a/src/gpu/xenos/command_processor.cpp b/src/gpu/xenos/command_processor.cpp
-index 63fd111fd7001b1bdfb5a7b5f5e85fd1babb9987..f81cfd448c42087a104020dd5b9dee7cf9e69348 100644
+index 935e17b60ed3fb028f12ce5c71a60d0f93320b4f..ae2b2bb63c74b621b6917907465fd89b4aa8195b 100644
 --- a/src/gpu/xenos/command_processor.cpp
 +++ b/src/gpu/xenos/command_processor.cpp
-@@ -52,7 +52,8 @@ ZPDMode GetZPDMode(const XenosSettings& settings) {
+@@ -54,7 +54,8 @@
    if (mode == "fake") return ZPDMode::kFake;
    if (mode == "strict") return ZPDMode::kStrict;
    if (mode == "fast-alt") return ZPDMode::kFastAlt;
@@ -12,8 +12,8 @@ index 63fd111fd7001b1bdfb5a7b5f5e85fd1babb9987..f81cfd448c42087a104020dd5b9dee7c
  }
  void SetZPDMode(XenosSettings& settings, const std::string& mode) {
    if (auto result = settings.occlusion_query.Set(mode); !result)
-@@ -312,8 +313,7 @@ void CommandProcessor::WorkerThreadMain() {
-       REX_PROFILE_SCOPE_TEXT("gpu", "rex::gpu::CommandProcessor::Stall");
+@@ -361,8 +362,7 @@
+ #endif
        PrepareForWait();
        do {
 -        const int wait_time_ms = zpd_mode_ == ZPDMode::kStrict && zpd_awaited_report_count_
@@ -22,7 +22,7 @@ index 63fd111fd7001b1bdfb5a7b5f5e85fd1babb9987..f81cfd448c42087a104020dd5b9dee7c
          rex::platform::Wait(write_ptr_index_event_.get(), true,
                              std::chrono::milliseconds(wait_time_ms));
          if (zpd_mode_ == ZPDMode::kStrict && zpd_awaited_report_count_)
-@@ -1286,7 +1286,8 @@ bool CommandProcessor::ExecutePacketType3_EVENT_WRITE_ZPD(memory::RingBuffer* re
+@@ -1391,7 +1391,8 @@
      return true;
    }
  
@@ -32,20 +32,22 @@ index 63fd111fd7001b1bdfb5a7b5f5e85fd1babb9987..f81cfd448c42087a104020dd5b9dee7c
      // Z-Pass Done (ZPD) facilitates all D3D occlusion queries.
      // D3D fills the counters (usually ZPass_A + ZPass_B, but some 2005-2006 D3D
      // versions use ZFail_A + ZFail_B, and sometimes even both counters' B
-@@ -1295,10 +1296,10 @@ bool CommandProcessor::ExecutePacketType3_EVENT_WRITE_ZPD(memory::RingBuffer* re
+@@ -1400,10 +1401,10 @@
      // processor treats each event as a free-running sample counter snapshot.
      // VIZ_QUERY is a coarse hi-Z visibility test, not strictly an OQ.
      QueueZPDReport(report_address);
 -    return true;
-+    return !query_backend_failed_;
-   }
- 
+-  }
+-
 -  // Fake / fallback mode.
++    return !query_backend_failed_;
++  }
++
 +  // Explicitly selected fake mode only.
    if (GetXenosSettings().occlusion_query_fake_lower_threshold.Get() < 0) {
      return true;
    }
-@@ -1685,7 +1686,7 @@ void CommandProcessor::OnVIZSurveyDraw(bool measured) {
+@@ -1790,7 +1791,7 @@
        active_segment_.viz.generation == query.generation) {
      return;
    }
@@ -54,7 +56,7 @@ index 63fd111fd7001b1bdfb5a7b5f5e85fd1babb9987..f81cfd448c42087a104020dd5b9dee7c
  }
  
  void CommandProcessor::OnVIZQueryResolved(u32 id, u64 generation,
-@@ -1784,6 +1785,7 @@ void CommandProcessor::QueueZPDReport(u32 report_address) {
+@@ -1889,6 +1890,7 @@
      CloseQuerySegment();
    }
  
@@ -62,7 +64,7 @@ index 63fd111fd7001b1bdfb5a7b5f5e85fd1babb9987..f81cfd448c42087a104020dd5b9dee7c
    ZPDReport& report = zpd_current_report_;
    report.address = report_address;
    if (zpd_mode_ == ZPDMode::kStrict) {
-@@ -1830,6 +1832,12 @@ void CommandProcessor::QueueZPDReport(u32 report_address) {
+@@ -1935,6 +1937,12 @@
    active_segment_.segment_pending_begin = true;
  }
  
@@ -75,7 +77,7 @@ index 63fd111fd7001b1bdfb5a7b5f5e85fd1babb9987..f81cfd448c42087a104020dd5b9dee7c
  void CommandProcessor::OpenQuerySegment(bool can_close_submission) {
    ActiveQuerySegment& segment = active_segment_;
    if (segment.segment_active || query_segment_opening_ || !CanOpenQuery()) {
-@@ -1844,17 +1852,7 @@ void CommandProcessor::OpenQuerySegment(bool can_close_submission) {
+@@ -1949,17 +1957,7 @@
  
    EnsureQueryResources();
    if (!IsQueryPoolReady()) {
@@ -94,7 +96,7 @@ index 63fd111fd7001b1bdfb5a7b5f5e85fd1babb9987..f81cfd448c42087a104020dd5b9dee7c
      return;
    }
  
-@@ -1865,29 +1863,10 @@ void CommandProcessor::OpenQuerySegment(bool can_close_submission) {
+@@ -1970,29 +1968,10 @@
    query_segment_opening_ = true;
    QueryOpenResult result = OpenQuery(can_close_submission);
    query_segment_opening_ = false;
@@ -126,7 +128,7 @@ index 63fd111fd7001b1bdfb5a7b5f5e85fd1babb9987..f81cfd448c42087a104020dd5b9dee7c
      return;
    }
    segment.segment_active = true;
-@@ -1905,6 +1884,7 @@ void CommandProcessor::CloseQuerySegment() {
+@@ -2010,6 +1989,7 @@
    const bool closed = CloseQuery(
        segment.report ? zpd_current_report_.handle : kInvalidReportHandle,
        segment.viz, submission);
@@ -134,7 +136,7 @@ index 63fd111fd7001b1bdfb5a7b5f5e85fd1babb9987..f81cfd448c42087a104020dd5b9dee7c
    if (segment.report && closed) {
      zpd_current_report_.pending_segments++;
      zpd_current_report_.last_segment_end_submission = submission;
-@@ -1916,8 +1896,8 @@ void CommandProcessor::CloseQuerySegment() {
+@@ -2021,8 +2001,8 @@
        query.last_segment_end_submission = submission;
        ++viz_pending_resolves_;
      } else {
@@ -145,7 +147,7 @@ index 63fd111fd7001b1bdfb5a7b5f5e85fd1babb9987..f81cfd448c42087a104020dd5b9dee7c
      }
    }
    // The report resumes at the next opportunity if this segment counted for
-@@ -2002,6 +1982,7 @@ CommandProcessor::ZPDReport* CommandProcessor::FindZPDReport(
+@@ -2107,6 +2087,7 @@
  }
  
  void CommandProcessor::PrepareZPDForWait() {
@@ -153,7 +155,7 @@ index 63fd111fd7001b1bdfb5a7b5f5e85fd1babb9987..f81cfd448c42087a104020dd5b9dee7c
    ReportHandle awaited_handle = kInvalidReportHandle;
    for (const ZPDReport& report : zpd_reports_) {
      if (report.awaited) {
-@@ -2031,43 +2012,15 @@ void CommandProcessor::PrepareZPDForWait() {
+@@ -2136,43 +2117,15 @@
      return;
    }
  
@@ -201,22 +203,22 @@ index 63fd111fd7001b1bdfb5a7b5f5e85fd1babb9987..f81cfd448c42087a104020dd5b9dee7c
      zpd_sample_counter_ += front.delta;
      if (front.speculative) {
 diff --git a/src/gpu/xenos/command_processor.h b/src/gpu/xenos/command_processor.h
-index 9c36e30b86fc2ff630451e8f0a41b1289418afed..d0ba29fe80273a1dad3a4aa6919661126b70e3e1 100644
+index 7e6a178a24d2d353f8617f80959c722aca92580d..20707ced5d526c11464bd0d3a9f04ee1e58602b9 100644
 --- a/src/gpu/xenos/command_processor.h
 +++ b/src/gpu/xenos/command_processor.h
-@@ -64,11 +64,6 @@ struct ResolveRange {
+@@ -63,11 +63,6 @@
+   u32 start;
    u32 count;
  };
- 
+-
 -// Clock backstop for strict retire, triggered on the first failed guest wait.
 -constexpr u64 kStrictZPDRetireDeadlineMs = 2;
 -// The fast modes only need to keep queue growth in check.
 -constexpr u64 kFastZPDRetireDeadlineMs = 250;
--
+ 
  // Cap for the fast-mode cached delta map.  Games reuse a small set of report
  // addresses so this should never be hit, but prevents unbounded growth if a
- // title cycles through unique addresses.  Clearing the cache has no
-@@ -502,6 +497,7 @@ class REX_GPU_XENOS_API CommandProcessor : public rex::NonCopyable {
+@@ -509,6 +504,7 @@
    // Queues the current interval at report_address and starts the next one.
    void QueueZPDReport(u32 report_address);
    // Opens a new host query segment when CanOpenQuery is true.
@@ -224,7 +226,7 @@ index 9c36e30b86fc2ff630451e8f0a41b1289418afed..d0ba29fe80273a1dad3a4aa691966112
    void OpenQuerySegment(bool can_close_submission);
    // Closes the current segment at a submission or render pass boundary.
    // The report and VIZ ID stay open and a new segment will open at the next
-@@ -528,8 +524,7 @@ class REX_GPU_XENOS_API CommandProcessor : public rex::NonCopyable {
+@@ -535,8 +531,7 @@
    // Handles a strict report the guest is waiting on while the ring is empty.
    void PrepareZPDForWait();
    // Called from PrepareForWait and submission boundaries so retired reports
@@ -234,7 +236,7 @@ index 9c36e30b86fc2ff630451e8f0a41b1289418afed..d0ba29fe80273a1dad3a4aa691966112
    void PumpPendingRetire();
    // Guest writeback.
    void WriteZPDReport(u32 report_address, const XenosZPDReport& value);
-@@ -544,8 +539,7 @@ class REX_GPU_XENOS_API CommandProcessor : public rex::NonCopyable {
+@@ -551,8 +546,7 @@
      zpd_sample_counter_ = {};
      zpd_speculative_sample_counter_ = {};
      fake_zpd_sample_count_ = 0;
@@ -244,7 +246,7 @@ index 9c36e30b86fc2ff630451e8f0a41b1289418afed..d0ba29fe80273a1dad3a4aa691966112
    }
  
    // VIZ_QUERY has the scan converter track 64 query IDs. An ID is visible when
-@@ -682,7 +676,7 @@ class REX_GPU_XENOS_API CommandProcessor : public rex::NonCopyable {
+@@ -692,7 +686,7 @@
  
    const Setting<bool>* driver_readback_memexport_ = nullptr;
  
@@ -253,7 +255,7 @@ index 9c36e30b86fc2ff630451e8f0a41b1289418afed..d0ba29fe80273a1dad3a4aa691966112
  
    ReportHandle zpd_next_report_handle_ = 1;
    // The report the next event will end. No handle means nothing is measuring.
-@@ -702,11 +696,10 @@ class REX_GPU_XENOS_API CommandProcessor : public rex::NonCopyable {
+@@ -712,11 +706,10 @@
    XenosZPDReport zpd_speculative_sample_counter_;
    std::unordered_map<u32, XenosZPDReport> fast_zpd_report_cached_deltas_;
  
@@ -267,18 +269,18 @@ index 9c36e30b86fc2ff630451e8f0a41b1289418afed..d0ba29fe80273a1dad3a4aa691966112
    // Set by the backend when resolution scale changes.
    u32 zpd_draw_resolution_scale_x_ = 1;
 diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
-index 1b531ed7c484aba3ef6044933eaa9734ad3ceb06..cfd964ce6f11660aba56d6cfefa10532c67712e2 100644
+index e7f8e46c7b370249b2bbe72ad1a76356534e8f29..f92040530b6fbd3a81ac0b6670fe91fd2c977bee 100644
 --- a/src/gpu/xenos/d3d12/command_processor.cpp
 +++ b/src/gpu/xenos/d3d12/command_processor.cpp
-@@ -2134,6 +2134,7 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
+@@ -2134,6 +2134,7 @@
+                                       [[maybe_unused]] bool major_mode_explicit) {
    REX_PROFILE_SCOPE("gpu");
- #endif  // REXGPU_FINE_GRAINED_DRAW_SCOPES
  
 +  if (query_backend_failed_) return false;
    const xenos::RegisterFile& regs = *register_file_;
    const bool viz_survey = draw_state::IsVIZSurveyDraw(regs, GetXenosSettings().occlusion_query_viz.Get());
  
-@@ -2367,6 +2368,12 @@ bool D3D12CommandProcessor::IssueDraw([[maybe_unused]] xenos::PrimitiveType prim
+@@ -2368,6 +2369,12 @@
    zpd_draw_resolution_scale_y_ = texture_cache_->GetDrawResolutionScaleY();
    UpdateQuerySegment(zpd_draw_resolution_scale_x_ * zpd_draw_resolution_scale_y_,
                       zpd_hybrid, viz_survey);
@@ -292,10 +294,10 @@ index 1b531ed7c484aba3ef6044933eaa9734ad3ceb06..cfd964ce6f11660aba56d6cfefa10532
    // Update system constants before uploading them.
    // TODO(Triang3l): With ROV, pass the disabled render target mask for safety.
 diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
-index 879bd8c45963030e50e6243ac80fd6ac192a96fa..4b7c41cf18dae6bf9d323cb96f888f9b9f7d79f6 100644
+index 13c3bbb81872cd08cf1af2dbd9e4cf9e5dc11bc6..7a4ceb71ff54b0f24f7b5c3c2ddf2d14af1aad3c 100644
 --- a/src/gpu/xenos/vulkan/command_processor.cpp
 +++ b/src/gpu/xenos/vulkan/command_processor.cpp
-@@ -3636,6 +3636,7 @@ bool VulkanCommandProcessor::IssueDraw(xenos::PrimitiveType prim_type, u32 index
+@@ -3638,6 +3638,7 @@
    REX_PROFILE_SCOPE("gpu");
  #endif  // XE_GPU_FINE_GRAINED_DRAW_SCOPES
  
@@ -303,7 +305,7 @@ index 879bd8c45963030e50e6243ac80fd6ac192a96fa..4b7c41cf18dae6bf9d323cb96f888f9b
    const xenos::RegisterFile& regs = *register_file_;
    const bool viz_survey = draw_state::IsVIZSurveyDraw(regs);
    const bool query_fsi = render_target_cache_->GetPath() == RenderTargetCache::Path::kPixelShaderInterlock &&
-@@ -3945,6 +3946,9 @@ bool VulkanCommandProcessor::IssueDraw(xenos::PrimitiveType prim_type, u32 index
+@@ -3958,6 +3959,9 @@
    VkDeviceSize predicate_offset = 0;
    const VkBuffer predicate_buffer = BindVIZPredicate(predicate_offset);
    UpdateQuerySegment(draw_resolution_scale_x * draw_resolution_scale_y, zpd_hybrid, viz_survey);
@@ -313,7 +315,7 @@ index 879bd8c45963030e50e6243ac80fd6ac192a96fa..4b7c41cf18dae6bf9d323cb96f888f9b
    draw_state::HostViewport viewport_info;
    // maxViewportDimensions alone suffices since viewportBoundsRange[1] is at least twice as large.
    // directly to pixel address and to things like ps_param_gen.
-@@ -4139,6 +4143,12 @@ bool VulkanCommandProcessor::IssueDraw(xenos::PrimitiveType prim_type, u32 index
+@@ -4155,6 +4159,12 @@
    SubmitBarriersAndEnterRenderTargetCacheRenderPass(
        render_target_cache_->GetLastUpdateRenderPass(),
        render_target_cache_->GetLastUpdateFramebuffer());
@@ -327,12 +329,12 @@ index 879bd8c45963030e50e6243ac80fd6ac192a96fa..4b7c41cf18dae6bf9d323cb96f888f9b
    if (zpd_counter_index_force_update_) {
    UpdateSystemConstantValues(primitive_polygonal, primitive_processing_result,
 diff --git a/src/gpu/xenos/xenos_settings.h b/src/gpu/xenos/xenos_settings.h
-index 0d22f41a4448294652f9a74fa67c4af703d64c9b..dedd40461ec9a08f8d622bfe0f2ea076a321239c 100644
+index a2b4c117615684cc0b30a716f334f8269d9f1a39..4e26110d400339acbcde276beaa4a4e38b15e2bf 100644
 --- a/src/gpu/xenos/xenos_settings.h
 +++ b/src/gpu/xenos/xenos_settings.h
-@@ -81,7 +81,7 @@ class XenosSettings : public SettingOwner {
-               "Refresh the page valid state from GPU written memory at frame end. Turning it off "
-               "lowers CPU cost but may break memory coherency");
+@@ -85,7 +85,7 @@
+               "Fewer texture reloads, more write faults",
+               kRequiresRestart);
    REX_SETTING(bool, occlusion_query_enable, true, "Enable host occlusion query handling");
 -  REX_SETTING(std::string, occlusion_query, "fast", "ZPD report mode", Allowed("fake", "fast", "fast-alt", "strict"), kRestart);
 +  REX_SETTING(std::string, occlusion_query, "strict", "ZPD report mode", Allowed("fake", "fast", "fast-alt", "strict"), kRestart);

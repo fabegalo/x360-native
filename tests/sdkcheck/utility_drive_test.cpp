@@ -31,7 +31,7 @@ struct UtilitySession {
     REQUIRE(runtime.GetTitlePaths().imports.Set(""));
   }
   ~UtilitySession() {
-    runtime.Unload();
+    runtime.Unload(rex::kernel::TitleUnloadReason::kAppStop);
     CHECK(runtime.GetTitlePaths().game_root.Reset());
     CHECK(runtime.GetTitlePaths().entry.Reset());
     CHECK(runtime.GetTitlePaths().imports.Reset());

@@ -4,7 +4,7 @@
 
 class AvatarEditorApp : public x360n::SessionTitleApp {
  public:
-  AvatarEditorApp() : SessionTitleApp("avatar_editor_17559", kPPCImageConfig) {}
+  AvatarEditorApp() : SessionTitleApp("avatar_editor_17559", GetRecompiledModule()) {}
  protected:
   bool IsSystemApplication() const override { return true; }
   rex::Result<void> OnConfigure(rex::SettingsRegistry& settings) override {

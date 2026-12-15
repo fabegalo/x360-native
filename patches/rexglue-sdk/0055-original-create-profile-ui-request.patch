@@ -11,10 +11,10 @@ index e107f780414dd2881ad42467d363f45d8e8490d7..9611bce2efb4652448763bcacc62cd16
 +
 +REX_XAM_FORWARD(__imp__XamShowCreateProfileUIEx)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 1cd63cec1724a81b06bb891a276e6ddecb76a3a3..6bedefe2d8c9f8b775ad1855cd359dfc89371ad1 100644
+index 664d81879359eb66737e3bd4f9023480ca55ad48..67c9cc3ae31dd14292316d4f5f620e286dfa34be 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1358,8 +1358,8 @@ REX_EXPORT_STUB(__imp__XamShowBeaconsUI);
+@@ -1357,8 +1357,8 @@
  REX_EXPORT_STUB(__imp__XamShowBrandedKeyboardUI);
  REX_EXPORT_STUB(__imp__XamShowChangeGamerTileUI);
  REX_EXPORT_STUB(__imp__XamShowComplaintUI);

@@ -1,17 +1,23 @@
 diff --git a/src/codegen/function_scanner.cpp b/src/codegen/function_scanner.cpp
-index 88446119bf04eb56dd4ee9a3f590db3b3f196316..ce5ba0f4beb2cb87d73c65fb78ab5e3261693c41 100644
+index f423d96d7a86d5d4935d5c20daaade9908ad5adc..a2488b9206cb005b1ebf869aeeff4b2d530f071c 100644
 --- a/src/codegen/function_scanner.cpp
 +++ b/src/codegen/function_scanner.cpp
-@@ -661,6 +661,9 @@ std::optional<JumpTable> DetectJumpTable(DecodedBinary& decoded, const Limits& l
+@@ -905,10 +905,11 @@
      return std::nullopt;
    }
  
+-  REXCG_TRACE(
+-      "detectJumpTable: bctr=0x{:08X} table=0x{:08X} entries={} stop={} type={} funcEnd=0x{:08X}",
+-      bctr_addr, table_addr, jt.targets.size(), stop_reason, static_cast<int>(table_type),
+-      func_end);
 +  const u32 entry_size = table_type == JumpTableType::kAbsolute ? 4 :
 +                         table_type == JumpTableType::kShortOffset ? 2 : 1;
 +  jt.table_byte_length = static_cast<u32>(jt.targets.size()) * entry_size;
-   REXCG_TRACE("detectJumpTable: bctr=0x{:08X} table=0x{:08X} entries={} funcEnd=0x{:08X}",
-               bctr_addr, table_addr, jt.targets.size(), func_end);
++  REXCG_TRACE("detectJumpTable: bctr=0x{:08X} table=0x{:08X} entries={} funcEnd=0x{:08X}",
++              bctr_addr, table_addr, jt.targets.size(), func_end);
    return jt;
+ }
+ 
 diff --git a/src/codegen/function_types.h b/src/codegen/function_types.h
 index 4376704f6b27a0d21e53af3f5777615a56724c82..411db6b6e067de88b3342d6a4afc832460fb9977 100644
 --- a/src/codegen/function_types.h

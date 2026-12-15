@@ -103,10 +103,10 @@ index 38a15213fbe934f927bd90a471e34796f96f9655..cb6895019a44e1655a08c480b63fb0a1
 +
 +REX_XAM_FORWARD(__imp__XamLoaderRegisterLaunchRequestCallback)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 254d1a04a9a7c67f75254f64b2e8e2cd44dbc6e9..a37d4ac3fce55a5b430a350710c7eb1b80ff45c4 100644
+index 834540cb875be20e2d23d33f33feeca6f1856c6c..1c25ed1c51e92493f471ce9999a9c07c25f980f9 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -535,7 +535,6 @@ REX_EXPORT_STUB(__imp__XamLoaderLaunchTitleForReason);
+@@ -534,7 +534,6 @@
  REX_EXPORT_STUB(__imp__XamLoaderLaunchTitleOnDvd);
  
  REX_EXPORT_STUB(__imp__XamLoaderRebootToServerDash);

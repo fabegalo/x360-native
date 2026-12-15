@@ -1,8 +1,8 @@
 diff --git a/include/rex/guest.h b/include/rex/guest.h
-index 8cd5d11cc141d414abe87f653a14f0902357282b..6673d05787c1c5b7ba9ae0f16a9619186f4ae2bb 100644
+index eb17a3a37e7fb2ec5470b1300fa36217350b60cc..b0dee5245fec01d225cc7c3035df45249dac7c27 100644
 --- a/include/rex/guest.h
 +++ b/include/rex/guest.h
-@@ -97,6 +97,11 @@ class IPhysicalMemory {
+@@ -98,6 +98,11 @@
     */
    [[nodiscard]] virtual Result<u32> LoadAcquire32(u32 address) = 0;
  
@@ -15,10 +15,10 @@ index 8cd5d11cc141d414abe87f653a14f0902357282b..6673d05787c1c5b7ba9ae0f16a961918
    [[nodiscard]] virtual Result<void> NotifyPhysicalWrite(PhysicalRange range) = 0;
  };
 diff --git a/include/rex/kernel/heap.h b/include/rex/kernel/heap.h
-index c58accadaada7708ac0f1ee3bfc1e95d26ec789e..9d10474eb0cbd14089e2240824f7ae5053dd32f8 100644
+index 00f0cd98435d8011e764d4ae38dc5041217f02de..931716699e9561ab4ccc2bbd79c1d1d9acb6aa74 100644
 --- a/include/rex/kernel/heap.h
 +++ b/include/rex/kernel/heap.h
-@@ -688,6 +688,9 @@ class REX_KERNEL_API GuestAddressSpace : public ISystemHeap {
+@@ -753,6 +753,9 @@
     */
    u32 GetPhysicalAddress(u32 address) const;
  
@@ -29,10 +29,10 @@ index c58accadaada7708ac0f1ee3bfc1e95d26ec789e..9d10474eb0cbd14089e2240824f7ae50
  
    void Fill(u32 address, u32 size, u8 value) const;
 diff --git a/src/kernel/memory.cpp b/src/kernel/memory.cpp
-index d41a593f821c87f2f66809544b5e7826be1f8d9f..b569155d49273c12e1c5ca7333a0977f70940dea 100644
+index 11c9254ac745429fe28dec5be75e792452daa3a4..2ed25283c42d5f0120c789a24fa22da3c6d1c757 100644
 --- a/src/kernel/memory.cpp
 +++ b/src/kernel/memory.cpp
-@@ -571,6 +571,27 @@ u32 GuestAddressSpace::HostToGuestVirtual(const void* host_address) const {
+@@ -571,6 +571,27 @@
    return rex::memory::HostPtrToGuest(virtual_membase_, host_address);
  }
  
@@ -64,17 +64,17 @@ diff --git a/src/kernel/title_context.cpp b/src/kernel/title_context.cpp
 index 278a29f74537aa25e78deddaea2d9fd1411365b8..a88bd0a8775bc11a43392d55bb56852f16fbc475 100644
 --- a/src/kernel/title_context.cpp
 +++ b/src/kernel/title_context.cpp
-@@ -100,6 +100,10 @@ Result<void> TitleContext::CopyToPhysical(u32 address, std::span<const std::byte
+@@ -98,6 +98,10 @@
+   kernel::GuestAddressSpace& memory = *StateOf(runtime_).GetAddressSpace();
+   std::memcpy(memory.TranslatePhysical<u8*>(address), data.data(), data.size());
    return NotifyPhysicalWrite({address, static_cast<u32>(data.size())});
- }
- 
-+bool TitleContext::IsPhysicalRangeAllocated(PhysicalRange range) {
-+  return StateOf(runtime_).GetAddressSpace()->IsPhysicalRangeAllocated(range.address, range.length);
 +}
 +
++bool TitleContext::IsPhysicalRangeAllocated(PhysicalRange range) {
++  return StateOf(runtime_).GetAddressSpace()->IsPhysicalRangeAllocated(range.address, range.length);
+ }
+ 
  Result<void> TitleContext::NotifyPhysicalWrite(PhysicalRange range) {
-   if (!InPhysical(range.address, range.length)) return std::unexpected(OutOfRange());
-   if (!range.length) return {};
 diff --git a/src/kernel/title_context.h b/src/kernel/title_context.h
 index a0c2d1927613af03f5e7d4f1e5b1b9b77f118123..59cf23da2e2fdbda5877607f0cc576179e33357d 100644
 --- a/src/kernel/title_context.h
@@ -88,10 +88,10 @@ index a0c2d1927613af03f5e7d4f1e5b1b9b77f118123..59cf23da2e2fdbda5877607f0cc57617
    [[nodiscard]] ScopeGuard AddWriteListener(IPhysicalWriteListener& listener) override;
    void WatchPhysicalWrites(PhysicalRange range) override;
 diff --git a/tests/unit/gpu/fake_title_context.h b/tests/unit/gpu/fake_title_context.h
-index 031eaad73b508dcf860c5600d2ba52a92e8bbbee..5882a97c7b7bb3260190102df38554d923531b7b 100644
+index 9918f809dc62de00ca39573d20be00085dd40bd4..ba67da2d8128f7f7fce4d9de4e9592e0a837720d 100644
 --- a/tests/unit/gpu/fake_title_context.h
 +++ b/tests/unit/gpu/fake_title_context.h
-@@ -58,6 +58,9 @@ class FakeTitleContext final : public IPhysicalMemory,
+@@ -58,6 +58,9 @@
    Result<u32> LoadAcquire32(u32 address) override {
      return memory_.TranslatePhysical<const be_u32*>(address)->Load(std::memory_order_acquire);
    }
@@ -102,10 +102,10 @@ index 031eaad73b508dcf860c5600d2ba52a92e8bbbee..5882a97c7b7bb3260190102df38554d9
      if (u64{range.address} + range.length > 0x20000000ull)
        return Err(ErrorCategory::kMemory, "physical write outside memory");
 diff --git a/tests/unit/kernel/title_context_test.cpp b/tests/unit/kernel/title_context_test.cpp
-index 628f0fbe35c8d991598fc61ead3594caa8a0e96d..1a1b2e1d33baefe257c7517dc974eed874e20208 100644
+index 5aa086ac1eab7ae62be2e216e011b20a20ffe6c0..0ca727d6c5b061501e6215d5b9edf97727fc7600 100644
 --- a/tests/unit/kernel/title_context_test.cpp
 +++ b/tests/unit/kernel/title_context_test.cpp
-@@ -225,3 +225,26 @@ REX_TEST_CASE("an achievement shows the text of its lock state", "[kernel][title
+@@ -296,3 +296,26 @@
    achievement.unlocked = true;
    CHECK(achievement.GetDescription() == "Done");
  }

@@ -18,7 +18,7 @@ index 0a9fd2e901e9d62a3d67d3519427c50d87c1a453..a74831fff631cfad756dee5325692de6
  class UIEvent {
   public:
 diff --git a/src/ui/ui_event.cpp b/src/ui/ui_event.cpp
-index a31a28c9e87be7362ce174e53578d9ee30d11629..89baa3f364ec3eb85751683759e59c839e3d367c 100644
+index 51e457ea24be0501380f501fe4ef2cd6789ba65f..d05824c8071c08443803b39c4d34702686638790 100644
 --- a/src/ui/ui_event.cpp
 +++ b/src/ui/ui_event.cpp
 @@ -1,5 +1,8 @@
@@ -30,7 +30,7 @@ index a31a28c9e87be7362ce174e53578d9ee30d11629..89baa3f364ec3eb85751683759e59c83
  
  #include <rex/logging/log_category.h>
  #include <rex/apu/audio_system.h>
-@@ -97,6 +100,26 @@ void UISystem::State::OnInputEvent(InputEvent& event) {
+@@ -97,6 +100,26 @@
      RefreshCapture();
      return;
    }
@@ -58,10 +58,10 @@ index a31a28c9e87be7362ce174e53578d9ee30d11629..89baa3f364ec3eb85751683759e59c83
      std::lock_guard delivery(delivery_mutex);
      std::vector<rex::ui::IUIEventListener*> snapshot;
 diff --git a/tests/unit/ui/ui_harness.h b/tests/unit/ui/ui_harness.h
-index 666d1a5ef37ad04482006d47fb728ad2fbdf9f30..b2435fc01f7115739ab77f77dab7da8af5b65b60 100644
+index cbd41060e06580cd83d56e8b9707c6f095a37c5b..639da6eb0391fa8f3ca31b6e565ad0e85b52f6cc 100644
 --- a/tests/unit/ui/ui_harness.h
 +++ b/tests/unit/ui/ui_harness.h
-@@ -49,6 +49,7 @@ struct FakeUIData {
+@@ -49,6 +49,7 @@
    bool has_display = true;
    bool open_fails = false;
    bool window_open = false;
@@ -69,7 +69,7 @@ index 666d1a5ef37ad04482006d47fb728ad2fbdf9f30..b2435fc01f7115739ab77f77dab7da8a
    bool focus = true;
    bool quit = false;
    bool woken = false;
-@@ -146,6 +147,7 @@ class FakeUIDriver : public rex::ui::IUIDriver {
+@@ -146,6 +147,7 @@
      if (!g_ui.window_open) {
        return Err<rex::NativeWindow>(ErrorCategory::kNotFound, "closed");
      }
@@ -78,7 +78,7 @@ index 666d1a5ef37ad04482006d47fb728ad2fbdf9f30..b2435fc01f7115739ab77f77dab7da8a
      window.type = rex::NativeWindow::Type::kX11;
      window.window = reinterpret_cast<void*>(0x1234);
 diff --git a/tests/unit/ui/ui_system_test.cpp b/tests/unit/ui/ui_system_test.cpp
-index 77c11feb1732c25f21f82e2b1b042292e3d34e6e..03a37545ee4c4e5f23b2cd7e7f1a8d0e64e34712 100644
+index e2e37a43a91b24eab068af81ff64e370833d576d..b6660a31414d3202e66925208a207827b73a5951 100644
 --- a/tests/unit/ui/ui_system_test.cpp
 +++ b/tests/unit/ui/ui_system_test.cpp
 @@ -9,6 +9,9 @@
@@ -91,7 +91,7 @@ index 77c11feb1732c25f21f82e2b1b042292e3d34e6e..03a37545ee4c4e5f23b2cd7e7f1a8d0e
  
  #include <atomic>
  #include <chrono>
-@@ -911,3 +914,57 @@ REX_TEST_CASE("RunSynchronous inside a setting change function returns without r
+@@ -990,3 +993,57 @@
    CHECK(ui.RunSynchronous([&] { ran = true; }));
    CHECK(ran);
  }

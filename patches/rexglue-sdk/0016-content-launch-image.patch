@@ -9,10 +9,10 @@ index e4e62f06586a51b9dbe0df44c0e4e95ea2f538c9..d2dc5701012a922575a1b1412e47c83a
 +
 +REX_XAM_FORWARD(__imp__XamContentLaunchImageInternalEx)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index bd136f28d604b3ebb64efd22eb5dee43452a0371..64f148c81fcc02646fe3a6e75f864f197d6d4840 100644
+index 582638560cf21addb511212c741ae6c0f20e4da5..374ebfb22dc44f4f039d226848e8ed4c1661f573 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1070,7 +1070,7 @@ REX_EXPORT_STUB(__imp__XamContentIsGameInstalledToHDD);
+@@ -1069,7 +1069,7 @@
  REX_EXPORT_STUB(__imp__XamContentLaunchImage);
  REX_EXPORT_STUB(__imp__XamContentLaunchImageFromFileInternal);
  REX_EXPORT_STUB(__imp__XamContentLaunchImageInternal);

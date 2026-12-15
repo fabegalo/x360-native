@@ -9,10 +9,10 @@ index a2f7e333e706eadef0a1a3167816ffed4cb1d731..81a9b34cd849f1124eecb2fec4fc5ab2
 +
 +REX_XAM_FORWARD(__imp__XamNetworkStorageDeviceHasCacheFile)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 71d7d930383b4341b41b0a993c7a6ae7cede9b66..736c0eb4dd175596ca9757be5421e86dd29869e9 100644
+index 1ebc6a4225f4139b5ba911b0fc8401342e8a1b8f..28a22fd31e00f580192d2030463632c683796a72 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -572,7 +572,7 @@ REX_EXPORT_STUB(__imp__XamNetworkStorageAppLauncherLaunchIfRunning);
+@@ -571,7 +571,7 @@
  REX_EXPORT_STUB(__imp__XamNetworkStorageCheckOutTitle);
  REX_EXPORT_STUB(__imp__XamNetworkStorageCreateCacheOnDevice);
  REX_EXPORT_STUB(__imp__XamNetworkStorageDeleteCacheOnDevice);

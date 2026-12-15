@@ -1,46 +1,144 @@
 diff --git a/include/rex/app/title_app.h b/include/rex/app/title_app.h
-index e7305495ce6f3da2e6fad66979dae5eaa23d7827..f6c43db3f36f07ef892572f0f014b7e5fdf91719 100644
+index 4c7ebf8ea12512567f23f46e841e9e49f72b7dc4..1c8007305ac9f67b8eb9d50427328f654be62617 100644
 --- a/include/rex/app/title_app.h
 +++ b/include/rex/app/title_app.h
-@@ -41,6 +41,7 @@ class REX_APP_API TitleApp : public App {
-    * @param image The recompiled image the codegen header declares.
+@@ -46,17 +46,8 @@
+    * @param code The recompiled module, such as the one GetRecompiledModule returns. It must have
+    * static storage duration. The first Load adds it to the module group.
     */
-   TitleApp(std::string_view app_name, const ppc::PPCImage& image);
+-  TitleApp(std::string_view app_name, kernel::RecompiledModule& code);
+-
+-  /**
+-   * @param app_name The app name.
+-   * @param variants The recompiled module of each variant of the title, such as
+-   * GetRecompiledModules returns. The app keeps the span. The span and the modules must have static
+-   * storage duration. Load selects the module whose section digest equals the one of the
+-   * game executable and adds it to the module group. A later Load of another variant fails until a
+-   * reload.
+-   */
+-  TitleApp(std::string_view app_name, std::span<kernel::RecompiledModule* const> variants);
++  TitleApp(std::string_view app_name, const ppc::PPCImage& image);
 +  TitleApp(std::string_view app_name, const ppc::PPCImage& image, bool host_function_table);
    ~TitleApp() override;
  
    /**
 diff --git a/include/rex/kernel/title_runtime.h b/include/rex/kernel/title_runtime.h
-index 5b50ee2701fed817815e8e7a3c92babdd180a198..24f67443fba6332189f096529654861960912f02 100644
+index 2ba654fbdbb52cae919ee85cf1225f8ce7803498..1576d54412676b43a66dcb3bb876fa11c9e3bc9a 100644
 --- a/include/rex/kernel/title_runtime.h
 +++ b/include/rex/kernel/title_runtime.h
-@@ -94,6 +94,8 @@ class REX_KERNEL_API TitleRuntime final : public rex::NonCopyable {
-    * @param image The recompiled image the codegen header declares.
-    */
-   explicit TitleRuntime(const ppc::PPCImage& image);
+@@ -101,8 +101,14 @@
+  */
+ class REX_KERNEL_API TitleRuntime final : public rex::NonCopyable {
+  public:
+-  /** Creates an unloaded runtime with no image selector. */
+-  TitleRuntime();
++  /**
++   * Creates an unloaded runtime.
++   *
++   * @param image The recompiled image the codegen header declares.
++   */
++  explicit TitleRuntime(const ppc::PPCImage& image);
 +  // Must match the entrypoint's REX_HOST_FUNCTION_TABLE codegen setting.
 +  TitleRuntime(const ppc::PPCImage& image, bool host_function_table);
  
-   /** Unloads the title when it is loaded. */
+   /** Unloads a loaded title with TitleUnloadReason::kAppStop. */
    ~TitleRuntime();
 diff --git a/src/app/title_app.cpp b/src/app/title_app.cpp
-index 3a8f50e957f2334bd34ce60f2acbf4bdac852afb..26572853984b8bfd309c116d0630adbeaf59f987 100644
+index 3e991a86d144f6ab6f9c69e1f1a42f77d0b7f72e..28edbf39962afdb21900132b8002bd4a2a75bcf2 100644
 --- a/src/app/title_app.cpp
 +++ b/src/app/title_app.cpp
-@@ -82,7 +82,7 @@ std::string ExitMessage(rex::kernel::TitleExitReason reason) {
+@@ -89,8 +89,7 @@
  }  // namespace
  
  struct TitleApp::State {
--  explicit State(const ppc::PPCImage& image) : runtime(image) {}
+-  explicit State(rex::kernel::RecompiledModule& module) : single{&module}, variants(single) {}
+-  explicit State(std::span<rex::kernel::RecompiledModule* const> modules) : variants(modules) {}
 +  State(const ppc::PPCImage& image, bool host_function_table) : runtime(image, host_function_table) {}
  
    rex::kernel::TitleRuntime runtime;
-   ScopeGuard exit_guard;
-@@ -92,7 +92,10 @@ struct TitleApp::State {
+   std::array<rex::kernel::RecompiledModule*, 1> single{};
+@@ -106,83 +105,11 @@
+   std::atomic<bool> restart_queued{false};
  };
  
- TitleApp::TitleApp(std::string_view app_name, const ppc::PPCImage& image)
--    : App(app_name), state_(std::make_unique<State>(image)) {
+-TitleApp::TitleApp(std::string_view app_name, kernel::RecompiledModule& code)
+-    : App(app_name), state_(std::make_unique<State>(code)) {
+-  InstallImageSelector();
+-}
+-
+-TitleApp::TitleApp(std::string_view app_name, std::span<kernel::RecompiledModule* const> variants)
+-    : App(app_name), state_(std::make_unique<State>(variants)) {
+-  REX_ASSERT(!variants.empty(), "TitleApp needs at least one recompiled module");
+-  InstallImageSelector();
+-}
+-
+-void TitleApp::InstallImageSelector() {
+-  std::ignore = state_->runtime.SetImageSelector([this](const kernel::ImageQuery& query)
+-                                                     -> Result<kernel::IRecompiledImage*> {
+-    const auto name_of = [](const kernel::RecompiledModule& module) {
+-      const char* variant = module.GetImage().variant;
+-      return variant != nullptr ? std::string(variant) : std::string(module.GetName());
+-    };
+-    if (state_->variants.empty()) {
+-      return Err<kernel::IRecompiledImage*>(ErrorCategory::kRuntime,
+-                                            "TitleApp has no recompiled module");
+-    }
+-    kernel::RecompiledModule* selected = state_->variants.front();
+-    if (state_->variants.size() > 1) {
+-      const auto fail = [](std::string message) {
+-        return Err<kernel::IRecompiledImage*>(ErrorCategory::kRuntime, std::move(message));
+-      };
+-      const auto is_zero =
+-          std::ranges::all_of(query.section_digest, [](u8 byte) { return byte == 0; });
+-      if (!query.digest_error.empty()) {
+-        return fail(std::format("the variant cannot be selected, {}", query.digest_error));
+-      }
+-      if (is_zero) {
+-        return fail(
+-            "the variant cannot be selected, the game executable is missing or has no "
+-            "section digest");
+-      }
+-      selected = nullptr;
+-      for (kernel::RecompiledModule* module : state_->variants) {
+-        if (module->GetImage().section_digest == query.section_digest) {
+-          selected = module;
+-          break;
+-        }
+-      }
+-      if (selected == nullptr) {
+-        std::string listed;
+-        for (kernel::RecompiledModule* module : state_->variants) {
+-          listed += std::format("{}{} ({})", listed.empty() ? "" : ", ", name_of(*module),
+-                                rex::ppc::FormatSectionDigest(module->GetImage().section_digest));
+-        }
+-        return fail(std::format("no variant has the section digest {}, the variants are {}",
+-                                rex::ppc::FormatSectionDigest(query.section_digest), listed));
+-      }
+-      if (state_->added != nullptr && state_->added != selected) {
+-        return fail(std::format(
+-            "variant {} cannot load, variant {} was selected earlier in this run, request a "
+-            "reload to switch",
+-            name_of(*selected), name_of(*state_->added)));
+-      }
+-    }
+-    if (state_->added == nullptr) {
+-      IInterfaceFactory* controls = FindControlFactory();
+-      if (!controls) {
+-        return Err<kernel::IRecompiledImage*>(ErrorCategory::kRuntime, "the app is not running");
+-      }
+-      IModuleLoader* loader = controls->Get<IModuleLoader>();
+-      if (!loader) {
+-        return Err<kernel::IRecompiledImage*>(ErrorCategory::kRuntime,
+-                                              "the app serves no module loader");
+-      }
+-      if (auto added = loader->Add(*selected); !added) {
+-        return std::unexpected(added.error());
+-      }
+-      state_->added = selected;
+-    }
+-    return static_cast<kernel::IRecompiledImage*>(selected);
+-  });
++TitleApp::TitleApp(std::string_view app_name, const ppc::PPCImage& image)
 +    : TitleApp(app_name, image, false) {}
 +
 +TitleApp::TitleApp(std::string_view app_name, const ppc::PPCImage& image, bool host_function_table)
@@ -49,37 +147,39 @@ index 3a8f50e957f2334bd34ce60f2acbf4bdac852afb..26572853984b8bfd309c116d0630adbe
  }
  
 diff --git a/src/kernel/title_runtime.cpp b/src/kernel/title_runtime.cpp
-index 4e1148d582e5519cd3d535d07340ccb084332d83..c0cbdc824c535ca58030a6662bdf347359528835 100644
+index 6a74631614b8431119365de85dc4131ec49c872a..13b35e81d7fe1e2919d15d75d0a050712b7be524 100644
 --- a/src/kernel/title_runtime.cpp
 +++ b/src/kernel/title_runtime.cpp
-@@ -49,8 +49,10 @@ RuntimeSettings& GetRuntimeSettings() {
+@@ -49,7 +49,10 @@
    return settings;
  }
  
--TitleRuntime::TitleRuntime(const ppc::PPCImage& image)
--    : state_(std::make_unique<kernel::TitleState>(*this, image)) {}
+-TitleRuntime::TitleRuntime() : state_(std::make_unique<kernel::TitleState>(*this)) {}
 +TitleRuntime::TitleRuntime(const ppc::PPCImage& image) : TitleRuntime(image, false) {}
 +
 +TitleRuntime::TitleRuntime(const ppc::PPCImage& image, bool host_function_table)
 +    : state_(std::make_unique<kernel::TitleState>(*this, image, host_function_table)) {}
  
  TitleRuntime::~TitleRuntime() {
-   state_->Unload();
+   state_->Unload(TitleUnloadReason::kAppStop);
 diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
-index ff132fe1d158e4a564088c7df67180623dd52026..a65fde2578251254c3f687c4be81d1d39fcf6811 100644
+index 8067a8f8a1935ba3be0377be446c4162209e25b4..2900d8f47fa2b2bd2a6eea4f50f0b5ef675c30c1 100644
 --- a/src/kernel/title_state.cpp
 +++ b/src/kernel/title_state.cpp
-@@ -91,7 +91,8 @@ std::atomic<ui::IUIControl*> g_ui_control{nullptr};
+@@ -93,7 +93,11 @@
  
  }  // namespace
  
--TitleState::TitleState(TitleRuntime& owner, const ppc::PPCImage& image) : owner_(owner) {
+-TitleState::TitleState(TitleRuntime& owner) : owner_(owner) {}
 +TitleState::TitleState(TitleRuntime& owner, const ppc::PPCImage& image, bool host_function_table)
 +    : owner_(owner), host_function_table_(host_function_table) {
-   image_ = image;
-   has_image_ = true;
- }
-@@ -352,9 +353,10 @@ Result<void> TitleState::InstallImage() {
++  image_ = image;
++  has_image_ = true;
++}
+ 
+ TitleState::~TitleState() {
+   Unload(TitleUnloadReason::kAppStop);
+@@ -374,9 +378,10 @@
      function_dispatcher_->AddRecompiledCode(image_info.recompiled_code());
    }
  
@@ -94,19 +194,19 @@ index ff132fe1d158e4a564088c7df67180623dd52026..a65fde2578251254c3f687c4be81d1d3
      return Err(SetupError(X_STATUS_UNSUCCESSFUL, "the function table cannot be initialized"));
    }
 diff --git a/src/kernel/title_state.h b/src/kernel/title_state.h
-index 23e276ebab806cd2fd24f77e07e7d2968c1f8407..63eddae9e8b577ae27a53124483b4d15d9551f4d 100644
+index 0ef90ba19356910f6f219687b5f27ebe94d59858..1e25aa06aa0c7657d7b7b7f5873b2ce35613cbef 100644
 --- a/src/kernel/title_state.h
 +++ b/src/kernel/title_state.h
-@@ -120,7 +120,7 @@ class TitleState : public ITitleExit,
+@@ -119,7 +119,7 @@
+    *
     * @param owner The public object that owns this state.
-    * @param image The recompiled image the codegen header declares.
     */
--  TitleState(TitleRuntime& owner, const ppc::PPCImage& image);
+-  explicit TitleState(TitleRuntime& owner);
 +  TitleState(TitleRuntime& owner, const ppc::PPCImage& image, bool host_function_table = false);
  
    /** Unloads the title when it is loaded. */
    ~TitleState();
-@@ -404,6 +404,7 @@ class TitleState : public ITitleExit,
+@@ -430,6 +430,7 @@
  
   private:
    TitleRuntime& owner_;

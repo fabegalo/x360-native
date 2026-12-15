@@ -283,7 +283,7 @@ X360N_PROBE_MAIN {
     if (!attached) throw std::runtime_error(attached.error().GetDescription());
     rex::ScopeGuard detach([&] { graphics.DetachTitle(); });
     Run(*gpu, *memory, extended_edram);
-    detach.Reset(); runtime.Unload(); app.Shutdown();
+    detach.Reset(); runtime.Unload(rex::kernel::TitleUnloadReason::kAppStop); app.Shutdown();
     std::cout << "PASS " << (kXenos ? "Xenos/" : "Native/") << backend
               << " ZPD real samples, early/late depth, stencil, alpha, kill, 1x/2x/4x\n";
     return 0;

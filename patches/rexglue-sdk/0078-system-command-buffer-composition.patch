@@ -42,20 +42,20 @@ index 5e91ea767261f0112f223fbcbf9153cdf102fd75..f4d348b6833dd5eeb3362bcdf323b51e
    PM4_SET_BIN_MASK_HI       = 0x61,
    PM4_SET_BIN_SELECT_LO     = 0x62,
 diff --git a/src/gpu/xenos/command_processor.cpp b/src/gpu/xenos/command_processor.cpp
-index f81cfd448c42087a104020dd5b9dee7cf9e69348..52a517893c1f8391359cf21993f04cce478c8ecc 100644
+index ae2b2bb63c74b621b6917907465fd89b4aa8195b..d198a0fb5ba8825d0c9a2c7988e961a20f468819 100644
 --- a/src/gpu/xenos/command_processor.cpp
 +++ b/src/gpu/xenos/command_processor.cpp
-@@ -789,6 +789,9 @@ bool CommandProcessor::ExecutePacketType3(memory::RingBuffer* reader, u32 packet
+@@ -886,6 +886,9 @@
+       break;
      case PM4_XE_SWAP:
        result = ExecutePacketType3_XE_SWAP(reader, packet, count);
-       break;
++      break;
 +    case PM4_XE_SYSTEM_COMMANDS:
 +      result = ExecutePacketType3_XE_SYSTEM_COMMANDS(reader, packet, count);
-+      break;
+       break;
      case PM4_INDIRECT_BUFFER:
      case PM4_INDIRECT_BUFFER_PFD:
-       result = ExecutePacketType3_INDIRECT_BUFFER(reader, packet, count);
-@@ -987,6 +990,55 @@ bool CommandProcessor::ExecutePacketType3_XE_SWAP(memory::RingBuffer* reader,
+@@ -1085,6 +1088,55 @@
    return true;
  }
  
@@ -112,10 +112,10 @@ index f81cfd448c42087a104020dd5b9dee7cf9e69348..52a517893c1f8391359cf21993f04cce
                                                            [[maybe_unused]] u32 packet,
                                                            [[maybe_unused]] u32 count) {
 diff --git a/src/gpu/xenos/command_processor.h b/src/gpu/xenos/command_processor.h
-index 37654bed4b82ed5961957bb181fc3bf465cf60e6..790d21254633396ce9f065cd2340e32fba5bfef4 100644
+index 84e03a22563fb54ff3971fad782efa9665047ff0..69066f5cf5d57a7fbdf7aa9b72767ba6a43ca4b9 100644
 --- a/src/gpu/xenos/command_processor.h
 +++ b/src/gpu/xenos/command_processor.h
-@@ -346,7 +346,10 @@ class REX_GPU_XENOS_API CommandProcessor : public rex::NonCopyable {
+@@ -353,7 +353,10 @@
     * @return True when the packet executed.
     */
    bool ExecutePacketType3_XE_SWAP(memory::RingBuffer* reader, u32 packet, u32 count);
@@ -127,7 +127,7 @@ index 37654bed4b82ed5961957bb181fc3bf465cf60e6..790d21254633396ce9f065cd2340e32f
    bool ExecutePacketType3_WAIT_REG_MEM(memory::RingBuffer* reader, u32 packet, u32 count);
    bool ExecutePacketType3_REG_RMW(memory::RingBuffer* reader, u32 packet, u32 count);
    bool ExecutePacketType3_REG_TO_MEM(memory::RingBuffer* reader, u32 packet, u32 count);
-@@ -661,6 +664,9 @@ class REX_GPU_XENOS_API CommandProcessor : public rex::NonCopyable {
+@@ -671,6 +674,9 @@
    u64 bin_select_ = 0xFFFFFFFFull;
    u64 bin_mask_ = 0xFFFFFFFFull;
  
@@ -138,19 +138,43 @@ index 37654bed4b82ed5961957bb181fc3bf465cf60e6..790d21254633396ce9f065cd2340e32f
    Shader* active_pixel_shader_ = nullptr;
  
 diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
-index 8771bf324c4f3409126651e91bc1cb272f3d04c1..7829b67613accf14bf16f82be9ff025ee0df055b 100644
+index e3351df01b5caa8c10934bcdbc409a767ffbf570..fecf70dd81e4e4cf4ce4bf731da5cb071cfad05d 100644
 --- a/src/kernel/title_state.cpp
 +++ b/src/kernel/title_state.cpp
-@@ -460,6 +460,7 @@ void TitleState::Shutdown() {
+@@ -487,30 +487,7 @@
      return;
    }
    StopThreads();
+-  const std::vector<ITitleEvents*> title_events = std::move(title_events_);
+-  title_events_.clear();
+-  const TitleUnloadReason reason = unload_reason_;
+-  for (auto receiver = title_events.rbegin(); receiver != title_events.rend(); ++receiver) {
+-    (*receiver)->OnTitleUnload(owner_, reason);
+-  }
+-  const bool finished = load_finished_;
+-  load_finished_ = false;
+-  if (finished) {
+-    rex::MoveOnlyFunction<void()> stopped;
+-    {
+-      std::lock_guard lock(title_stopped_mutex_);
+-      stopped = std::move(title_stopped_callback_);
+-      title_stopped_callback_ = nullptr;
+-    }
+-    if (stopped) {
+-      stopped();
+-    }
+-    clear_active.Reset();
+-    if (image_) {
+-      image_->DetachTitle(owner_);
+-    }
+-  }
+-  clear_active.Reset();
 +  system_commands_.callback.store(nullptr);
    DetachSystems();
    DestroySubsystems();
    EndServing();
 diff --git a/src/kernel/title_state.h b/src/kernel/title_state.h
-index 63eddae9e8b577ae27a53124483b4d15d9551f4d..aa0717b527378f70f25235f8abfbc3f38472566a 100644
+index 1e25aa06aa0c7657d7b7b7f5873b2ce35613cbef..517df27cd1359072c851fa07b664926fa48b1053 100644
 --- a/src/kernel/title_state.h
 +++ b/src/kernel/title_state.h
 @@ -53,6 +53,8 @@
@@ -162,7 +186,7 @@ index 63eddae9e8b577ae27a53124483b4d15d9551f4d..aa0717b527378f70f25235f8abfbc3f3
  struct PPCFuncMapping;
  
  namespace rex {
-@@ -233,6 +235,15 @@ class TitleState : public ITitleExit,
+@@ -246,6 +248,15 @@
  
    bool IsAudioPaused() const;
  
@@ -178,7 +202,7 @@ index 63eddae9e8b577ae27a53124483b4d15d9551f4d..aa0717b527378f70f25235f8abfbc3f3
    const VideoMode& GetVideoMode() const { return video_mode_; }
  
    kernel::FunctionDispatcher* GetFunctionDispatcher() const { return function_dispatcher_.get(); }
-@@ -466,6 +477,7 @@ class TitleState : public ITitleExit,
+@@ -500,6 +511,7 @@
    rex::kernel::XLanguage user_language_ = rex::kernel::XLanguage::kEnglish;
    bool tool_mode_ = false;
    VideoMode video_mode_;

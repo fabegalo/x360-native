@@ -11,10 +11,10 @@ index 48de43cd1c8ef7390aaae7b40fb51865c1e5064a..6b1750d021581cbfa3f2068995bb5a59
  REX_XAM_FORWARD(__imp__XamGetLanguage)
  REX_XAM_FORWARD(__imp__XamGetLanguageFromOnlineLanguage)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 8ecbb0f62b7b82ad3557638ca694af13072e78a6..a3084126550ea7e742f150c9d5029526ae8a458b 100644
+index 64373a86c376e1b77fb415a6701fb675d973fba0..b4760dcd5ea84cc6e30a66e19b30e44ffcb7fa47 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -444,7 +444,6 @@ REX_EXPORT_STUB(__imp__XamGetDashBackstackNodesCount);
+@@ -443,7 +443,6 @@
  REX_EXPORT_STUB(__imp__XamGetDashContext);
  REX_EXPORT_STUB(__imp__XamGetDashContextEx);
  REX_EXPORT_STUB(__imp__XamGetDefaultImage);
