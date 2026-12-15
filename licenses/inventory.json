@@ -14,7 +14,7 @@
     "excrypt",
     "xxHash"
   ],
-  "attributions_sha256": "39437f6362ae58062a400ea0aac784093f807fa74e2909e432b3ef8867016aec",
+  "attributions_sha256": "d9883ecf015a6656db760363ef201432309fb7041a90f9f3afdc851df92bbc70",
   "components": [
     {
       "id": "xenia-canary-gpu",

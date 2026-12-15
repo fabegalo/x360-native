@@ -1,6 +1,17 @@
 $ErrorActionPreference = 'Stop'
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 . (Join-Path $root 'scripts/packaging/payload-content.ps1')
+# Catch stale license metadata before the platform builds, without an SDK checkout.
+$inventory = Get-Content -LiteralPath (Join-Path $root 'licenses/inventory.json') -Raw | ConvertFrom-Json
+$sdk = (Get-Content -LiteralPath (Join-Path $root 'deps.lock.json') -Raw | ConvertFrom-Json).rexglue_sdk
+if ($inventory.sdk_commit -ne $sdk.commit) { throw 'License inventory does not match the SDK pin' }
+foreach ($entry in @{'rexglue-attributions.txt' = $inventory.attributions_sha256
+                     'header-attributions.txt' = $inventory.header_attributions_sha256}.GetEnumerator()) {
+    $path = Join-Path $root "licenses/$($entry.Key)"
+    if ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $entry.Value) {
+        throw "Attribution digest mismatch: $($entry.Key)"
+    }
+}
 $scratch = Join-Path $root ('.local/evidence/payload-content-' + [guid]::NewGuid().ToString('N'))
 $payload = Join-Path $scratch 'source'
 New-Item -ItemType Directory -Force $payload | Out-Null
