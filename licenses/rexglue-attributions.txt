@@ -3433,3 +3433,51 @@ No separate file header in the pinned source. Repository BSD-3-Clause terms and 
  *              See LICENSE file in the project root for full license text.
  */
 
+--- src/base/core_unload.h ---
+/**
+ * @file        base/core_unload.h
+ * @brief       Lets a module end its work before the modules stop
+ *
+ * @copyright   Copyright (c) 2026 Tom Clay <tomc@tctechstuff.com>
+ *              All rights reserved.
+ *
+ * @license     BSD 3-Clause License
+ *              See LICENSE file in the project root for full license text.
+ */
+
+--- src/base/module_loader.h ---
+/**
+ * @file        base/module_loader.h
+ * @brief       Adds modules to the module group of the running app
+ *
+ * @copyright   Copyright (c) 2026 Tom Clay <tomc@tctechstuff.com>
+ *              All rights reserved.
+ *
+ * @license     BSD 3-Clause License
+ *              See LICENSE file in the project root for full license text.
+ */
+
+--- src/base/perf/run_info.h ---
+/**
+ * @file        base/perf/run_info.h
+ * @brief       Text of the run info file written beside the counters CSV
+ *
+ * @copyright   Copyright (c) 2026 Rien Gupta <rgupta9@scu.edu>
+ *              All rights reserved.
+ *
+ * @license     BSD 3-Clause License
+ *              See LICENSE file in the project root for full license text.
+ */
+
+--- src/base/perf/run_limit.h ---
+/**
+ * @file        base/perf/run_limit.h
+ * @brief       Seconds and frames limit that ends a measured run
+ *
+ * @copyright   Copyright (c) 2026 Rien Gupta <rgupta9@scu.edu>
+ *              All rights reserved.
+ *
+ * @license     BSD 3-Clause License
+ *              See LICENSE file in the project root for full license text.
+ */
+

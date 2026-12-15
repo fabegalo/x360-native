@@ -123,12 +123,12 @@ if(Compare-Object @($scope.thirdparty_translation_units | Sort-Object) @($thirdp
 if(Compare-Object @($scope.generated_translation_units | Sort-Object) @($generatedUnits | Sort-Object -Unique)) { throw 'Generated source scope changed' }
 $dependencyInputs=Get-Content (Join-Path $package 'app/dependency-inputs.json') -Raw | ConvertFrom-Json
 foreach($dependencyInput in $dependencyInputs) {
-    if($dependencyInput -notin $scope.sdk_inputs) { throw 'Unreviewed transitive header dependency' }
+    if($dependencyInput -notin $scope.sdk_inputs) { throw "Unreviewed transitive header dependency: $dependencyInput" }
     if($dependencyInput -match '^thirdparty/([^/]+)/') {
         # In-tree SDK sources compiled on this platform only, each mapped to its license record.
         if($Matches[1] -notin $inventory.desktop_dependencies -and -not $scope.vendored_dependencies.($Matches[1])) { throw 'Unreviewed transitive header dependency' }
         if($dependencyInput -like 'thirdparty/inja/*' -and $dependencyInput -notlike 'thirdparty/inja/third_party/include/nlohmann/*') { throw 'Unreviewed inja nested dependency' }
-    } elseif($dependencyInput -notlike 'include/rex/*' -and $dependencyInput -notin @($scope.sdk_private_headers) -and $dependencyInput -notin $scope.sdk_translation_units) { throw 'Unreviewed SDK input' }
+    } elseif($dependencyInput -notlike 'include/rex/*' -and $dependencyInput -notin @($scope.sdk_private_headers) -and $dependencyInput -notin $scope.sdk_translation_units) { throw "Unreviewed SDK input: $dependencyInput" }
 }
 . (Join-Path $PSScriptRoot 'excluded-constants.ps1')
 $policy = Get-Content (Join-Path $PSScriptRoot '../../licenses/excluded-loader-constants.json') -Raw | ConvertFrom-Json
