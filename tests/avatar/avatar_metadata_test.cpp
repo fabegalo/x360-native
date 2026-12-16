@@ -16,6 +16,28 @@ void Put32(std::vector<uint8_t>& b, size_t o, uint32_t v) {
   for (int i = 0; i < 4; ++i) b[o + i] = uint8_t(v >> (24 - 8 * i));
 }
 
+TEST_CASE("Avatar previews restore saved parts of indivisible outfits", "[avatar]") {
+  std::vector<uint8_t> data(kMetadataSize);
+  Put32(data, 288, 2);
+  Put32(data, 320, 1);
+  Put32(data, 352, 4);
+  Put32(data, 384, 0x00800218);
+  Put32(data, 416, 0x880);
+  Put32(data, 800, 0x10);
+  Put32(data, 832, 8);
+  const std::span<const uint8_t, kMetadataSize> metadata(data);
+  CHECK(SelectMeshOffsets(metadata, 0x20F) == std::vector<size_t>{288, 320, 352, 832});
+  CHECK(SelectMeshOffsets(metadata, 0x1FFF) == std::vector<size_t>{288, 320, 352, 384, 416});
+  CHECK(SelectMeshOffsets(metadata, 5) == std::vector<size_t>{320, 352});
+  CHECK(SelectMeshOffsets(metadata, 0x80).empty());
+  CHECK(SelectMeshOffsets(metadata, 0x18) == std::vector<size_t>{800, 832});
+  Put32(data, 832, 0x18);
+  CHECK(SelectMeshOffsets(metadata, 8).empty());
+  Put32(data, 832, 8);
+  Put32(data, 384, 0);
+  CHECK(SelectMeshOffsets(metadata, 8).empty());
+}
+
 // Catalog with two used records and one unused slot, current format, 18 columns;
 // record +0x04 holds the compatibility byte.
 std::vector<uint8_t> Catalog() {

@@ -118,6 +118,38 @@ uint32_t BodyType(std::span<const uint8_t, kMetadataSize> metadata) {
   return 0;
 }
 
+std::vector<size_t> SelectMeshOffsets(std::span<const uint8_t, kMetadataSize> metadata,
+                                      uint16_t mask) {
+  // 17559 81967858 passes the inverse request mask to 8196D298. 8196D050
+  // removes a whole garment if any of its components are excluded. Clipping
+  // its ID would invalidate the catalog lookup and decoding the whole mesh
+  // would exceed the caller's component budget.
+  std::vector<size_t> offsets;
+  uint32_t covered = 0, displaced = 0;
+  for (size_t at = kBodyAssetAt; at < 768; at += 32) {
+    // Only the low 16 bits participate in selection. The backend still
+    // validates the complete unmodified ID, including its category flags.
+    const auto parts = uint16_t(Be32(metadata.data() + at));
+    if (!(parts & mask)) continue;
+    if (parts & ~uint32_t(mask)) {
+      displaced |= parts & mask;
+      continue;
+    }
+    offsets.push_back(at);
+    covered |= parts;
+  }
+  // 8196D0B8 restores saved clothing in the order at 816331A0. Only
+  // replace displaced parts, preserving intentionally sparse previews.
+  for (size_t i = 0; i < 4; ++i) {
+    const auto part = 0x20u >> i;
+    const auto at = 768 + 32 * i;
+    if ((displaced & ~covered & part) &&
+        (Be32(metadata.data() + at) & ~0x00800000u) == part)
+      offsets.push_back(at);
+  }
+  return offsets;
+}
+
 AssetsResultSize ResultSizeFor(uint16_t component_mask) {
   AssetsResultSize s{(component_mask & 0x1000) ? 0x3147Cu : 0x1F80u, 0};
   for (int i = 12; i >= 0; --i) {

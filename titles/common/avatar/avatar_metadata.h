@@ -61,6 +61,10 @@ std::optional<std::vector<uint8_t>> BuildAssetBinary(
 // +0x120 equals the constant at XAM 0x81632E68, 2 for the one at 0x81632E78, else 0.
 uint32_t BodyType(std::span<const uint8_t, kMetadataSize> metadata);
 
+// Offsets into the original metadata, including each selected mesh's colors.
+std::vector<size_t> SelectMeshOffsets(std::span<const uint8_t, kMetadataSize> metadata,
+                                      uint16_t mask);
+
 // XamAvatarGetAssetsResultSize (XAM 0x81965EC0 with the 13-entry table at
 // 0x816332B8): sizes of the result and GPU-resource buffers for a component mask.
 struct AssetsResultSize {

@@ -364,9 +364,7 @@ std::unique_ptr<AssetsBackend> MakeAotMetadataAssetsBackend(
     }
     selections.push_back(s);
   };
-  add(288, 1, 0);
-  add(320, 1, 0);
-  for (size_t i = 0; i < 13; ++i) add(352 + i * 32, 1, 0);
+  for (const auto offset : SelectMeshOffsets(metadata, mask)) add(offset, 1, 0);
   if (mask & 1) {
     for (size_t i = 0; i < 6; ++i) add(60 + i * 32, 2, uint32_t(i));
     for (size_t i = 0; i < 3; ++i) add(12 + i * 16, 3, uint32_t(i));
