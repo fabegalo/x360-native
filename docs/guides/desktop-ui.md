@@ -62,8 +62,8 @@ válidos. Builds sem D3D12 e outras plataformas não ativam Native por padrão.
 
 | Tela | Conteúdo |
 |---|---|
-| Início | Estado da dashboard configurada, ação principal (Iniciar Xbox 360/Escolher dashboard), resumo e passos para preparar console, adicionar jogos e jogar pela My Games |
-| Biblioteca | Lista de cartões (nome, versão, selo Pronto/Preparando/Importado/Não suportado/Erro), busca por nome/versão (Ctrl+F), filtros Todos/Prontos/Preparar/Atenção, painel da seleção com a ação disponível |
+| Início | Estado da dashboard, ação principal, renderizador e atalho para importar. Sem jogos, mostra os primeiros passos. Com jogos, mostra uma prévia da biblioteca e quantos estão preparados. Selecionar um jogo limpa os filtros e abre seus detalhes na Biblioteca. O jogo continua sendo iniciado pela My Games da dashboard original. |
+| Biblioteca | Miniaturas, nome, versão e estado de cada jogo, busca por nome de exibição, título, ID ou versão (Ctrl+F), filtros Todos/Prontos/Preparar/Atenção e painel da seleção. Quando a busca não retorna jogos, é possível limpar a busca e os filtros em uma só ação. |
 | Importar | Área de soltar arquivo/pasta, ISO/GDFX, XBLA/STFS e pasta extraída; progresso por etapas (Extração → Verificação → Importação) |
 | Dashboard | Versões da dashboard original, estado de cada preparação e requisitos (arquivos originais, preparação AOT, ambiente do PC) |
 | Configurações | Colunas estáveis: console, aplicativo e armazenamento à esquerda; gráficos e ajustes de imagem à direita. Em janelas estreitas, uma coluna na mesma ordem. Ajustes de imagem recolhidos por padrão. Países traduzidos e ordenados em PT/EN; seletores de país e idioma sem busca, com nomes nativos preservados ([contratos e validação](console-language-locale.md)) |

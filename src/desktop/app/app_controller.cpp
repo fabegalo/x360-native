@@ -103,8 +103,7 @@ Page PageOf(const App& a) {
 }
 PageText PageTexts(const App& a) {
   switch (PageOf(a)) {
-    case Page::Home: return {Tr("Início", "Home"),
-      Tr("Sua dashboard, seus jogos e o estado das preparações.", "Your dashboard, games and preparation status.")};
+    case Page::Home: return {Tr("Início", "Home"), {}};
     case Page::Library: return {Tr("Biblioteca", "Library"),
       Tr("Gerencie seus jogos. Os títulos preparados ficam disponíveis na My Games.", "Manage your games. Prepared titles are available in My Games.")};
     case Page::Import: return {Tr("Importar", "Import"),
@@ -334,7 +333,7 @@ bool Matches(const App& a, size_t i) {
   }
   if (a.query.empty()) return true;
   const auto& t = a.targets[i];
-  return Lower(t.label + " " + t.label_en + " " + t.title_id + " " + t.version).find(a.query) != std::string::npos;
+  return Lower(t.library.display_name + " " + t.label + " " + t.label_en + " " + t.title_id + " " + t.version).find(a.query) != std::string::npos;
 }
 void RebuildRows(App& a) {
   a.rows.clear();
@@ -364,8 +363,14 @@ void InspectSelected(App& a) {
   auto chip = [&](const std::string& text, Tone tone) { a.chip_text = text; a.chip_tone = tone; };
   auto primary = [&](const std::string& text) { a.primary_label = text; };
   if (a.selected >= a.targets.size() || a.checked.size() != a.targets.size()) {
-    if (!a.root.empty() && (a.games || page == Page::Home || page == Page::Import)) {
-      a.next_action = a.games || page == Page::Import ? kImportPage : kDashboards;
+    if (!a.root.empty() && (page == Page::Home || page == Page::Dashboard)) {
+      a.next_action = kImportPage;
+      chip(Tr("Sem dashboard", "No dashboard"), Tone::Warn);
+      a.status = Tr("Importe os arquivos originais da dashboard para configurar o console.",
+                    "Import the original dashboard files to set up your console.");
+      primary(Tr("Importar dashboard", "Import dashboard"));
+    } else if (!a.root.empty() && (a.games || page == Page::Import)) {
+      a.next_action = kImportPage;
       chip(Tr("Biblioteca vazia", "Library is empty"), Tone::Neutral);
       a.status = Tr("Adicione seus jogos para começar.", "Add your games to get started.");
       primary(Tr("Adicionar conteúdo", "Add content"));
@@ -499,8 +504,15 @@ void InspectSelected(App& a) {
   if (page == Page::Home) {
     a.next_action = a.current.prepared ? kLaunch : kDashboards;
     primary(a.current.prepared ? Tr("Iniciar Xbox 360", "Start Xbox 360") : Tr("Escolher dashboard", "Choose dashboard"));
-    if (a.current.prepared) { chip(Tr("Pronta para iniciar", "Ready to start"), Tone::Ok); a.status = (english ? t.label_en : t.label) + "\n" + Tr("Abra o menu original do Xbox 360. Seus jogos continuam na My Games, dentro da dashboard.", "Open the original Xbox 360 menu. Your games stay in My Games, inside the dashboard."); }
-    else { chip(Tr("Configuração pendente", "Setup pending"), Tone::Warn); a.status = Tr("Configure uma dashboard original para começar.\nJogos são adicionados separadamente, em Importar.", "Set up an original dashboard to get started.\nGames are added separately, in Import."); }
+    if (a.current.prepared) {
+      chip(Tr("Pronta para iniciar", "Ready to start"), Tone::Ok);
+      a.status = Tr("Inicie o console e abra seus jogos em My Games na dashboard original.",
+                    "Start the console and open your games in My Games on the original dashboard.");
+    } else {
+      chip(Tr("Configuração pendente", "Setup pending"), Tone::Warn);
+      a.status = Tr("Escolha e prepare uma dashboard original para iniciar o console.",
+                    "Choose and prepare an original dashboard to start the console.");
+    }
   } else if (page == Page::Import) {
     a.next_action = kImport; primary(Tr("Escolher arquivo", "Choose file"));
   } else if (a.next_action == kImport) {
@@ -780,7 +792,7 @@ bool Enabled(const App& a, int id) {
 #endif
   switch (id) {
     case kHome: case kDashboards: case kGames: case kImportPage: case kLibrary: case kSearch:
-    case kFilter0: case kFilter1: case kFilter2: case kFilter3: return !a.initializing;
+    case kFilter0: case kFilter1: case kFilter2: case kFilter3: case kResetFilters: return !a.initializing;
     case kGameList: return !a.initializing && a.checked.size() == a.targets.size();
     case kDetails: case kDismiss: case kGoBack: case kViewIssue: return true;
     case kData: case kOpenLogs: return !a.root.empty();
@@ -874,6 +886,7 @@ std::string Label(const App& a, int id) {
        {kDashboards, "Dashboard", "Dashboard"}, {kGames, "Biblioteca", "Library"}, {kHome, "Início", "Home"},
        {kImportPage, "Importar", "Import"}, {kAddContent, "Adicionar conteúdo", "Add content"}, {kLibrary, "Ver biblioteca", "View library"},
        {kFilter0, "Todos", "All"}, {kFilter1, "Prontos", "Ready"}, {kFilter2, "Preparar", "To prepare"}, {kFilter3, "Atenção", "Attention"},
+       {kResetFilters, "Limpar busca e filtros", "Clear search and filters"},
        {kLangPt, "Português (BR)", "Portuguese (BR)"}, {kLangEn, "English", "English"},
        {kRenderer, "Xenos", "Xenos"}, {kRendererNative, "Native", "Native"},
        {kApiD3D12, "Direct3D 12", "Direct3D 12"}, {kApiVulkan, "Vulkan", "Vulkan"},
@@ -976,7 +989,7 @@ void Command(App& a, int id) {
     if (id == kBannerLibrary) id = kLibrary;
     if (a.busy && id != kDetails && id != kData && id != kOpenLogs && id != kCancel && id != kDismiss &&
         id != kHome && id != kDashboards && id != kGames && id != kImportPage && id != kLibrary && id != kStoragePage &&
-        id != kSearch && id != kGameList && !(id >= kFilter0 && id <= kFilter3)) return;
+        id != kSearch && id != kResetFilters && id != kGameList && !(id >= kFilter0 && id <= kFilter3)) return;
     if (id == kDetails || id == kSettings) {
       if (id == kDetails) { a.show_details = !a.show_details; a.settings = false; }
       else { if (a.busy) return; a.settings = !a.settings; a.show_details = false; }
@@ -1065,6 +1078,7 @@ void Command(App& a, int id) {
     if (id == kHome || id == kDashboards || id == kGames || id == kImportPage || id == kAddContent || id == kLibrary) {
       Navigate(a, id); Load(a, a.root); return;
     }
+    if (id == kResetFilters) { a.filter = 0; SetQuery(a, {}); return; }
     if (id >= kFilter0 && id <= kFilter3) { a.filter = id - kFilter0; RebuildRows(a); KeepSelectionVisible(a); InspectSelected(a); return; }
     if (id == kStorage) { a.pick = PickRequest{kStorage, true, Tr("Selecione a pasta de saves e perfis", "Select the saves and profiles folder")}; return; }
     if (id == kFolder) { a.pick = PickRequest{kFolder, true, Tr("Escolha uma pasta vazia para o ambiente ou uma existente do x360-native", "Choose an empty environment folder or an existing x360-native environment")}; return; }

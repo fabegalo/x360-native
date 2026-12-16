@@ -1,9 +1,28 @@
+#include <algorithm>
 #include <cstdio>
 #include "../frontend.h"
 #include "app_text.h"
 
 namespace x360n::ui {
 using namespace desktop;
+void GameBadge(Ui& ui, ImDrawList* dl, const Target& target, const ImRect& box) {
+  const float radius = box.GetWidth() * 0.22f;
+  if (auto* image = Thumbnail(ui, target)) {
+    dl->AddImageRounded(image->GetTexRef(), box.Min, box.Max, ImVec2(0, 0), ImVec2(1, 1), IM_COL32_WHITE, radius);
+    return;
+  }
+  // Give games without embedded artwork a stable color across pages and filters.
+  constexpr Color colors[] = {Rgb(98, 165, 255), Rgb(106, 218, 191), Rgb(185, 147, 255),
+                              Rgb(255, 164, 112), Rgb(239, 135, 182), Rgb(165, 213, 98)};
+  unsigned key = 0;
+  for (unsigned char ch : target.id) key = key * 31 + ch;
+  const auto ink = colors[key % IM_ARRAYSIZE(colors)];
+  const int start = dl->VtxBuffer.Size;
+  Round(dl, box, radius, P.surface);
+  ImGui::ShadeVertsLinearColorGradientKeepAlpha(dl, start, dl->VtxBuffer.Size, box.Min, box.Max,
+                                               Mix(P.surface, ink, 50), Mix(P.sidebar, ink, 15));
+  Icon(dl, "disc", box, Mix(ink, P.text, 30), box.GetWidth() * 0.54f / T().scale);
+}
 namespace {
 float s(float v) { return T().S(v); }
 void DrawRow(Ui& ui, size_t row, size_t index, const ImRect& item) {
@@ -32,7 +51,7 @@ void DrawRow(Ui& ui, size_t row, size_t index, const ImRect& item) {
   auto* dl = ImGui::GetWindowDrawList();
   Round(dl, card, s(12), sel ? Mix(P.surface, P.accent, 18) : hot ? Mix(P.surface2, Rgb(255, 255, 255), 4) : P.surface2, sel ? P.accent_text : P.border, sel && focus ? 2.0f : 1.0f);
   const ImRect badge = Rect(card.Min.x + s(14), card.Min.y + s(10), s(44), s(44));
-  if (auto* image = dashboard ? nullptr : Thumbnail(ui, t)) dl->AddImageRounded(image->GetTexRef(), badge.Min, badge.Max, ImVec2(0, 0), ImVec2(1, 1), IM_COL32_WHITE, s(10));
+  if (!dashboard) GameBadge(ui, dl, t, badge);
   else {
     const auto color = ToneColor(tone == Tone::Neutral ? Tone::Info : tone);
     Round(dl, badge, s(10), Mix(P.surface2, color, 18));
@@ -70,10 +89,11 @@ void ListPage(Ui& ui, const Frame& f, bool dashboard) {
     ImGui::BeginDisabled(!Enabled(a, kSearch));
     char buffer[256]{};
     std::snprintf(buffer, sizeof(buffer), "%s", ui.search.c_str());
-    if (ImGui::InputTextWithHint("##search", Tr("Buscar jogos", "Search games").c_str(), buffer, sizeof(buffer))) {
+    if (ImGui::InputTextWithHint("##search", Tr("Buscar jogos    Ctrl+F", "Search games    Ctrl+F").c_str(), buffer, sizeof(buffer))) {
       ui.search = buffer;
       ui.deferred.push_back([&ui] { SetQuery(ui.a, ui.search); });
     }
+    if (ImGui::IsItemActive()) Round(ui.dl, search, s(10), 0, P.accent_text, 2.0f);
     ImGui::EndDisabled();
     Pop();
     ImGui::PopStyleVar(); ImGui::PopStyleColor();
@@ -89,7 +109,7 @@ void ListPage(Ui& ui, const Frame& f, bool dashboard) {
   if (a.rows.empty()) {
     const ImRect empty = Rect(cx, top, cw, std::max(s(160), f.bottom - top));
     Card(ui, empty); ui.card = empty;
-    const bool filtered = a.filter != 0 || !a.query.empty();
+    const bool filtered = !dashboard && (a.filter != 0 || !a.query.empty());
     const float mid = empty.GetCenter().x;
     const ImRect disc(mid - s(32), empty.Min.y + s(28), mid + s(32), empty.Min.y + s(92));
     Circle(ui.dl, disc, Mix(P.surface, P.accent_text, 14));
@@ -98,7 +118,8 @@ void ListPage(Ui& ui, const Frame& f, bool dashboard) {
          ImRect(empty.Min.x + s(24), empty.Min.y + s(92), empty.Max.x - s(24), empty.Min.y + s(124)), P.text, Center);
     const auto text = filtered ? Tr("Nenhum jogo corresponde à busca ou ao filtro atual.", "No game matches the current search or filter.") : a.status;
     TextBlock(ui, 0, text, Rect(cx + s(40), empty.Min.y + s(126), cw - s(80), s(56)), Font::Body, P.text, true, Center);
-    if (!filtered) Button(ui, kPrimary, Kind::Primary, Rect(cx + (cw - s(240)) / 2, empty.Min.y + s(196), s(240), s(46)), nullptr, 2);
+    Button(ui, filtered ? kResetFilters : kPrimary, filtered ? Kind::Secondary : Kind::Primary,
+           Rect(cx + (cw - s(248)) / 2, empty.Min.y + s(196), s(248), s(46)), filtered ? "refresh" : nullptr, 2);
     ui.card = {};
     return;
   }
@@ -107,15 +128,24 @@ void ListPage(Ui& ui, const Frame& f, bool dashboard) {
   if (!a.current.inputs_ok && !a.current.verification_pending) actions.push_back(kAddContent);
   if (removable) actions.push_back(kRemove);
   const float dh = std::max(s(dashboard ? 204 : 178), s(44) + actions.size() * s(44));
-  const float list_h = std::min(float(a.rows.size()) * s(76) + s(8), std::max(s(76), f.bottom - dh - s(12) - top));
+  const float row_h = s(76), content_h = float(a.rows.size()) * row_h;
+  const float list_h = std::min(content_h + s(8), std::max(row_h, f.bottom - dh - s(12) - top));
   const ImRect list = Rect(cx, top, cw, list_h);
   const ImRect detail = Rect(cx, list.Max.y + s(12), cw, dh);
   // Rows scroll inside the list; wheel, arrows and the gamepad move through them.
+  // ImGui normally derives the scroll limit from the preceding frame, which
+  // may have had an empty list or a different filter.
+  ImGui::SetNextWindowContentSize(ImVec2(0, content_h));
+  if (ui.reveal_selection && !dashboard) {
+    const auto selected = std::find(a.rows.begin(), a.rows.end(), a.selected);
+    if (selected != a.rows.end())
+      ImGui::SetNextWindowScroll(ImVec2(0, std::max(0.f, float(selected - a.rows.begin() + 1) * row_h - list_h)));
+    ui.reveal_selection = false;
+  }
   ImGui::SetCursorScreenPos(list.Min);
   ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
   ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0, 0));
   ImGui::BeginChild("rows", list.GetSize(), ImGuiChildFlags_NavFlattened, ImGuiWindowFlags_NoBackground);
-  const float row_h = s(76);
   const ImVec2 origin = ImGui::GetCursorScreenPos();
   const float row_w = ImGui::GetContentRegionAvail().x;
   for (size_t r = 0; r < a.rows.size(); ++r) {

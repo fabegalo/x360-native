@@ -58,7 +58,15 @@ void Icon(ImDrawList* dl, const char* name, const ImRect& r, Color color, float 
   const Pen p{dl, aligned, h, color, pixels / density, density};
   auto is = [&](const char* n) { return std::strcmp(name, n) == 0; };
   constexpr float pi = 3.14159265f;
-  if (is("home")) {
+  if (is("brand")) {
+    dl->AddQuadFilled(p.P(-0.82f, -0.72f), p.P(-0.34f, -0.72f), p.P(0.82f, 0.72f), p.P(0.34f, 0.72f), color);
+    for (float side : {-1.f, 1.f}) {
+      dl->AddQuadFilled(p.P(side * 0.34f, side * -0.72f), p.P(side * 0.82f, side * -0.72f),
+                        p.P(side * 0.36f, side * -0.12f), p.P(side * 0.12f, side * -0.42f), color);
+    }
+  } else if (is("right")) {
+    p.Poly({{-0.26f, -0.55f}, {0.29f, 0}, {-0.26f, 0.55f}});
+  } else if (is("home")) {
     p.Poly({{-0.9f, 0.05f}, {0, -0.8f}, {0.9f, 0.05f}});
     p.Poly({{-0.62f, -0.15f}, {-0.62f, 0.82f}, {0.62f, 0.82f}, {0.62f, -0.15f}});
     p.Poly({{-0.2f, 0.82f}, {-0.2f, 0.3f}, {0.2f, 0.3f}, {0.2f, 0.82f}});
@@ -144,5 +152,59 @@ void Icon(ImDrawList* dl, const char* name, const ImRect& r, Color color, float 
     p.Poly({{0, -0.88f}, {0.82f, -0.45f}, {0.82f, 0.45f}, {0, 0.88f}, {-0.82f, 0.45f}, {-0.82f, -0.45f}}, true);
     p.Poly({{-0.82f, -0.45f}, {0, 0}, {0.82f, -0.45f}}); p.Line(0, 0, 0, 0.88f);
   }
+}
+
+// Launcher illustration in local coordinates, tilted as a unit. Draw the shell
+// in layers so the grips, recessed sticks and buttons scale with the window.
+void ControllerArt(ImDrawList* dl, const ImVec2& center, float width) {
+  const float u = width / 220;
+  auto at = [&](float x, float y) { return center + ImVec2(x + y * .18f, y - x * .18f) * u; };
+  const Color dark = Rgb(26, 37, 42), rim = Rgb(114, 139, 140);
+  auto dot = [&](float x, float y, float radius, Color color) {
+    dl->AddCircleFilled(at(x, y), u * radius, color, 32);
+  };
+  auto shell = [&](float y, Color fill) {
+    dl->PathLineTo(at(-66, y - 57));
+    dl->PathBezierCubicCurveTo(at(-24, y - 53), at(24, y - 53), at(66, y - 57), 8);
+    dl->PathBezierCubicCurveTo(at(94, y - 60), at(109, y + 5), at(106, y + 46), 14);
+    dl->PathBezierCubicCurveTo(at(104, y + 76), at(82, y + 71), at(67, y + 47), 10);
+    dl->PathBezierCubicCurveTo(at(54, y + 27), at(48, y + 25), at(30, y + 26), 8);
+    dl->PathLineTo(at(-30, y + 26));
+    dl->PathBezierCubicCurveTo(at(-48, y + 25), at(-54, y + 27), at(-67, y + 47), 8);
+    dl->PathBezierCubicCurveTo(at(-82, y + 71), at(-104, y + 76), at(-106, y + 46), 10);
+    dl->PathBezierCubicCurveTo(at(-109, y + 5), at(-94, y - 60), at(-66, y - 57), 14);
+    dl->PathFillConcave(fill);
+  };
+  shell(12, Rgb(0, 16, 12, 85));
+  shell(6, rim);
+  for (float side : {-1.f, 1.f})
+    dl->AddLine(at(side * 43, -55), at(side * 70, -58), dark, u * 10);
+  const int start = dl->VtxBuffer.Size;
+  shell(0, P.text);
+  ImGui::ShadeVertsLinearColorGradientKeepAlpha(dl, start, dl->VtxBuffer.Size, at(0, -40), at(0, 64),
+                                               Rgb(252, 255, 255), Rgb(148, 176, 180));
+  auto stick = [&](float x, float y) {
+    dot(x, y, 19, P.text);
+    dot(x, y, 17, rim);
+    dot(x, y, 15, dark);
+    dot(x, y - 4, 13, Rgb(73, 90, 94));
+    dot(x, y - 4, 10, Rgb(44, 58, 64));
+  };
+  stick(-62, -23);
+  stick(31, 5);
+  dot(-30, 5, 17, rim);
+  dl->AddLine(at(-42, 4), at(-18, 4), dark, 9 * u);
+  dl->AddLine(at(-30, -8), at(-30, 16), dark, 9 * u);
+  dot(0, -32, 11, dark);
+  dot(0, -32, 6, P.accent_text);
+  for (float x : {-21.f, 21.f}) dot(x, -23, 3.5f, dark);
+  auto key = [&](float x, float y, Color color) {
+    dot(x, y, 8, dark);
+    dot(x, y - 1, 5, color);
+  };
+  key(63, -40, P.warn);
+  key(79, -24, P.err);
+  key(47, -24, P.info);
+  key(63, -8, P.ok);
 }
 }  // namespace x360n::ui

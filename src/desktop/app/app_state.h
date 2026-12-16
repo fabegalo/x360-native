@@ -31,7 +31,7 @@ enum : int {
   kAnisoLabel, kAnisoGuest, kAniso2, kAniso4, kAniso8, kAniso16,
   kAaNone, kAaFxaa, kAaExtreme, kUltrawide, kAaLabel, kOpenLogs, kGoBack, kViewIssue,
   kStoragePage, kMeasureStorage, kBackupUserData, kOpenBackup, kSelectBackup, kRestoreBackup,
-  kCleanLogs, kCleanPreparation, kDeleteUserData, kApplyCleanup };
+  kCleanLogs, kCleanPreparation, kDeleteUserData, kApplyCleanup, kResetFilters };
 enum class Page { Home, Library, Import, Dashboard, Settings, Diagnostics, Storage };
 enum class Row { Ready, Preparing, Imported, Unsupported, Error, Pending, Unchecked };
 enum class Tone { Neutral, Ok, Warn, Err, Info };

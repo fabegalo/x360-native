@@ -26,6 +26,7 @@ struct Ui {
   std::function<void(ImTextureData*)> upload;   // renderer texture upload
   std::string search;                            // search box text
   bool focus_search = false;
+  bool reveal_selection = false;
   bool popup_was_open = false, native_expanded = false;
   int diagnostic_tab = 0;
   bool diagnostic_copied = false, diagnostic_technical = false;
@@ -33,6 +34,7 @@ struct Ui {
   int last_page = -1;
   explicit Ui(App& app) : a(app) {}
   void Run(int id) { deferred.push_back([this, id] {
+    if (id == desktop::kResetFilters) search.clear();
     if (id == desktop::kViewIssue) diagnostic_tab = 1;
     if (id == desktop::kBannerDetails) diagnostic_tab = 2;
     if (id == desktop::kDetails || id == desktop::kViewIssue || id == desktop::kBannerDetails) diagnostic_technical = false;

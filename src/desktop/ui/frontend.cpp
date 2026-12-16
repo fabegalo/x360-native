@@ -114,12 +114,12 @@ void Sidebar(Ui& ui, const Frame& f) {
   dl->AddRectFilled(ImVec2(0, 0), ImVec2(sb, H), P.sidebar);
   dl->AddRectFilled(ImVec2(sb - 1, 0), ImVec2(sb, H), P.border);
   // Brand
-  Round(dl, ImRect(s(20), s(28), s(56), s(64)), s(9), P.accent);
-  Text(dl, Font::Big, "X", ImRect(s(20), s(28), s(56), s(64)), P.on_accent, Center);
-  Text(dl, Font::Bold, "x360-native", ImRect(s(66), s(26), sb - s(12), s(46)), P.text);
-  Text(dl, Font::Caption, "Xbox 360", ImRect(s(66), s(44), sb - s(12), s(64)), P.muted);
-  const float nx = s(12), nw = sb - s(24), nh = s(42);
-  float ny = s(92);
+  const auto mark = Rect(s(22), s(28), s(38), s(38));
+  Round(dl, mark, s(11), P.accent_text);
+  Icon(dl, "brand", mark, P.sidebar, 26);
+  Text(dl, Font::Big, "x360-native", ImRect(s(72), mark.Min.y, sb - s(12), mark.Max.y), P.text);
+  const float nx = s(12), nw = sb - s(24), nh = s(46);
+  float ny = s(96);
   const std::pair<int, const char*> nav[] = {{kHome, "home"}, {kGames, "library"}, {kImportPage, "download"}, {kDashboards, "dashboard"}};
   for (auto [id, glyph] : nav) { Button(ui, id, Kind::Nav, Rect(nx, ny, nw, nh), glyph, 1); ny += nh + s(4); }
   // Measure the footer so long version identifiers wrap instead of being cut.
@@ -136,7 +136,7 @@ void Sidebar(Ui& ui, const Frame& f) {
   by -= nh + s(4); Button(ui, kDetails, Kind::Nav, Rect(nx, by, nw, nh), "info", 1);
   by -= nh + s(4); Button(ui, kSettings, Kind::Nav, Rect(nx, by, nw, nh), "settings", 1);
   by -= nh + s(4); Button(ui, kStoragePage, Kind::Nav, Rect(nx, by, nw, nh), "save", 1);
-  if (ui.a.update) { by -= nh + s(12); Button(ui, kUpdate, Kind::Primary, Rect(nx, by, nw, nh), "download", 1); }
+  if (ui.a.update) { by -= nh + s(12); Button(ui, kUpdate, Kind::Secondary, Rect(nx, by, nw, nh), "download", 1); }
   ui.card = {};
 }
 void PromptModal(Ui& ui) {
@@ -265,11 +265,17 @@ void DrawFrame(Ui& ui) {
   const float y = s(28);
   const bool diag = page == Page::Diagnostics;
   const auto texts = PageTexts(a);
-  Text(ui.dl, Font::Headline, texts.headline, Rect(f.cx, y, f.cw - (diag ? s(216) : 0), s(44)), P.text);
-  ui.Place(0, Rect(f.cx, y, f.cw - (diag ? s(216) : 0), s(44)), "line", texts.headline);
-  TextBlock(ui, 0, texts.subtitle, Rect(f.cx, y + s(46), f.cw, s(28)), Font::Body, P.muted);
+  const bool home = page == Page::Home;
+  const float reserve = home ? ButtonWidth(ui, kAddContent, true) + s(12) : diag ? s(216) : 0;
+  TextBlock(ui, 0, texts.headline, Rect(f.cx, y, f.cw - reserve, s(44)), Font::Headline, P.text, false);
+  if (home) {
+    const float width = reserve - s(12);
+    Button(ui, kAddContent, Kind::Secondary, Rect(f.cx + f.cw - width, y, width, s(44)), "add");
+  } else {
+    TextBlock(ui, 0, texts.subtitle, Rect(f.cx, y + s(46), f.cw, s(28)), Font::Body, P.muted);
+  }
   if (diag) Button(ui, kData, Kind::Secondary, Rect(f.cx + f.cw - s(204), y + s(2), s(204), s(40)));
-  f.yc = s(116); f.bottom = f.H - s(28);
+  f.yc = s(home ? 94 : 116); f.bottom = f.H - s(28);
   f.banner = (a.busy || a.result) && !diag;
   if (f.banner) {
     ImGui::PushID("operation");

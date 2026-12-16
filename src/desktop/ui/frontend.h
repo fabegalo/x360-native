@@ -20,6 +20,7 @@ void DiagnosticsPage(Ui& ui, const Frame& f);
 void StoragePage(Ui& ui, const Frame& f);
 // Package icon of a game as a texture (decoded once per SHA-256), or null.
 ImTextureData* Thumbnail(Ui& ui, const desktop::Target& t);
+void GameBadge(Ui& ui, ImDrawList* dl, const desktop::Target& target, const ImRect& box);
 // Read-only, selectable multi-line text (diagnostics and the build identification).
 void ReadOnlyText(Ui& ui, const char* id, const std::string& text, const ImRect& r, Font font, Color back);
 }  // namespace x360n::ui

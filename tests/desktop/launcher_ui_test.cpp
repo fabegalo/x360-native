@@ -510,6 +510,75 @@ TEST_CASE("visible launcher buttons have independent hover identities", "[launch
     }
   }
 }
+TEST_CASE("home opens the chosen library entry through stale filters without starting it", "[launcher-usability]") {
+  Frontend f; f.Seed(f.TargetFixture());
+  Headless headless;
+  ui::Ui view(f.app); view.record = true;
+  ui::ApplyStyle(1);
+  auto& a = f.app;
+  ApplyPreview(a, 6);
+  REQUIRE(a.rows.size() == 9);
+  const size_t game = a.rows.back();
+  a.targets[game].library.display_name = "Exemplo de busca";
+  SetQuery(a, "EXEMPLO");
+  REQUIRE(a.rows == std::vector<size_t>{game});
+  Command(a, kFilter1);
+  REQUIRE(a.rows.empty());
+  view.search = "EXEMPLO";
+  auto frame = [&] { headless.Frame(view, 1600, 900); };
+  auto click = [&](ImVec2 center) {
+    auto& io = ImGui::GetIO();
+    io.AddMousePosEvent(center.x, center.y);
+    frame();
+    for (bool down : {true, false}) {
+      io.AddMouseButtonEvent(0, down);
+      frame();
+      ui::RunDeferred(view);
+    }
+  };
+  frame();
+  auto reset = std::ranges::find(view.placed, kResetFilters, &ui::Placed::id);
+  REQUIRE(reset != view.placed.end());
+  click(reset->rect.GetCenter());
+  REQUIRE(view.search.empty());
+  REQUIRE(a.rows.size() == 9);
+  Command(a, kFilter1);
+  view.search = "missing";
+  SetQuery(a, view.search);
+  Command(a, kHome);
+  frame();
+  auto tile = std::ranges::find(view.placed, DisplayName(a.targets[game]), &ui::Placed::text);
+  REQUIRE(tile != view.placed.end());
+  REQUIRE(tile->kind == "game");
+  click(tile->rect.GetCenter());
+  CHECK(PageOf(a) == Page::Library);
+  CHECK(a.query.empty());
+  CHECK(view.search.empty());
+  CHECK(a.filter == 0);
+  CHECK(a.selected == game);
+  CHECK_FALSE(a.busy);
+  CHECK_FALSE(a.pick);
+  frame();
+  CHECK_FALSE(view.reveal_selection);
+  // The ninth entry would be below the fold without a scroll on entry.
+  bool last_visible = false;
+  for (auto* window : GImGui->Windows)
+    if (window->Active && window->ContentSize.y == 9 * ui::T().S(76))
+      last_visible = window->ScrollMax.y > 0 && window->Scroll.y == window->ScrollMax.y;
+  CHECK(last_visible);
+}
+
+TEST_CASE("home directs a configured environment without dashboards to import", "[launcher-usability]") {
+  Frontend f;
+  auto& a = f.app;
+  a.catalog_loaded = true;
+  Command(a, kHome);
+  REQUIRE(Enabled(a, kPrimary));
+  Command(a, kPrimary);
+  CHECK(PageOf(a) == Page::Import);
+  CHECK_FALSE(a.busy);
+}
+
 TEST_CASE("country options translate and sort without changing console IDs", "[launcher-usability]") {
   const bool en = GENERATE(false, true);
   english = en;
@@ -818,7 +887,7 @@ TEST_CASE("launcher layout keeps controls inside the window, their cards and the
   view.upload = ui::UpdateSoftTexture;
   view.record = true;
   struct PageCase { const char* name; int command; int preview; int diagnostic_tab = 0; };  // preview 6: game list, 7: empty library
-  const PageCase pages[] = {{"home", kHome, 0}, {"library", kGames, 7}, {"library-list", kGames, 6}, {"import", kImportPage, 0},
+  const PageCase pages[] = {{"home", kHome, 0}, {"home-setup", kHome, 7}, {"library", kGames, 7}, {"library-list", kGames, 6}, {"import", kImportPage, 0},
                             {"dashboard", kDashboards, 0}, {"settings", kSettings, 0}, {"diagnostics", kDetails, 0}, {"storage", kStoragePage, 0},
                             {"diagnostics-content", kDetails, 0, 1}, {"diagnostics-operation", kDetails, 0, 2}};
   struct BannerCase { const char* name; int preview; };
@@ -829,7 +898,7 @@ TEST_CASE("launcher layout keeps controls inside the window, their cards and the
   const SizeCase sizes[] = {{"min", 1000, 700}, {"default", 1220, 800}, {"720p", 1280, 720}, {"900p", 1600, 900}, {"1080p", 1920, 1080}};
   for (const bool en : {false, true}) for (const float scale : {1.0f, 1.25f, 1.5f, 2.0f}) for (const auto& size : sizes) for (const auto& page : pages) for (const auto& banner : banners) {
     const bool base = (scale == 1.0f || scale == 1.5f) && size.w <= 1220;
-    if (!base && (page.command != kSettings || banner.preview != 5)) continue;
+    if (!base && ((page.command != kSettings && page.command != kHome) || banner.preview != 5)) continue;
     english = en;
     ui::ApplyStyle(scale);
     // Window pixels equal the outer size the window would have at this scale.
@@ -838,7 +907,11 @@ TEST_CASE("launcher layout keeps controls inside the window, their cards and the
     f.app.storage_usage.ready = true;
     f.app.settings = f.app.show_details = false;
     Command(f.app, page.command == kSettings || page.command == kDetails ? kHome : page.command);
-    if (page.preview) ApplyPreview(f.app, page.preview);
+    if (page.command == kHome) {
+      ApplyPreview(f.app, 6);
+      if (page.preview == 7) for (auto& item : f.app.checked) item.added = false;
+      Command(f.app, kHome);
+    } else if (page.preview) ApplyPreview(f.app, page.preview);
     if (page.command == kSettings || page.command == kDetails) Command(f.app, page.command);
     if (banner.preview != 5) ApplyPreview(f.app, banner.preview);
     view.settings_scroll = 0;
