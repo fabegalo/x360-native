@@ -15,7 +15,9 @@ Captures hold title data: keep them under .local/.
 The first arm is the reference. DIR holds x360n_native_replay(.exe) with the
 plugin/runtime it was built with; two DIRs compare two builds, one DIR with
 different cvars compares settings (e.g. native_eager_submit=0 vs 64), and
-the same DIR and cvars twice measures the noise (A/A).
+the same DIR and cvars twice measures the noise (A/A). Before timing each
+capture, two separate reference processes must produce the same result_digest.
+Every measured run must match it. The two controls are excluded from statistics.
 
 Per arm and capture, separately for the first pass in each process and later warm passes:
 mean/P50/P95/P99 of frame time, renderer time, renderer CPU time not waiting
@@ -101,7 +103,19 @@ def replay(directory: Path, capture: Path, args, cvars: list) -> tuple:
         cold, warm = replay_frames(Path(output) / 'frames.csv')
     if not cold or not warm or len(cold) + len(warm) != report['frames']:
         raise RuntimeError(f'{capture.name}: incomplete cold or warm frame timings')
-    return cold, warm
+    digest = report.get('result_digest')
+    if not isinstance(digest, str) or not digest.strip():
+        raise NotEquivalent(f'{capture.name}: missing result_digest from {directory}')
+    return cold, warm, digest
+
+
+def stable_reference(arm, capture, args):
+    name, directory, cvars = arm
+    _, _, expected = replay(directory, capture, args, cvars)
+    _, _, observed = replay(directory, capture, args, cvars)
+    if observed != expected:
+        raise NotEquivalent(f'{capture.name}: unstable reference {name}: {expected} != {observed}')
+    return expected
 
 
 def percentile(values: list, q: float) -> float:
@@ -168,20 +182,26 @@ def main() -> int:
               'arms': [{'name': n, 'directory': str(d), 'cvars': c} for n, d, c in arms], 'captures': {}}
     regression = False
     for capture in args.capture:
+        # Independent processes exercise state that survives passes within a run.
+        # Keep both controls outside the timed pairs.
+        expected = stable_reference(arms[0], capture, args)
         runs = {name: [] for name, _, _ in arms}
         cold_frames = {name: [] for name, _, _ in arms}
         for round_index in range(args.rounds):
             # Rotate the order each round so no arm always runs first or last.
             order = arms[round_index % len(arms):] + arms[:round_index % len(arms)]
             for name, directory, cvars in order:
-                cold, warm = replay(directory, capture, args, cvars)
+                cold, warm, digest = replay(directory, capture, args, cvars)
+                if digest != expected:
+                    raise NotEquivalent(f'{capture.name}: {name} round {round_index + 1}: '
+                                        f'expected {expected}, got {digest}')
                 cold_frames[name].extend(cold)
                 runs[name].append(warm)
         reference = arms[0][0]
         result = {}
         for name, _, _ in arms:
             frames = [frame for run in runs[name] for frame in run]
-            result[name] = {'warm_frames': len(frames), 'metrics': describe(frames),
+            result[name] = {'result_digest': expected, 'warm_frames': len(frames), 'metrics': describe(frames),
                             'cold_frames': len(cold_frames[name]), 'cold_metrics': describe(cold_frames[name])}
             if name == reference:
                 continue
