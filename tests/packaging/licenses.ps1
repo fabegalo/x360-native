@@ -36,7 +36,7 @@ $cases=@(
  @{name='missing-exe'; expected='Missing inventoried executable'; mutate={param($p) Remove-Item -LiteralPath (Join-Path $p 'app/x360n-extract.exe')}},
  @{name='renamed-xex'; expected='Embedded executable/container'; mutate={param($p) [IO.File]::WriteAllText((Join-Path $p 'app/workspace/renamed.dat'),'XEX2synthetic-test')}},
  @{name='proprietary-font'; expected='Forbidden distribution content'; mutate={param($p) Set-Content (Join-Path $p 'app/workspace/font.xtt') 'synthetic'}},
- @{name='generated-aot'; expected='Forbidden distribution content'; mutate={param($p) Set-Content (Join-Path $p 'app/workspace/titles/iruka/generated/foreign.cpp') '// synthetic AOT marker'}},
+ @{name='generated-aot'; expected='Forbidden distribution content'; mutate={param($p) Set-Content (Join-Path $p 'app/workspace/titles/dash_17559/generated/foreign.cpp') '// synthetic AOT marker'}},
  @{name='header-scope'; expected='Unreviewed transitive header'; mutate={param($p) '["thirdparty/disasm/ppc.h"]' | Set-Content (Join-Path $p 'app/dependency-inputs.json')}},
  @{name='static-link-scope'; expected='Unreviewed static link dependency'; mutate={param($p) '["unidentified.lib"]' | Set-Content (Join-Path $p 'app/link-inputs.json')}},
  @{name='compiler-scope'; expected='Unreviewed third-party translation'; mutate={param($p) $c=Get-Content (Join-Path $p 'app/compile-commands.json') -Raw | ConvertFrom-Json; $c[0].file='<source>/external/rexglue-sdk/thirdparty/disasm/ppc-dis.c'; $c | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $p 'app/compile-commands.json')}},

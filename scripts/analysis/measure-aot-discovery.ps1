@@ -28,17 +28,11 @@ foreach ($title in $Titles) {
     if (-not (Test-Path -LiteralPath $inputPath)) { throw "Missing corpus input: $inputPath" }
     $variants = @('generic')
     if (-not $GenericOnly -and $title -eq 'charlie_murder') { $variants += 'hostloader' }
-    if (-not $GenericOnly -and $title -eq 'motocross_madness') { $variants += 'switches' }
     foreach ($variant in $variants) {
         $modulePath = if ($variant -eq 'hostloader') { Join-Path (Split-Path $inputPath) 'HostLoader.dll' } else { $inputPath }
         $stem = "$title-$variant"
         $config = Join-Path $outputPath "$stem.toml"
         $text = "project_name='discovery'`nfile_path='$($modulePath.Replace('\','/'))'`nout_directory_path='unused'`n"
-        # Preserve only the existing authoritative switch table; no function hints.
-        if ($variant -eq 'switches') {
-            $hints = Get-Content -Raw (Join-Path $root "titles/$title/analysis/$title.toml")
-            $text += $hints.Substring($hints.IndexOf('[[switch_tables]]'))
-        }
         [IO.File]::WriteAllText($config, $text)
         $graph = Join-Path $outputPath "$stem.tsv"
         $start = [Diagnostics.ProcessStartInfo]::new()

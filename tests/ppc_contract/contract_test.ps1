@@ -31,8 +31,8 @@ foreach ($name in @('a', 'b')) {
 # Exercise the production collector, including the formerly omitted phony
 # CMake inputs, rather than inventing another preparation identity.
 $a = "$scratch/a"; $b = "$scratch/b"
-$inputsA = @(Get-BuildInputs $Root iruka $a @('host', 'module'))
-$inputsB = @(Get-BuildInputs $Root iruka $b @('host', 'module'))
+$inputsA = @(Get-BuildInputs $Root fixture $a @('host', 'module'))
+$inputsB = @(Get-BuildInputs $Root fixture $b @('host', 'module'))
 $option = [IO.Path]::GetFullPath("$scratch/a-src/local-options.cmake")
 Assert ($option -in $inputsA) 'included compile options missing from receipt inputs'
 $entriesA = @(Get-ReceiptEntries $inputsA)

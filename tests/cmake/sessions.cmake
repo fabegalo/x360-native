@@ -2,12 +2,10 @@
 add_test(NAME env.doctor COMMAND x360n doctor --config $<CONFIG>)
 set_tests_properties(env.doctor PROPERTIES LABELS "project" TIMEOUT 300)
 
-# Functional reference (docs/reports/titles/validation-iruka.md): runs the recompiled demo
-# title built from titles/iruka and checks levels L1-L5. Needs the title build
-# (cmake --preset x360n-win-amd64 in titles/iruka) and the demo assets in
-# .local/inputs; skipped (77) otherwise. Opens a window, so it runs alone.
+# Optional L1-L5 check of a locally imported generic AOT sample.
 add_test(NAME local.iruka.regression
     COMMAND powershell -NoProfile -ExecutionPolicy Bypass -File ${PROJECT_SOURCE_DIR}/scripts/validation/regress-iruka.ps1
+        -Supervisor $<TARGET_FILE:x360n>
     WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
 set_tests_properties(local.iruka.regression PROPERTIES
     LABELS "project" TIMEOUT 180 SKIP_RETURN_CODE 77 RUN_SERIAL TRUE)

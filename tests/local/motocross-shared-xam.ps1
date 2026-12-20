@@ -14,12 +14,26 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path "$PSScriptRoot/../..").Path
-$exe = "$root\.local\build\titles\motocross_madness\motocross_madness.exe"
+$contentId = '38345f9ba3c9a40024ac4bf69e5b31c8706fa75e241103e376deb94a6b34781a'
+$id = 'g' + $contentId.Substring(0,63)
+$exe = "$root\.local\build\aot\$($id.Substring(0,17))\$id.exe"
 $host_dll = "$root\.local\build\titles\dash_17559\dash_17559_session_ui.dll"
 $dash = "$root\.local\inputs\dashboards\17559\runtime"
 $xam = "$dash\system\xam_ui.xex"
 $catalog = "$dash\avatar\AvatarAssetPack.toc"
-$game = "$root\.local\inputs\games\motocross_madness\content"
+$game = $null
+if (-not $ExistingLog) {
+  $record = Join-Path $root ".local/catalog/$contentId.json"
+  if (!(Test-Path -LiteralPath $record)) { Write-Host 'SKIP: missing imported fixture'; exit 77 }
+  $entry = Get-Content -LiteralPath $record -Raw -Encoding UTF8 | ConvertFrom-Json
+  if (!$entry.complete -or $entry.id -cne $contentId -or $entry.xex_sha256 -ne '2a8406bcf9c223f9d7da732be617cc7cd46fbb587ef552f7fcacac2049b95dcd') {
+    throw 'Unexpected imported fixture'
+  }
+  if ($entry.content_root -notmatch '^games[\\/]' -or $entry.content_root -match '(^|[\\/])\.\.([\\/]|$)') {
+    throw 'Unexpected fixture location'
+  }
+  $game = Join-Path "$root\.local\inputs" $entry.content_root
+}
 if ($ExistingLog) {
   $log = (Resolve-Path -LiteralPath $ExistingLog).Path
 } else {
@@ -32,7 +46,7 @@ $user = "$root\.local\tmp\shared-xam-" + [DateTime]::UtcNow.ToString('yyyyMMddTH
 New-Item -ItemType Directory -Path $user | Out-Null
 $label = 'mm-shared-xam'
 $arguments = @('run', $exe, '--label', $label, '--timeout', "$Seconds", '--rex-log', '--',
-  '--gpu_plugin=xenos', '--hid.mnk_mode=true', '--gpu_allow_invalid_fetch_constants=true',
+  '--gpu.driver=vulkan', '--hid.mnk_mode=true',
   "--title.game_root=$game", "--app.user_root=$user",
   '--x360n_dashboard_version=2.0.17559.0',
   "--x360n_system_ui_host=$host_dll", "--x360n_system_ui_root=$dash",

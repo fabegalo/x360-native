@@ -59,7 +59,7 @@ New-Item -ItemType Directory -Force $out | Out-Null
 if(!$BinaryDirectory){$BinaryDirectory=Join-Path $root ".local/build/titles/$Title"}
 $exe=Join-Path ([IO.Path]::GetFullPath($BinaryDirectory)) $(if($ExecutableName){$ExecutableName}else{"$Title.exe"})
 if(!(Test-Path $exe)){throw "Missing $exe"}
-$referenceProcesses=@('dash_17559','castle_crashers','forza_horizon','motocross_madness',[IO.Path]::GetFileNameWithoutExtension($exe)) | Select-Object -Unique
+$referenceProcesses=@('dash_17559',('g' + '?'*63),[IO.Path]::GetFileNameWithoutExtension($exe)) | Select-Object -Unique
 if(Get-Process -Name $referenceProcesses -ErrorAction SilentlyContinue){throw 'A reference title is already running; benchmark requires exclusive session'}
 function Inventory([string]$Directory) {
  @(Get-ChildItem -LiteralPath $Directory -File -Recurse | Sort-Object FullName | ForEach-Object {

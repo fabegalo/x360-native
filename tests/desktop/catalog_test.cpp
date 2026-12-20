@@ -730,7 +730,7 @@ TEST_CASE("catalog requires the receipt and rejects replaced native artifacts") 
   CHECK(state.inputs_ok); CHECK_FALSE(state.prepared);
   REQUIRE_FALSE(state.issues.empty()); CHECK(state.issues.front().Describe().find("prepare novamente") != std::string::npos);
 }
-TEST_CASE("local receipts keep an imported game dashboard and Iruka ready", "[.preparation-local]") {
+TEST_CASE("local receipts keep an imported AOT game and dashboard ready", "[.preparation-local]") {
   const char* root = std::getenv("X360N_TEST_PREPARED_ROOT"); REQUIRE(root);
   ProjectPaths paths{PathFromUtf8(root)};
   auto targets = ReadCatalog(paths);
@@ -749,8 +749,6 @@ TEST_CASE("local receipts keep an imported game dashboard and Iruka ready", "[.p
     for (const auto& issue : state.issues) INFO(issue.Describe());
     CHECK(state.inputs_ok); CHECK(state.prepared);
   }
-  CHECK_FALSE(CheckPreparation(paths, "iruka", paths.root / "titles/iruka/iruka_manifest.toml",
-      builds / "iruka/iruka.exe"));
 }
 TEST_CASE("catalog is per target and accepts Unicode workspace paths") {
   Fixture f;

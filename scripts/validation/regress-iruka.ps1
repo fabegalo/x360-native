@@ -2,13 +2,13 @@
 # "Dolphin"; see docs/reports/titles/validation-iruka.md). Launches the recompiled title under
 # `x360n run`, captures its window twice and checks, as separate levels:
 #   L1 process started            report: launched
-#   L2 XEX loaded, guest started  rex.log: "Function table initialized for module"
+#   L2 XEX loaded, guest started  rex.log: "Function table at"
 #   L3 ran without failing        ended by the supervisor timeout; no [critical]/[error]; 0 stub lines
 #   L4 rendered                   capture is not a flat image (>= 32 quantized colors)
 #   L5 animated                   two captures differ (mean abs diff >= 0.5)
 # Exit codes: 0 all levels pass, 1 a level failed, 77 prerequisites missing (skip).
 param(
-    [string]$BuildDir = '.local/build/titles/iruka',
+    [string]$BuildDir,
     [string]$Supervisor = '.local/build/win-amd64/src/supervisor/Debug/x360n.exe',
     [int]$Seconds = 20
 )
@@ -20,9 +20,24 @@ $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 Set-Location $root
 
 $xexSha = '66ec34f2f558fe4e419d926108bf458a5c634ea8b5f76771b48ba633ecb61e31'
-$gameRoot = Join-Path $root '.local\inputs\games\iruka\content'
-$x360n = Join-Path $root $Supervisor
-$exe = Join-Path (Join-Path $root $BuildDir) 'iruka.exe'
+$catalog = Join-Path $root '.local/catalog'
+$matchesByHash = @(Get-ChildItem -LiteralPath $catalog -Filter '*.json' -File -ErrorAction SilentlyContinue |
+    ForEach-Object {
+        $item = Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($item.complete -and $item.xex_sha256 -eq $xexSha -and $item.id -ceq $_.BaseName -and
+            $item.id -cmatch '^[0-9a-f]{64}$') { $item }
+    })
+if (!$matchesByHash.Count) { Write-Host 'SKIP: Iruka is not imported'; exit 77 }
+if ($matchesByHash.Count -ne 1) { throw 'Ambiguous Iruka imports' }
+$record = $matchesByHash[0]
+$id = 'g' + $record.id.Substring(0,63)
+if ($record.content_root -notmatch '^games[\\/]' -or $record.content_root -match '(^|[\\/])\.\.([\\/]|$)') {
+    throw 'Unexpected fixture location'
+}
+$gameRoot = Join-Path "$root\.local\inputs" $record.content_root
+$x360n = [IO.Path]::GetFullPath($Supervisor)
+if (!$BuildDir) { $BuildDir = Join-Path $root ('.local/build/aot/' + $id.Substring(0,17)) }
+$exe = Join-Path $BuildDir "$id.exe"
 
 foreach ($req in @($x360n, $exe, (Join-Path $gameRoot 'default.xex'))) {
     if (-not (Test-Path $req)) { Write-Host "SKIP: missing $req"; exit 77 }
@@ -41,7 +56,7 @@ $shotA = Join-Path $tmp 'frame-a.png'; $shotB = Join-Path $tmp 'frame-b.png'
 $runLabel = 'regress-iruka-' + [Guid]::NewGuid().ToString('N')
 $capture = Start-Process powershell -WindowStyle Hidden -PassThru -ArgumentList @(
     '-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command',
-    "Start-Sleep 8; & '$root\scripts\diagnostics\../diagnostics/capture-window.ps1' -ProcessName iruka -Out '$shotA' -WaitSeconds 5; Start-Sleep 5; & '$root\scripts\diagnostics\../diagnostics/capture-window.ps1' -ProcessName iruka -Out '$shotB' -WaitSeconds 3")
+    "Start-Sleep 8; & '$root\scripts\diagnostics\../diagnostics/capture-window.ps1' -ProcessName $id -Out '$shotA' -WaitSeconds 5; Start-Sleep 5; & '$root\scripts\diagnostics\../diagnostics/capture-window.ps1' -ProcessName $id -Out '$shotB' -WaitSeconds 3")
 
 & $x360n run $exe --label $runLabel --timeout $Seconds --rex-log -- `
     --gpu.driver=d3d12 "--title.game_root=$gameRoot" "--app.user_root=$userRoot" | Out-Host
@@ -60,7 +75,7 @@ if (-not $log) { $log = '' }
 
 $results = [ordered]@{}
 $results['L1 process started'] = [bool]$report.result.launched
-$results['L2 XEX loaded, guest started'] = $log.Contains('Function table initialized for module')
+$results['L2 XEX loaded, guest started'] = $log.Contains('Function table at')
 $badLines = @($log -split "`n" | Where-Object { $_ -match '\] \[(critical|error)\]' })
 $results['L3 ran without failing'] = ($runExit -eq 2) -and $report.result.timed_out -and
     ($badLines.Count -eq 0) -and ($report.diagnostics.stub_lines -eq 0)
