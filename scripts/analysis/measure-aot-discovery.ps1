@@ -28,7 +28,7 @@ foreach ($title in $Titles) {
     if (-not (Test-Path -LiteralPath $inputPath)) { throw "Missing corpus input: $inputPath" }
     $variants = @('generic')
     if (-not $GenericOnly -and $title -eq 'charlie_murder') { $variants += 'hostloader' }
-    if (-not $GenericOnly -and $title -in @('motocross_madness', 'castle_crashers')) { $variants += 'switches' }
+    if (-not $GenericOnly -and $title -eq 'motocross_madness') { $variants += 'switches' }
     foreach ($variant in $variants) {
         $modulePath = if ($variant -eq 'hostloader') { Join-Path (Split-Path $inputPath) 'HostLoader.dll' } else { $inputPath }
         $stem = "$title-$variant"

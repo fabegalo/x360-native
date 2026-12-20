@@ -2,7 +2,7 @@ param(
   [Parameter(Mandatory=$true)][string]$Executable,
   [Parameter(Mandatory=$true)][string]$OutputDirectory,
   [int]$Samples = 2,
-  [string[]]$Titles = @('dash_17559','g0a4c6253b34297dc971555c160fb8affde66f554296bd83bae609a48d5f5b47','motocross_madness','castle_crashers')
+  [string[]]$Titles = @('dash_17559','g0a4c6253b34297dc971555c160fb8affde66f554296bd83bae609a48d5f5b47','motocross_madness','g5126950ab93e695bdfc3a2bf59aa42d12e08b62794bb9a024b3151711fbc2b5')
 )
 $ErrorActionPreference = 'Stop'
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))

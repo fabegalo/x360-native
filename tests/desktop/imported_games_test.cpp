@@ -444,7 +444,7 @@ TEST_CASE("universal library discovers a newly installed AOT recipe without movi
   CHECK(fs::exists(games[0].game_root/"default.xex"));
   CHECK(fs::exists(games[0].preparation_source/"default.xex"));
 }
-TEST_CASE("compatibility recipes use the same import remove and reimport lifecycle", "[universal][remove][library-membership]") {
+TEST_CASE("compatibility recipes use the same import remove and reimport lifecycle", "[universal][remove][library-membership][generic-aot]") {
   Fixture f;
   const auto content = f.paths.inputs()/"games/supported/content";
   Write(content/"default.xex", Xex()); Write(content/"assets/data", "asset");
@@ -464,24 +464,46 @@ TEST_CASE("compatibility recipes use the same import remove and reimport lifecyc
   catalog = ReadCatalog(f.paths); REQUIRE(catalog.size() == 1);
   REQUIRE(InGameLibrary(catalog[0])); CHECK_FALSE(catalog[0].generic_aot);
   const auto record = catalog[0].catalog_id;
-  Target dashboard; dashboard.id = "dashboard"; dashboard.session = true; dashboard.kind = "dashboard";
-  dashboard.user_root = f.paths.local()/"user/dashboard";
-  const auto installed = dashboard.user_root/"0000000000000000/12345678/000D0000/fixture";
-  Write(installed/"default.xex", Xex()); Write(installed/"assets/data", "asset");
-  Write(dashboard.user_root/"profile.bin", "profile");
-  catalog.push_back(dashboard);
-  RemoveGame(f.paths, catalog, id);
-  CHECK_FALSE(fs::exists(installed));
-  CHECK(DigestFile(dashboard.user_root/"profile.bin")->sha256 == Sha("profile"));
-  catalog = ReadCatalog(f.paths); REQUIRE(catalog.size() == 1);
-  CHECK_FALSE(InGameLibrary(catalog[0]));
-  CHECK(fs::exists(catalog[0].exe)); // A leftover build cannot resurrect membership.
-  CHECK(DigestFile(content/"default.xex")->sha256 == Sha(Xex()));
-  CHECK(DigestFile(content/"assets/data")->sha256 == Sha("asset"));
-  CHECK(DigestFile(f.paths.local()/"user/save")->sha256 == Sha("keep"));
-  CHECK(ImportGame(f.paths, catalog, content, content) == id);
-  catalog = ReadCatalog(f.paths); REQUIRE(catalog.size() == 1);
-  CHECK(InGameLibrary(catalog[0])); CHECK(catalog[0].catalog_id == record);
+  SECTION("retiring a recipe keeps the verified inventory and ignores its old executable") {
+    f.Infrastructure();
+    REQUIRE(fs::remove(recipe/"preparation.toml"));
+    auto migrated = ReadCatalog(f.paths);
+    REQUIRE(migrated.size() == 1);
+    const auto& game = migrated.front();
+    REQUIRE(game.generic_aot);
+    CHECK(game.id == "g" + record.substr(0, 63));
+    CHECK(game.catalog_id == record);
+    CHECK(fs::equivalent(game.game_root, content));
+    CHECK(game.exe != catalog[0].exe);
+    CHECK_FALSE(Inspect(f.paths, game).prepared);
+    GenerateAotProject(f.paths, game);
+    const auto profile = LoadSessionProfile(f.paths, game.manifest, false);
+    CHECK(fs::equivalent(profile.xex, content/"default.xex"));
+    CHECK(DigestFile(f.paths.local()/"user/save")->sha256 == Sha("keep"));
+    Write(content/"assets/data", "changed");
+    CHECK_FALSE(Inspect(f.paths, game).inputs_ok);
+    return;
+  }
+  SECTION("remove and reimport") {
+    Target dashboard; dashboard.id = "dashboard"; dashboard.session = true; dashboard.kind = "dashboard";
+    dashboard.user_root = f.paths.local()/"user/dashboard";
+    const auto installed = dashboard.user_root/"0000000000000000/12345678/000D0000/fixture";
+    Write(installed/"default.xex", Xex()); Write(installed/"assets/data", "asset");
+    Write(dashboard.user_root/"profile.bin", "profile");
+    catalog.push_back(dashboard);
+    RemoveGame(f.paths, catalog, id);
+    CHECK_FALSE(fs::exists(installed));
+    CHECK(DigestFile(dashboard.user_root/"profile.bin")->sha256 == Sha("profile"));
+    catalog = ReadCatalog(f.paths); REQUIRE(catalog.size() == 1);
+    CHECK_FALSE(InGameLibrary(catalog[0]));
+    CHECK(fs::exists(catalog[0].exe)); // A leftover build cannot resurrect membership.
+    CHECK(DigestFile(content/"default.xex")->sha256 == Sha(Xex()));
+    CHECK(DigestFile(content/"assets/data")->sha256 == Sha("asset"));
+    CHECK(DigestFile(f.paths.local()/"user/save")->sha256 == Sha("keep"));
+    CHECK(ImportGame(f.paths, catalog, content, content) == id);
+    catalog = ReadCatalog(f.paths); REQUIRE(catalog.size() == 1);
+    CHECK(InGameLibrary(catalog[0])); CHECK(catalog[0].catalog_id == record);
+  }
 }
 TEST_CASE("universal library imports available real content into a persistent environment", "[.universal-real]") {
   const char* root=std::getenv("X360N_LIBRARY_ROOT"); const char* original=std::getenv("X360N_LIBRARY_SOURCE");

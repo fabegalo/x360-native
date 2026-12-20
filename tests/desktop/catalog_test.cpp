@@ -469,6 +469,24 @@ TEST_CASE("legacy environment archives obsolete sources but keeps generated AOT 
   CHECK((fs::last_write_time(destination / "titles/game/generated/game.0.cpp") == generatedTime));
 }
 
+// Local package tests exercise the same folder import as the launcher.
+// The game may still have a recipe in the previous payload.
+static Target ImportReferenceGame(const ProjectPaths& paths, const ProjectPaths& original) {
+  const auto source = original.inputs() / "games/castle_crashers/content";
+  const auto id = ImportGame(paths, ReadCatalog(paths), source, source);
+  const auto targets = ReadCatalog(paths);
+  const auto it = std::find_if(targets.begin(), targets.end(), [&](const auto& t) { return t.id == id; });
+  REQUIRE(it != targets.end());
+  REQUIRE(it->title_id == "584108B7");
+  REQUIRE(it->version == "0.0.1.3");
+  REQUIRE(it->inputs.size() == 708);
+  REQUIRE(it->catalog_id == "5126950ab93e695bdfc3a2bf59aa42d12e08b62794bb9a024b3151711fbc2b51");
+  REQUIRE(it->catalogued);
+  REQUIRE(Inspect(paths, *it).inputs_ok);
+  REQUIRE_FALSE(Inspect(paths, *it).prepared);
+  return *it;
+}
+
 TEST_CASE("real distribution updates a previous source payload and preserves imported sets", "[.local-update]") {
   const auto package = std::getenv("X360N_TEST_PACKAGE"), old = std::getenv("X360N_TEST_OLD_PAYLOAD"), original = std::getenv("X360N_TEST_SOURCE");
   REQUIRE(package); REQUIRE(old); REQUIRE(original);
@@ -478,7 +496,9 @@ TEST_CASE("real distribution updates a previous source payload and preserves imp
   InitializeEnvironment(PathFromUtf8(old), destination);
   const auto before = ReadCatalog(ProjectPaths{destination});
   const auto originals = ReadCatalog(ProjectPaths{PathFromUtf8(original)});
-  for (auto id : {"castle_crashers", "dash_17559"}) {
+  const auto game = ImportReferenceGame(ProjectPaths{destination}, ProjectPaths{PathFromUtf8(original)});
+  {
+    const std::string id = "dash_17559";
     auto target = std::find_if(before.begin(), before.end(), [&](const auto& t) { return t.id == id; });
     auto source = std::find_if(originals.begin(), originals.end(), [&](const auto& t) { return t.id == id; });
     REQUIRE(target != before.end()); REQUIRE(source != originals.end());
@@ -491,11 +511,18 @@ TEST_CASE("real distribution updates a previous source payload and preserves imp
   CHECK_FALSE(InspectEnvironment(payload, destination).current);
   InitializeEnvironment(payload, destination, true);
   CHECK(InspectEnvironment(payload, destination).current);
+  size_t verified = 0;
   for (const auto& t : ReadCatalog(ProjectPaths{destination})) {
-    if (t.id != "castle_crashers" && t.id != "dash_17559") continue;
+    if (t.id != "dash_17559") {
+      if (t.catalog_id != game.catalog_id) continue;
+      CHECK(t.generic_aot);
+      CHECK(fs::equivalent(t.game_root, game.game_root));
+    }
+    ++verified;
     CHECK(Inspect(ProjectPaths{destination}, t).inputs_ok);
     CHECK_FALSE(Inspect(ProjectPaths{destination}, t).prepared);
   }
+  CHECK(verified == 2);
   for (auto rel : {".local/user/profile", ".local/user/save"}) CHECK(DigestFile(destination / rel)->sha256 == Hash("preserve user bytes"));
 }
 TEST_CASE("desktop opens an empty environment without inventing targets") {
@@ -703,18 +730,20 @@ TEST_CASE("catalog requires the receipt and rejects replaced native artifacts") 
   CHECK(state.inputs_ok); CHECK_FALSE(state.prepared);
   REQUIRE_FALSE(state.issues.empty()); CHECK(state.issues.front().Describe().find("prepare novamente") != std::string::npos);
 }
-TEST_CASE("local receipts keep Castle Crashers dashboard and Iruka ready", "[.preparation-local]") {
+TEST_CASE("local receipts keep an imported game dashboard and Iruka ready", "[.preparation-local]") {
   const char* root = std::getenv("X360N_TEST_PREPARED_ROOT"); REQUIRE(root);
   ProjectPaths paths{PathFromUtf8(root)};
   auto targets = ReadCatalog(paths);
   const char* alternate = std::getenv("X360N_TEST_PREPARED_BUILDS");
   const auto builds = alternate ? PathFromUtf8(alternate) : paths.build() / "titles";
-  for (auto id : {"castle_crashers", "dash_17559"}) {
+  const char* game = std::getenv("X360N_TEST_PREPARED_GAME"); REQUIRE(game);
+  for (const std::string id : {game, "dash_17559"}) {
     CAPTURE(id);
     const auto target = std::find_if(targets.begin(), targets.end(), [&](const auto& t) { return t.id == id; });
     REQUIRE(target != targets.end());
     auto selected = *target;
-    selected.exe = builds / id / (std::string(id) + ".exe");
+    if (id == game) REQUIRE(selected.generic_aot);
+    else selected.exe = builds / id / (id + kExe);
     for (auto& file : selected.runtime_files) file = selected.exe.parent_path() / file.filename();
     auto state = Inspect(paths, selected);
     for (const auto& issue : state.issues) INFO(issue.Describe());
@@ -1058,11 +1087,14 @@ TEST_CASE("local packaged payload imports the complete validated sets into a fre
   REQUIRE(package); REQUIRE(original);
   Fixture f; auto root = f.root / fs::path(u8"Ambiente João 日本");
   InitializeEnvironment(PathFromUtf8(package) / "app/workspace", root);
+  const auto game = ImportReferenceGame(ProjectPaths{root}, ProjectPaths{PathFromUtf8(original)});
+  REQUIRE(game.generic_aot);
   auto targets = ReadCatalog(ProjectPaths{root});
+  CHECK(ImportReferenceGame(ProjectPaths{root}, ProjectPaths{PathFromUtf8(original)}).id == game.id);
   auto source_targets = ReadCatalog(ProjectPaths{PathFromUtf8(original)});
   REQUIRE(targets.size() >= 3);
   for (const auto& t : targets) {
-    if (t.id != "castle_crashers" && t.id != "dash_17559") continue;
+    if (t.id != "dash_17559") continue;
     auto it = std::find_if(source_targets.begin(), source_targets.end(), [&](const auto& s) { return s.id == t.id; });
     REQUIRE(it != source_targets.end());
     INFO(t.id);
@@ -1072,14 +1104,12 @@ TEST_CASE("local packaged payload imports the complete validated sets into a fre
     CHECK_FALSE(state.prepared);
     CHECK(Import(ProjectPaths{root}, t, it->game_root) == 0);
     CHECK(Inspect(ProjectPaths{PathFromUtf8(original)}, *it).inputs_ok);
-    if (t.id == "dash_17559") {
-      // The menu needs its language typeface as well as SegoeXbox-Light.
-      // A missing typeface must prevent a false "content complete" result.
-      REQUIRE(fs::remove(t.game_root / "XenonJKLatin.xtt"));
-      CHECK_FALSE(Inspect(ProjectPaths{root}, t).inputs_ok);
-      CHECK(Import(ProjectPaths{root}, t, it->game_root) == 1);
-      CHECK(Inspect(ProjectPaths{root}, t).inputs_ok);
-    }
+    // The menu needs its language typeface as well as SegoeXbox-Light.
+    // A missing typeface must prevent a false "content complete" result.
+    REQUIRE(fs::remove(t.game_root / "XenonJKLatin.xtt"));
+    CHECK_FALSE(Inspect(ProjectPaths{root}, t).inputs_ok);
+    CHECK(Import(ProjectPaths{root}, t, it->game_root) == 1);
+    CHECK(Inspect(ProjectPaths{root}, t).inputs_ok);
   }
   auto dash = std::find_if(targets.begin(), targets.end(), [](const auto& t) { return t.id == "dash_17559"; });
   REQUIRE(dash != targets.end());
