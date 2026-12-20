@@ -1,0 +1,71 @@
+diff --git a/src/hid/input_system.cpp b/src/hid/input_system.cpp
+--- a/src/hid/input_system.cpp
++++ b/src/hid/input_system.cpp
+@@ -71,6 +71,16 @@
+   std::vector<u64> revisions;
+   bool stale = true;
+   std::vector<detail::Device> devices;
++  // Stop only effects successfully started by this input system. Device keys
++  // include the source so reassignment of a user slot cannot target another pad.
++  std::vector<DeviceKey> vibrating;
++
++  void StopVibrationLocked() {
++    for (const auto& key : vibrating) {
++      (void)sources[key.source]->SetDeviceVibration(key.id, {});
++    }
++    vibrating.clear();
++  }
+   std::array<std::vector<detail::DeviceKey>, detail::kMaxUsers> users;
+   detail::ActiveDeviceTracker active;
+   std::array<detail::KeystrokeSynth, detail::kMaxUsers> synth;
+@@ -180,6 +190,7 @@
+     if (std::ranges::none_of(seen,
+                              [&](const detail::Device& device) { return device.key == old.key; })) {
+       active.Forget(old.key);
++      std::erase(vibrating, old.key);
+     }
+   }
+   devices = std::move(seen);
+@@ -409,6 +420,7 @@
+ void InputSystem::Stop() {
+   State& state = *state_;
+   std::lock_guard lock(state.mutex);
++  state.StopVibrationLocked();
+   state.sources.clear();
+   state.devices.clear();
+   state.users = {};
+@@ -494,7 +506,8 @@
+     if (state.started) {
+       state.RefreshDevicesLocked(events);
+       rex::hid::PadVibration applied = motors;
+-      if (!settings_.vibration.Get()) {
++      if (!settings_.vibration.Get() ||
++          (!state.focused.load(std::memory_order_relaxed) && !settings_.background_input.Get())) {
+         applied = {};
+       }
+       bool any_pad = false;
+@@ -515,6 +528,13 @@
+           any_pad = true;
+           if (set) {
+             pad_rumbled = true;
++            if (applied.left_motor || applied.right_motor) {
++              if (std::ranges::find(state.vibrating, key) == state.vibrating.end()) {
++                state.vibrating.push_back(key);
++              }
++            } else {
++              std::erase(state.vibrating, key);
++            }
+           } else {
+             pad_error = set.error();
+           }
+@@ -710,6 +730,10 @@
+       break;
+     case Type::kFocusLost:
+       state.focused.store(false, std::memory_order_relaxed);
++      if (!settings_.background_input.Get()) {
++        std::lock_guard lock(state.mutex);
++        state.StopVibrationLocked();
++      }
+       for (auto& word : state.keys) {
+         word.store(0, std::memory_order_relaxed);
+       }

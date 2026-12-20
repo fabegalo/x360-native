@@ -3,6 +3,7 @@
 #include <iostream>
 #include <catch2/catch_test_macros.hpp>
 #include <rex/xenos/texture.h>
+#include <rex/xenos/resolve_surface.h>
 
 namespace xenos = rex::xenos;
 namespace texture_util = rex::xenos;
@@ -40,6 +41,39 @@ Pages Resolve(const xenos::TextureFetch& fetch) {
 }
 
 }  // namespace
+
+TEST_CASE("Type-0 resolves require a complete tiled 2D surface", "[sdk][gpu][untyped-resolve]") {
+  using xenos::IsUntypedResolveSurface;
+  xenos::TextureFetch f{};
+  CHECK_FALSE(IsUntypedResolveSurface(f));
+  // Captured 640x360 descriptor. No game or renderer options are involved.
+  f.dword_0 = 0x85004800;
+  f.dword_1 = 0x1ED96086;
+  f.dword_2 = 0x002CE27F;
+  f.dword_3 = 0x00A80C14;
+  f.dword_4 = 0x003E0003;
+  f.dword_5 = 0x00000200;
+  CHECK(IsUntypedResolveSurface(f));
+  for (uint32_t size : {128u, 256u, 512u}) {
+    auto tile = Fetch2D(size, size, false, 0x1100, 0, 0, 0);
+    tile.type = xenos::FetchConstantType::kInvalidTexture;
+    tile.pitch = size / 32;
+    CHECK(IsUntypedResolveSurface(tile));
+  }
+  SECTION("zero page") { f.base_address = 0; }
+  SECTION("outside physical RAM") { f.base_address = 0x20001; }
+  SECTION("truncated last tile") { f.base_address = 0x1FFFF; }
+  SECTION("short row") { f.pitch = 19; }
+  SECTION("linear") { f.tiled = 0; }
+  SECTION("array") { f.stacked = 1; }
+  SECTION("volume") { f.dimension = xenos::DataDimension::k3D; }
+  SECTION("invalid selector") { f.swizzle |= 7; }
+  SECTION("compressed source") { f.format = xenos::TextureFormat::k_DXT1; }
+  SECTION("missing base level") { f.mip_min_level = 1; }
+  SECTION("separate mip chain") { f.mip_address = 42; }
+  SECTION("vertex") { f.type = xenos::FetchConstantType::kVertex; }
+  CHECK_FALSE(IsUntypedResolveSurface(f));
+}
 
 TEST_CASE("Guest texture layouts preserve tails, conversion metadata and wide 1D backing", "[sdk][gpu][shader-fetch][texture-layout]") {
   int failures = 0, checks = 0;

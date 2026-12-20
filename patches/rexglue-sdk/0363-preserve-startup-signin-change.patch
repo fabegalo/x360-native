@@ -1,0 +1,64 @@
+diff --git a/src/kernel/notification_broadcaster.h b/src/kernel/notification_broadcaster.h
+--- a/src/kernel/notification_broadcaster.h
++++ b/src/kernel/notification_broadcaster.h
+@@ -39,6 +39,7 @@
+    * has left, so a new listener at a reused address keeps its own entry.
+    */
+   std::vector<u32> listeners_;
++  u32 startup_signin_mask_ = 0;
+   bool has_notified_startup_ = false;
+ };
+
+diff --git a/src/kernel/notification_broadcaster.cpp b/src/kernel/notification_broadcaster.cpp
+--- a/src/kernel/notification_broadcaster.cpp
++++ b/src/kernel/notification_broadcaster.cpp
+@@ -34,9 +34,13 @@
+     has_notified_startup_ = true;
+     listener.Enqueue(0x00000009, 1);
+     listener.Enqueue(0x00000009, 0);
++    // A persisted local session can be restored before the first SYSTEM listener.
++    if (startup_signin_mask_) {
++      listener.Enqueue(0x0000000A, startup_signin_mask_);
++      startup_signin_mask_ = 0;
++    }
+     // Available content devices trigger initial enumeration; this does not complete it.
+     listener.Enqueue(0x0000000B, 0);
+-    // Sign-in changes follow successful durable profile transactions.
+     listener.Enqueue(0x00000012, 0);
+     listener.Enqueue(0x00000012, 0);
+     listener.Enqueue(0x00000013, 0);
+@@ -48,6 +52,9 @@
+   std::vector<u32> snapshot;
+   {
+     std::lock_guard lock(mutex_);
++    if (!has_notified_startup_ && id == 0x0000000A) {
++      startup_signin_mask_ |= data;
++    }
+     snapshot = listeners_;
+   }
+   REXSYS_DEBUG("BroadcastNotification(id={:#x}, data={}) to {} listeners", static_cast<u32>(id),
+@@ -75,6 +82,8 @@
+ void NotificationBroadcaster::Shutdown() {
+   std::lock_guard lock(mutex_);
+   listeners_.clear();
++  has_notified_startup_ = false;
++  startup_signin_mask_ = 0;
+ }
+
+ }  // namespace rex::kernel
+diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
+--- a/src/xam/user_profile.cpp
++++ b/src/xam/user_profile.cpp
+@@ -563,9 +563,11 @@
+     ++storage_epoch_;
+     for (auto& setting : setting_list_) { setting->loaded_xuid = 0; setting->loaded_title_id = 0; }
+   }
++  // Discovering a signed-out account changes the catalog, not sign-in state.
++  const bool session_changed = changed && (previous.signin_state || identity_.signin_state);
+   const auto notify = session_changed_;
+   lock.unlock();
+-  if (changed && notify) notify();
++  if (session_changed && notify) notify();
+   return true;
+ }
+

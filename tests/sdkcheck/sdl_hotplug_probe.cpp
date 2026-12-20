@@ -77,6 +77,9 @@ int main() {
   std::vector<rex::hid::PadDevice> pending_devices;
   driver->EnumerateDevices(pending_devices);
   if (pending_devices.size() != 1) return 12;
+  // A virtual pad with unknown transport and power must not advertise wireless.
+  auto caps = driver->GetDeviceCapabilities(pending_devices.front().id);
+  if (!caps || (caps->flags & 0x0002)) return 15;
   // Schedule SDL_PumpEvents from a guest thread, then retire the driver before
   // executing that UI callback. The queued work must not retain `this`.
   std::thread guest([&] {

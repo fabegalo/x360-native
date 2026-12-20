@@ -1,0 +1,42 @@
+diff --git a/src/hid/sdl3/sdl3_input_driver.cpp b/src/hid/sdl3/sdl3_input_driver.cpp
+--- a/src/hid/sdl3/sdl3_input_driver.cpp
++++ b/src/hid/sdl3/sdl3_input_driver.cpp
+@@ -52,6 +52,19 @@
+ constexpr u8 kSubtypeArcadePad = 0x13;
+ constexpr u16 kCapsWireless = 0x0002;
+ constexpr u16 kCapsNoNavigation = 0x0010;
++
++// SDL XInput reports BATTERY_TYPE_WIRED as CHARGING. Only a battery discharge
++// is evidence of wireless operation when the transport itself is unknown.
++constexpr bool WirelessConnection(SDL_JoystickConnectionState connection, SDL_PowerState power) {
++  return connection == SDL_JOYSTICK_CONNECTION_WIRELESS ||
++         (connection == SDL_JOYSTICK_CONNECTION_UNKNOWN && power == SDL_POWERSTATE_ON_BATTERY);
++}
++
++static_assert(!WirelessConnection(SDL_JOYSTICK_CONNECTION_UNKNOWN, SDL_POWERSTATE_CHARGING));
++static_assert(!WirelessConnection(SDL_JOYSTICK_CONNECTION_UNKNOWN, SDL_POWERSTATE_CHARGED));
++static_assert(!WirelessConnection(SDL_JOYSTICK_CONNECTION_WIRED, SDL_POWERSTATE_ON_BATTERY));
++static_assert(WirelessConnection(SDL_JOYSTICK_CONNECTION_UNKNOWN, SDL_POWERSTATE_ON_BATTERY));
++static_assert(WirelessConnection(SDL_JOYSTICK_CONNECTION_WIRELESS, SDL_POWERSTATE_CHARGING));
+ constexpr u16 kSupportedButtons = 0xF3FF | kPadGuide;
+
+ Error NotConnected() {
+@@ -590,14 +603,11 @@
+   SDL_Gamepad* sdl = controller->sdl;
+   SDL_Joystick* joystick = SDL_GetGamepadJoystick(sdl);
+   u16 flags = 0;
+-  if (SDL_GetJoystickConnectionState(joystick) == SDL_JOYSTICK_CONNECTION_WIRELESS) {
++  const auto connection = SDL_GetJoystickConnectionState(joystick);
++  if (WirelessConnection(connection, connection == SDL_JOYSTICK_CONNECTION_UNKNOWN
++                                         ? SDL_GetJoystickPowerInfo(joystick, nullptr)
++                                         : SDL_POWERSTATE_UNKNOWN)) {
+     flags |= kCapsWireless;
+-  } else {
+-    const SDL_PowerState power = SDL_GetJoystickPowerInfo(joystick, nullptr);
+-    if (power == SDL_POWERSTATE_ON_BATTERY || power == SDL_POWERSTATE_CHARGING ||
+-        power == SDL_POWERSTATE_CHARGED) {
+-      flags |= kCapsWireless;
+-    }
+   }
+   static constexpr std::array<SDL_GamepadButton, 6> kNavButtons = {
+       SDL_GAMEPAD_BUTTON_START,     SDL_GAMEPAD_BUTTON_BACK,      SDL_GAMEPAD_BUTTON_DPAD_UP,

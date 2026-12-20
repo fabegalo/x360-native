@@ -2,6 +2,7 @@
 #include "texture.h"
 #include "texture_block.h"
 #include <rex/xenos/texture.h>
+#include <rex/xenos/resolve_surface.h>
 #include <gpu/xenos/xenos_settings.h>
 #include <algorithm>
 #include <bit>
@@ -68,7 +69,8 @@ bool NeedsCpuConversion(TextureFormat format, bool is_signed, bool num_format) {
 }
 bool TextureFetchSampled(const TextureFetch& f, bool allow_invalid) {
   return f.type == FetchConstantType::kTexture ||
-      (f.type == FetchConstantType::kInvalidTexture && allow_invalid);
+      (f.type == FetchConstantType::kInvalidTexture &&
+       (allow_invalid || rex::xenos::IsUntypedResolveSurface(f)));
 }
 bool TextureViewActive(const TextureFetch& f, FetchOpDimension dimension, bool is_signed, bool allow_invalid) {
   if (!TextureFetchSampled(f, allow_invalid)) return false;

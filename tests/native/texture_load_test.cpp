@@ -11,15 +11,20 @@
 using Microsoft::WRL::ComPtr;
 using namespace x360n::native;
 using namespace rex::xenos;
-TEST_CASE("Native samples type 0 texture fetches only under gpu_allow_invalid_fetch_constants") {
-  // Motocross Madness binds its terrain color sources as type 0; the pinned
-  // Xenos texture cache samples them under this flag (title manifest).
+TEST_CASE("Native samples backed type-0 resolve surfaces without a compatibility option") {
   TextureFetch f{}; f.type = FetchConstantType::kInvalidTexture;
   f.dimension = DataDimension::k2DOrStacked; f.format = TextureFormat::k_8_8_8_8; f.swizzle = 0x688;
   CHECK_FALSE(TextureFetchSampled(f, false));
   CHECK_FALSE(TextureViewActive(f, FetchOpDimension::k2D, false, false));
   CHECK(TextureFetchSampled(f, true));
   CHECK(TextureViewActive(f, FetchOpDimension::k2D, false, true));
+  f.tiled = 1;
+  f.base_address = 0x1200;
+  f.pitch = 16;
+  f.size_2d.width = f.size_2d.height = 511;
+  CHECK(TextureFetchSampled(f, false));
+  CHECK(TextureViewActive(f, FetchOpDimension::k2D, false, false));
+  CHECK_FALSE(TextureViewActive(f, FetchOpDimension::kCube, false, false));
   f.type = FetchConstantType::kVertex;  // Never a texture.
   CHECK_FALSE(TextureFetchSampled(f, false));
   CHECK_FALSE(TextureFetchSampled(f, true));

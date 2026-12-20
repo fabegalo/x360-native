@@ -1,0 +1,57 @@
+diff --git a/include/rex/xenos/resolve_surface.h b/include/rex/xenos/resolve_surface.h
+new file mode 100644
+--- /dev/null
++++ b/include/rex/xenos/resolve_surface.h
+@@ -0,0 +1,32 @@
++#pragma once
++
++#include <rex/xenos/texture.h>
++
++namespace rex::xenos {
++
++// Some GPU passes rebind a tiled resolve surface with the type bits cleared.
++// Restrict this inference to a complete, single-level 2D surface. A null slot
++// or a vertex constant must never cause a texture upload or a memory watch.
++inline bool IsUntypedResolveSurface(const TextureFetch& f) {
++  if (f.type != FetchConstantType::kInvalidTexture || !f.tiled || f.stacked ||
++      f.dimension != DataDimension::k2DOrStacked || !f.base_address ||
++      f.size_2d.width >= (u32(f.pitch) << 5) || f.mip_min_level || f.mip_address) {
++    return false;
++  }
++  for (u32 shift = 0; shift < 12; shift += 3) {
++    if (((f.swizzle >> shift) & 7) >= 6) return false;
++  }
++  const auto format = GetBaseFormat(f.format);
++  if (FormatInfo::Get(format)->type != FormatType::kResolvable) return false;
++
++  // Check the whole tiled footprint before the cache masks pages to 29 bits.
++  constexpr u64 kPhysicalSize = u64{1} << 29;
++  const u64 start = u64{f.base_address} << kTextureSubresourceAlignmentBytesLog2;
++  const auto layout = GetGuestTextureLayout(f.dimension, f.pitch, f.size_2d.width + 1,
++                                            f.size_2d.height + 1, 1, true, format,
++                                            f.packed_mips, true, 0);
++  return layout.base.level_data_extent_bytes &&
++         start + layout.base.level_data_extent_bytes <= kPhysicalSize;
++}
++
++}  // namespace rex::xenos
+diff --git a/src/gpu/xenos/pipeline/texture/cache.cpp b/src/gpu/xenos/pipeline/texture/cache.cpp
+--- a/src/gpu/xenos/pipeline/texture/cache.cpp
++++ b/src/gpu/xenos/pipeline/texture/cache.cpp
+@@ -19,6 +19,7 @@
+ #include <rex/platform/perf.h>
+ #include "gpu/xenos/pipeline/texture/cache.h"
+ #include <rex/xenos/texture.h>
++#include <rex/xenos/resolve_surface.h>
+ #include <rex/xenos/register.h>
+ #include <rex/xenos/fetch.h>
+ #include <rex/xenos/format.h>
+@@ -741,7 +742,7 @@
+     case xenos::FetchConstantType::kTexture:
+       break;
+     case xenos::FetchConstantType::kInvalidTexture: {
+-      if (settings_.allow_invalid_fetch_constants.Get()) {
++      if (xenos::IsUntypedResolveSurface(fetch) || settings_.allow_invalid_fetch_constants.Get()) {
+         break;
+       }
+       REXGPU_WARN_FIRST(8,

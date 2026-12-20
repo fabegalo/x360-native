@@ -2,6 +2,7 @@
 #include "../commands/memexport.h"
 #include <gpu/xenos/pipeline/shader/shader.h>
 #include <rex/xenos/texture.h>
+#include <rex/xenos/resolve_surface.h>
 #include <rex/xenos/register.h>
 #include <gpu/xenos/draw_state.h>
 #include <gpu/xenos/xenos_settings.h>
@@ -28,7 +29,7 @@ void TextureRanges(const RegisterFile& regs, const Shader* shader, std::vector<s
   if (!shader) return;
   for (const auto& binding : shader->GetTextureBindings()) {
     const auto fetch = regs.GetTextureFetch(binding.fetch_constant);
-    if (fetch.type != FetchConstantType::kTexture) continue;
+    if (fetch.type != FetchConstantType::kTexture && !IsUntypedResolveSurface(fetch)) continue;
     uint32_t width, height, depth, base, mip, low, high;
     rex::xenos::GetSubresourcesFromFetchConstant(fetch, &width, &height, &depth, &base, &mip, &low, &high);
     uint32_t guest_pitch = fetch.pitch;

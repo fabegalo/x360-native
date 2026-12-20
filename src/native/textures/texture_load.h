@@ -40,9 +40,8 @@ static_assert(sizeof(LoadConstants) == 40);
 constexpr uint32_t kLoadGuestXThreadsPerGroupLog2 = 2, kLoadGuestYBlocksPerGroupLog2 = 5;
 // RGBA4, signed RGB10A2 and integer 16-bit textures keep Native's CPU conversion.
 bool NeedsCpuConversion(rex::xenos::TextureFormat, bool is_signed, bool num_format);
-// A texture fetch constant whose data the GPU samples: type kTexture, or type 0
-// (kInvalidTexture) under --gpu_allow_invalid_fetch_constants, as in the pinned
-// Xenos texture cache (Motocross Madness binds terrain sources as type 0).
+// Share Xenos' type-0 resolve surface validation. The explicit diagnostic
+// override may also admit other type-0 bindings, never vertex constants.
 bool TextureFetchSampled(const rex::xenos::TextureFetch&, bool allow_invalid);
 // The translator declares alternative signed and dimensional views. Null
 // alternatives do not read guest bytes and must not trigger CPU synchronization.

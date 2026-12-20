@@ -164,6 +164,47 @@ std::filesystem::path ProfilePackage(const std::filesystem::path& device, uint64
   return device / name / "FFFE07D1" / "00010000" / name;
 }
 
+TEST_CASE("A restored local session reaches the first SYSTEM listener once",
+          "[sdk][signin][startup-signin]") {
+  Store store;
+  rex::test::KernelFixture fixture({}, {}, {}, {}, {}, store.path);
+  auto& rt = fixture.GetRuntime();
+  auto& profile = rex::xam::CurrentXAM().GetUserProfile();
+  Store saved;
+  REQUIRE(profile.InitializeLocal(saved.path));
+  REQUIRE(profile.CreateLocal("Local") == 0);
+  bool signed_in = false;
+  SECTION("account only") {}
+  SECTION("signed in") {
+    signed_in = true;
+    REQUIRE(profile.SetLocalSession(profile.GetXUID()) == 0);
+  }
+  REQUIRE(profile.InitializeLocal(saved.path));
+  std::vector<uint32_t> handles;
+  rex::ScopeGuard close([&] {
+    for (auto handle : handles) CloseOwned(rt.GetObjectTable(), handle);
+  });
+  auto count_changes = [&](uint64_t mask) {
+    auto handle = rt.GetNotificationBroadcaster().AddNotifyListener(mask, 10);
+    REQUIRE(handle);
+    handles.push_back(*handle);
+    rex::kernel::Pinned<rex::kernel::INotifyListenerQueue> listener(rt.GetObjectTable().Get(*handle));
+    REQUIRE(listener);
+    uint32_t id, param;
+    unsigned changes = 0;
+    while (listener->Dequeue(&id, &param)) {
+      if (id == 0xA) {
+        CHECK(param == 1);
+        ++changes;
+      }
+    }
+    return changes;
+  };
+  CHECK(count_changes(2) == 0);
+  CHECK(count_changes(1) == unsigned(signed_in));
+  CHECK(count_changes(1) == 0);
+}
+
 TEST_CASE("Sign-in system broadcasts reach matching listeners", "[sdk][signin]") {
   Store store;
   rex::test::KernelFixture fixture({}, {}, {}, {}, {}, store.path);

@@ -73,10 +73,8 @@ D3D12Render::TextureTables D3D12Render::BindTextures(const RegisterFile& r, rex:
   if (!textures.empty()) {
     for (unsigned i = 0; i < textures.size(); ++i) {
       const auto& binding = textures[i]; auto f = r.GetTextureFetch(binding.fetch_constant);
-      // As the pinned texture cache, a fetch constant that is not a texture
-      // (type 0 is one only under --gpu_allow_invalid_fetch_constants), or has
-      // no data, gives an invalid binding: its view is null (zeros) and the
-      // draw still runs. Rate-limited, never silent.
+      // Use the same type and backing rules as the Xenos texture cache.
+      // Invalid views read zeros and the draw still runs.
       bool valid = TextureFetchSampled(f, settings_.allow_invalid_fetch_constants.Get());
       if (!valid && invalid_texture_fetches_++ < 8)
         REXLOG_WARN("Native: texture fetch {} has type {} ({:08X} {:08X} {:08X} {:08X} {:08X} {:08X}); view is null as in the pinned texture cache",
