@@ -240,3 +240,57 @@ TEST_CASE("Byte dispatch follows register definitions and exact PPC masks",
     CHECK(targetDispatch == (variant < 4));
   }
 }
+
+TEST_CASE("Referenced leaf after PDATA survives speculative byte dispatch",
+          "[sdk][codegen][ctr-dispatch][referenced-leaf]") {
+  enum Scenario { Callback, Tail, NoReference, Interior, Fallthrough, Conditional };
+  for (auto scenario : {Callback, Tail, NoReference, Interior, Fallthrough, Conditional}) {
+    CAPTURE(scenario);
+    auto bytes = BuildXex({}, nullptr, 0, Entry::kReturnZero);
+    const auto put = [&](uint32_t address, uint32_t word) {
+      for (unsigned i = 0; i < 4; ++i)
+        bytes.at(0x1000 + address - kXexBase + i) = uint8_t(word >> (24 - 8 * i));
+    };
+    // Unguarded lbzx dispatch. The last out-of-line case branches back
+    // to the return. An unrelated leaf follows immediately, with no BL.
+    const uint32_t code[] = {
+        0x81630000, 0x3D808200, 0x398C1080, 0x7C0C58AE, 0x5400103A,
+        0x3D808201, 0x398C002C, 0x7D8C0214, 0x7D8903A6, 0x4E800420,
+        0x60000000, 0x3860000B, 0x4E800020, 0x38600016, 0x4BFFFFF8,
+        0x38600021, 0x38800001, 0x4E800020, 0};
+    for (unsigned i = 0; i < std::size(code); ++i) put(kXexText + i * 4, code[i]);
+    constexpr uint32_t leaf = kXexText + 60;
+    put(kXexPdata + 4, (1u << 30) | ((scenario == Interior ? 18u : 15u) << 8));
+    put(kXexSlots + 0x80, 0x00020000);
+    if (scenario != NoReference) put(kXexSlots + 0x90, leaf);
+    if (scenario == Tail) {
+      put(leaf + 8, 0x4800003C); // b to a known entry
+      put(kXexText + 128, 0x4E800020);
+    }
+    if (scenario == Fallthrough) put(leaf - 4, 0x60000000);
+    if (scenario == Conditional) put(leaf, 0x41820008);
+    Workdir work("x360n_codegen", "referenced_leaf");
+    work.write("test.xex", bytes);
+    std::ofstream(work.dir / "test.toml") <<
+        "project_name='leaf'\nfile_path='test.xex'\nout_directory_path='out'\n";
+    if (scenario == Tail)
+      std::ofstream(work.dir / "test.toml", std::ios::app) << "[functions]\n0x82010080={size=4}\n";
+    auto pipeline = rex::codegen::CodegenPipeline::Create(work.dir / "test.toml", work.GetTools());
+    REQUIRE(pipeline);
+    REQUIRE(pipeline->RunAnalyze());
+    const auto& graph = pipeline->GetContext().graph;
+    const auto* caller = graph.GetFunction(kXexText);
+    REQUIRE(caller);
+    REQUIRE(caller->GetJumpTables().size() == 1);
+    const auto& dispatch = caller->GetJumpTables().front();
+    REQUIRE(dispatch.dispatch_by_target);
+    CHECK(std::find(dispatch.targets.begin(), dispatch.targets.end(), leaf) != dispatch.targets.end());
+    const bool callable = scenario == Callback || scenario == Tail;
+    CHECK(graph.IsEntryPoint(leaf) == callable);
+    if (callable) {
+      REQUIRE(graph.GetFunction(leaf));
+      CHECK(graph.GetFunction(leaf)->GetEnd() == leaf + 12);
+    }
+    REQUIRE(pipeline->RunWrite());
+  }
+}

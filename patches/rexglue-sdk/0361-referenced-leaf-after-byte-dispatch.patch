@@ -1,0 +1,69 @@
+diff --git a/src/codegen/phase_gapfill.cpp b/src/codegen/phase_gapfill.cpp
+--- a/src/codegen/phase_gapfill.cpp
++++ b/src/codegen/phase_gapfill.cpp
+@@ -518,7 +518,37 @@
+     tableEnd = std::max(tableEnd, end);
+     end = tableEnd;
+   }
+-  const auto consider = [&](u32 target) {
++  // A byte-indexed CTR dispatch can conservatively cover every aligned
++  // address in its domain, even past the last out-of-line PDATA block.
++  // Keep those runtime targets. Also publish a separately referenced leaf
++  // at the exact metadata boundary when neither body can fall through.
++  const auto referencedLeaf = [&](const FunctionNode& owner, u32 target) {
++    const auto extent = ctx.scan.pdata_sizes.find(owner.GetBase());
++    if (extent == ctx.scan.pdata_sizes.end() || !extent->second ||
++        u64(owner.GetBase()) + extent->second != target) return false;
++    const auto* last = decoded.FindInsn(target - 4);
++    if (!last || last->opcode != Opcode::b || !last->branch_target ||
++        *last->branch_target < owner.GetBase() || *last->branch_target >= target)
++      return false;
++    const auto& tables = owner.GetJumpTables();
++    if (std::none_of(tables.begin(), tables.end(), [&](const auto& table) {
++          return table.dispatch_by_target && table.bctr_address < target &&
++              std::find(table.targets.begin(), table.targets.end(), target) != table.targets.end();
++        })) return false;
++    for (u32 i = 0; i < 64 && u64(target) + i * 4 + 4 < imageEnd; ++i) {
++      const u32 address = target + i * 4;
++      const auto* insn = decoded.FindInsn(address);
++      if (!insn || insn->opcode == Opcode::kUnknown || graph.IsEntryPoint(address) ||
++          ctx.GetBinary().IsInImportExportRange(address)) return false;
++      if (!insn->IsBranch()) continue;
++      const bool tail = insn->opcode == Opcode::b && insn->branch_target &&
++                        graph.IsEntryPoint(*insn->branch_target);
++      return (static_cast<u32>(insn->code) == 0x4E800020 || tail) &&
++             decoded.Read<u32>(address + 4) == 0;
++    }
++    return false;
++  };
++  const auto consider = [&](u32 target, bool dataReference = false) {
+     if (!target || (target & 3) || targets.contains(target) || graph.IsEntryPoint(target) ||
+         ctx.GetBinary().IsInImportExportRange(target)) return;
+     auto table = tableEnds.upper_bound(target);
+@@ -526,10 +556,15 @@
+     const auto* region = decoded.FindRegionContaining(target);
+     if (!region) return;
+     const auto* containing = graph.GetFunctionContaining(target);
+-    if (containing && containing->GetAuthority() != FunctionAuthority::kGapFill &&
+-        containing->GetAuthority() != FunctionAuthority::kDiscovered) return;
+     auto owner = declaredEnds.upper_bound(target);
+     if (owner != declaredEnds.begin() && std::prev(owner)->second > target) return;
++    if (containing && containing->GetAuthority() != FunctionAuthority::kGapFill &&
++        containing->GetAuthority() != FunctionAuthority::kDiscovered) {
++      if (dataReference && containing->GetAuthority() == FunctionAuthority::kPData &&
++          referencedLeaf(*containing, target))
++        targets.insert(target);
++      return;
++    }
+     const auto previous = decoded.Read<u32>(target - 4);
+     if (!previous || (*previous != 0 && !terminates(*previous))) return;
+     // A referenced shared tail may be longer than the short linear prefix.
+@@ -569,7 +604,7 @@
+     const u32 first = (4 - (section.base_address & 3)) & 3;
+     for (u64 offset = first; offset + 4 <= limit; offset += 4) {
+       const u32 target = memory::load<be_u32>(section.data + offset);
+-      consider(target);
++      consider(target, true);
+     }
+   }
+   // Unlike the disabled broad function-pointer scan, only accept a bounded

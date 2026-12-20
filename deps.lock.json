@@ -825,7 +825,7 @@
         "files": {
           "src/codegen/function_scanner.cpp": "26627591426f03d381dff41bfdbf803ece6258436a68b0ff5e35f74e0cbc4077",
           "src/codegen/function_types.h": "21b6bb6011b5c2710eb2b357877ca33ab83dc5d2db2e128fedc3378fdfb0fcb8",
-          "src/codegen/phase_gapfill.cpp": "11f6deaf364ca4c9a4f5a0dd23e13bb4c9bf1c841e68cff92508accde172650a"
+          "src/codegen/phase_gapfill.cpp": "8d9b72d96dafd8e978b38b3d808f4ce0876b6b8aaab0019d289f903a91f5d32c"
         },
         "test": "tests/sdkcheck/late_callback_discovery_test.cpp; tests/sdkcheck/shared_tail_entry_test.cpp; tests/sdkcheck/adjacent_referenced_entry_test.cpp; tests/sdkcheck/virtual_thunk_discovery_test.cpp",
         "original_patches": {
@@ -864,7 +864,7 @@
           "src/codegen/phase_gapfill.cpp": "4e27b6499994e3ad42c0b27346a17baa389500866eac71d1e433ea7e77985625"
         },
         "files": {
-          "src/codegen/phase_gapfill.cpp": "11f6deaf364ca4c9a4f5a0dd23e13bb4c9bf1c841e68cff92508accde172650a"
+          "src/codegen/phase_gapfill.cpp": "8d9b72d96dafd8e978b38b3d808f4ce0876b6b8aaab0019d289f903a91f5d32c"
         },
         "test": "tests/sdkcheck/descriptor_tail_test.cpp; tests/sdkcheck/late_callback_discovery_test.cpp; tests/sdkcheck/virtual_tail_registers_test.cpp; tests/sdkcheck/gapfill_boundary_test.cpp",
         "original_patches": {
@@ -11156,7 +11156,7 @@
           "src/codegen/phase_gapfill.cpp": "0fe9109953fc713ca143594f6c233104f2f5a9afe042e3c89def2a5412963d17"
         },
         "files": {
-          "src/codegen/phase_gapfill.cpp": "11f6deaf364ca4c9a4f5a0dd23e13bb4c9bf1c841e68cff92508accde172650a"
+          "src/codegen/phase_gapfill.cpp": "8d9b72d96dafd8e978b38b3d808f4ce0876b6b8aaab0019d289f903a91f5d32c"
         },
         "test": "Existing CMake configure, build and affected sdkcheck regressions",
         "rebased_from": {
@@ -12042,6 +12042,17 @@
           "tests/unit/ui/title_app_test.cpp": "37f9ce5f9d487c4aef366387de85758388971ef95eb093f5db219470f9a96f3c"
         },
         "test": "tests/sdkcheck/session_title_app_test.cpp; tests/sdkcheck/g3/dxbc_canary.cpp; tests/sdkcheck/g3/spirv_canary.cpp"
+      },
+      {
+        "file": "patches/rexglue-sdk/0361-referenced-leaf-after-byte-dispatch.patch",
+        "sha256": "e827fef98333c52a67ca413794a684eafd70e113739abbcffc85e2469789f013",
+        "base_files": {
+          "src/codegen/phase_gapfill.cpp": "11f6deaf364ca4c9a4f5a0dd23e13bb4c9bf1c841e68cff92508accde172650a"
+        },
+        "files": {
+          "src/codegen/phase_gapfill.cpp": "8d9b72d96dafd8e978b38b3d808f4ce0876b6b8aaab0019d289f903a91f5d32c"
+        },
+        "test": "tests/sdkcheck/ctr_dispatch_test.cpp [referenced-leaf]"
       }
     ],
     "upstream_equivalents": [
