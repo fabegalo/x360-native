@@ -144,6 +144,30 @@ TEST_CASE("artifact scope re-hashes native artifacts and the manifest, not build
   std::ofstream(f.exe.parent_path() / "extra.dll") << "unrecorded";
   CHECK(artifacts());
 }
+TEST_CASE("large receipt batches reject changed bytes and duplicate canonical paths", "[preparation]") {
+  Fixture f;
+  for (unsigned i = 0; i < 70; ++i) {
+    f.inputs.push_back(f.root / ("unit-" + std::to_string(i)));
+    std::ofstream(f.inputs.back()) << "original";
+  }
+  f.Sign();
+  {
+    DigestBatch batch;
+    REQUIRE_FALSE(f.Check());
+  }
+  const auto file = f.inputs.back();
+  SECTION("same size and modification time") {
+    const auto stamp = fs::last_write_time(file);
+    std::ofstream(file) << "modified";
+    fs::last_write_time(file, stamp);
+  }
+  SECTION("same file through a dot component") {
+    f.inputs.push_back(file.parent_path() / "." / file.filename());
+    f.Sign();
+  }
+  DigestBatch batch;
+  CHECK(f.Check());
+}
 TEST_CASE("analysis invalidation follows the affected title dependency closure", "[preparation]") {
   Fixture f;
   auto other = f.root / "titles/other/other_manifest.toml";

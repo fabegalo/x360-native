@@ -185,6 +185,21 @@ completa também pode ser solicitada explicitamente. Não é medição de startu
 
 ## Preflight de lançamento
 
+**Dashboard 17559, Windows x64 Release, 20/12/2026.** Ao abrir uma biblioteca
+com três jogos AOT e o editor de avatar, a mediana de `x360n_launch_benchmark`
+em modo `shared` caiu de 6,048 para 3,842 s antes de criar o processo. A etapa
+até verificar o catálogo caiu de 5,020 para 2,784 s. Foram três execuções por
+versão, alternadas em pares após aquecimento, na mesma preparação. Ambas
+verificaram 8.241 arquivos e 3.225.966.058 bytes. O pico mediano de memória
+residente subiu de 58,2 para 63,3 MiB. A medição exclui a primeira imagem e
+não estima o tempo de abertura com cache frio.
+
+Em lotes de pelo menos 64 arquivos, até quatro threads abrem arquivos comuns
+com os diretórios já protegidos e dividem também os hashes pequenos. A thread
+da sessão mantém os handles, verifica duplicatas e compara todos os hashes.
+Links e nomes sem proteção mantêm a resolução original. Nenhuma aprovação
+é reaproveitada entre sessões.
+
 **Configuração de produção:** frontend, supervisor, extrator e preparação normal
 de títulos/SDK/DLLs exigem Release. Debug/RelWithDebInfo são diagnósticos explícitos.
 Os benchmarks abaixo preservam as configurações históricas; não extrapolar suas

@@ -8,6 +8,7 @@
 #include "scratch.h"
 #include <fstream>
 #include <future>
+#include <vector>
 #include <iostream>
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -59,6 +60,7 @@ TEST_CASE("reparse ancestors never receive ordinary-path approval", "[digest-bat
   {
     DigestBatch batch;
     const auto alias = root / "alias/input";
+    PrimeVerificationPaths(std::vector<fs::path>(64, alias));
     CHECK(VerificationPath(alias) == fs::weakly_canonical(alias));
     CHECK_FALSE(HasProtectedVerificationPath(alias));
     REQUIRE(DigestFile(alias));
@@ -99,6 +101,48 @@ TEST_CASE("digest batches retain byte identity only while writes and replacement
     DigestBatch batch([&] { return cancel; });
     DigestFile(file); cancel = true;
     CHECK_THROWS_AS(DigestFile(file), VerificationCancelled);
+  }
+  std::error_code ec; fs::remove_all(dir, ec);
+}
+TEST_CASE("large inventories pin only ordinary paths and recheck changed bytes", "[digest-batch]") {
+  const auto dir = UniqueTempPath("batch-inventory"); fs::create_directories(dir);
+  std::vector<fs::path> paths;
+  for (unsigned i = 0; i < 72; ++i) {
+    paths.push_back(dir / std::to_string(i));
+    std::ofstream(paths.back()) << "first" << i;
+  }
+  const auto file = paths.front(), absent = dir / "absent";
+  const auto stamp = fs::last_write_time(file);
+  const auto expected = DigestFile(file)->sha256;
+  paths.push_back(absent);
+  paths.push_back(file);
+  {
+    DigestBatch batch;
+    PrimeVerificationPaths(paths);
+    CHECK(HasProtectedVerificationPath(file));
+    CHECK_FALSE(HasProtectedVerificationPath(absent));
+    CHECK_FALSE(std::ofstream(file, std::ios::app).is_open());
+    CHECK(VerificationPath(file) == fs::weakly_canonical(file));
+    CHECK(batch.files == 0);
+    PrimeVerificationDigests(paths);
+    CHECK(batch.files == 72);
+    REQUIRE(DigestFile(file));
+    CHECK(DigestFile(file)->sha256 == expected);
+    CHECK_FALSE(DigestFile(absent));
+    std::ofstream(absent) << "appeared";
+    CHECK(DigestFile(absent));
+  }
+  std::ofstream(file) << "other0";
+  fs::last_write_time(file, stamp);
+  {
+    bool cancel = true;
+    DigestBatch batch([&] { return cancel; });
+    CHECK_THROWS_AS(PrimeVerificationPaths(paths), VerificationCancelled);
+    cancel = false;
+    PrimeVerificationPaths(paths);
+    PrimeVerificationDigests(paths);
+    REQUIRE(DigestFile(file));
+    CHECK(DigestFile(file)->sha256 != expected);
   }
   std::error_code ec; fs::remove_all(dir, ec);
 }

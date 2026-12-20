@@ -17,6 +17,9 @@ std::filesystem::path VerificationPath(const std::filesystem::path& path);
 // True only while this exact ordinary name and all ancestors are held against
 // writes/replacement. Does not authenticate bytes or cache absent paths.
 bool HasProtectedVerificationPath(const std::filesystem::path& path);
+// Open ordinary files from large inventories before canonicalizing them.
+// Never authorizes contents. The protected batch owns successful handles.
+void PrimeVerificationPaths(std::span<const std::filesystem::path> paths);
 // Read ahead only inside the active transaction. Each result retains the same
 // write/delete exclusion as DigestFile; callers must still compare its SHA-256.
 // At most four workers; non-Windows hosts keep the serial verification path.

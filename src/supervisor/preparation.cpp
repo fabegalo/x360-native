@@ -136,10 +136,18 @@ std::optional<std::string> CheckPreparation(const ProjectPaths& paths,
         const auto file = PathFromUtf8(entry.at("path").get<std::string>());
         const auto hash = entry.at("sha256").get<std::string>();
         const bool skipped = closure && !own.contains(lexical(file));
-        if (!file.is_absolute() || hash.size() != 64 || hash.find_first_not_of("0123456789abcdef") != std::string::npos ||
-            !seen.insert(skipped ? lexical(file) : Key(file)).second) return fail("Registro de arquivo inválido.");
-        if (skipped) continue;
+        if (!file.is_absolute() || hash.size() != 64 || hash.find_first_not_of("0123456789abcdef") != std::string::npos)
+          return fail("Registro de arquivo inválido.");
+        if (skipped) {
+          if (!seen.insert(lexical(file)).second) return fail("Registro de arquivo inválido.");
+          continue;
+        }
         files.push_back(file); hashes.push_back(hash);
+      }
+      PrimeVerificationPaths(files);
+      for (const auto& file : files) {
+        CheckVerificationCancellation();
+        if (!seen.insert(Key(file)).second) return fail("Registro de arquivo inválido.");
       }
       PrimeVerificationDigests(files);
       for (size_t i = 0; i < files.size(); ++i) {

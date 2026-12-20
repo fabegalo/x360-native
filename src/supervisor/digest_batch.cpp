@@ -87,6 +87,7 @@ struct DigestBatch::State {
     std::optional<FileDigest> digest;
   };
   bool collecting = false;
+  bool include_small = false;
   std::vector<Pending> pending;
   std::unordered_set<std::string> pending_keys;
   bool Pin(const std::filesystem::path& directory) {
@@ -207,7 +208,7 @@ std::optional<FileDigest> TryBatchDigest(const std::filesystem::path& path, bool
     return it->second.digest;
   }
   if (current->collecting && pinned && reusable &&
-      ((uint64_t(info.nFileSizeHigh) << 32) | info.nFileSizeLow) >= (1u << 20)) {
+      (current->include_small || ((uint64_t(info.nFileSizeHigh) << 32) | info.nFileSizeLow) >= (1u << 20))) {
     if (current->pending_keys.insert(key).second)
       current->pending.push_back({absolute, key, std::move(file), {}});
     return std::nullopt;
@@ -224,38 +225,24 @@ std::optional<FileDigest> TryBatchDigest(const std::filesystem::path& path, bool
   (void)path; handled = false; return std::nullopt;
 #endif
 }
-void PrimeVerificationDigests(std::span<const std::filesystem::path> paths, unsigned workers) {
-  CheckVerificationCancellation();
 #ifdef _WIN32
-  if (!current || paths.empty()) return;
-  auto* state = current;
-  struct Reset {
-    DigestBatch::State* state;
-    ~Reset() { state->collecting = false; state->pending.clear(); state->pending_keys.clear(); }
-  } reset{state};
-  state->collecting = true;
-  for (const auto& path : paths) { bool handled = false; TryBatchDigest(path, handled); }
-  state->collecting = false;
-  if (state->pending.empty()) return;
-  const unsigned count = static_cast<unsigned>(std::min<size_t>(state->pending.size(), std::clamp(workers, 1u, 4u)));
+namespace {
+template<class Run>
+void RunVerificationWorkers(size_t jobs, unsigned workers, Run run) {
+  if (!jobs) return;
+  const unsigned count = static_cast<unsigned>(std::min<size_t>(jobs, std::clamp(workers, 1u, 4u)));
   std::atomic<size_t> next{0};
   std::atomic<unsigned> done{0};
   std::atomic<bool> stopped{false};
   std::mutex mutex;
   std::condition_variable progress;
   // Workers never touch thread-local verification state or invoke the owner's
-  // cancellation/UI callback. The owner polls it while workers stream 1 MiB blocks.
+  // cancellation/UI callback. The owner polls it between bounded worker operations.
   std::vector<std::jthread> threads;
   try {
     for (unsigned i = 0; i < count; ++i) threads.emplace_back([&] {
       try {
-        std::vector<uint8_t> buffer(1 << 20);
-        while (!stopped.load(std::memory_order_relaxed)) {
-          const auto index = next.fetch_add(1, std::memory_order_relaxed);
-          if (index >= state->pending.size()) break;
-          auto& job = state->pending[index];
-          job.digest = HashHeldFile(job.file->handle, buffer, [&] { return !stopped.load(std::memory_order_relaxed); });
-        }
+        run(next, stopped);
       } catch (...) { stopped.store(true, std::memory_order_relaxed); }
       ++done; progress.notify_one();
     });
@@ -267,6 +254,73 @@ void PrimeVerificationDigests(std::span<const std::filesystem::path> paths, unsi
   } catch (...) { stopped.store(true); throw; }
   threads.clear(); // Join before publishing results or releasing held files.
   CheckVerificationCancellation();
+}
+}
+#endif
+void PrimeVerificationPaths(std::span<const std::filesystem::path> paths) {
+  CheckVerificationCancellation();
+#ifdef _WIN32
+  if (!current || paths.size() < 64) return;
+  struct PendingPath {
+    std::filesystem::path path, canonical;
+    std::shared_ptr<File> file;
+  };
+  std::vector<PendingPath> jobs;
+  // Pin parents on the owner thread. A worker only opens the final component,
+  // never follows a reparse point and never mutates the batch. Unavailable or
+  // unusual names fall through to the original synchronous resolution.
+  for (const auto& path : paths) {
+    CheckVerificationCancellation();
+    if (current->normal.contains(path) || current->metadata.contains(path) ||
+        !path.is_absolute() || host_path::IsExtended(path) || path != path.lexically_normal() ||
+        !current->Pin(path.parent_path())) continue;
+    jobs.push_back({path, {}, {}});
+  }
+  RunVerificationWorkers(jobs.size(), 4, [&](auto& next, const auto& stopped) {
+    while (!stopped.load(std::memory_order_relaxed)) {
+      const auto index = next.fetch_add(1, std::memory_order_relaxed);
+      if (index >= jobs.size()) break;
+      auto& job = jobs[index];
+      const auto name = Extended(job.path);
+      auto file = std::make_shared<File>(CreateFileW(name.c_str(), GENERIC_READ, FILE_SHARE_READ,
+          nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_SEQUENTIAL_SCAN, nullptr));
+      BY_HANDLE_FILE_INFORMATION info{};
+      if (file->handle == INVALID_HANDLE_VALUE || !GetFileInformationByHandle(file->handle, &info) ||
+          (info.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT))) continue;
+      job.canonical = CanonicalName(file->handle, job.path);
+      job.file = std::move(file);
+    }
+  });
+  for (auto& job : jobs) if (job.file) {
+    current->metadata.emplace(job.path, std::move(job.file));
+    current->normal.emplace(std::move(job.path), std::move(job.canonical));
+  }
+#else
+  (void)paths;
+#endif
+}
+void PrimeVerificationDigests(std::span<const std::filesystem::path> paths, unsigned workers) {
+  CheckVerificationCancellation();
+#ifdef _WIN32
+  if (!current || paths.empty()) return;
+  auto* state = current;
+  struct Reset {
+    DigestBatch::State* state;
+    ~Reset() { state->collecting = false; state->pending.clear(); state->pending_keys.clear(); }
+  } reset{state};
+  state->include_small = paths.size() >= 64;
+  state->collecting = true;
+  for (const auto& path : paths) { bool handled = false; TryBatchDigest(path, handled); }
+  state->collecting = false;
+  RunVerificationWorkers(state->pending.size(), workers, [&](auto& next, const auto& stopped) {
+    std::vector<uint8_t> buffer(1 << 20);
+    while (!stopped.load(std::memory_order_relaxed)) {
+      const auto index = next.fetch_add(1, std::memory_order_relaxed);
+      if (index >= state->pending.size()) break;
+      auto& job = state->pending[index];
+      job.digest = HashHeldFile(job.file->handle, buffer, [&] { return !stopped.load(std::memory_order_relaxed); });
+    }
+  });
   for (auto& job : state->pending) if (job.digest) {
     ++state->owner->files; state->owner->bytes += job.digest->size;
     state->entries.emplace(job.key, DigestBatch::State::Entry{std::move(job.file), *job.digest});
