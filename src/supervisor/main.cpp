@@ -760,7 +760,25 @@ int Session(const ProjectPaths& paths, const fs::path& manifest, int timeout, bo
       // transaction. Every later title transition re-hashes what runs (XEX,
       // native artifacts, manifest, registration); the build closure, ~1.3 GB
       // and 4 s per receipt, cannot change the running product.
-      if (step != 0) active = load_profile(active.manifest, true, ReceiptScope::Artifacts);
+      if (step != 0) {
+        active = load_profile(active.manifest, true, ReceiptScope::Artifacts);
+        // My Games only opens the registered XEX. Before the selected game
+        // gets its game_root, authenticate the complete import in this same
+        // protected transaction, including assets never read by the dashboard.
+        const auto game = std::find_if(catalog.begin(), catalog.end(), [&](const auto& item) {
+          return item.generic_aot && desktop::InGameLibrary(item) &&
+              io::weakly_canonical(item.manifest) == active.manifest;
+        });
+        if (game != catalog.end()) {
+          desktop::CatalogLaunchVerification launch_paths;
+          if (io::weakly_canonical(game->game_root) != active.game_root)
+            throw std::runtime_error("Game root differs from the imported catalog");
+          PrimeLaunchVerification(paths, catalog, game->id);
+          const auto state = desktop::Inspect(paths, *game);
+          if (!state.prepared || !state.inputs_ok)
+            throw std::runtime_error("Game content or preparation changed: " + game->id);
+        }
+      }
       // The Vulkan preflight runs from the title's directory before Run checks
       // the receipt, so the receipt (which binds the preflight) comes first.
       if (step != 0 && renderer_settings.api == GraphicsApi::Vulkan)

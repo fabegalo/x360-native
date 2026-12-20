@@ -2,6 +2,7 @@
 #include "paths.h"
 #include <cstdint>
 #include <functional>
+#include <span>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -60,7 +61,12 @@ struct Inspection {
 inline bool InGameLibrary(const Target& target) {
   return target.kind == "game" && target.catalogued && !target.catalog_id.empty();
 }
-enum class InspectionMode { Full, Preview };
+enum class InspectionMode { Full, Preview, Registration };
+// Generic AOT launches from the authenticated import. My Games needs the
+// original entry XEX for metadata and handoff, not a second disc image.
+std::span<const Input> RegistrationInputs(const Target& game);
+bool NeedsLibraryRegistration(const ProjectPaths& paths, const Target& dashboard,
+    const std::vector<Target>& catalog, const std::function<bool()>& cancelled = {});
 struct ContentIdentity {
   std::filesystem::path file;
   std::string target_id, label, version, kind, problem;

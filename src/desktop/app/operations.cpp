@@ -390,7 +390,8 @@ void Start(App& a, int action, fs::path source) {
         Import(ProjectPaths{a.root}, target, target.preparation_source, [&] { return a.cancel.load(); });
       if (action == kPrepare || action == kVerifyTarget || action == kLaunch) {
         ActionTrace trace("launch.preflight");
-        if (action != kVerifyTarget) {
+        if (action == kPrepare || (action == kLaunch &&
+            NeedsLibraryRegistration(ProjectPaths{a.root}, target, a.targets, [&] { return a.cancel.load(); }))) {
           progress(Tr("Conferindo a preparação e concluindo o registro na My Games...", "Checking preparation and completing My Games registration..."));
           if (CompleteLibraryPreparation(ProjectPaths{a.root}, target, a.targets, [&] { return a.cancel.load(); })) {
             if (action == kPrepare) {

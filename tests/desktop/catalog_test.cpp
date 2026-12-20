@@ -833,6 +833,67 @@ TEST_CASE("dashboard retains verified generic routes after a runtime failure", "
   SECTION("interrupted preparation remains blocked") { Write(PreparationMarker(f.paths, f.target), "interrupted"); }
   CHECK(LoadSessionProfile(f.paths, console, false).launch_targets.empty());
 }
+TEST_CASE("generic My Games registration leaves game assets at the import", "[launcher-flow][launch-preflight]") {
+  Fixture f;
+  Import(f.paths, f.target, f.source);
+  Write(f.target.exe, "prepared fixture");
+  f.Receipt();
+  auto game = f.target;
+  game.generic_aot = true;
+  game.library = {"12345678", "000D0000", "package", "Synthetic fixture", Hash("package")};
+  const auto xex = game.game_root / "default.xex";
+  Write(xex, "entry");
+  game.inputs.push_back({xex, "default.xex", Hash("entry"), "default.xex"});
+  const auto asset = game.game_root / "data/level.bin";
+  Write(asset, "assets");
+  game.inputs.push_back({asset, "level.bin", Hash("assets"), "data/level.bin"});
+  Target dashboard;
+  dashboard.session = dashboard.launch_library = true;
+  dashboard.user_root = f.paths.local() / "user/console";
+  const auto folder = dashboard.user_root / "0000000000000000/12345678/000D0000/package";
+  const auto header = dashboard.user_root / "0000000000000000/12345678/Headers/000D0000/package.header";
+  CHECK_THROWS(NeedsLibraryRegistration(f.paths, dashboard, {game}, [] { return true; }));
+  CHECK(NeedsLibraryRegistration(f.paths, dashboard, {game}));
+  PrepareLibrary(f.paths, dashboard, {game});
+  REQUIRE(fs::exists(header));
+  REQUIRE(DigestFile(folder / "default.xex")->sha256 == Hash("entry"));
+  CHECK_FALSE(fs::exists(folder / "data"));
+  CHECK_FALSE(fs::exists(folder / "system"));
+  CHECK_FALSE(NeedsLibraryRegistration(f.paths, dashboard, {game}));
+  REQUIRE(InspectLibrary(f.paths, dashboard, {game}).empty());
+  SECTION("unread assets are still mandatory at game launch") {
+    CHECK(Inspect(f.paths, game).prepared);
+    const auto stamp = fs::last_write_time(asset);
+    Write(asset, "tamper");
+    fs::last_write_time(asset, stamp);
+    CHECK(InspectLibrary(f.paths, dashboard, {game}).empty());
+    CHECK_FALSE(Inspect(f.paths, game).prepared);
+    CHECK_THROWS(VerifyCatalogLaunch(f.paths, {game}, game.id, game.manifest));
+  }
+  SECTION("presence cannot authenticate a changed registration") {
+    Write(folder / "default.xex", "wrong");
+    CHECK_FALSE(NeedsLibraryRegistration(f.paths, dashboard, {game}));
+    CHECK_FALSE(InspectLibrary(f.paths, dashboard, {game}).empty());
+    CHECK_THROWS(PrepareLibrary(f.paths, dashboard, {game}));
+    CHECK(DigestFile(xex)->sha256 == Hash("entry"));
+  }
+  SECTION("missing entry and missing header are repaired without copying the disc") {
+    fs::remove(folder / "default.xex");
+    CHECK(NeedsLibraryRegistration(f.paths, dashboard, {game}));
+    PrepareLibrary(f.paths, dashboard, {game});
+    fs::remove(header);
+    CHECK(NeedsLibraryRegistration(f.paths, dashboard, {game}));
+    PrepareLibrary(f.paths, dashboard, {game});
+    CHECK_FALSE(NeedsLibraryRegistration(f.paths, dashboard, {game}));
+    CHECK_FALSE(fs::exists(folder / "data"));
+  }
+  SECTION("ambiguous or absent original entry cannot be registered") {
+    game.inputs.push_back({game.game_root / "DEFAULT.XEX", "DEFAULT.XEX", Hash("other"), {}});
+    CHECK_THROWS(RegistrationInputs(game));
+    game.inputs.resize(2);
+    CHECK_THROWS(RegistrationInputs(game));
+  }
+}
 TEST_CASE("launcher completes missing registration from a valid build without manual repair", "[launcher-flow]") {
   Fixture f; Import(f.paths, f.target, f.source);
   Write(f.target.exe, "prepared fixture"); f.Receipt();

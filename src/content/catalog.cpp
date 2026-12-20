@@ -239,7 +239,9 @@ Inspection Inspect(const ProjectPaths& paths, const Target& t, InspectionMode mo
     if (!r.verification_pending) r.issues.emplace_back(InspectionIssue::MissingComponent, Utf8(anchor.destination));
     return r;
   }
-  for (const auto& i : t.inputs) {
+  const auto inputs = mode == InspectionMode::Registration ? RegistrationInputs(t)
+                                                           : std::span<const Input>(t.inputs);
+  for (const auto& i : inputs) {
     CheckVerificationCancellation();
     auto file = t.preparation_source.empty() ? i.destination : t.preparation_source / i.destination.lexically_relative(t.game_root);
     if (!io::is_regular_file(file)) {

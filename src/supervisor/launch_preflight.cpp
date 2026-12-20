@@ -41,13 +41,18 @@ void PrimeLaunchVerification(const ProjectPaths& paths,
     if (dashboard.user_root.empty()) return;
     const auto folder = dashboard.user_root / "0000000000000000" / game.library.title_id /
         game.library.content_type / game.library.file_name;
-    for (const auto& input : game.inputs) files.push_back(folder / input.destination.lexically_relative(game.game_root));
+    for (const auto& input : desktop::RegistrationInputs(game)) files.push_back(folder / input.destination.lexically_relative(game.game_root));
   };
   auto prime = [&](const desktop::Target& target) {
     inputs(target);
     if (target.session) {
       if (target.launch_library)
-        for (const auto& game : catalog) if (installed(game)) { inputs(game); copies(target, game); }
+        for (const auto& game : catalog) if (installed(game)) {
+          for (const auto& input : desktop::RegistrationInputs(game))
+            files.push_back(game.preparation_source.empty() ? input.destination :
+                game.preparation_source / input.destination.lexically_relative(game.game_root));
+          copies(target, game);
+        }
     } else if (installed(target)) {
       for (const auto& dashboard : catalog)
         if (dashboard.session && dashboard.launch_library && !dashboard.inputs.empty() && io::is_regular_file(dashboard.inputs.front().destination))

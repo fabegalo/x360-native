@@ -12,6 +12,20 @@
 
 namespace fs = std::filesystem;
 namespace x360n::desktop {
+std::span<const Input> RegistrationInputs(const Target& game) {
+  if (!game.generic_aot || !InGameLibrary(game)) return game.inputs;
+  const Input* entry = nullptr;
+  for (const auto& input : game.inputs) {
+    const auto relative = input.destination.lexically_relative(game.game_root);
+    auto name = Utf8(relative);
+    for (char& c : name) if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+    if (name != "default.xex") continue;
+    if (entry) throw std::runtime_error("Ambiguous library entry executable");
+    entry = &input;
+  }
+  if (!entry) throw std::runtime_error("Missing library entry executable");
+  return {entry, 1};
+}
 namespace {
 bool WithinNew(const fs::path& file, const fs::path& root) {
   auto relative = CatalogLaunchVerificationActive()
@@ -89,8 +103,11 @@ void CheckObsoleteRegistration(const Target& session, const Target& game, const 
   std::set<fs::path> expected;
   if (!WithinNew(entry.folder, session.user_root) || io::is_redirect(entry.folder))
     throw std::runtime_error("Redirected obsolete library content; preserved: " + Utf8(entry.folder));
+  const auto registered = RegistrationInputs(game);
   for (const auto& input : game.inputs) {
     const auto file = entry.folder / input.destination.lexically_relative(game.game_root);
+    // Both historic full installs and entry-only registrations may exist.
+    if (game.generic_aot && &input != registered.data() && !io::exists(file)) continue;
     if (!WithinNew(file, session.user_root) || !Same(file, input.sha256))
       throw std::runtime_error("Conflicting library content differs or is incomplete; preserved: " + Utf8(file));
     expected.insert(file.lexically_normal());
@@ -134,7 +151,7 @@ void ArchiveHeader(const Target& session, const Target& game, const Entry& entry
 }
 void CheckSource(const Target& game) {
   if (game.inputs.empty()) throw std::runtime_error("Conteúdo sem inventário verificado.");
-  for (const auto& input : game.inputs)
+  for (const auto& input : RegistrationInputs(game))
     if (!IsWithin(input.destination, game.game_root) || !Same(input.destination, input.sha256))
       throw std::runtime_error("Importe o conjunto completo antes de registrar na biblioteca: " + Utf8(input.destination));
 }
@@ -145,10 +162,27 @@ std::vector<std::string> InstalledGames(const ProjectPaths& paths, const std::ve
     // Most imported games have never been built. Do not rehash their multi-GB
     // inventories for each dashboard while discovering executable entries.
     if (!io::is_regular_file(game.exe) || io::exists(PreparationMarker(paths, game))) continue;
-    if (Inspect(paths, game).prepared) ids.push_back(game.id);
+    if (Inspect(paths, game, InspectionMode::Registration).prepared) ids.push_back(game.id);
   }
   return ids;
 }
+}
+// A presence check only decides whether setup has work to do. It never
+// authorizes execution. The supervisor always authenticates the registration,
+// dependencies and dashboard before publishing X360N_LAUNCH_VERIFIED.
+bool NeedsLibraryRegistration(const ProjectPaths& paths, const Target& dashboard,
+    const std::vector<Target>& catalog, const std::function<bool()>& cancelled) {
+  if (!dashboard.session || !dashboard.launch_library) return false;
+  for (const auto& game : catalog) {
+    if (cancelled && cancelled()) throw VerificationCancelled();
+    if (!InGameLibrary(game) || !game.aot || game.library.title_id.empty() || game.inputs.empty() ||
+        !io::is_regular_file(game.exe) || io::exists(PreparationMarker(paths, game))) continue;
+    const auto entry = Describe(dashboard, game);
+    if (!io::is_regular_file(entry.header) || !OtherRegistrations(dashboard, game, catalog).empty()) return true;
+    for (const auto& input : RegistrationInputs(game))
+      if (!io::is_regular_file(entry.folder / input.destination.lexically_relative(game.game_root))) return true;
+  }
+  return false;
 }
 bool CompleteLibraryPreparation(const ProjectPaths& paths, const Target& target,
     const std::vector<Target>& catalog, const std::function<bool()>& cancelled) {
@@ -207,7 +241,7 @@ std::vector<std::string> InspectLibrary(const ProjectPaths& paths, const Target&
     if (game.library.title_id.empty()) continue;
     const auto entry = Describe(session, game);
     bool valid = Same(entry.header, Hash(entry.bytes));
-    for (const auto& input : game.inputs) {
+    for (const auto& input : RegistrationInputs(game)) {
       auto destination = entry.folder / input.destination.lexically_relative(game.game_root);
       valid = valid && Same(destination, input.sha256);
     }
@@ -258,7 +292,11 @@ void PrepareLibrary(const ProjectPaths& paths, const Target& session, const std:
   if (!session.session || !session.launch_library) return;
   WorkspaceLease lease(paths);
   auto stop = [&] { if (cancelled && cancelled()) throw std::runtime_error("Registro cancelado. Conteúdo e saves existentes foram preservados."); };
-  const auto installed = InstalledGames(paths, catalog);
+  const auto installed = [&] {
+    DigestBatch verification(cancelled);
+    CatalogLaunchVerification launch_paths;
+    return InstalledGames(paths, catalog);
+  }();
   // Withdraw only headers owned by our exact recipe. Keep the game files,
   // profiles and saves intact when a preparation becomes stale or interrupted.
   for (const auto& game : catalog) {
@@ -286,7 +324,8 @@ void PrepareLibrary(const ProjectPaths& paths, const Target& session, const std:
     if (!WithinNew(entry.header, session.user_root)) throw std::runtime_error("Catálogo fora da pasta de dados selecionada.");
     if (io::exists(entry.header) && !Same(entry.header, Hash(entry.bytes)))
       throw std::runtime_error("Registro existente diferente; preservado: " + Utf8(entry.header));
-    for (const auto& input : game.inputs) {
+    const auto registered = RegistrationInputs(game);
+    for (const auto& input : registered) {
       auto dest = entry.folder / input.destination.lexically_relative(game.game_root);
       if (io::exists(dest)) {
         if (!Same(dest, input.sha256)) throw std::runtime_error("Conteúdo instalado diferente; preservado: " + Utf8(dest));
@@ -297,7 +336,7 @@ void PrepareLibrary(const ProjectPaths& paths, const Target& session, const std:
     }
     io::create_directories(session.user_root);
     if (io::space(session.user_root).available < required) throw std::runtime_error("Espaço insuficiente na pasta de dados para a biblioteca.");
-    for (const auto& input : game.inputs) {
+    for (const auto& input : registered) {
       stop();
       auto dest = entry.folder / input.destination.lexically_relative(game.game_root);
       if (io::exists(dest)) continue;
