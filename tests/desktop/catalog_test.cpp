@@ -861,6 +861,44 @@ TEST_CASE("generic My Games registration leaves game assets at the import", "[la
   CHECK_FALSE(fs::exists(folder / "system"));
   CHECK_FALSE(NeedsLibraryRegistration(f.paths, dashboard, {game}));
   REQUIRE(InspectLibrary(f.paths, dashboard, {game}).empty());
+  SECTION("upgrade an XEX-only Arcade registration and invalidate its cached listing once") {
+    const auto cache = dashboard.user_root / "0000000000000000/FFFE07DF/00040000/ContentCache.pkg/CDIs.bin";
+    const std::string xml = R"(<ArcadeInfo><TitleInfo ImagePath="images\ICON.png"/></ArcadeInfo>)";
+    std::string info;
+    SECTION("UTF-8") { info = xml; }
+    SECTION("UTF-16BE") {
+      info = "\xfe\xff";
+      for (char c : xml) { info += '\0'; info += c; }
+    }
+    SECTION("UTF-16LE") {
+      info = "\xff\xfe";
+      for (char c : xml) { info += c; info += '\0'; }
+    }
+    const auto metadata = game.game_root / "ArcadeInfo.xml";
+    const auto icon = game.game_root / "images/icon.PNG";
+    Write(cache, "stale");
+    Write(metadata, info);
+    Write(icon, "icon");
+    Write(game.game_root / "map.png", "map");
+    game.inputs.push_back({metadata, "ArcadeInfo.xml", Hash(info), "ArcadeInfo.xml"});
+    game.inputs.push_back({icon, "icon.PNG", Hash("icon"), "images/icon.PNG"});
+    game.inputs.push_back({game.game_root / "map.png", "map.png", Hash("map"), "map.png"});
+    REQUIRE(NeedsLibraryRegistration(f.paths, dashboard, {game}));
+    REQUIRE_FALSE(InspectLibrary(f.paths, dashboard, {game}).empty());
+    PrepareLibrary(f.paths, dashboard, {game});
+    CHECK(DigestFile(folder / "ArcadeInfo.xml")->sha256 == Hash(info));
+    CHECK(DigestFile(folder / "images/icon.PNG")->sha256 == Hash("icon"));
+    CHECK_FALSE(fs::exists(folder / "map.png"));
+    CHECK_FALSE(fs::exists(folder / "data"));
+    CHECK_FALSE(fs::exists(cache));
+    CHECK_FALSE(NeedsLibraryRegistration(f.paths, dashboard, {game}));
+    Write(cache, "fresh");
+    PrepareLibrary(f.paths, dashboard, {game});
+    CHECK(DigestFile(cache)->sha256 == Hash("fresh"));
+    Write(folder / "ArcadeInfo.xml", "changed");
+    CHECK_FALSE(InspectLibrary(f.paths, dashboard, {game}).empty());
+    CHECK_THROWS(PrepareLibrary(f.paths, dashboard, {game}));
+  }
   SECTION("unread assets are still mandatory at game launch") {
     CHECK(Inspect(f.paths, game).prepared);
     const auto stamp = fs::last_write_time(asset);

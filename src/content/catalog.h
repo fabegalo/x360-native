@@ -63,8 +63,8 @@ inline bool InGameLibrary(const Target& target) {
 }
 enum class InspectionMode { Full, Preview, Registration };
 // Generic AOT launches from the authenticated import. My Games needs the
-// original entry XEX for metadata and handoff, not a second disc image.
-std::span<const Input> RegistrationInputs(const Target& game);
+// original entry XEX and, for Arcade, the package description and artwork.
+std::vector<Input> RegistrationInputs(const Target& game);
 bool NeedsLibraryRegistration(const ProjectPaths& paths, const Target& dashboard,
     const std::vector<Target>& catalog, const std::function<bool()>& cancelled = {});
 struct ContentIdentity {

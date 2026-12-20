@@ -12,19 +12,73 @@
 
 namespace fs = std::filesystem;
 namespace x360n::desktop {
-std::span<const Input> RegistrationInputs(const Target& game) {
+std::vector<Input> RegistrationInputs(const Target& game) {
   if (!game.generic_aot || !InGameLibrary(game)) return game.inputs;
   const Input* entry = nullptr;
+  const Input* arcade = nullptr;
+  const auto lower = [](std::string text) {
+    for (char& c : text) if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+    return text;
+  };
   for (const auto& input : game.inputs) {
-    const auto relative = input.destination.lexically_relative(game.game_root);
-    auto name = Utf8(relative);
-    for (char& c : name) if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
-    if (name != "default.xex") continue;
-    if (entry) throw std::runtime_error("Ambiguous library entry executable");
-    entry = &input;
+    const auto name = lower(Utf8(input.destination.lexically_relative(game.game_root)));
+    if (name == "default.xex") {
+      if (entry) throw std::runtime_error("Ambiguous library entry executable");
+      entry = &input;
+    } else if (game.library.content_type == "000D0000" && name == "arcadeinfo.xml") {
+      if (arcade) throw std::runtime_error("Ambiguous Arcade metadata");
+      arcade = &input;
+    }
   }
   if (!entry) throw std::runtime_error("Missing library entry executable");
-  return {entry, 1};
+  std::vector<Input> result{*entry};
+  if (!arcade) return result;
+  // The original dashboard opens ArcadeInfo.xml in the mounted package.
+  // Never construct a path from XML. Only select images in the import's
+  // verified inventory, with a bounded read for the optional artwork.
+  result.push_back(*arcade);
+  const auto source = game.preparation_source.empty() ? arcade->destination :
+      game.preparation_source / arcade->destination.filename();
+  const auto& root = game.preparation_source.empty() ? game.game_root : game.preparation_source;
+  if (!io::is_regular_file(source) || !IsWithin(source, root)) return result;
+  const auto size = io::file_size(source);
+  if (size > 1024 * 1024) return result;
+  io::ifstream xml(source, std::ios::binary);
+  std::string text(static_cast<size_t>(size), '\0');
+  if (!xml.read(text.data(), text.size())) return result;
+  // Original packages use UTF-16 (including big endian). Match quoted
+  // names in the original encoding; do not interpret XML entities or paths.
+  const bool be = text.starts_with("\xfe\xff");
+  const bool le = text.starts_with("\xff\xfe");
+  std::u16string wide;
+  if (be || le) {
+    for (size_t i = 2; i + 1 < text.size(); i += 2) {
+      const auto hi = static_cast<unsigned char>(text[i + le]);
+      const auto lo = static_cast<unsigned char>(text[i + be]);
+      wide.push_back(static_cast<char16_t>((hi << 8) | lo));
+    }
+  }
+  const auto normalize = [](auto& value) {
+    for (auto& c : value) {
+      if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+      if (c == '\\') c = '/';
+    }
+  };
+  const auto quoted = [&](const auto& document, auto path) {
+    normalize(path);
+    using Char = typename decltype(path)::value_type;
+    for (Char quote : {Char('"'), Char('\'')})
+      if (document.find(quote + path + quote) != document.npos) return true;
+    return false;
+  };
+  if (be || le) normalize(wide);
+  else normalize(text);
+  for (const auto& input : game.inputs) {
+    if (lower(Utf8(input.destination.extension())) != ".png") continue;
+    const auto path = input.destination.lexically_relative(game.game_root);
+    if ((be || le) ? quoted(wide, path.u16string()) : quoted(text, Utf8(path))) result.push_back(input);
+  }
+  return result;
 }
 namespace {
 bool WithinNew(const fs::path& file, const fs::path& root) {
@@ -107,7 +161,7 @@ void CheckObsoleteRegistration(const Target& session, const Target& game, const 
   for (const auto& input : game.inputs) {
     const auto file = entry.folder / input.destination.lexically_relative(game.game_root);
     // Both historic full installs and entry-only registrations may exist.
-    if (game.generic_aot && &input != registered.data() && !io::exists(file)) continue;
+    if (game.generic_aot && input.destination != registered.front().destination && !io::exists(file)) continue;
     if (!WithinNew(file, session.user_root) || !Same(file, input.sha256))
       throw std::runtime_error("Conflicting library content differs or is incomplete; preserved: " + Utf8(file));
     expected.insert(file.lexically_normal());
@@ -336,6 +390,8 @@ void PrepareLibrary(const ProjectPaths& paths, const Target& session, const std:
     }
     io::create_directories(session.user_root);
     if (io::space(session.user_root).available < required) throw std::runtime_error("Espaço insuficiente na pasta de dados para a biblioteca.");
+    // Withdraw stale derived entries before repairing an older XEX-only registration.
+    if (required > entry.bytes.size() && io::exists(entry.header)) ArchiveLibraryCaches(session);
     for (const auto& input : registered) {
       stop();
       auto dest = entry.folder / input.destination.lexically_relative(game.game_root);
