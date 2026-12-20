@@ -56,7 +56,9 @@ std::string ReadHead(const fs::path& sdk) {
 }
 fs::path PreparationReceipt(const fs::path& exe) { auto p = exe; p += ".preparation.json"; return p; }
 std::optional<std::string> CheckPreparation(const ProjectPaths& paths,
-    const std::string& title, const fs::path& manifest, const fs::path& exe, ReceiptScope scope) {
+    const std::string& title, const fs::path& manifest, const fs::path& exe, ReceiptScope scope,
+    PreparedServices* services) {
+  if (services) *services = {};
   ActionTrace trace("receipt.verify." + title);
   const auto fail = [](const std::string& reason) -> std::optional<std::string> {
     return "Preparação inválida; prepare novamente. " + reason;
@@ -229,7 +231,8 @@ std::optional<std::string> CheckPreparation(const ProjectPaths& paths,
     const auto registration = manifest.parent_path() / "preparation.toml";
     if (io::is_regular_file(registration) && !recorded(registration))
       return fail("O registro do título mudou.");
-    if (IsWithin(exe, paths.build() / "aot") || IsWithin(exe, paths.build()/HostPlatform()/"aot")) {
+    const bool automatic = IsWithin(exe, paths.build() / "aot") || IsWithin(exe, paths.build()/HostPlatform()/"aot");
+    if (automatic) {
       const auto owner = exe.parent_path() / ".x360n-aot-owner";
       if (!recorded(owner)) return fail("Propriedade do build AOT ausente do recibo.");
       io::ifstream owner_input(owner); std::string owner_title;
@@ -245,6 +248,10 @@ std::optional<std::string> CheckPreparation(const ProjectPaths& paths,
     }
     if (io::exists(paths.local() / "preparation" / (title + ".incomplete")))
       return fail("A preparação ainda não terminou.");
+    // Only actual target inputs count. The general source inventory also
+    // contains unused bridges and must never opt a title into a service.
+    if (automatic && services)
+      services->avatar_17559 = recorded(paths.root / "titles/common/avatar/avatar_service_17559.cpp");
     return std::nullopt;
   } catch (const VerificationCancelled&) { throw; }
     catch (const std::exception&) { return fail("Não foi possível verificar o recibo e suas dependências."); }

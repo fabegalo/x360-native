@@ -8,10 +8,11 @@ namespace x360n::avatar {
 // Caller serializes access to the one original XAM image; nested calls restore it.
 class ScopedXamProfile {
  public:
-  ScopedXamProfile(rex::kernel::GuestAddressSpace& memory, uint32_t table, uint32_t coordinates = 1)
+  ScopedXamProfile(rex::kernel::GuestAddressSpace& memory, uint32_t table, uint32_t coordinates = 1,
+                   uint32_t protocol = 4)
       : memory_(memory), protocol_(Read(kProtocol)), coordinates_(Read(kCoordinates)) {
     std::memcpy(callbacks_.data(), memory_.TranslateVirtual(kCallbacks), callbacks_.size());
-    Put(kProtocol, 4);
+    Put(kProtocol, protocol);
     Put(kCoordinates, coordinates);
     std::memcpy(memory_.TranslateVirtual(kCallbacks), memory_.TranslateVirtual(table), callbacks_.size());
   }

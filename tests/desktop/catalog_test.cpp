@@ -1148,6 +1148,13 @@ void CheckLocalLibrary(bool require_prepared_dashboard) {
     REQUIRE(std::find(dashboard.launch_targets.begin(), dashboard.launch_targets.end(),
                       fs::canonical(selected_game->manifest)) != dashboard.launch_targets.end());
     const auto game = LoadSessionProfile(paths, selected_game->manifest);
+    if (require_prepared_dashboard && game.automatic_avatar_17559 && dashboard.dashboard_version == "2.0.17559.0") {
+      const auto args = SessionPlatformArguments(dashboard, game);
+      const auto expected = AvatarServiceArguments(dashboard, game);
+      REQUIRE(expected.size() == 2);
+      for (const auto& arg : expected)
+        CHECK(std::count(args.begin(), args.end(), arg) == 1);
+    }
     REQUIRE_FALSE(game.library_relative_xex.empty());
     const auto installed = dashboard.user_root / game.library_relative_xex;
     REQUIRE(fs::is_regular_file(installed));

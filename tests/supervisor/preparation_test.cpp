@@ -236,7 +236,23 @@ TEST_CASE("compact AOT receipts require the matching directory owner", "[prepara
   f.inputs.push_back(owner);
   WriteTestReceipt(f.paths, "sample", f.manifest, exe, f.inputs);
   CHECK_FALSE(CheckPreparation(f.paths, "sample", f.manifest, exe));
+  PreparedServices services;
+  const auto bridge = f.root / "titles/common/avatar/avatar_service_17559.cpp";
+  fs::create_directories(bridge.parent_path()); std::ofstream(bridge) << "service";
+  auto inspect = [&](ReceiptScope scope) {
+    return CheckPreparation(f.paths, "sample", f.manifest, exe, scope, &services);
+  };
+  REQUIRE_FALSE(inspect(ReceiptScope::Full));
+  CHECK_FALSE(services.avatar_17559);
+  f.inputs.push_back(bridge);
+  WriteTestReceipt(f.paths, "sample", f.manifest, exe, f.inputs);
+  for (auto scope : {ReceiptScope::Full, ReceiptScope::Artifacts}) {
+    REQUIRE_FALSE(inspect(scope));
+    CHECK(services.avatar_17559);
+  }
   std::ofstream(owner) << "another\nfull-content-identity\n";
+  CHECK(inspect(ReceiptScope::Full));
+  CHECK_FALSE(services.avatar_17559);
   WriteTestReceipt(f.paths, "sample", f.manifest, exe, f.inputs);
   CHECK(CheckPreparation(f.paths, "sample", f.manifest, exe));
 }

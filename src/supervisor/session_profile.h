@@ -29,6 +29,7 @@ struct SessionProfile {
   // Title: dashboard version and exact xam.xex its avatar service was compiled
   // against (manifest [x360n] avatar_service, avatar_xam_sha256).
   std::string avatar_service, avatar_xam_sha256;
+  bool automatic_avatar_17559 = false;  // Verified AOT dependency, never a manifest option.
 };
 // Catalog reads retain routing metadata; execution always validates the files.
 SessionProfile LoadSessionProfile(const ProjectPaths& paths, const std::filesystem::path& manifest,
@@ -42,7 +43,7 @@ std::vector<std::string> SessionPlatformArguments(const SessionProfile& dashboar
 bool MatchesLaunch(const SessionProfile& profile, const LaunchRequest& request,
                    const std::filesystem::path& dashboard_user_root = {});
 // Arguments that hand the session dashboard's verified avatar files to a title
-// that declares avatar_service; none for other titles. Throws before the title
+// with a matching automatic bridge or an explicit avatar_service. Throws before the title
 // starts when the version, registration or bytes are absent or differ.
 std::vector<std::string> AvatarServiceArguments(const SessionProfile& dashboard,
                                                 const SessionProfile& title);

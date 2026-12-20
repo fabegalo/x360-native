@@ -1231,7 +1231,7 @@ void RunAggregateAssets(const x360n::avatar::AvatarToc& toc, uint32_t callbacks)
   }
   AotAssetsStats unsupported;
   {
-    AssetsRequest request(make(unsupported, 2));
+    AssetsRequest request(make(unsupported, 0));
     const auto before = calls;
     request.Step();
     Check(request.status() == kAssetsInvalid && !unsupported.allocations &&

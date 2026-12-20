@@ -56,7 +56,9 @@ SessionProfile LoadSessionProfile(const ProjectPaths& paths, const std::filesyst
     if (auto error = CheckLaunchable(paths, p.exe)) throw std::runtime_error(*error);
     auto digest = DigestFile(p.xex);
     if (!digest || digest->sha256 != p.sha256) throw std::runtime_error("XEX hash mismatch: " + PathUtf8(p.xex));
-    if (auto error = CheckPreparation(paths, p.name, manifest, p.exe, receipt)) throw std::runtime_error(*error);
+    PreparedServices services;
+    if (auto error = CheckPreparation(paths, p.name, manifest, p.exe, receipt, &services)) throw std::runtime_error(*error);
+    p.automatic_avatar_17559 = services.avatar_17559;
   }
   const auto relative = p.xex.lexically_relative(p.game_root);
   if (relative.empty() || relative.is_absolute() || *relative.begin() == ".." ||
@@ -237,7 +239,16 @@ std::vector<std::string> SessionPlatformArguments(const SessionProfile& dashboar
   return args;
 }
 std::vector<std::string> AvatarServiceArguments(const SessionProfile& dashboard, const SessionProfile& title) {
-  if (title.avatar_service.empty()) return {};
+  if (title.avatar_service.empty()) {
+    // Importing an API does not require its use. Other dashboards can still
+    // launch the title, but cannot supply their XAM to this versioned bridge.
+    if (!title.automatic_avatar_17559 || dashboard.dashboard_version != "2.0.17559.0") return {};
+    SessionProfile binding;
+    binding.name = title.name;
+    binding.avatar_service = "2.0.17559.0";
+    binding.avatar_xam_sha256 = "78b3dbd8ae866f4258f5444205486ea9f8451afaa30f469c875dcf345f828467";
+    return AvatarServiceArguments(dashboard, binding);
+  }
   const auto& version = title.avatar_service;
   const auto service = "avatar service " + version + " of " + title.name + ": ";
   if (dashboard.dashboard_version != version)

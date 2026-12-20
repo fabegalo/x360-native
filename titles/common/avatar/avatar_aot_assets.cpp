@@ -42,7 +42,7 @@ class AotAssetsBackend final : public AssetsBackend {
   size_t Count() const override { return selection_.size(); }
 
   uint32_t Begin() override {
-    if (!blocks_.empty() || protocol_ != 4 || coordinates_ > 1 || (body_ != 1 && body_ != 2) ||
+    if (!blocks_.empty() || !SupportedAvatarProtocol(protocol_) || coordinates_ > 1 || (body_ != 1 && body_ != 2) ||
         !callbacks_ || selection_.empty() || selection_.size() > 32)
       return kAssetsInvalid;
     uint16_t mask = 0;
@@ -116,7 +116,7 @@ class AotAssetsBackend final : public AssetsBackend {
       sources_.push_back(p);
       source_sizes_.push_back(uint32_t(source.size()));
     }
-    ScopedXamProfile profile(memory_, callbacks_, coordinates_);
+    ScopedXamProfile profile(memory_, callbacks_, coordinates_, protocol_);
     call_(0x81965FD0, {control_});
     const std::array<uint32_t, 10> allocator = {sizes.result,
                                                 sizes.gpu_resources,
@@ -139,7 +139,7 @@ class AotAssetsBackend final : public AssetsBackend {
   uint32_t Decode(size_t index, bool& needs_apply) override {
     if (index >= sources_.size()) return kAssetsInvalid;
     PrepareSelection(index);
-    ScopedXamProfile profile(memory_, callbacks_, coordinates_);
+    ScopedXamProfile profile(memory_, callbacks_, coordinates_, protocol_);
     const auto hr = call_(
         0x81966FC8, {control_, control_ + 0x1000, body_, 1, control_ + 0x1200});
     needs_apply = Host(control_)[0x1200] != 0;
@@ -151,7 +151,7 @@ class AotAssetsBackend final : public AssetsBackend {
   uint32_t Apply(size_t index) override {
     if (index >= sources_.size()) return kAssetsInvalid;
     PrepareSelection(index);
-    ScopedXamProfile profile(memory_, callbacks_, coordinates_);
+    ScopedXamProfile profile(memory_, callbacks_, coordinates_, protocol_);
     // Apply field 4 only after all assets have populated the shared aggregate.
     const auto hr = call_(0x819672F8, {control_, control_ + 0x1000});
     ++stats_.applied;
@@ -160,7 +160,7 @@ class AotAssetsBackend final : public AssetsBackend {
   }
 
   uint32_t Finish() override {
-    ScopedXamProfile profile(memory_, callbacks_, coordinates_);
+    ScopedXamProfile profile(memory_, callbacks_, coordinates_, protocol_);
     auto* ctx = rex::kernel::ThreadState::Get()->GetContext();
     const auto f1 = ctx->f1, f2 = ctx->f2;
     ctx->f1.f64 = height_;
@@ -315,7 +315,9 @@ std::unique_ptr<AssetsBackend> MakeAotAssetsBackend(
 std::unique_ptr<AssetsBackend> MakeAotMetadataAssetsBackend(
     rex::kernel::GuestAddressSpace& memory, AvatarAotCall call, const AvatarToc& toc,
     std::span<const uint8_t, kMetadataSize> metadata, uint16_t mask,
-    uint32_t callbacks, AotAssetsStats& stats, AssetsBuffers destination, uint32_t coordinates) {
+    uint32_t callbacks, AotAssetsStats& stats, AssetsBuffers destination, uint32_t coordinates,
+    uint32_t protocol) {
+  if (!SupportedAvatarProtocol(protocol)) return nullptr;
   const auto body = BodyType(metadata);
   const auto height = rex::memory::load_and_swap<float>(metadata.data() + 4);
   const auto weight = rex::memory::load_and_swap<float>(metadata.data() + 8);
@@ -370,7 +372,7 @@ std::unique_ptr<AssetsBackend> MakeAotMetadataAssetsBackend(
     for (size_t i = 0; i < 3; ++i) add(12 + i * 16, 3, uint32_t(i));
   }
   return std::make_unique<AotAssetsBackend>(
-      memory, std::move(call), toc, std::move(selections), 4, body, callbacks,
+      memory, std::move(call), toc, std::move(selections), protocol, body, callbacks,
       stats, height, weight, destination, coordinates);
 }
 

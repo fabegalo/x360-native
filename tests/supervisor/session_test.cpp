@@ -322,8 +322,12 @@ TEST_CASE("avatar service files belong to the session dashboard version and byte
   // A title built against another XAM, another dashboard version, or no [avatar].
   refused(dashboard, title("avatar_service='2.0.17559.0'\navatar_xam_sha256='" + std::string(64, 'a') + "'\n"),
           "compiled against xam.xex SHA-256 " + std::string(64, 'a'));
+  auto automatic = title("");
+  automatic.automatic_avatar_17559 = true;
+  refused(dashboard, automatic, "compiled against xam.xex SHA-256 78b3dbd8");
   auto other = dashboard;
   other.dashboard_version = "2.0.13604.0";
+  CHECK(AvatarServiceArguments(other, automatic).empty());
   refused(other, game, "requires the session dashboard 2.0.17559.0; dash is 2.0.13604.0");
   other = dashboard;
   other.avatar_files.reset();

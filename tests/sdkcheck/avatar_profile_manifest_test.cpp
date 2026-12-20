@@ -25,7 +25,9 @@ TEST_CASE("combined clothing categories retain one mesh and the union allocation
   using namespace x360n::avatar;
   using namespace rex::kernel;
   uint32_t category = 0x208;
+  uint32_t version = 4;
   SECTION("combined categories") {}
+  SECTION("protocol 2") { version = 2; }
   SECTION("original outfit flag") { category |= 0x00800000; }
   std::vector<uint8_t> bytes(296, 0);
   const std::array<uint8_t, 16> guid{0x58,0x0A,0x07,0xD6,0x4B,0xCD,0x40,0xBE,
@@ -51,18 +53,61 @@ TEST_CASE("combined clothing categories retain one mesh and the union allocation
   AvatarAotCall call = [&](uint32_t fn, std::initializer_list<uint64_t> arguments) {
     if (fn != 0x81967628) return 0u;
     ++allocated;
+    CHECK(rex::memory::load_and_swap<uint32_t>(memory.TranslateVirtual(0x81B4B238)) == version);
     CHECK((std::vector<uint64_t>(arguments).at(1) == 0x208));
     // Stop before decoding: this fixture checks the original selection/allocation ABI.
     return kAssetsFailure;
   };
   AotAssetsStats stats;
+  SECTION("unsupported metadata protocol never calls the XAM palette routine") {
+    std::array<uint8_t, kMetadataSize> metadata{};
+    constexpr std::array<uint8_t, 16> body{0, 0, 0, 2, 0, 0, 0, 1,
+                                          0xC1, 0xC8, 0xF1, 9, 0xA1, 0x9C, 0xB2, 0xE0};
+    std::copy(body.begin(), body.end(), metadata.begin() + kBodyAssetAt);
+    REQUIRE(BodyType(metadata) == 1);
+    AvatarAotCall unexpected = [](uint32_t, std::initializer_list<uint64_t>) -> uint32_t {
+      FAIL("unexpected XAM call");
+      return 0;
+    };
+    CHECK_FALSE(MakeAotMetadataAssetsBackend(memory, unexpected, *toc, metadata, 2,
+                                             callbacks, stats, {}, 1, 3));
+  }
   {
-    AssetsRequest request(MakeAotAssetsBackend(memory, call, *toc, {selection}, 4, 1, callbacks, stats));
+    AssetsRequest request(MakeAotAssetsBackend(memory, call, *toc, {selection}, version, 1, callbacks, stats));
     CHECK(request.Step() == kAssetsFailure); CHECK(allocated == 1);
     CHECK(request.result().result == 0);
   }
   CHECK(stats.guards); CHECK(stats.allocations == stats.frees);
+  // Exercise the per-step scopes independently of the outer service. A
+  // failure in Apply must still restore the session globals and free scratch.
+  constexpr uint32_t protocol = 0x81B4B238;
+  auto active = [&] { return rex::memory::load_and_swap<uint32_t>(memory.TranslateVirtual(protocol)); };
+  rex::memory::store_and_swap<uint32_t>(memory.TranslateVirtual(protocol), 9);
+  unsigned applied = 0;
+  AvatarAotCall decode = [&](uint32_t fn, std::initializer_list<uint64_t> args) {
+    CHECK(active() == version);
+    if (fn == 0x81966FC8) {
+      REQUIRE(args.size() == 5);
+      *memory.TranslateVirtual(static_cast<uint32_t>(args.begin()[4])) = 1;
+    }
+    if (fn == 0x819672F8) { ++applied; return kAssetsFailure; }
+    return 0u;
+  };
+  {
+    AssetsRequest request(MakeAotAssetsBackend(memory, decode, *toc, {selection}, version, 1, callbacks, stats));
+    REQUIRE(request.Step() == kAssetsPending);
+    CHECK(active() == 9);
+    REQUIRE(request.Step() == kAssetsPending);
+    CHECK(active() == 9);
+    CHECK(request.Step() == kAssetsFailure);
+    CHECK(active() == 9);
+    CHECK(applied == 1);
+  }
+  CHECK(stats.guards);
+  CHECK(stats.allocations == stats.frees);
   allocated = 0;
+  AssetsRequest unsupported(MakeAotAssetsBackend(memory, call, *toc, {selection}, 0, 1, callbacks, stats));
+  CHECK(unsupported.Step() == kAssetsInvalid); CHECK(allocated == 0);
   AssetsRequest overlap(MakeAotAssetsBackend(memory, call, *toc, {selection, selection}, 4, 1, callbacks, stats));
   CHECK(overlap.Step() == kAssetsInvalid); CHECK(allocated == 0);
 }
@@ -160,7 +205,12 @@ TEST_CASE("avatar calls preserve both coordinate modes and nested XAM state", "[
       CHECK(read(coordinates) == mode);
       CHECK(read(protocol) == 4);
       CHECK(read(callbacks) == 0x5A5A5A5A);
-      { x360n::avatar::ScopedXamProfile nested(memory, table, mode ^ 1); CHECK(read(coordinates) == (mode ^ 1)); }
+      {
+        x360n::avatar::ScopedXamProfile nested(memory, table, mode ^ 1, 2);
+        CHECK(read(coordinates) == (mode ^ 1));
+        CHECK(read(protocol) == 2);
+      }
+      CHECK(read(protocol) == 4);
       CHECK(read(coordinates) == mode);
     }
     CHECK(read(coordinates) == 9);

@@ -14,6 +14,16 @@ add_executable(@TITLE@ WIN32 main.cpp "@ROOT@/titles/common/launch_handoff.cpp"
     "@ROOT@/titles/common/guest_fault_context.cpp")
 target_include_directories(@TITLE@ PRIVATE "@ROOT@/titles/common")
 rexglue_setup_target(@TITLE@ )
+# The second configure sees the SDK's generated import table. Only a title
+# importing the avatar API needs the bridge to the session's verified XAM.
+set(import_table "${X360N_GENERATED_ROOT}/@TITLE@_init.cpp")
+if(EXISTS "${import_table}")
+    file(STRINGS "${import_table}" avatar_import REGEX "[, ]+__imp__XamAvatarInitialize[ ]*}" LIMIT_COUNT 1)
+    if(avatar_import)
+        include("@ROOT@/titles/common/avatar/avatar_service_17559.cmake")
+        x360n_add_avatar_service_17559(@TITLE@)
+    endif()
+endif()
 if(X360N_AOT_HOST_DISPATCH)
     target_compile_definitions(@TITLE@ PRIVATE REX_HOST_FUNCTION_TABLE=1)
     if(TARGET @TITLE@_recompiled)

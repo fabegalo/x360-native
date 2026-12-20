@@ -28,9 +28,12 @@ std::filesystem::path PreparationReceipt(const std::filesystem::path& exe);
 // running session: native artifacts, manifest and registration are re-hashed,
 // the build closure is not; every structural check is unchanged.
 enum class ReceiptScope { Full, Artifacts };
+// Optional services linked into a verified automatic AOT build.
+struct PreparedServices { bool avatar_17559 = false; };
 std::optional<std::string> CheckPreparation(const ProjectPaths& paths,
     const std::string& title, const std::filesystem::path& manifest,
-    const std::filesystem::path& exe, ReceiptScope scope = ReceiptScope::Full);
+    const std::filesystem::path& exe, ReceiptScope scope = ReceiptScope::Full,
+    PreparedServices* services = nullptr);
 // Title launches use the same check even through the diagnostic `run` command.
 // Non-title diagnostic tools retain their existing launch policy.
 std::optional<std::string> CheckPreparedLaunch(const ProjectPaths& paths,

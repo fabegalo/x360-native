@@ -31,6 +31,13 @@ TEST_CASE("dashboard 17559 receives its own verified avatar service files", "[lo
   for (const auto* file : {&dashboard.avatar_files->xam, &dashboard.avatar_files->catalog})
     if (!fs::exists(file->path)) SKIP("not present: " + file->path.string());
   const auto args = SessionPlatformArguments(dashboard, dashboard);
+  SessionProfile automatic;
+  automatic.automatic_avatar_17559 = true;
+  const auto automatic_args = SessionPlatformArguments(dashboard, automatic);
+  const auto expected_files = AvatarServiceArguments(dashboard, dashboard);
+  REQUIRE(expected_files.size() == 2);
+  for (const auto& file : expected_files)
+    CHECK(std::find(automatic_args.begin(), automatic_args.end(), file) != automatic_args.end());
   for (const auto& expected : AvatarServiceArguments(dashboard, dashboard))
     CHECK(std::find(args.begin(), args.end(), expected) != args.end());
   auto wrong = dashboard;

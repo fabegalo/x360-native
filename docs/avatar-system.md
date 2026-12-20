@@ -80,8 +80,10 @@ assets `0x82433E50`, que usa GetAssetsResultSize, GetAssets, GenerateMipMaps e o
 corpo; LoadAnimation vem de `0x82958DE8`. `0x82436DC0` é chamado por 5 entradas pequenas
 (`0x82437658..0x824377B8`). **Em que momento do jogo isso ocorre não foi observado.**
 
-Keflings: mesmas 10 importações, mesmo buffer de 3 MB, versão 2. **Não executado** (o
-título ainda não tem projeto AOT).
+Keflings usa as mesmas 10 importações e o buffer de 3 MB com protocolo 2.
+O AOT genérico identifica `XamAvatarInitialize` na tabela de importações gerada.
+O supervisor confere a dependência no recibo e fornece o XAM e o catálogo da
+sessão 17559. Cada chamada restaura o protocolo anterior. [Teste no tutorial](compatibility.md).
 
 ## 3. Caminho do XAM até o pacote
 
