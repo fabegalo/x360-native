@@ -309,6 +309,16 @@ std::string ImportGame(const ProjectPaths& paths, const std::vector<Target>& tar
     Safe(target.game_root, paths.inputs());
     for (auto& input : target.inputs) input.destination = target.game_root / input.source_relative;
     previously_complete = old.value("complete", false);
+    // An identical folder reimport has no package header. Preserve its routing
+    // before the first AOT manifest exists, without overriding a new package.
+    if (previously_complete && !record.contains("content_type") && old.contains("content_type") &&
+        old.value("title_id", "") == identity.title_id && old.value("package_title_id", "") == identity.title_id) {
+      const auto type = old.value("content_type", "");
+      if (type.size() == 8 && type.find_first_not_of("0123456789ABCDEF") == std::string::npos) {
+        record["package_title_id"] = identity.title_id;
+        record["content_type"] = type;
+      }
+    }
     if (record["name"] == "") record["name"] = old.value("name", "");
     if (!record.contains("thumbnail_sha256") && old.contains("thumbnail_sha256")) record["thumbnail_sha256"] = old["thumbnail_sha256"];
   }

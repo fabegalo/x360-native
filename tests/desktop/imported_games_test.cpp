@@ -247,6 +247,41 @@ TEST_CASE("launch inventory hashing preserves portable identities and rejects ta
   CHECK(corrupted[0].import_error.find(expected) != std::string::npos);
   CHECK(corrupted[0].inputs.empty());
 }
+TEST_CASE("a folder reimport before AOT preserves package routing only for identical content",
+          "[universal][generic-aot][library-content-type]") {
+  Fixture f; f.Infrastructure();
+  const auto package = f.root / "package";
+  auto header = ArtPackage(0x12345678, u"Arcade Game");
+  header[0x345] = 0x0D;  // STFS ContentType 0x000D0000, big endian.
+  Write(package, header);
+  const auto id = ImportGame(f.paths, {}, f.source, package);
+  const auto games = ReadCatalog(f.paths);
+  REQUIRE(games.size() == 1);
+  REQUIRE(games.front().library.content_type == "000D0000");
+  auto source = f.source;
+  std::string expected = "000D0000";
+  SECTION("folder without container metadata") {}
+  SECTION("different assets are independent") {
+    Write(f.source / "assets/data", "other");
+    expected = "00004000";
+  }
+  SECTION("new package metadata takes precedence") {
+    header[0x345] = 0;
+    header[0x346] = 0x40;
+    Write(package, header);
+    source = package;
+    expected = "00004000";
+  }
+  const auto current = ImportGame(f.paths, games, f.source, source);
+  const auto catalog = ReadCatalog(f.paths);
+  REQUIRE(catalog.size() == (id == current ? 1 : 2));
+  const auto entry = std::find_if(catalog.begin(), catalog.end(), [&](const auto& t) { return t.id == current; });
+  REQUIRE(entry != catalog.end());
+  CHECK(entry->library.content_type == expected);
+  GenerateAotProject(f.paths, *entry);
+  const auto session = LoadSessionProfile(f.paths, entry->manifest, false);
+  CHECK(session.library_relative_xex.parent_path().parent_path().filename() == expected);
+}
 TEST_CASE("folder catalog retains source-bound generated library routing metadata", "[library-content-type]") {
   Fixture f; f.Infrastructure();
   ImportGame(f.paths, {}, f.source, f.source);
