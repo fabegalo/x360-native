@@ -473,8 +473,8 @@
           "src/xam/xam_state.h": "6b7f20e5fd57df30a74db3bd280299dc2bcaaa1673e82dd3072ea07247f45ee2"
         },
         "files": {
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
           "src/xam/xam_locale.cpp": "ef41cc9d190c5b017a4fc7ad723c5e4dc7b5ece142191e82d2cabe8628b43f8c",
           "src/xam/xam_state.cpp": "d5c209329134638967c12ca447bc49de8123f911569542d61b865bc46c0386d7",
           "src/xam/xam_state.h": "00b711113bfbf1a3bfcf65b15b029200f28da92ab2e407009e3a574feaec2e8c"
@@ -550,7 +550,7 @@
           "include/rex/kernel/title_runtime.h": "6f8944193f448d13cf0a0605f170df6191c0f53ab8ca9f57787186715ee83e62",
           "src/app/title_app.cpp": "bf2b162b87f50c5bf16a0a07fcd408fb0dec45074bee406bbf8be2c76b7b8110",
           "src/kernel/title_runtime.cpp": "669f099eb7372cd0d9c6e62493b1c46cf9c4d69e322d79ed8f5249b1076f89d7",
-          "src/kernel/title_state.cpp": "95c68ea0882f1e56073e446cbecb88c13b82d13b0fec653c4203f3948ff76791",
+          "src/kernel/title_state.cpp": "60ec605ae6b747c6e5bf59d1e9659ce2fdaa2f56323efc2397594eb53340c951",
           "src/kernel/title_state.h": "bc69dcfc9270ec5642083cb0915afd590e028be52acc1deaa7f6b627cb023a2f"
         },
         "test": "tests/sdkcheck/function_table_test.cpp",
@@ -592,11 +592,11 @@
         },
         "files": {
           "include/rex/kernel/kernel_settings.h": "54fd1da05c0c92c0b8cc6fb1eb6b5239b0c3abe7ea07b1288f1e93d87ed2cb4c",
-          "src/kernel/title_state.cpp": "95c68ea0882f1e56073e446cbecb88c13b82d13b0fec653c4203f3948ff76791",
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
+          "src/kernel/title_state.cpp": "60ec605ae6b747c6e5bf59d1e9659ce2fdaa2f56323efc2397594eb53340c951",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
           "src/kernel/xboxkrnl/xboxkrnl_xconfig.cpp": "6650835565d2b63f3c8efc2653dd0b42b7b865ec996f41e902b6257b1a9ce1a8",
-          "src/xam/xam_info.cpp": "32538fc44baa8f24af2a110502f6f6b32f5563bb451650f14717fc2205c5e623",
+          "src/xam/xam_info.cpp": "88072508d8cd01dfa0c7166ca973b226952b2c8458bd2600208487717fa7e294",
           "src/xam/xam_locale.cpp": "ef41cc9d190c5b017a4fc7ad723c5e4dc7b5ece142191e82d2cabe8628b43f8c",
           "tests/unit/kernel/title_fixture.h": "1aeeefe0e3a5166fdbda2d76a7215d2599f19b09f00bd4dab9d6b843b28c08ed",
           "tests/unit/xam/language_test.cpp": "d62555f591c2e3674ddedbab2269932482a8bbc6f733b069bc0010c73db9ae30"
@@ -1062,7 +1062,7 @@
         },
         "files": {
           "src/xam/xam_bodies.h": "5b5860311454d9011598b03f7a52eb6c68eeae58a6069d9862358c97ec3d6969",
-          "src/xam/xam_info.cpp": "32538fc44baa8f24af2a110502f6f6b32f5563bb451650f14717fc2205c5e623"
+          "src/xam/xam_info.cpp": "88072508d8cd01dfa0c7166ca973b226952b2c8458bd2600208487717fa7e294"
         },
         "test": "tests/sdkcheck",
         "original_patches": {
@@ -1092,9 +1092,9 @@
           "src/xam/xam_info.cpp": "6f472e42cecbda74fe54f69229d99a9bb134cf44cb1b6cdc2700e03b2d46d335"
         },
         "files": {
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
-          "src/xam/xam_info.cpp": "32538fc44baa8f24af2a110502f6f6b32f5563bb451650f14717fc2205c5e623"
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
+          "src/xam/xam_info.cpp": "88072508d8cd01dfa0c7166ca973b226952b2c8458bd2600208487717fa7e294"
         },
         "test": "tests/sdkcheck",
         "original_patches": {
@@ -1157,8 +1157,8 @@
           "src/xam/xam_voice.cpp": "5f77b8986ea64ef845ac380d1a7c03f7df5edbcaf7812a3b15a97298f36ce455"
         },
         "files": {
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
           "src/xam/xam_state.h": "00b711113bfbf1a3bfcf65b15b029200f28da92ab2e407009e3a574feaec2e8c",
           "src/xam/xam_voice.cpp": "db9c0b27be71b86d09ad49a4ddc37a5bc4704cc67e664e58366167adb1166a35"
         },
@@ -1194,9 +1194,9 @@
           "src/xam/xam_info.cpp": "3baa368b23b4b09083a66d8a909967417fcc1166c20c481e06872c02ecea5483"
         },
         "files": {
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
-          "src/xam/xam_info.cpp": "32538fc44baa8f24af2a110502f6f6b32f5563bb451650f14717fc2205c5e623"
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
+          "src/xam/xam_info.cpp": "88072508d8cd01dfa0c7166ca973b226952b2c8458bd2600208487717fa7e294"
         },
         "test": "tests/sdkcheck",
         "original_patches": {
@@ -1230,8 +1230,8 @@
           "src/xam/xam_input.cpp": "a86e3f1f0f8250e8cabf10c916ee27e9345dbccf2672904edf1922a06eba0795"
         },
         "files": {
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
           "src/xam/xam_input.cpp": "22c8227c8a558119e5834263bc7fcae2ed1bafa1e05d9164d66d1b460c541ab2"
         },
         "test": "tests/sdkcheck",
@@ -1275,9 +1275,9 @@
           "include/rex/kernel/heap.h": "3cf0c1d32772390c191b94fc30273d6d34900c7082a23c5fbfccf89026ce5009",
           "src/kernel/memory.cpp": "648a876a263bf67c49c93b77357e386a16f0c8697c9071731c48ec25de008ce2",
           "src/kernel/workspace_heap.cpp": "b7bee9141903299898291f84da27f265711f9c0593a40f4ef6b8e7c501b6a29b",
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
-          "src/xam/xam_info.cpp": "32538fc44baa8f24af2a110502f6f6b32f5563bb451650f14717fc2205c5e623",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
+          "src/xam/xam_info.cpp": "88072508d8cd01dfa0c7166ca973b226952b2c8458bd2600208487717fa7e294",
           "tests/unit/kernel/workspace_test.cpp": "29da3eba9a51e4f6b41a7c5657f0152eba002560d6ed0a2fa7cb0e31db539b51"
         },
         "test": "tests/sdkcheck",
@@ -5216,8 +5216,8 @@
           "src/xam/xam_nui.cpp": "b92f78513e15cb47f43c8c85ff866523d6f552129642cde671922ff8060b8189"
         },
         "files": {
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
           "src/xam/xam_nui.cpp": "c5f9b30d0b48ab35f6e62dade67a74f286a525b1f1e047e3561691070c80eec8"
         },
         "test": "tests/sdkcheck/service_contracts_test.cpp",
@@ -5251,7 +5251,7 @@
           "src/xam/xam_info.cpp": "82c3cc01c79b160f7a2a5b1f7dee55ee5a61d68a5d025782dbefeebc089ab8c2"
         },
         "files": {
-          "src/xam/xam_info.cpp": "32538fc44baa8f24af2a110502f6f6b32f5563bb451650f14717fc2205c5e623"
+          "src/xam/xam_info.cpp": "88072508d8cd01dfa0c7166ca973b226952b2c8458bd2600208487717fa7e294"
         },
         "test": "tests/sdkcheck/service_contracts_test.cpp",
         "original_patches": {
@@ -5364,7 +5364,7 @@
           "include/rex/xenos/packet.h": "6601999dd5408eca988f898a8b024fdbad94120e0f7b4daaf387c4d7827de5b5",
           "src/gpu/xenos/command_processor.cpp": "06e3f8c200c822b5544e29ae9593c8c3bbc220390628ed3aebf34b166462d2f8",
           "src/gpu/xenos/command_processor.h": "3929a973496537f0c4a398509dcfd6b0c6a582cdd9ec6b1f0c2d49e121609ea2",
-          "src/kernel/title_state.cpp": "95c68ea0882f1e56073e446cbecb88c13b82d13b0fec653c4203f3948ff76791",
+          "src/kernel/title_state.cpp": "60ec605ae6b747c6e5bf59d1e9659ce2fdaa2f56323efc2397594eb53340c951",
           "src/kernel/title_state.h": "bc69dcfc9270ec5642083cb0915afd590e028be52acc1deaa7f6b627cb023a2f",
           "src/kernel/xboxkrnl/xboxkrnl_video.cpp": "328b11d2fd6ed88507adc753319c63f69f06aa4bc93a75aa460b9dd965a4c770"
         },
@@ -5694,8 +5694,8 @@
           "include/rex/xam/user_profile.h": "7101137cba7caad3621c76b188c57f08c82dc967f0931001fe7cfe24cb7ac688",
           "src/base/platform/file.cpp": "8acf9215e3c83ab1c93fa9d49a6436801cffdf86498a0a5042252bd100d57134",
           "src/kernel/notification_broadcaster.cpp": "12600707e7ed97c2fda695cb782d87bd173a0ba510e979474ce6c19d2114e1b6",
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
           "src/xam/user_profile.cpp": "f88d3c668fa65cf1c870590d34868351c464f247abaf714034b66faa5d0ee3ed",
           "src/xam/xam_state.cpp": "d5c209329134638967c12ca447bc49de8123f911569542d61b865bc46c0386d7",
           "src/xam/xam_user.cpp": "a71d76642ef6ac10eeb858922a4e70b6fdab725e023f65f7e96bbe50bb7fa96f",
@@ -5738,8 +5738,8 @@
           "tests/unit/kernel/xam_test.cpp": "2a6a33a7dd0dea065ab1a7ea6833448d010ccce36b552d197d16b182952a4c3c"
         },
         "files": {
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
           "src/xam/xam_enum.cpp": "39b06ff26961de21f4058ac0fb2ceb4278f44f3cbcb15b12aa9482c49771c427",
           "src/xam/xam_memory.cpp": "3b8d6dd26c8edb95439531bb318369def77a477e8f06f7e1118fb9d9dccdec12",
           "src/xam/xam_user.cpp": "a71d76642ef6ac10eeb858922a4e70b6fdab725e023f65f7e96bbe50bb7fa96f",
@@ -5916,8 +5916,8 @@
           "src/kernel/kernel_thread.cpp": "32373e310b1a8160bd3e3c13dcee053650781e45ded4044baa29f4db82947d42",
           "src/kernel/thread_registry.cpp": "713193d9887bdc1ce7c00e03f9b1f63cba555686bd5dffb1794cc15a6e0e2a8c",
           "src/kernel/thread_registry.h": "392bbead5e17ce107c0beff80ffdc152571123dbf78b89c1c855b64d4330c516",
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
           "src/xam/xam_task.cpp": "bad3b344ce4718e5b3c4fe55e63ac066a566d820c33b7a509abc47824896ed5c"
         },
         "test": "tests/sdkcheck/signin_task_test.cpp",
@@ -5956,8 +5956,8 @@
           "src/xam/xam_msg.cpp": "a50d098c86b8a6831b447aca77665bf2cd23c0f2138e418080e35812c7666ec1"
         },
         "files": {
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
           "src/xam/xam_msg.cpp": "7b125c28613a24f596ed0dbba38a687d7795c6358494f148b6475490f7d63969"
         },
         "test": "tests/unit/kernel/xam_test.cpp",
@@ -5994,8 +5994,8 @@
           "tests/unit/kernel/xam_test.cpp": "d0dd367b9c3ec1b8ebfd4ab5183ad14fbafaba6e02727b5b4ea267f73d3a4336"
         },
         "files": {
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
           "src/xam/xam_msg.cpp": "7b125c28613a24f596ed0dbba38a687d7795c6358494f148b6475490f7d63969",
           "tests/unit/kernel/xam_test.cpp": "07d16c828fab03c0ef241bc5c8757cd96ea7972fd0f8b3ad815cc32b129aca9d"
         },
@@ -6032,9 +6032,9 @@
           "src/xam/xam_info.cpp": "67d5240a2d4c78567552d739bdcb7dec800bb943af0861273db9814512234b25"
         },
         "files": {
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
-          "src/xam/xam_info.cpp": "32538fc44baa8f24af2a110502f6f6b32f5563bb451650f14717fc2205c5e623"
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
+          "src/xam/xam_info.cpp": "88072508d8cd01dfa0c7166ca973b226952b2c8458bd2600208487717fa7e294"
         },
         "test": "tests/unit/kernel/xam_test.cpp",
         "original_patches": {
@@ -6069,9 +6069,9 @@
           "src/xam/xam_info.cpp": "331edbad51569f2606a5a3ada390e10f1696e77914ad4f36b530b21461ce7dfe"
         },
         "files": {
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
-          "src/xam/xam_info.cpp": "32538fc44baa8f24af2a110502f6f6b32f5563bb451650f14717fc2205c5e623"
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
+          "src/xam/xam_info.cpp": "88072508d8cd01dfa0c7166ca973b226952b2c8458bd2600208487717fa7e294"
         },
         "test": "tests/unit/kernel/xam_test.cpp",
         "original_patches": {
@@ -6106,9 +6106,9 @@
           "src/xam/xam_info.cpp": "0318cc6a43b83eb6440e3102eb2c6c413d8f7e0f1eaabef4ff5fbfe92fe897af"
         },
         "files": {
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
-          "src/xam/xam_info.cpp": "32538fc44baa8f24af2a110502f6f6b32f5563bb451650f14717fc2205c5e623"
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
+          "src/xam/xam_info.cpp": "88072508d8cd01dfa0c7166ca973b226952b2c8458bd2600208487717fa7e294"
         },
         "test": "tests/unit/kernel/xam_test.cpp",
         "original_patches": {
@@ -6144,8 +6144,8 @@
           "tests/unit/kernel/xam_test.cpp": "2cb5564347a1997a901729077ac44024084f11106d5bda97aa2dd155376e9225"
         },
         "files": {
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
           "src/xam/xam_user.cpp": "a71d76642ef6ac10eeb858922a4e70b6fdab725e023f65f7e96bbe50bb7fa96f",
           "tests/unit/kernel/xam_test.cpp": "07d16c828fab03c0ef241bc5c8757cd96ea7972fd0f8b3ad815cc32b129aca9d"
         },
@@ -6350,10 +6350,10 @@
         "files": {
           "include/rex/xam/system_ui.h": "0334a8f1c298e5a07efd193badb2fbb2768fcd615d853be54835dcac3ff8bb8c",
           "include/rex/xam/title_lifecycle.h": "0874b169767fa98159ffdeab30c19f9a9c6da0685e9c1811c7eb38c9d12e7ebe",
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
           "src/xam/app/xam_app.cpp": "850155d3bc47fcccb8531479b2db2a2bae134077afd5daf28fc589a9df78464c",
-          "src/xam/xam_info.cpp": "32538fc44baa8f24af2a110502f6f6b32f5563bb451650f14717fc2205c5e623",
+          "src/xam/xam_info.cpp": "88072508d8cd01dfa0c7166ca973b226952b2c8458bd2600208487717fa7e294",
           "src/xam/xam_state.h": "00b711113bfbf1a3bfcf65b15b029200f28da92ab2e407009e3a574feaec2e8c",
           "src/xam/xam_title_lifecycle.cpp": "cec4f42873a755fde1ad1392f78216452b25b13906bb0b94a0f593a8205957ef",
           "src/xam/xam_title_lifecycle.h": "aed290946640f974bc86fe0ec7d6e7014bfe6983623ba14da20b667320fadaad"
@@ -6392,8 +6392,8 @@
           "tests/unit/kernel/xam_test.cpp": "efbf6c3ab26102684fc189ad3abb42d832f15111a26d8aa326e789b90b4c57aa"
         },
         "files": {
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
           "src/xam/xam_user.cpp": "a71d76642ef6ac10eeb858922a4e70b6fdab725e023f65f7e96bbe50bb7fa96f",
           "tests/unit/kernel/xam_test.cpp": "07d16c828fab03c0ef241bc5c8757cd96ea7972fd0f8b3ad815cc32b129aca9d"
         },
@@ -6434,9 +6434,9 @@
         },
         "files": {
           "include/rex/xam/system_ui.h": "0334a8f1c298e5a07efd193badb2fbb2768fcd615d853be54835dcac3ff8bb8c",
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
-          "src/xam/xam_info.cpp": "32538fc44baa8f24af2a110502f6f6b32f5563bb451650f14717fc2205c5e623",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
+          "src/xam/xam_info.cpp": "88072508d8cd01dfa0c7166ca973b226952b2c8458bd2600208487717fa7e294",
           "src/xam/xam_input.cpp": "22c8227c8a558119e5834263bc7fcae2ed1bafa1e05d9164d66d1b460c541ab2",
           "src/xam/xam_ui.cpp": "8fa1f71c5e3f3bf792b5e365e7695fb2ac42c7b4e7cfc858bfea002cbc7820cf"
         },
@@ -6475,8 +6475,8 @@
         },
         "files": {
           "include/rex/xam/system_ui.h": "0334a8f1c298e5a07efd193badb2fbb2768fcd615d853be54835dcac3ff8bb8c",
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
           "src/xam/xam_input.cpp": "22c8227c8a558119e5834263bc7fcae2ed1bafa1e05d9164d66d1b460c541ab2"
         },
         "test": "tests/unit/kernel/xam_input_test.cpp",
@@ -6581,8 +6581,8 @@
           "src/xam/xam_user.cpp": "bfa6a3fcbf94eea174b8c3f589b8e1377e4dadf705816412ecdf8655c54aec25"
         },
         "files": {
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
           "src/xam/app/xam_app.cpp": "850155d3bc47fcccb8531479b2db2a2bae134077afd5daf28fc589a9df78464c",
           "src/xam/xam_user.cpp": "a71d76642ef6ac10eeb858922a4e70b6fdab725e023f65f7e96bbe50bb7fa96f"
         },
@@ -6651,8 +6651,8 @@
           "src/xam/xam_user.cpp": "cf178e12a3b8d1c58c42517ef48fc636d415e1d8bf6cba01cfea13845b4ed407"
         },
         "files": {
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
           "src/xam/app/xam_app.cpp": "850155d3bc47fcccb8531479b2db2a2bae134077afd5daf28fc589a9df78464c",
           "src/xam/xam_user.cpp": "a71d76642ef6ac10eeb858922a4e70b6fdab725e023f65f7e96bbe50bb7fa96f"
         },
@@ -6690,8 +6690,8 @@
           "tests/unit/kernel/xam_test.cpp": "3a27b807361fe3147d37fc8c0d247575358422cbe6d788f1d78fc608c88a79a8"
         },
         "files": {
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
           "src/xam/xam_user.cpp": "a71d76642ef6ac10eeb858922a4e70b6fdab725e023f65f7e96bbe50bb7fa96f",
           "tests/unit/kernel/xam_test.cpp": "07d16c828fab03c0ef241bc5c8757cd96ea7972fd0f8b3ad815cc32b129aca9d"
         },
@@ -6729,8 +6729,8 @@
           "tests/unit/kernel/xam_test.cpp": "ee35b6de68bef2817ee4cf00f1614412cf773da61c798e3719373ab0140d5466"
         },
         "files": {
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
           "src/xam/xam_enum.cpp": "39b06ff26961de21f4058ac0fb2ceb4278f44f3cbcb15b12aa9482c49771c427",
           "tests/unit/kernel/xam_test.cpp": "07d16c828fab03c0ef241bc5c8757cd96ea7972fd0f8b3ad815cc32b129aca9d"
         },
@@ -6803,7 +6803,7 @@
         },
         "files": {
           "src/xam/content_manager.cpp": "d0cde54d728ab670e192377cb12c382a558a5301fec5200e83028292e392d44f",
-          "src/xam/content_manager.h": "ca12e673cdc102ec95a12231086490c9c0c1d1817a9c934f1cb276123468a4a3",
+          "src/xam/content_manager.h": "d7fe7faf90af1943b538c8134d9d55b1c2e0197976136325331b7d4a1dd4060d",
           "src/xam/xam_content_aggregate.cpp": "08dac0e9d1061627441eac476c34bb5eeb257322850dddeb59fdee1bbfaaafe9",
           "tests/unit/kernel/xam_test.cpp": "07d16c828fab03c0ef241bc5c8757cd96ea7972fd0f8b3ad815cc32b129aca9d"
         },
@@ -6847,11 +6847,11 @@
           "include/rex/filesystem/file_system_factory.h": "9bc0d25d654e4ba704ff4056b8325ecbf4e5e475d898d4945c59e3edffaaebb9",
           "src/filesystem/filesystem_module.h": "5eed26f15876e3b077bacc3c590d5f2820bd8ddc36c85bd7d462420ffe6ed772",
           "src/filesystem/host_file.h": "c7ac7ec354fe83fc8964c03baf9d8f4e839e8aba99d9a82ec36de9011284be66",
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
           "src/xam/content_manager.cpp": "d0cde54d728ab670e192377cb12c382a558a5301fec5200e83028292e392d44f",
-          "src/xam/content_manager.h": "ca12e673cdc102ec95a12231086490c9c0c1d1817a9c934f1cb276123468a4a3",
-          "src/xam/xam_content.cpp": "5e4be98e8fd1f611c4a9cbf8aa6a18c35c9aa8814eba5777f921890ec3c6fee5",
+          "src/xam/content_manager.h": "d7fe7faf90af1943b538c8134d9d55b1c2e0197976136325331b7d4a1dd4060d",
+          "src/xam/xam_content.cpp": "f0005b4883abc9f9f0e77581c5e3d3546e58df5fd2db3dc26f6688a2b5fe1fb3",
           "tests/unit/kernel/xam_test.cpp": "07d16c828fab03c0ef241bc5c8757cd96ea7972fd0f8b3ad815cc32b129aca9d"
         },
         "test": "tests/unit/kernel/xam_test.cpp [content-attributes]",
@@ -6886,7 +6886,7 @@
           "tests/unit/kernel/xam_test.cpp": "abd0c996cc63e75a6ed1c2dda060beb2bcade56edc9157ed86b33ff1e73dc9ec"
         },
         "files": {
-          "src/xam/xam_content.cpp": "5e4be98e8fd1f611c4a9cbf8aa6a18c35c9aa8814eba5777f921890ec3c6fee5",
+          "src/xam/xam_content.cpp": "f0005b4883abc9f9f0e77581c5e3d3546e58df5fd2db3dc26f6688a2b5fe1fb3",
           "tests/unit/kernel/xam_test.cpp": "07d16c828fab03c0ef241bc5c8757cd96ea7972fd0f8b3ad815cc32b129aca9d"
         },
         "test": "tests/unit/kernel/xam_test.cpp",
@@ -6919,9 +6919,9 @@
           "tests/unit/kernel/xam_test.cpp": "b3552536903200116b4c701a32d100d9a606f2473c10af9725c5f4099fb43a29"
         },
         "files": {
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
-          "src/xam/xam_content.cpp": "5e4be98e8fd1f611c4a9cbf8aa6a18c35c9aa8814eba5777f921890ec3c6fee5",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
+          "src/xam/xam_content.cpp": "f0005b4883abc9f9f0e77581c5e3d3546e58df5fd2db3dc26f6688a2b5fe1fb3",
           "tests/unit/kernel/xam_test.cpp": "07d16c828fab03c0ef241bc5c8757cd96ea7972fd0f8b3ad815cc32b129aca9d"
         },
         "test": "tests/unit/kernel/xam_test.cpp",
@@ -6958,8 +6958,8 @@
           "tests/unit/kernel/xam_test.cpp": "3d078d59254523d3b519cc65975c4897b0d5ca367dfb3db662cc52cb8d26e79c"
         },
         "files": {
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
           "src/xam/xam_notify.cpp": "f01d167b85d0405ca5b85220c88d7bdb9bdbc5d410def5becf178c1f1a6067f1",
           "tests/unit/kernel/xam_test.cpp": "07d16c828fab03c0ef241bc5c8757cd96ea7972fd0f8b3ad815cc32b129aca9d"
         },
@@ -7064,7 +7064,7 @@
         "files": {
           "include/rex/xam/loader_state.h": "7e20193c7ea82e45dd69a375e46b22c582cfd259b275f9aabeb8f938e74c738a",
           "include/rex/xam/title_lifecycle.h": "0874b169767fa98159ffdeab30c19f9a9c6da0685e9c1811c7eb38c9d12e7ebe",
-          "src/xam/xam_info.cpp": "32538fc44baa8f24af2a110502f6f6b32f5563bb451650f14717fc2205c5e623",
+          "src/xam/xam_info.cpp": "88072508d8cd01dfa0c7166ca973b226952b2c8458bd2600208487717fa7e294",
           "src/xam/xam_state.h": "00b711113bfbf1a3bfcf65b15b029200f28da92ab2e407009e3a574feaec2e8c",
           "src/xam/xam_title_lifecycle.cpp": "cec4f42873a755fde1ad1392f78216452b25b13906bb0b94a0f593a8205957ef",
           "src/xam/xam_title_lifecycle.h": "aed290946640f974bc86fe0ec7d6e7014bfe6983623ba14da20b667320fadaad",
@@ -7100,8 +7100,8 @@
           "tests/unit/kernel/xam_test.cpp": "9fbd14798746830be0e0d330b0cce0c8ab66e174f37cfcfec555146ba725b261"
         },
         "files": {
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
           "src/xam/xam_net.cpp": "1410017f94939db226c5b2a46163c4e3d9ee53add4c3a296a7347ab098d9be6e",
           "tests/unit/kernel/xam_test.cpp": "07d16c828fab03c0ef241bc5c8757cd96ea7972fd0f8b3ad815cc32b129aca9d"
         },
@@ -7139,8 +7139,8 @@
           "tests/unit/kernel/xam_test.cpp": "079d49b5c121adc4344cd47c94a8bef70705924f53390e7972cf9003ade16166"
         },
         "files": {
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
           "src/xam/xam_user.cpp": "a71d76642ef6ac10eeb858922a4e70b6fdab725e023f65f7e96bbe50bb7fa96f",
           "tests/unit/kernel/xam_test.cpp": "07d16c828fab03c0ef241bc5c8757cd96ea7972fd0f8b3ad815cc32b129aca9d"
         },
@@ -7244,7 +7244,7 @@
         },
         "files": {
           "include/rex/xam/system_ui.h": "0334a8f1c298e5a07efd193badb2fbb2768fcd615d853be54835dcac3ff8bb8c",
-          "src/xam/xam_info.cpp": "32538fc44baa8f24af2a110502f6f6b32f5563bb451650f14717fc2205c5e623",
+          "src/xam/xam_info.cpp": "88072508d8cd01dfa0c7166ca973b226952b2c8458bd2600208487717fa7e294",
           "tests/unit/kernel/xam_test.cpp": "07d16c828fab03c0ef241bc5c8757cd96ea7972fd0f8b3ad815cc32b129aca9d"
         },
         "test": "tests/unit/kernel/xam_test.cpp [system-ui-session]",
@@ -7282,9 +7282,9 @@
         "files": {
           "include/rex/kernel/heap.h": "3cf0c1d32772390c191b94fc30273d6d34900c7082a23c5fbfccf89026ce5009",
           "include/rex/xam/system_ui.h": "0334a8f1c298e5a07efd193badb2fbb2768fcd615d853be54835dcac3ff8bb8c",
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
-          "src/xam/xam_info.cpp": "32538fc44baa8f24af2a110502f6f6b32f5563bb451650f14717fc2205c5e623",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
+          "src/xam/xam_info.cpp": "88072508d8cd01dfa0c7166ca973b226952b2c8458bd2600208487717fa7e294",
           "tests/unit/kernel/guest_memory_test.cpp": "552696465682c78f6d1ed5e90edb27069bceb90c548a90b7dfd6958d664d4ab1",
           "tests/unit/kernel/xam_test.cpp": "07d16c828fab03c0ef241bc5c8757cd96ea7972fd0f8b3ad815cc32b129aca9d"
         },
@@ -7326,8 +7326,8 @@
         },
         "files": {
           "include/rex/xam/user_profile.h": "7101137cba7caad3621c76b188c57f08c82dc967f0931001fe7cfe24cb7ac688",
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
           "src/xam/app/xgi_app.cpp": "5fb89556a3d04f66eec0f4992f5a4ca9aa6912a3f81f2bf4e71f5cdaf0783c94",
           "src/xam/user_profile.cpp": "f88d3c668fa65cf1c870590d34868351c464f247abaf714034b66faa5d0ee3ed",
           "src/xam/xam_user.cpp": "a71d76642ef6ac10eeb858922a4e70b6fdab725e023f65f7e96bbe50bb7fa96f",
@@ -7380,7 +7380,7 @@
           "include/rex/filesystem/file.h": "c0279d47e6d9b388b841c48fd1923c67b59df6820789264f8b790558ce14d77e",
           "include/rex/filesystem/file_system_factory.h": "9bc0d25d654e4ba704ff4056b8325ecbf4e5e475d898d4945c59e3edffaaebb9",
           "include/rex/filesystem/mount.h": "bfd1044a26b56eb5c68a985644531c2b6da545a474d4c86e3eba133563550fb5",
-          "src/filesystem/file_system.cpp": "5cfc33de7f43fc3558ef9d6ee518afc3f575500cac60701b317f75d3cbe44a87",
+          "src/filesystem/file_system.cpp": "3f066b80c19fe02f010902926b1c51c4efd905b18959f9f83bd1f490f8b8ca11",
           "src/filesystem/node.cpp": "4738672870399a15d4e5ebfc297834ab80c313a88bc214a06c87d5b28c9958b9",
           "src/filesystem/node_file.cpp": "0472892887490d4ae43d6bede20cf9f2fba9fb85ce5b05a5d073a00c7820997f",
           "src/filesystem/node_file.h": "7818d0d547275fe63958968dbe997f27e36df6c6cf003ad8d48dd84b2063d61b",
@@ -7427,7 +7427,7 @@
         "files": {
           "include/rex/xam/user_profile.h": "7101137cba7caad3621c76b188c57f08c82dc967f0931001fe7cfe24cb7ac688",
           "src/xam/content_manager.cpp": "d0cde54d728ab670e192377cb12c382a558a5301fec5200e83028292e392d44f",
-          "src/xam/content_manager.h": "ca12e673cdc102ec95a12231086490c9c0c1d1817a9c934f1cb276123468a4a3",
+          "src/xam/content_manager.h": "d7fe7faf90af1943b538c8134d9d55b1c2e0197976136325331b7d4a1dd4060d",
           "src/xam/user_profile.cpp": "f88d3c668fa65cf1c870590d34868351c464f247abaf714034b66faa5d0ee3ed",
           "src/xam/xam_state.cpp": "d5c209329134638967c12ca447bc49de8123f911569542d61b865bc46c0386d7",
           "tests/unit/kernel/xam_test.cpp": "07d16c828fab03c0ef241bc5c8757cd96ea7972fd0f8b3ad815cc32b129aca9d"
@@ -7467,8 +7467,8 @@
           "src/kernel/object/file_object.cpp": "c59f07bb118a5e79cffa55ea50e8c66cbff92f594ce177da48273434088ed3b5",
           "src/kernel/xboxkrnl/xboxkrnl_io.cpp": "b6b104a1bef9ff0d70c2133395a6d04a28927260202b4f4f5948435f3967ccd7",
           "src/xam/content_manager.cpp": "d0cde54d728ab670e192377cb12c382a558a5301fec5200e83028292e392d44f",
-          "src/xam/content_manager.h": "ca12e673cdc102ec95a12231086490c9c0c1d1817a9c934f1cb276123468a4a3",
-          "src/xam/xam_content.cpp": "5e4be98e8fd1f611c4a9cbf8aa6a18c35c9aa8814eba5777f921890ec3c6fee5",
+          "src/xam/content_manager.h": "d7fe7faf90af1943b538c8134d9d55b1c2e0197976136325331b7d4a1dd4060d",
+          "src/xam/xam_content.cpp": "f0005b4883abc9f9f0e77581c5e3d3546e58df5fd2db3dc26f6688a2b5fe1fb3",
           "tests/unit/kernel/xam_test.cpp": "07d16c828fab03c0ef241bc5c8757cd96ea7972fd0f8b3ad815cc32b129aca9d"
         },
         "test": "tests/unit/kernel/xam_test.cpp [save-storage]; existing NT file flush and revocation regressions",
@@ -7533,8 +7533,8 @@
         },
         "files": {
           "src/xam/content_manager.cpp": "d0cde54d728ab670e192377cb12c382a558a5301fec5200e83028292e392d44f",
-          "src/xam/content_manager.h": "ca12e673cdc102ec95a12231086490c9c0c1d1817a9c934f1cb276123468a4a3",
-          "src/xam/xam_content.cpp": "5e4be98e8fd1f611c4a9cbf8aa6a18c35c9aa8814eba5777f921890ec3c6fee5",
+          "src/xam/content_manager.h": "d7fe7faf90af1943b538c8134d9d55b1c2e0197976136325331b7d4a1dd4060d",
+          "src/xam/xam_content.cpp": "f0005b4883abc9f9f0e77581c5e3d3546e58df5fd2db3dc26f6688a2b5fe1fb3",
           "tests/unit/kernel/xam_test.cpp": "07d16c828fab03c0ef241bc5c8757cd96ea7972fd0f8b3ad815cc32b129aca9d"
         },
         "test": "tests/unit/kernel/xam_test.cpp [save-storage]",
@@ -7567,9 +7567,9 @@
         },
         "files": {
           "src/xam/content_manager.cpp": "d0cde54d728ab670e192377cb12c382a558a5301fec5200e83028292e392d44f",
-          "src/xam/content_manager.h": "ca12e673cdc102ec95a12231086490c9c0c1d1817a9c934f1cb276123468a4a3",
-          "src/xam/content_package.cpp": "378b75fb872476e94c68f639bf7ee2ec85fb894522df7f3fa7ce8a59cbb62932",
-          "src/xam/xam_content.cpp": "5e4be98e8fd1f611c4a9cbf8aa6a18c35c9aa8814eba5777f921890ec3c6fee5",
+          "src/xam/content_manager.h": "d7fe7faf90af1943b538c8134d9d55b1c2e0197976136325331b7d4a1dd4060d",
+          "src/xam/content_package.cpp": "1b6d29eeea49328f647b0eca02ff4ee57cbdf77da433d0bc2316fb8a57706f6a",
+          "src/xam/xam_content.cpp": "f0005b4883abc9f9f0e77581c5e3d3546e58df5fd2db3dc26f6688a2b5fe1fb3",
           "tests/unit/kernel/xam_test.cpp": "07d16c828fab03c0ef241bc5c8757cd96ea7972fd0f8b3ad815cc32b129aca9d"
         },
         "test": "tests/unit/kernel/xam_test.cpp [save-storage]",
@@ -7604,9 +7604,9 @@
         "files": {
           "include/rex/kernel/types/content.h": "66905278b7f7ab047efbdc16fe93b052e73095439885a002d0436e350241de81",
           "src/xam/content_manager.cpp": "d0cde54d728ab670e192377cb12c382a558a5301fec5200e83028292e392d44f",
-          "src/xam/content_manager.h": "ca12e673cdc102ec95a12231086490c9c0c1d1817a9c934f1cb276123468a4a3",
-          "src/xam/content_package.cpp": "378b75fb872476e94c68f639bf7ee2ec85fb894522df7f3fa7ce8a59cbb62932",
-          "src/xam/xam_content.cpp": "5e4be98e8fd1f611c4a9cbf8aa6a18c35c9aa8814eba5777f921890ec3c6fee5",
+          "src/xam/content_manager.h": "d7fe7faf90af1943b538c8134d9d55b1c2e0197976136325331b7d4a1dd4060d",
+          "src/xam/content_package.cpp": "1b6d29eeea49328f647b0eca02ff4ee57cbdf77da433d0bc2316fb8a57706f6a",
+          "src/xam/xam_content.cpp": "f0005b4883abc9f9f0e77581c5e3d3546e58df5fd2db3dc26f6688a2b5fe1fb3",
           "tests/unit/kernel/xam_test.cpp": "07d16c828fab03c0ef241bc5c8757cd96ea7972fd0f8b3ad815cc32b129aca9d"
         },
         "test": "tests/unit/kernel/xam_test.cpp [save-storage]; tests/unit/kernel/files_test.cpp and tests/unit/filesystem tests through preceding storage fragments",
@@ -7641,11 +7641,11 @@
           "tests/unit/kernel/xam_test.cpp": "a0ce9b83e6d5f4b1a06a0c62d9c27be84ff9575d0496cf50c40f9b24ebedb6c4"
         },
         "files": {
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
           "src/xam/content_manager.cpp": "d0cde54d728ab670e192377cb12c382a558a5301fec5200e83028292e392d44f",
-          "src/xam/content_manager.h": "ca12e673cdc102ec95a12231086490c9c0c1d1817a9c934f1cb276123468a4a3",
-          "src/xam/xam_content.cpp": "5e4be98e8fd1f611c4a9cbf8aa6a18c35c9aa8814eba5777f921890ec3c6fee5",
+          "src/xam/content_manager.h": "d7fe7faf90af1943b538c8134d9d55b1c2e0197976136325331b7d4a1dd4060d",
+          "src/xam/xam_content.cpp": "f0005b4883abc9f9f0e77581c5e3d3546e58df5fd2db3dc26f6688a2b5fe1fb3",
           "tests/unit/kernel/xam_test.cpp": "07d16c828fab03c0ef241bc5c8757cd96ea7972fd0f8b3ad815cc32b129aca9d"
         },
         "test": "tests/unit/kernel/xam_test.cpp [extracted-metadata]",
@@ -7683,7 +7683,7 @@
         },
         "files": {
           "src/xam/content_manager.cpp": "d0cde54d728ab670e192377cb12c382a558a5301fec5200e83028292e392d44f",
-          "src/xam/content_manager.h": "ca12e673cdc102ec95a12231086490c9c0c1d1817a9c934f1cb276123468a4a3",
+          "src/xam/content_manager.h": "d7fe7faf90af1943b538c8134d9d55b1c2e0197976136325331b7d4a1dd4060d",
           "src/xam/xam_content_aggregate.cpp": "08dac0e9d1061627441eac476c34bb5eeb257322850dddeb59fdee1bbfaaafe9",
           "tests/unit/kernel/xam_test.cpp": "07d16c828fab03c0ef241bc5c8757cd96ea7972fd0f8b3ad815cc32b129aca9d"
         },
@@ -7746,7 +7746,7 @@
           "tests/unit/kernel/title_runtime_test.cpp": "7ec61cfc5b74833a1057a366adbafd703b900c77633bcde338023be1fe435d6b"
         },
         "files": {
-          "src/kernel/title_state.cpp": "95c68ea0882f1e56073e446cbecb88c13b82d13b0fec653c4203f3948ff76791",
+          "src/kernel/title_state.cpp": "60ec605ae6b747c6e5bf59d1e9659ce2fdaa2f56323efc2397594eb53340c951",
           "tests/unit/kernel/title_runtime_test.cpp": "1205640a3f39fd703fc87e6d66e02c6984945e9ccae8dbfebcaff0e93921f228"
         },
         "test": "tests/unit/kernel/title_runtime_test.cpp [utility-cache]",
@@ -7822,11 +7822,11 @@
           "tests/unit/kernel/title_runtime_test.cpp": "f89aa269a184f9b15727f3fe72eb7af80c9523e90e1b087cdf49414109b04ad2"
         },
         "files": {
-          "include/rex/kernel/title_paths.h": "2931b34ae0dfd78b0388af73efff0bb7a45366dc3cb235d75bbb37100c93ae85",
+          "include/rex/kernel/title_paths.h": "c17d9534f85732c85e06410178d23bb9ce5e915e0ee41362ebd79d42608a68c0",
           "include/rex/xam/title_lifecycle.h": "0874b169767fa98159ffdeab30c19f9a9c6da0685e9c1811c7eb38c9d12e7ebe",
           "src/app/command_line.cpp": "3d2212bf3a26e419f7326809a460bebe362a46a11ef176bc65505149fddd5f6f",
           "src/base/settings/aliases.cpp": "44b73fc8e84f1ddf92508a671ac094dab128c309821f45b771ce00524cb3421f",
-          "src/kernel/title_state.cpp": "95c68ea0882f1e56073e446cbecb88c13b82d13b0fec653c4203f3948ff76791",
+          "src/kernel/title_state.cpp": "60ec605ae6b747c6e5bf59d1e9659ce2fdaa2f56323efc2397594eb53340c951",
           "src/xam/content_manager.cpp": "d0cde54d728ab670e192377cb12c382a558a5301fec5200e83028292e392d44f",
           "tests/unit/kernel/title_launch_test.cpp": "d0ccf3f62bc800458d1106c6f4965ce90428345a1fad31ec86a6f81c446d1172",
           "tests/unit/kernel/title_runtime_test.cpp": "1205640a3f39fd703fc87e6d66e02c6984945e9ccae8dbfebcaff0e93921f228"
@@ -7950,7 +7950,7 @@
           "src/base/clock.cpp": "d160726d423b087120b45e53376a7decf23acde646779cd6be5846d0fcb7fea0",
           "src/base/core_settings.h": "aceb122f7bf36c03eb1da23486dac80001599ad923426f6956eb1878b6c92dd2",
           "src/gpu/xenos/xenos_graphics_driver_base.cpp": "fb761f352c307bc2aaa6104d69b320bdad11422839262376b16e1331f968c861",
-          "src/kernel/title_state.cpp": "95c68ea0882f1e56073e446cbecb88c13b82d13b0fec653c4203f3948ff76791",
+          "src/kernel/title_state.cpp": "60ec605ae6b747c6e5bf59d1e9659ce2fdaa2f56323efc2397594eb53340c951",
           "tests/unit/base/chrono_test.cpp": "ece5ffc1f8323b086cd01639018ec874fc88d7f742219e9c5b31eaeb6675e06b"
         },
         "test": "tests/unit/base/chrono_test.cpp [native-frame]; original tests/sdkcheck/g3/frame_timing.cpp remains for root integration",
@@ -8002,7 +8002,7 @@
           "src/base/log_sink.cpp": "3c811f443991da9ab52a08f176a6a94e31e5dcca56a1bc92bc16b800a6a0b608",
           "src/base/platform/file.cpp": "8acf9215e3c83ab1c93fa9d49a6436801cffdf86498a0a5042252bd100d57134",
           "src/filesystem/host_layer.cpp": "0444c76b4c856b593ec716d64062d81cb04e20560a5dc91d715c9570c3cbdbc9",
-          "src/kernel/title_state.cpp": "95c68ea0882f1e56073e446cbecb88c13b82d13b0fec653c4203f3948ff76791",
+          "src/kernel/title_state.cpp": "60ec605ae6b747c6e5bf59d1e9659ce2fdaa2f56323efc2397594eb53340c951",
           "src/xam/content_manager.cpp": "d0cde54d728ab670e192377cb12c382a558a5301fec5200e83028292e392d44f",
           "src/xam/user_profile.cpp": "f88d3c668fa65cf1c870590d34868351c464f247abaf714034b66faa5d0ee3ed",
           "tests/unit/base/host_paths_test.cpp": "3fae8a76b1c1df73e7b4e0aa118ed10d1667b7695f8a80ed2fbc321dd4b38d86",
@@ -8045,8 +8045,8 @@
           "tests/unit/kernel/xam_test.cpp": "c744cec9a1c3f29c1b49ff64a63998c657cdee79f8852f86b5c92bdb36600da4"
         },
         "files": {
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
           "src/xam/xam_net.cpp": "1410017f94939db226c5b2a46163c4e3d9ee53add4c3a296a7347ab098d9be6e",
           "tests/unit/kernel/xam_test.cpp": "07d16c828fab03c0ef241bc5c8757cd96ea7972fd0f8b3ad815cc32b129aca9d"
         },
@@ -8127,8 +8127,8 @@
           "tests/unit/ui/xam_prompt_test.cpp": "b2cfbc525d01b4193c6377becb72ce37d28179bb4417c415c480c2848c32a6f5"
         },
         "files": {
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
           "src/xam/app/xam_app.cpp": "850155d3bc47fcccb8531479b2db2a2bae134077afd5daf28fc589a9df78464c",
           "src/xam/xam_ui.cpp": "8fa1f71c5e3f3bf792b5e365e7695fb2ac42c7b4e7cfc858bfea002cbc7820cf",
           "tests/unit/ui/xam_prompt_test.cpp": "928e42dda1b414b2756970562d4f0cb3c68fd6932bad043412ee98a168011824"
@@ -8185,8 +8185,8 @@
           "src/hid/input_system.cpp": "63c70973dd2066998c5fcbaee5c1ab6d29a2b0123593cdc054d5c3ddc9c40389",
           "src/hid/input_system.h": "d66232dbff5be124cd0bb8296939083fb02a22f23e8254e591fe8b3262849db2",
           "src/hid/keyboard_mouse_pad.cpp": "eeafcf97d578ba068b91e5fe8bd789239e43a0aa1f8ee5f17016d81827a11ac4",
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
           "src/ui/ui_event.cpp": "e51575e13c858c65c345097f7c4da1674162babaab952e088950bb0cacc9cbe7",
           "src/ui/ui_state.h": "2a656bb8a2c8e2dcce0e1be00b04464582702ff91595e097ec5e69f34b1de2ee",
           "src/ui/ui_system.cpp": "ce3f3891f7a7c5c70821db415323279be276bb435c1d413ad37d777ca1be68df",
@@ -8337,9 +8337,9 @@
           "tests/unit/kernel/xam_test.cpp": "d0a97f757646b774ff374f80ba40b7e376aa59357c77af3575bbb17a29733d06"
         },
         "files": {
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
-          "src/xam/xam_info.cpp": "32538fc44baa8f24af2a110502f6f6b32f5563bb451650f14717fc2205c5e623",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
+          "src/xam/xam_info.cpp": "88072508d8cd01dfa0c7166ca973b226952b2c8458bd2600208487717fa7e294",
           "tests/unit/kernel/xam_test.cpp": "07d16c828fab03c0ef241bc5c8757cd96ea7972fd0f8b3ad815cc32b129aca9d"
         },
         "test": "tests/unit/kernel/xam_test.cpp [guide-dashboard-return]",
@@ -8418,8 +8418,8 @@
         },
         "files": {
           "include/rex/xam/user_profile.h": "7101137cba7caad3621c76b188c57f08c82dc967f0931001fe7cfe24cb7ac688",
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
           "src/xam/user_profile.cpp": "f88d3c668fa65cf1c870590d34868351c464f247abaf714034b66faa5d0ee3ed",
           "src/xam/xam_enum.cpp": "39b06ff26961de21f4058ac0fb2ceb4278f44f3cbcb15b12aa9482c49771c427",
           "tests/unit/kernel/xam_test.cpp": "07d16c828fab03c0ef241bc5c8757cd96ea7972fd0f8b3ad815cc32b129aca9d"
@@ -8463,8 +8463,8 @@
         },
         "files": {
           "include/rex/xam/user_profile.h": "7101137cba7caad3621c76b188c57f08c82dc967f0931001fe7cfe24cb7ac688",
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
           "src/xam/user_profile.cpp": "f88d3c668fa65cf1c870590d34868351c464f247abaf714034b66faa5d0ee3ed",
           "src/xam/xam_enum.cpp": "39b06ff26961de21f4058ac0fb2ceb4278f44f3cbcb15b12aa9482c49771c427",
           "src/xam/xam_state.cpp": "d5c209329134638967c12ca447bc49de8123f911569542d61b865bc46c0386d7",
@@ -8507,8 +8507,8 @@
           "tests/unit/kernel/xam_test.cpp": "0f988c37d4dac0644bfe80e230a0964c60230b108c0d31a93c77be35d17b93e9"
         },
         "files": {
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
           "src/xam/app/xam_app.cpp": "850155d3bc47fcccb8531479b2db2a2bae134077afd5daf28fc589a9df78464c",
           "src/xam/xam_user.cpp": "a71d76642ef6ac10eeb858922a4e70b6fdab725e023f65f7e96bbe50bb7fa96f",
           "tests/unit/kernel/xam_test.cpp": "07d16c828fab03c0ef241bc5c8757cd96ea7972fd0f8b3ad815cc32b129aca9d"
@@ -8614,7 +8614,7 @@
         "files": {
           "include/rex/xam/offline_achievement_store.h": "0cb740a7d0e2d61d7d2904087887fd59f4200d071f436b0932acbfe8e7b5b72a",
           "include/rex/xam/title_lifecycle.h": "0874b169767fa98159ffdeab30c19f9a9c6da0685e9c1811c7eb38c9d12e7ebe",
-          "src/kernel/title_state.cpp": "95c68ea0882f1e56073e446cbecb88c13b82d13b0fec653c4203f3948ff76791",
+          "src/kernel/title_state.cpp": "60ec605ae6b747c6e5bf59d1e9659ce2fdaa2f56323efc2397594eb53340c951",
           "src/xam/CMakeLists.txt": "9a5dbb1b561df97e4a4f0f4fce958256d7e5d53cf80dfe96b914000c2c20748f",
           "src/xam/offline_achievement_store.cpp": "c905eeb0bf0d8dc0ee9f9a4df3720c6ba90e0c659e693b5fffb89718c4aec63d",
           "src/xam/xam_state.cpp": "d5c209329134638967c12ca447bc49de8123f911569542d61b865bc46c0386d7",
@@ -8660,8 +8660,8 @@
         },
         "files": {
           "include/rex/xam/system_ui.h": "0334a8f1c298e5a07efd193badb2fbb2768fcd615d853be54835dcac3ff8bb8c",
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
           "src/xam/app/xam_app.cpp": "850155d3bc47fcccb8531479b2db2a2bae134077afd5daf28fc589a9df78464c",
           "src/xam/xam_notify.cpp": "f01d167b85d0405ca5b85220c88d7bdb9bdbc5d410def5becf178c1f1a6067f1",
           "tests/unit/kernel/xam_test.cpp": "07d16c828fab03c0ef241bc5c8757cd96ea7972fd0f8b3ad815cc32b129aca9d"
@@ -8702,8 +8702,8 @@
           "tests/unit/kernel/enumerate_test.cpp": "614062f4f803d211d15a7eb43dcfa0fdea7b23bc0c676d329473d68742294718"
         },
         "files": {
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
           "src/xam/offline_achievement_helpers.h": "c8cdc241cb79c2f78a1013622390d083c11c7373574fa5c2728781e21faf63bc",
           "src/xam/xam_enum.cpp": "39b06ff26961de21f4058ac0fb2ceb4278f44f3cbcb15b12aa9482c49771c427",
           "src/xam/xam_user.cpp": "a71d76642ef6ac10eeb858922a4e70b6fdab725e023f65f7e96bbe50bb7fa96f",
@@ -8812,8 +8812,8 @@
         },
         "files": {
           "include/rex/xam/user_profile.h": "7101137cba7caad3621c76b188c57f08c82dc967f0931001fe7cfe24cb7ac688",
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
           "src/xam/user_profile.cpp": "f88d3c668fa65cf1c870590d34868351c464f247abaf714034b66faa5d0ee3ed",
           "src/xam/xam_user.cpp": "a71d76642ef6ac10eeb858922a4e70b6fdab725e023f65f7e96bbe50bb7fa96f",
           "tests/unit/kernel/xam_test.cpp": "07d16c828fab03c0ef241bc5c8757cd96ea7972fd0f8b3ad815cc32b129aca9d"
@@ -8849,8 +8849,8 @@
           "src/xam/xam_user.cpp": "5ad02398935b91cd13807ca107359dd8e2e18353d720ba6c20ab580a7ae791fc"
         },
         "files": {
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
           "src/xam/xam_user.cpp": "a71d76642ef6ac10eeb858922a4e70b6fdab725e023f65f7e96bbe50bb7fa96f"
         },
         "test": "tests/sdkcheck/offline_achievement_tiles_test.cpp; tests/unit/kernel/xam_test.cpp [titles-played] and [profile-ex-abi]",
@@ -8887,8 +8887,8 @@
           "src/xam/xam_user.cpp": "367557b2e3003fe83e46fe6cc4588d63a0fc45bc762316af97d1aa56763ae6c0"
         },
         "files": {
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
           "src/xam/xam_enum.cpp": "39b06ff26961de21f4058ac0fb2ceb4278f44f3cbcb15b12aa9482c49771c427",
           "src/xam/xam_user.cpp": "a71d76642ef6ac10eeb858922a4e70b6fdab725e023f65f7e96bbe50bb7fa96f"
         },
@@ -9046,9 +9046,9 @@
           "include/rex/kernel/thread_registry.h": "2f1b5d2ee12e3799fe71bba367fa930ea8f3ab712dfbdeca073f5badc124164b",
           "include/rex/xam/system_ui.h": "0334a8f1c298e5a07efd193badb2fbb2768fcd615d853be54835dcac3ff8bb8c",
           "src/kernel/kernel_thread.cpp": "32373e310b1a8160bd3e3c13dcee053650781e45ded4044baa29f4db82947d42",
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
-          "src/xam/xam_content.cpp": "5e4be98e8fd1f611c4a9cbf8aa6a18c35c9aa8814eba5777f921890ec3c6fee5"
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
+          "src/xam/xam_content.cpp": "f0005b4883abc9f9f0e77581c5e3d3546e58df5fd2db3dc26f6688a2b5fe1fb3"
         },
         "test": "tests/sdkcheck/launch_request_callback_test.cpp; kernel process/DPC regressions",
         "original_patches": {
@@ -9140,10 +9140,10 @@
           "src/gpu/xenos/xenos_graphics_driver_base.cpp": "fb761f352c307bc2aaa6104d69b320bdad11422839262376b16e1331f968c861",
           "src/gpu/xenos/xenos_graphics_driver_base.h": "93fbcedde38171cc3b620489237d26c7ba774c9f2ce39ce4597aa0e2501892b0",
           "src/kernel/title_runtime.cpp": "669f099eb7372cd0d9c6e62493b1c46cf9c4d69e322d79ed8f5249b1076f89d7",
-          "src/kernel/title_state.cpp": "95c68ea0882f1e56073e446cbecb88c13b82d13b0fec653c4203f3948ff76791",
+          "src/kernel/title_state.cpp": "60ec605ae6b747c6e5bf59d1e9659ce2fdaa2f56323efc2397594eb53340c951",
           "src/kernel/title_state.h": "bc69dcfc9270ec5642083cb0915afd590e028be52acc1deaa7f6b627cb023a2f",
           "src/kernel/xboxkrnl/xboxkrnl_video.cpp": "328b11d2fd6ed88507adc753319c63f69f06aa4bc93a75aa460b9dd965a4c770",
-          "src/xam/xam_content.cpp": "5e4be98e8fd1f611c4a9cbf8aa6a18c35c9aa8814eba5777f921890ec3c6fee5",
+          "src/xam/xam_content.cpp": "f0005b4883abc9f9f0e77581c5e3d3546e58df5fd2db3dc26f6688a2b5fe1fb3",
           "tests/unit/gpu/null_command_processor_test.cpp": "a1cbbb9214b4f1f199fc07d39140fd9ab72046a88ca0155d996c45187b5f3b45"
         },
         "test": "tests/sdkcheck/persist_display_test.cpp; tests/unit/gpu/null_command_processor_test.cpp system-frame/vblank regressions; launch callback transition errors",
@@ -9335,8 +9335,8 @@
           "include/rex/xam/title_lifecycle.h": "0874b169767fa98159ffdeab30c19f9a9c6da0685e9c1811c7eb38c9d12e7ebe",
           "src/xam/app/xam_app.cpp": "850155d3bc47fcccb8531479b2db2a2bae134077afd5daf28fc589a9df78464c",
           "src/xam/content_manager.cpp": "d0cde54d728ab670e192377cb12c382a558a5301fec5200e83028292e392d44f",
-          "src/xam/content_manager.h": "ca12e673cdc102ec95a12231086490c9c0c1d1817a9c934f1cb276123468a4a3",
-          "src/xam/xam_content.cpp": "5e4be98e8fd1f611c4a9cbf8aa6a18c35c9aa8814eba5777f921890ec3c6fee5",
+          "src/xam/content_manager.h": "d7fe7faf90af1943b538c8134d9d55b1c2e0197976136325331b7d4a1dd4060d",
+          "src/xam/xam_content.cpp": "f0005b4883abc9f9f0e77581c5e3d3546e58df5fd2db3dc26f6688a2b5fe1fb3",
           "src/xam/xam_content_aggregate.cpp": "08dac0e9d1061627441eac476c34bb5eeb257322850dddeb59fdee1bbfaaafe9",
           "src/xam/xam_content_device.cpp": "ae33c6380037bd0d77d393e61314fdc8172acbec5e12d09e7758a8689375a3f3",
           "tests/unit/kernel/enumerate_test.cpp": "49e29de9d5e7321dca5f44cbce7c60420fe47cc9f7b2f5f9b237d10b03fa7537"
@@ -9389,17 +9389,17 @@
           "include/rex/filesystem/file_system_factory.h": "9bc0d25d654e4ba704ff4056b8325ecbf4e5e475d898d4945c59e3edffaaebb9",
           "include/rex/filesystem/mount.h": "bfd1044a26b56eb5c68a985644531c2b6da545a474d4c86e3eba133563550fb5",
           "include/rex/xam/content_manager.h": "3f8e58cb100e7439d6ec46dba5b176c3f097b9e34ab274b0d35924a4f613107e",
-          "src/filesystem/file_system.cpp": "5cfc33de7f43fc3558ef9d6ee518afc3f575500cac60701b317f75d3cbe44a87",
+          "src/filesystem/file_system.cpp": "3f066b80c19fe02f010902926b1c51c4efd905b18959f9f83bd1f490f8b8ca11",
           "src/filesystem/host_layer.cpp": "0444c76b4c856b593ec716d64062d81cb04e20560a5dc91d715c9570c3cbdbc9",
           "src/filesystem/node_file.cpp": "0472892887490d4ae43d6bede20cf9f2fba9fb85ce5b05a5d073a00c7820997f",
           "src/filesystem/node_file.h": "7818d0d547275fe63958968dbe997f27e36df6c6cf003ad8d48dd84b2063d61b",
           "src/filesystem/provider.h": "d98ac228e10848d21a77ff361e87db15a068a82aa891ecf916390d26dcfb9d5e",
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
           "src/kernel/xboxkrnl/xboxkrnl_io_info.cpp": "b427e88319a35f6dc672fa76e577734017246a1d7246b635733ac8879b6715f7",
           "src/xam/content_manager.cpp": "d0cde54d728ab670e192377cb12c382a558a5301fec5200e83028292e392d44f",
-          "src/xam/content_manager.h": "ca12e673cdc102ec95a12231086490c9c0c1d1817a9c934f1cb276123468a4a3",
-          "src/xam/xam_content.cpp": "5e4be98e8fd1f611c4a9cbf8aa6a18c35c9aa8814eba5777f921890ec3c6fee5",
+          "src/xam/content_manager.h": "d7fe7faf90af1943b538c8134d9d55b1c2e0197976136325331b7d4a1dd4060d",
+          "src/xam/xam_content.cpp": "f0005b4883abc9f9f0e77581c5e3d3546e58df5fd2db3dc26f6688a2b5fe1fb3",
           "src/xam/xam_content_aggregate.cpp": "08dac0e9d1061627441eac476c34bb5eeb257322850dddeb59fdee1bbfaaafe9",
           "src/xam/xam_content_device.cpp": "ae33c6380037bd0d77d393e61314fdc8172acbec5e12d09e7758a8689375a3f3",
           "tests/unit/kernel/xam_test.cpp": "07d16c828fab03c0ef241bc5c8757cd96ea7972fd0f8b3ad815cc32b129aca9d"
@@ -9476,7 +9476,7 @@
           "include/rex/xam/title_lifecycle.h": "0874b169767fa98159ffdeab30c19f9a9c6da0685e9c1811c7eb38c9d12e7ebe",
           "include/rex/xam/user_profile.h": "7101137cba7caad3621c76b188c57f08c82dc967f0931001fe7cfe24cb7ac688",
           "src/xam/content_manager.cpp": "d0cde54d728ab670e192377cb12c382a558a5301fec5200e83028292e392d44f",
-          "src/xam/content_manager.h": "ca12e673cdc102ec95a12231086490c9c0c1d1817a9c934f1cb276123468a4a3",
+          "src/xam/content_manager.h": "d7fe7faf90af1943b538c8134d9d55b1c2e0197976136325331b7d4a1dd4060d",
           "tests/unit/kernel/kernel_fixture.cpp": "fc498756c2eb60118da837a9c9f5e5de82c90d784f12cda22d26b8c351869ada",
           "tests/unit/kernel/kernel_fixture.h": "577fd6f0ee1fb7f72b9764b6a7488d39b05e3a4f06e1dbf199f7a69d9633c06a"
         },
@@ -9512,7 +9512,7 @@
         },
         "files": {
           "src/xam/content_manager.cpp": "d0cde54d728ab670e192377cb12c382a558a5301fec5200e83028292e392d44f",
-          "src/xam/content_manager.h": "ca12e673cdc102ec95a12231086490c9c0c1d1817a9c934f1cb276123468a4a3"
+          "src/xam/content_manager.h": "d7fe7faf90af1943b538c8134d9d55b1c2e0197976136325331b7d4a1dd4060d"
         },
         "test": "tests/sdkcheck/storage_transfer_test.cpp",
         "original_patches": {
@@ -9587,12 +9587,12 @@
         "files": {
           "include/rex/xam/system_ui.h": "0334a8f1c298e5a07efd193badb2fbb2768fcd615d853be54835dcac3ff8bb8c",
           "include/rex/xam/title_lifecycle.h": "0874b169767fa98159ffdeab30c19f9a9c6da0685e9c1811c7eb38c9d12e7ebe",
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
           "src/xam/app/xam_app.cpp": "850155d3bc47fcccb8531479b2db2a2bae134077afd5daf28fc589a9df78464c",
           "src/xam/content_manager.cpp": "d0cde54d728ab670e192377cb12c382a558a5301fec5200e83028292e392d44f",
-          "src/xam/content_manager.h": "ca12e673cdc102ec95a12231086490c9c0c1d1817a9c934f1cb276123468a4a3",
-          "src/xam/xam_content.cpp": "5e4be98e8fd1f611c4a9cbf8aa6a18c35c9aa8814eba5777f921890ec3c6fee5",
+          "src/xam/content_manager.h": "d7fe7faf90af1943b538c8134d9d55b1c2e0197976136325331b7d4a1dd4060d",
+          "src/xam/xam_content.cpp": "f0005b4883abc9f9f0e77581c5e3d3546e58df5fd2db3dc26f6688a2b5fe1fb3",
           "src/xam/xam_msg.cpp": "7b125c28613a24f596ed0dbba38a687d7795c6358494f148b6475490f7d63969",
           "src/xam/xam_state.cpp": "d5c209329134638967c12ca447bc49de8123f911569542d61b865bc46c0386d7"
         },
@@ -9816,10 +9816,10 @@
           "src/kernel/xboxkrnl/xboxkrnl_ob.cpp": "053961cd1c6e7cdb06ae05d86b5dc67a31f1df266d36f9851d498d8ea4b7a17d"
         },
         "files": {
-          "include/rex/filesystem/file_system.h": "28028c463d98630c28a7363fc0686a765e4a9abea5ca61a28100dd3378bfb706",
+          "include/rex/filesystem/file_system.h": "779f64e7cd5f980e42aaf3c058c1b5133e4a76970610b0e56d2c2350f8d86579",
           "include/rex/filesystem/file_system_factory.h": "9bc0d25d654e4ba704ff4056b8325ecbf4e5e475d898d4945c59e3edffaaebb9",
-          "src/filesystem/file_system.cpp": "5cfc33de7f43fc3558ef9d6ee518afc3f575500cac60701b317f75d3cbe44a87",
-          "src/filesystem/file_system.h": "a377ebff6cbe282ba2357e6f0fc721010394bf51977c5580ff6b96f6d792a85d",
+          "src/filesystem/file_system.cpp": "3f066b80c19fe02f010902926b1c51c4efd905b18959f9f83bd1f490f8b8ca11",
+          "src/filesystem/file_system.h": "8c37ddbb0ba1c0b5546d00ecdc8c3d4cee6bcc50858e6db24f29a8954196a39f",
           "src/kernel/xboxkrnl/xboxkrnl_ob.cpp": "a60e90b5f8d10083473f3fdfd0084bcc64128024c641080af2cb1c517a965ed5"
         },
         "test": "tests/sdkcheck/service_contracts_test.cpp [package-mount]",
@@ -9868,7 +9868,7 @@
           "include/rex/xam/title_lifecycle.h": "0874b169767fa98159ffdeab30c19f9a9c6da0685e9c1811c7eb38c9d12e7ebe",
           "include/rex/xam/user_profile.h": "7101137cba7caad3621c76b188c57f08c82dc967f0931001fe7cfe24cb7ac688",
           "src/xam/content_manager.cpp": "d0cde54d728ab670e192377cb12c382a558a5301fec5200e83028292e392d44f",
-          "src/xam/content_manager.h": "ca12e673cdc102ec95a12231086490c9c0c1d1817a9c934f1cb276123468a4a3",
+          "src/xam/content_manager.h": "d7fe7faf90af1943b538c8134d9d55b1c2e0197976136325331b7d4a1dd4060d",
           "src/xam/offline_achievement_store.cpp": "c905eeb0bf0d8dc0ee9f9a4df3720c6ba90e0c659e693b5fffb89718c4aec63d",
           "src/xam/user_profile.cpp": "f88d3c668fa65cf1c870590d34868351c464f247abaf714034b66faa5d0ee3ed",
           "src/xam/xam_enum.cpp": "39b06ff26961de21f4058ac0fb2ceb4278f44f3cbcb15b12aa9482c49771c427",
@@ -9964,8 +9964,8 @@
         "files": {
           "include/rex/xam/title_lifecycle.h": "0874b169767fa98159ffdeab30c19f9a9c6da0685e9c1811c7eb38c9d12e7ebe",
           "include/rex/xam/user_profile.h": "7101137cba7caad3621c76b188c57f08c82dc967f0931001fe7cfe24cb7ac688",
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
           "src/xam/user_profile.cpp": "f88d3c668fa65cf1c870590d34868351c464f247abaf714034b66faa5d0ee3ed",
           "src/xam/xam_user.cpp": "a71d76642ef6ac10eeb858922a4e70b6fdab725e023f65f7e96bbe50bb7fa96f"
         },
@@ -10211,10 +10211,10 @@
         "test": "tests/sdkcheck/service_contracts_test.cpp",
         "file": "patches/rexglue-sdk/0306-shared-host-path-resolution.patch",
         "files": {
-          "include/rex/filesystem/file_system.h": "28028c463d98630c28a7363fc0686a765e4a9abea5ca61a28100dd3378bfb706",
+          "include/rex/filesystem/file_system.h": "779f64e7cd5f980e42aaf3c058c1b5133e4a76970610b0e56d2c2350f8d86579",
           "include/rex/filesystem/file_system_factory.h": "9bc0d25d654e4ba704ff4056b8325ecbf4e5e475d898d4945c59e3edffaaebb9",
-          "src/filesystem/file_system.cpp": "5cfc33de7f43fc3558ef9d6ee518afc3f575500cac60701b317f75d3cbe44a87",
-          "src/filesystem/file_system.h": "a377ebff6cbe282ba2357e6f0fc721010394bf51977c5580ff6b96f6d792a85d"
+          "src/filesystem/file_system.cpp": "3f066b80c19fe02f010902926b1c51c4efd905b18959f9f83bd1f490f8b8ca11",
+          "src/filesystem/file_system.h": "8c37ddbb0ba1c0b5546d00ecdc8c3d4cee6bcc50858e6db24f29a8954196a39f"
         },
         "original_patches": {},
         "rebased_from": {
@@ -10466,7 +10466,7 @@
         "files": {
           "include/rex/kernel/title_runtime.h": "6f8944193f448d13cf0a0605f170df6191c0f53ab8ca9f57787186715ee83e62",
           "src/kernel/title_runtime.cpp": "669f099eb7372cd0d9c6e62493b1c46cf9c4d69e322d79ed8f5249b1076f89d7",
-          "src/kernel/title_state.cpp": "95c68ea0882f1e56073e446cbecb88c13b82d13b0fec653c4203f3948ff76791",
+          "src/kernel/title_state.cpp": "60ec605ae6b747c6e5bf59d1e9659ce2fdaa2f56323efc2397594eb53340c951",
           "src/kernel/title_state.h": "bc69dcfc9270ec5642083cb0915afd590e028be52acc1deaa7f6b627cb023a2f"
         },
         "note": "Adds a scoped cleanup boundary to the single official TitleRuntime after guest threads stop and before XAM, modules and memory release. Covers failed Launch and normal shutdown; replacement guards cannot remove a newer registration. Required for original Guide host lifetime without a parallel runtime.",
@@ -10531,7 +10531,7 @@
         },
         "files": {
           "include/rex/xam/app_manager.h": "a523dc720a1db612549680199fcf450d4e4bce05ee5fc33ea1fe054741fe65bb",
-          "src/xam/xam_content.cpp": "5e4be98e8fd1f611c4a9cbf8aa6a18c35c9aa8814eba5777f921890ec3c6fee5"
+          "src/xam/xam_content.cpp": "f0005b4883abc9f9f0e77581c5e3d3546e58df5fd2db3dc26f6688a2b5fe1fb3"
         },
         "note": "Exports existing XAM message dispatch, I/O cancellation and content callback registration bodies for original-system diagnostic hooks. No operation, synchronization or state is reimplemented; direct canonical calls avoid hook recursion on ELF.",
         "test": "tests/sdkcheck/service_contracts_test.cpp",
@@ -10590,7 +10590,7 @@
         "files": {
           "include/rex/kernel/title_runtime.h": "6f8944193f448d13cf0a0605f170df6191c0f53ab8ca9f57787186715ee83e62",
           "src/kernel/title_runtime.cpp": "669f099eb7372cd0d9c6e62493b1c46cf9c4d69e322d79ed8f5249b1076f89d7",
-          "src/kernel/title_state.cpp": "95c68ea0882f1e56073e446cbecb88c13b82d13b0fec653c4203f3948ff76791",
+          "src/kernel/title_state.cpp": "60ec605ae6b747c6e5bf59d1e9659ce2fdaa2f56323efc2397594eb53340c951",
           "src/kernel/title_state.h": "bc69dcfc9270ec5642083cb0915afd590e028be52acc1deaa7f6b627cb023a2f"
         },
         "note": "Exposes the single title-owned physical memory, write-watch and guest-interrupt interfaces to headless Native capture replay. Constructs the existing lightweight TitleContext at successful Load rather than AttachSystems, then passes that same object to graphics. No duplicate context, memory, threads or runtime; listener guards retain their existing teardown contract.",
@@ -10666,7 +10666,7 @@
         },
         "files": {
           "src/kernel/title_runtime.cpp": "669f099eb7372cd0d9c6e62493b1c46cf9c4d69e322d79ed8f5249b1076f89d7",
-          "src/kernel/title_state.cpp": "95c68ea0882f1e56073e446cbecb88c13b82d13b0fec653c4203f3948ff76791",
+          "src/kernel/title_state.cpp": "60ec605ae6b747c6e5bf59d1e9659ce2fdaa2f56323efc2397594eb53340c951",
           "src/kernel/title_state.h": "bc69dcfc9270ec5642083cb0915afd590e028be52acc1deaa7f6b627cb023a2f"
         },
         "note": "The XAM context and public workspace service retain the title-owned ITitleWorkspace facade instead of a WorkspaceHeap that SetExecutableModule can replace after reading the XEX workspace-size header. Delegates to the single current allocator with unchanged size, zeroing, budget, errors and allocation semantics. Prevents generic XamAlloc/XamFree use-after-free for nondefault workspace headers; no title-specific behavior or second allocator/runtime.",
@@ -11182,8 +11182,8 @@
         },
         "files": {
           "include/rex/xam/user_profile.h": "7101137cba7caad3621c76b188c57f08c82dc967f0931001fe7cfe24cb7ac688",
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
           "src/xam/user_profile.cpp": "f88d3c668fa65cf1c870590d34868351c464f247abaf714034b66faa5d0ee3ed",
           "src/xam/xam_user.cpp": "a71d76642ef6ac10eeb858922a4e70b6fdab725e023f65f7e96bbe50bb7fa96f"
         },
@@ -11234,8 +11234,8 @@
           "src/xam/xam_user.cpp": "5b7f9d38ea51d80c48fcccbc9eab79f3aa09b209167ae572303178afb33eedd1"
         },
         "files": {
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
-          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
           "src/xam/xam_state.h": "00b711113bfbf1a3bfcf65b15b029200f28da92ab2e407009e3a574feaec2e8c",
           "src/xam/xam_user.cpp": "a71d76642ef6ac10eeb858922a4e70b6fdab725e023f65f7e96bbe50bb7fa96f"
         },
@@ -11268,7 +11268,7 @@
         },
         "files": {
           "src/kernel/xam/export_table.inc": "45955d8ba63ebd74ae67e6a804493d25fe5bd6e9a05e816809f198f83250ffc6",
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
           "src/xam/xam_net.cpp": "1410017f94939db226c5b2a46163c4e3d9ee53add4c3a296a7347ab098d9be6e",
           "src/xam/xam_state.h": "00b711113bfbf1a3bfcf65b15b029200f28da92ab2e407009e3a574feaec2e8c"
         },
@@ -11296,7 +11296,7 @@
         },
         "files": {
           "src/kernel/xam/export_table.inc": "45955d8ba63ebd74ae67e6a804493d25fe5bd6e9a05e816809f198f83250ffc6",
-          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
           "src/xam/xam_state.h": "00b711113bfbf1a3bfcf65b15b029200f28da92ab2e407009e3a574feaec2e8c",
           "src/xam/xam_ui.cpp": "8fa1f71c5e3f3bf792b5e365e7695fb2ac42c7b4e7cfc858bfea002cbc7820cf"
         },
@@ -11353,14 +11353,14 @@
           "src/xam/xam_info.cpp": "94524c2f11cd0eb00d61b478be831e0f8239a103b159ec79ac4661e1f9259ae5"
         },
         "files": {
-          "include/rex/filesystem/file_system.h": "28028c463d98630c28a7363fc0686a765e4a9abea5ca61a28100dd3378bfb706",
+          "include/rex/filesystem/file_system.h": "779f64e7cd5f980e42aaf3c058c1b5133e4a76970610b0e56d2c2350f8d86579",
           "include/rex/filesystem/file_system_factory.h": "9bc0d25d654e4ba704ff4056b8325ecbf4e5e475d898d4945c59e3edffaaebb9",
           "include/rex/filesystem/mount.h": "bfd1044a26b56eb5c68a985644531c2b6da545a474d4c86e3eba133563550fb5",
-          "include/rex/kernel/title_paths.h": "2931b34ae0dfd78b0388af73efff0bb7a45366dc3cb235d75bbb37100c93ae85",
-          "src/filesystem/file_system.cpp": "5cfc33de7f43fc3558ef9d6ee518afc3f575500cac60701b317f75d3cbe44a87",
-          "src/filesystem/file_system.h": "a377ebff6cbe282ba2357e6f0fc721010394bf51977c5580ff6b96f6d792a85d",
-          "src/kernel/title_state.cpp": "95c68ea0882f1e56073e446cbecb88c13b82d13b0fec653c4203f3948ff76791",
-          "src/xam/xam_info.cpp": "32538fc44baa8f24af2a110502f6f6b32f5563bb451650f14717fc2205c5e623"
+          "include/rex/kernel/title_paths.h": "c17d9534f85732c85e06410178d23bb9ce5e915e0ee41362ebd79d42608a68c0",
+          "src/filesystem/file_system.cpp": "3f066b80c19fe02f010902926b1c51c4efd905b18959f9f83bd1f490f8b8ca11",
+          "src/filesystem/file_system.h": "8c37ddbb0ba1c0b5546d00ecdc8c3d4cee6bcc50858e6db24f29a8954196a39f",
+          "src/kernel/title_state.cpp": "60ec605ae6b747c6e5bf59d1e9659ce2fdaa2f56323efc2397594eb53340c951",
+          "src/xam/xam_info.cpp": "88072508d8cd01dfa0c7166ca973b226952b2c8458bd2600208487717fa7e294"
         },
         "test": "tests/sdkcheck/optical_disc_test.cpp",
         "rebased_from": {
@@ -11406,7 +11406,7 @@
           "src/xam/xam_info.cpp": "ed6201704795524e66d02d4ae93c3072cdd88d0064b940c9bc675784e48438bb"
         },
         "files": {
-          "src/xam/xam_info.cpp": "32538fc44baa8f24af2a110502f6f6b32f5563bb451650f14717fc2205c5e623"
+          "src/xam/xam_info.cpp": "88072508d8cd01dfa0c7166ca973b226952b2c8458bd2600208487717fa7e294"
         },
         "note": "Matches original 17559 default allocation selection for system-process callers, including DPC process context. Explicit workspace pools and user-process defaults remain on the title workspace. Keeps all guest buffer access validation.",
         "test": "tests/sdkcheck/xam_allocation_test.cpp [system-ui-allocation], [xam-allocation]; original Guide games and achievement enumeration in FH2",
@@ -11463,7 +11463,7 @@
           "src/gpu/xenos/shaders/resolve_sources/standard_generated.json": "8efc96f9b735044d1a0caa3e794c5da8ea6394aec6a0ed535c6107d07b27d146",
           "src/gpu/xenos/vulkan/command_processor.cpp": "86890d6a27ab06fe01256de98977ce3bfa9d01d459a563015e81bb110cd3011b",
           "src/gpu/xenos/xenos_graphics_driver_base.cpp": "fb761f352c307bc2aaa6104d69b320bdad11422839262376b16e1331f968c861",
-          "src/kernel/title_state.cpp": "95c68ea0882f1e56073e446cbecb88c13b82d13b0fec653c4203f3948ff76791",
+          "src/kernel/title_state.cpp": "60ec605ae6b747c6e5bf59d1e9659ce2fdaa2f56323efc2397594eb53340c951",
           "src/kernel/workspace_heap.cpp": "b7bee9141903299898291f84da27f265711f9c0593a40f4ef6b8e7c501b6a29b",
           "src/xam/content_manager.cpp": "d0cde54d728ab670e192377cb12c382a558a5301fec5200e83028292e392d44f",
           "tests/unit/kernel/kernel_fixture.cpp": "fc498756c2eb60118da837a9c9f5e5de82c90d784f12cda22d26b8c351869ada",
@@ -11853,7 +11853,7 @@
           "include/rex/hid/input_system.h": "4b6d40bc8caabeab87e52579946e502a98aa95230339678f9354b3d5463f2214",
           "include/rex/kernel/object/object_table.h": "6eb0f3770ab4a669af56e0243377bd42b764e9c07e4ae86a1d6d16a923135dd2",
           "include/rex/ui/ui_system.h": "20bce15be57be4a7f34c6f03d714da1cc27cfd1cf955c71255bdb68970238406",
-          "src/filesystem/file_system.cpp": "5cfc33de7f43fc3558ef9d6ee518afc3f575500cac60701b317f75d3cbe44a87",
+          "src/filesystem/file_system.cpp": "3f066b80c19fe02f010902926b1c51c4efd905b18959f9f83bd1f490f8b8ca11",
           "src/filesystem/host_layer.cpp": "0444c76b4c856b593ec716d64062d81cb04e20560a5dc91d715c9570c3cbdbc9",
           "src/filesystem/host_layer.h": "c803e2d3bd71a6fded3944523e6f218f6155439c741a51603e06f11083f1352d",
           "src/filesystem/node_file.cpp": "0472892887490d4ae43d6bede20cf9f2fba9fb85ce5b05a5d073a00c7820997f",
@@ -11906,7 +11906,7 @@
           "src/gpu/xenos/shaders/vulkan_spirv/resolve_full_64bpp_scaled_cs.h": "2355d3fac9d3ee49ad79536628075f7999211628fbeeca270606c1cfcfc86c55",
           "src/gpu/xenos/shaders/vulkan_spirv/resolve_full_8bpp_cs.h": "11b6f457014b72669fdd64df79348d1d3f926d126a0c490601c1fe04b248cd5d",
           "src/gpu/xenos/shaders/vulkan_spirv/resolve_full_8bpp_scaled_cs.h": "821c6ca32e8b19e9d8008d27f2ff18b5baf9d2436ac96d32d9b0fa99cc12f31f",
-          "src/xam/xam_info.cpp": "32538fc44baa8f24af2a110502f6f6b32f5563bb451650f14717fc2205c5e623",
+          "src/xam/xam_info.cpp": "88072508d8cd01dfa0c7166ca973b226952b2c8458bd2600208487717fa7e294",
           "tests/unit/gpu/spirv_translator_test.cpp": "895d49f8a475fb43cd23d32703beb9393b7d7f5bb21a10cdc2feff163203b1e9",
           "tests/unit/kernel/heap_allocation_test.cpp": "444e6d4bbb26b374135d4a09d7f653daed128ee01123e094351633b956ce1576",
           "tests/unit/kernel/threads_test.cpp": "35f065b338d5415f0da60747323841dd8185b2160df8725954e52ffbd2172e28",
@@ -12021,7 +12021,7 @@
           "src/kernel/memory.cpp": "648a876a263bf67c49c93b77357e386a16f0c8697c9071731c48ec25de008ce2",
           "src/kernel/title_context.cpp": "a9e7f3f8b2332dfcf02c43e06154f39f2bb5bb8dd6a757be86092e7fef0db61e",
           "src/kernel/title_runtime.cpp": "669f099eb7372cd0d9c6e62493b1c46cf9c4d69e322d79ed8f5249b1076f89d7",
-          "src/kernel/title_state.cpp": "95c68ea0882f1e56073e446cbecb88c13b82d13b0fec653c4203f3948ff76791",
+          "src/kernel/title_state.cpp": "60ec605ae6b747c6e5bf59d1e9659ce2fdaa2f56323efc2397594eb53340c951",
           "src/kernel/title_state.h": "bc69dcfc9270ec5642083cb0915afd590e028be52acc1deaa7f6b627cb023a2f",
           "src/ui/sdl3/sdl3_ui_driver.cpp": "a806c8cad4232e02560a537cbe086bc0cc6bc3db3af2ea50d33c6affefa8f59f",
           "tests/CMakeLists.txt": "3f455ff683eae787c8cc45e82bc3b0a147ee3a48ed1d0002e639bf581a0eb71c",
@@ -12102,6 +12102,52 @@
           "src/hid/sdl3/sdl3_input_driver.cpp": "df45c51f9f209778b0b7896b2f1a44e8c31e69615d1a6c7e4881ae100aa10d4e"
         },
         "test": "tests/sdkcheck/sdl_hotplug_probe.cpp"
+      },
+      {
+        "file": "patches/rexglue-sdk/0366-console-tray-optical-disc.patch",
+        "sha256": "e6a406c169e2798e03157edfdd6747bdeafd9413246af7cf9ac44f3e1a5e5865",
+        "base_files": {
+          "include/rex/filesystem/file_system.h": "28028c463d98630c28a7363fc0686a765e4a9abea5ca61a28100dd3378bfb706",
+          "include/rex/kernel/title_paths.h": "2931b34ae0dfd78b0388af73efff0bb7a45366dc3cb235d75bbb37100c93ae85",
+          "src/filesystem/file_system.cpp": "5cfc33de7f43fc3558ef9d6ee518afc3f575500cac60701b317f75d3cbe44a87",
+          "src/filesystem/file_system.h": "a377ebff6cbe282ba2357e6f0fc721010394bf51977c5580ff6b96f6d792a85d",
+          "src/kernel/title_state.cpp": "95c68ea0882f1e56073e446cbecb88c13b82d13b0fec653c4203f3948ff76791",
+          "src/kernel/xam/xam_forwards.cpp": "45420c18f774bba72ff162d00a0d8291807d3c5149f1e0012c0229eea2b14adf",
+          "src/kernel/xam/xam_stub.cpp": "09cbdc7e5de25c576798f5c128bf61cd1beafeacdc3d3b5618443ffa9cecd1a9",
+          "src/xam/xam_info.cpp": "32538fc44baa8f24af2a110502f6f6b32f5563bb451650f14717fc2205c5e623"
+        },
+        "files": {
+          "include/rex/filesystem/file_system.h": "779f64e7cd5f980e42aaf3c058c1b5133e4a76970610b0e56d2c2350f8d86579",
+          "include/rex/kernel/title_paths.h": "c17d9534f85732c85e06410178d23bb9ce5e915e0ee41362ebd79d42608a68c0",
+          "src/filesystem/file_system.cpp": "3f066b80c19fe02f010902926b1c51c4efd905b18959f9f83bd1f490f8b8ca11",
+          "src/filesystem/file_system.h": "8c37ddbb0ba1c0b5546d00ecdc8c3d4cee6bcc50858e6db24f29a8954196a39f",
+          "src/kernel/title_state.cpp": "60ec605ae6b747c6e5bf59d1e9659ce2fdaa2f56323efc2397594eb53340c951",
+          "src/kernel/xam/xam_forwards.cpp": "41244a4ffa03fb7b37162b264e56ccc6b6b072bec6aa1b953b3ed113d0afcf0a",
+          "src/kernel/xam/xam_stub.cpp": "8777892b34dfa24ad2cbb3fbca1ba1519d0f96792258dd04c2c56da45fd4bb15",
+          "src/xam/xam_info.cpp": "88072508d8cd01dfa0c7166ca973b226952b2c8458bd2600208487717fa7e294"
+        },
+        "test": "tests/sdkcheck/optical_disc_test.cpp"
+      },
+      {
+        "file": "patches/rexglue-sdk/0367-optical-content-packages.patch",
+        "sha256": "207c637dc091c9e88cafab3cdc8be20db5f6b41b8df0462350d19109998251a4",
+        "base_files": {
+          "include/rex/filesystem/file_system.h": "eb8faa43a993260aae5b63f026358a5cee9986ad9048fe6ec4bdfdc4da474ce7",
+          "src/filesystem/file_system.cpp": "e4afd01bff1117e66ccddcff3cc5f5319f5b00655df39d3b7b828a5cd3a98dce",
+          "src/filesystem/file_system.h": "a1950c226b477e1d7a410eac764ff68f3e689e8d313728c776745bc3bccf3e98",
+          "src/xam/content_manager.h": "ca12e673cdc102ec95a12231086490c9c0c1d1817a9c934f1cb276123468a4a3",
+          "src/xam/content_package.cpp": "378b75fb872476e94c68f639bf7ee2ec85fb894522df7f3fa7ce8a59cbb62932",
+          "src/xam/xam_content.cpp": "5e4be98e8fd1f611c4a9cbf8aa6a18c35c9aa8814eba5777f921890ec3c6fee5"
+        },
+        "files": {
+          "include/rex/filesystem/file_system.h": "779f64e7cd5f980e42aaf3c058c1b5133e4a76970610b0e56d2c2350f8d86579",
+          "src/filesystem/file_system.cpp": "3f066b80c19fe02f010902926b1c51c4efd905b18959f9f83bd1f490f8b8ca11",
+          "src/filesystem/file_system.h": "8c37ddbb0ba1c0b5546d00ecdc8c3d4cee6bcc50858e6db24f29a8954196a39f",
+          "src/xam/content_manager.h": "d7fe7faf90af1943b538c8134d9d55b1c2e0197976136325331b7d4a1dd4060d",
+          "src/xam/content_package.cpp": "1b6d29eeea49328f647b0eca02ff4ee57cbdf77da433d0bc2316fb8a57706f6a",
+          "src/xam/xam_content.cpp": "f0005b4883abc9f9f0e77581c5e3d3546e58df5fd2db3dc26f6688a2b5fe1fb3"
+        },
+        "test": "tests/sdkcheck/optical_content_test.cpp"
       },
       {
         "file": "patches/rexglue-sdk/0368-d3d12-ordered-submission-worker.patch",
@@ -12185,7 +12231,7 @@
         "original_patch": "patches/rexglue-sdk/0002-setup-failure-teardown.patch",
         "upstream": "a3e1d82678ca20d68d4837a8e9ee4652ff073745",
         "files": {
-          "src/kernel/title_state.cpp": "ee23a486d3e21a75e8cb0f0da014ae4bc25823bdb2257ceaed38559a533442d1",
+          "src/kernel/title_state.cpp": "60ec605ae6b747c6e5bf59d1e9659ce2fdaa2f56323efc2397594eb53340c951",
           "src/app/title_app.cpp": "f679732f17dc483108ae35e9af5ad7f6a7f757047cad0ef1d6c861796fd17ed8",
           "src/gpu/graphics_module.cpp": "631dcb0a9a9e4878aebdde14dafd94ec372a51013dcecea301d58266c52e9414"
         },

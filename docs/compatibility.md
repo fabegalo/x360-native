@@ -121,7 +121,7 @@ foram auditados de novo.
 | `43b0957`, `d6dbd93` encerramento e volta ao dashboard | Desnecessário: título em processo próprio no supervisor; reset do anel já é seguro |
 | `e6b1dbd`, `9197b02`, `4c5f250` FPS e diálogo de perda do dispositivo | Desnecessário: contadores e erros próprios do runtime |
 | `0f9f29d`, `f52e711`, `38a13aa`, `5330a03`, `84c5231`, `8db8b2e`, `4df1b7d`, `b85977e`, `9993c68` | Estilo/infra do Canary, sem efeito gráfico |
-| `886f7ec` fim de loop XMA no cabeçalho, `5168adc` pacote de conteúdo no HDD | Fora do gráfico: o XMA já é equivalente; `XamContentResolve` ainda é stub no SDK |
+| `886f7ec` fim de loop XMA no cabeçalho, `5168adc` pacote de conteúdo no HDD | Fora do gráfico: o XMA já é equivalente; `XamContentResolve` incorporado em 0367 |
 
 O probe MEMEXPORT padrão do Native ainda falha com `--xenos` em D3D12 e Vulkan,
 também com a DLL anterior ao 0350. O Native desenha os draws VS-only como

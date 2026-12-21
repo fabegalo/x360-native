@@ -93,6 +93,28 @@ O evento de conclusão de `XamSwapDisc` só é sinalizado após a mídia solicit
 estar disponível; discos ausentes, incompatíveis ou ambíguos exigem erro explícito.
 Não há runtime, fluxo de saves ou implementação de troca por título/renderizador.
 
+**Disco na bandeja (patch 0366, 21/12/2026):** o launcher pode deixar um jogo
+importado de disco na unidade (`--insert-disc`). O supervisor verifica o
+conjunto uma vez por sessão. Ao lado de outro título, como a dashboard, o
+runtime monta `\Device\Cdrom0` sem tocar em `game:`/`d:`. Um título iniciado a
+partir do disco lê a própria unidade. Um título multidisco substitui o disco da
+bandeja pelo próprio conjunto. `XamLoaderGetMediaInfo` informa tipo 1 e o Title
+ID. O tipo 1 é inferido do classificador do XAM 17559 (816AEF20; o tipo 2 é
+`XBEH`, 816AF144). A dashboard 17559 lê `\Device\Cdrom0\default.xex`.
+
+**Discos de instalação (patch 0367, 21/12/2026):** a enumeração de conteúdo
+inclui os pacotes do disco na unidade, e `XamContentResolve` devolve o caminho que
+o título abre. As cópias no HD ficam em `Packages`, montado como
+`\Device\Harddisk0\Content` (local próprio deste runtime), e viram conteúdo
+instalado depois de completas e fechadas. No Forza Motorsport 3, o usuário relatou
+a instalação do disco 2; os 4 pacotes copiados são idênticos aos do disco.
+`XamSwapDisc` troca a mídia sem mostrar a tela de troca original.
+
+Um jogo de vários discos é uma entrada única no launcher, representada pelo
+primeiro disco importado; no HD do console cada disco mantém o próprio registro, e
+a My Games original decide como mostrá-los. `x360n session` só aceita uma dashboard
+original como raiz: sem ela, o título ficaria sem HD, perfis e Guide do console.
+
 **Realinhamento validado pelo mantenedor em 07/11/2026:** o catálogo e a geração
 de projetos saem de `desktop/model` para `content` (`x360n_catalog`), sem ligar o
 runtime. O launcher conserva instalação/atualização; suas declarações ficam em

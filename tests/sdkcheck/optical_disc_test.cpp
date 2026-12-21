@@ -58,7 +58,7 @@ void ExerciseSwap(rex::test::KernelFixture& fixture, const std::vector<OpticalDi
   auto& runtime = fixture.GetRuntime();
   auto& file_system = runtime.GetFileSystem();
   REQUIRE(file_system.ConfigureStandardMounts({.game_root = discs[0].source, .game_flags = MountFlags::kNone}));
-  REQUIRE(file_system.ConfigureOpticalDiscs(discs, discs[0].source));
+  REQUIRE(file_system.ConfigureOpticalDiscs(discs, discs[0].source, 0));
   fixture.RunOnGuestThread([&](rex::test::Caller& c) {
     const auto event = c.Alloc(sizeof(rex::kernel::X_KEVENT)), message = c.Alloc(12);
     c.Kernel("KeInitializeEvent", {event, 0, 0});
@@ -171,9 +171,78 @@ TEST_CASE("Optical configuration rejects ambiguous and incompatible media transa
   SECTION("wrong hash") { discs[1].xex_sha256.assign(64, 'a'); }
   SECTION("wrong declared disc") { discs[1].number = 3; }
   SECTION("absent active root") { discs.erase(discs.begin()); }
-  CHECK_FALSE(file_system.ConfigureOpticalDiscs(discs, fixture.GetRoot() / "disc-1"));
+  CHECK_FALSE(file_system.ConfigureOpticalDiscs(discs, fixture.GetRoot() / "disc-1", 0));
   CHECK(file_system.GetOpticalDiscNumber() == 0);
   CHECK(Read(file_system, "game:\\disc.txt") == "1");
+}
+
+TEST_CASE("A disc left in the tray stays beside the running title's own game mount", "[sdk][optical-disc]") {
+  rex::test::KernelFixture fixture([](const auto& root) {
+    WriteDisc(root / "disc-1", 1); WriteDisc(root / "disc-2", 2);
+    fs::create_directories(root / "dash");
+    std::ofstream(root / "dash/disc.txt") << "dash";
+  });
+  const auto discs = Discs(fixture.GetRoot());
+  const auto dash = fixture.GetRoot() / "dash";
+  auto& file_system = fixture.GetRuntime().GetFileSystem();
+  REQUIRE(file_system.ConfigureStandardMounts({.game_root = dash, .game_flags = MountFlags::kNone}));
+  // No tray disc named, a number outside the set, or a running disc that is not
+  // the inserted one: all refused without touching the mounts.
+  CHECK_FALSE(file_system.ConfigureOpticalDiscs(discs, dash, 0));
+  CHECK_FALSE(file_system.ConfigureOpticalDiscs(discs, dash, 3));
+  CHECK_FALSE(file_system.ConfigureOpticalDiscs(discs, dash, 256));
+  CHECK(file_system.GetOpticalDiscNumber() == 0);
+  CHECK(file_system.GetOpticalDiscTitleId() == 0);
+  fixture.RunOnGuestThread([&](rex::test::Caller& c) {
+    const auto type = c.Alloc(4), title = c.Alloc(4);
+    c.Store32(type, 0xAABBCCDD); c.Store32(title, 0xAABBCCDD);
+    c.XAM("XamLoaderGetMediaInfo", {type, title});
+    CHECK(c.Load32(type) == 0);
+    CHECK(c.Load32(title) == 0);
+  });
+  REQUIRE(file_system.ConfigureOpticalDiscs(discs, dash, 2));
+  CHECK(file_system.GetOpticalDiscNumber() == 2);
+  CHECK(file_system.GetOpticalDiscTitleId() == 0x12345678);
+  CHECK(Read(file_system, "game:\\disc.txt") == "dash");
+  CHECK(Read(file_system, "d:\\disc.txt") == "dash");
+  CHECK(Read(file_system, "\\Device\\Cdrom0\\disc.txt") == "2");
+  // The dashboard launches the tray disc through the drive; the supervisor
+  // receives the host executable of that disc.
+  auto launched = file_system.ResolveHostPath("\\Device\\Cdrom0\\default.xex"); REQUIRE(launched);
+  CHECK(fs::equivalent(rex::platform::HostPath(*launched), rex::platform::HostPath(
+      rex::platform::ResolveEntryCase(discs[1].source, "default.xex"))));
+  auto write = file_system.Open("\\Device\\Cdrom0\\disc.txt", {.access = Access::kReadAccess | Access::kWriteAccess});
+  if (write) { const std::array<uint8_t, 1> byte{'x'}; CHECK_FALSE(write->file->Write(byte, 0)); }
+  fixture.RunOnGuestThread([&](rex::test::Caller& c) {
+    const auto type = c.Alloc(4), title = c.Alloc(4);
+    c.XAM("XamLoaderGetMediaInfo", {type, title});
+    CHECK(c.Load32(type) == 1);
+    CHECK(c.Load32(title) == 0x12345678);
+    c.XAM("XamLoaderGetMediaInfo", {0, 0});
+    CHECK(c.XAM("XamLoaderGetDvdTrayState", {}) == 2);
+  });
+  CHECK_FALSE(file_system.ConfigureOpticalDiscs(discs, dash, 2));
+  REQUIRE(file_system.SwapOpticalDisc(1));
+  CHECK(Read(file_system, "\\Device\\Cdrom0\\disc.txt") == "1");
+  CHECK(Read(file_system, "game:\\disc.txt") == "dash");
+  REQUIRE(file_system.Unmount("\\Device\\Cdrom0"));
+  CHECK(file_system.GetOpticalDiscNumber() == 0);
+  CHECK(file_system.GetOpticalDiscTitleId() == 0);
+  CHECK(Read(file_system, "game:\\disc.txt") == "dash");
+}
+
+TEST_CASE("A running disc must be the disc named as inserted", "[sdk][optical-disc]") {
+  rex::test::KernelFixture fixture([](const auto& root) {
+    WriteDisc(root / "disc-1", 1); WriteDisc(root / "disc-2", 2);
+  });
+  const auto discs = Discs(fixture.GetRoot());
+  auto& file_system = fixture.GetRuntime().GetFileSystem();
+  REQUIRE(file_system.ConfigureStandardMounts({.game_root = discs[0].source, .game_flags = MountFlags::kNone}));
+  CHECK_FALSE(file_system.ConfigureOpticalDiscs(discs, discs[0].source, 2));
+  CHECK(file_system.GetOpticalDiscNumber() == 0);
+  REQUIRE(file_system.ConfigureOpticalDiscs(discs, discs[0].source, 1));
+  CHECK(Read(file_system, "game:\\disc.txt") == "1");
+  CHECK(Read(file_system, "\\Device\\Cdrom0\\disc.txt") == "1");
 }
 
 TEST_CASE("Runtime parses the supervisor optical descriptor before loading the executable", "[sdk][optical-disc]") {

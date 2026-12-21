@@ -1,0 +1,356 @@
+diff --git a/include/rex/filesystem/file_system.h b/include/rex/filesystem/file_system.h
+index 99fc797c8a40e1fff49dfd2012b99fbaab8e9492..8f231f5fea69be17335449ff2f077b6cad766d8b 100644
+--- a/include/rex/filesystem/file_system.h
++++ b/include/rex/filesystem/file_system.h
+@@ -243,6 +243,8 @@ class IFileSystem : public NonCopyable {
+   [[nodiscard]] virtual u32 GetOpticalDiscNumber() const = 0;
+   /** The title ID shared by the configured disc set, or zero when no disc is in the drive. */
+   [[nodiscard]] virtual u32 GetOpticalDiscTitleId() const = 0;
++  /** Reports whether a guest file or walk is open on the path; false when the path is absent. */
++  [[nodiscard]] virtual bool IsOpen(std::string_view path) const = 0;
+ };
+ 
+ }  // namespace rex::filesystem
+diff --git a/src/filesystem/file_system.cpp b/src/filesystem/file_system.cpp
+index 87d41c52593001cc2d8c067688099900fb19edbb..97a3961bc79027dd3428a50cbf8755b015c42cd2 100644
+--- a/src/filesystem/file_system.cpp
++++ b/src/filesystem/file_system.cpp
+@@ -690,6 +690,15 @@ u32 FileSystem::GetOpticalDiscTitleId() const {
+   return optical_disc_number_ ? optical_title_id_ : 0;
+ }
+ 
++bool FileSystem::IsOpen(std::string_view path) const {
++  std::lock_guard lock(mutex_);
++  const auto resolved = ResolveMount(path, false);
++  if (!resolved) return false;
++  std::lock_guard tree(resolved->provider->GetMutex());
++  const Node* node = resolved->provider->Resolve(resolved->relative);
++  return node && node->GetOpenCount() != 0;
++}
++
+ Result<Opened> FileSystem::Open(std::string_view path, const OpenOptions& options) {
+   const Operation operation = StartOperation(path);
+   std::lock_guard lock(mutex_);
+diff --git a/src/filesystem/file_system.h b/src/filesystem/file_system.h
+index d1e8b1c41ea2c08dc1c3c4f9edc12ea1fbc25320..0e6fe0bf783e206ca475ea111d1d6bf7d422d149 100644
+--- a/src/filesystem/file_system.h
++++ b/src/filesystem/file_system.h
+@@ -68,6 +68,7 @@ class FileSystem final : public IFileSystem {
+   [[nodiscard]] Result<void> SwapOpticalDisc(u32 number) override;
+   [[nodiscard]] u32 GetOpticalDiscNumber() const override;
+   [[nodiscard]] u32 GetOpticalDiscTitleId() const override;
++  [[nodiscard]] bool IsOpen(std::string_view path) const override;
+ 
+  private:
+   [[nodiscard]] Result<void> Move(Node& node, std::string_view to, bool replace_existing,
+diff --git a/src/xam/content_manager.h b/src/xam/content_manager.h
+index bcd2a8c4c912c2c5b9942556f765a807e7c87adf..e1753c883aff1d7e908ab8fbfa8ede5110d73551 100644
+--- a/src/xam/content_manager.h
++++ b/src/xam/content_manager.h
+@@ -129,6 +129,18 @@ class ContentManager final : public rex::xam::IContentManager {
+                                                            u32 title_id = 0xFFFFFFFF) override;
+   std::vector<kernel::XCONTENT_AGGREGATE_DATA> ListContentAllTypes(
+       u32 device_id, u64 xuid, u32 title_filter = 0);
++  /** Packages of a title on the disc in the drive, named by their own XContent headers. */
++  std::vector<kernel::XCONTENT_AGGREGATE_DATA> ListOpticalContent(
++      u64 xuid, rex::kernel::XContentType content_type, u32 title_id = 0xFFFFFFFF);
++  /**
++   * The guest path of the package file of data, as XamContentResolve answers. A disc package reads
++   * from the drive; a console hard drive path takes a byte copy of a package, which
++   * RegisterCopiedPackages adds to the drive once it is complete and closed.
++   * @return An X_ERROR code; path is set on success.
++   */
++  u32 ResolveContentFile(const kernel::XCONTENT_DATA& data, u64 xuid, std::string& path);
++  /** Adds complete, closed package copies made through ResolveContentFile to the hard drive. */
++  void RegisterCopiedPackages();
+   std::vector<u64> ListContentOwners(u32 device_id) override;
+   u32 GetContentAttributes(const kernel::XCONTENT_AGGREGATE_DATA& data, u8* output);
+   u32 GetContentMetadata(const kernel::XCONTENT_AGGREGATE_DATA& data, u8* output);
+diff --git a/src/xam/content_package.cpp b/src/xam/content_package.cpp
+index 2bbcea8afcb7f468c08800991efc75338abef1a7..2262bb3dda8d17377ac398bfab877c7e67d10309 100644
+--- a/src/xam/content_package.cpp
++++ b/src/xam/content_package.cpp
+@@ -32,6 +32,8 @@
+ #include <rex/xam/device.h>
+ #include <rex/xam/user_profile.h>
+ #include <rex/filesystem/file_system_factory.h>
++#include <rex/filesystem/file_system.h>
++#include <rex/filesystem/mount.h>
+ 
+ #include "xam/content_manager.h"
+ 
+@@ -600,4 +602,193 @@ void ContentManager::SaveEnableEntriesLocked(std::vector<std::string>& warnings)
+   }
+ }
+ 
++namespace {
++
++/** The disc keeps packages under Content\<owner>\<title>\<type>\ of its root. */
++constexpr std::string_view kOpticalContentRoot = "\\Device\\Cdrom0\\Content";
++/**
++ * Where a title writes a byte copy of a package it resolved on the console hard drive. This
++ * runtime keeps \Device\Harddisk0\Partition1 for the running title's own files, so the copies take
++ * a mount of their own; titles treat the resolved path as opaque and only open it.
++ */
++constexpr std::string_view kCopiedContentMount = "\\Device\\Harddisk0\\Content";
++/** The host folder of the hard drive that holds those copies, kept in place once registered. */
++constexpr std::string_view kCopiedContentDirName = "Packages";
++
++std::u16string PackageDisplayName(const PackageInfo& info, const std::filesystem::path& file) {
++  const auto english = info.display_names.find(kernel::XLanguage::kEnglish);
++  if (english != info.display_names.end() && !english->second.empty()) return english->second;
++  if (!info.display_names.empty()) return info.display_names.begin()->second;
++  return rex::string::PathToUTF16(file.filename());
++}
++
++/** A package file holds its aligned header and exactly content_size bytes once fully written. */
++bool IsCompletePackage(const filesystem::XContentPackageHeader& header, u64 file_size) {
++  const u64 header_size = static_cast<u32>(header.header.header_size);
++  const u64 content_size = static_cast<u64>(header.metadata.content_size);
++  const u64 aligned = (header_size + 0xFFF) & ~u64{0xFFF};
++  return header_size != 0 && content_size <= UINT64_MAX - aligned &&
++         file_size == aligned + content_size;
++}
++
++}  // namespace
++
++std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListOpticalContent(
++    u64 xuid, kernel::XContentType content_type, u32 title_id) {
++  std::vector<kernel::XCONTENT_AGGREGATE_DATA> result;
++  // A disc holds packages, never saves.
++  if (content_type == kernel::XContentType::kSavedGame) return result;
++  const std::optional<ContentDeviceInfo> drive =
++      GetContentDeviceInfo(std::to_underlying(DummyDeviceID::kODD));
++  if (!drive || drive->device_type != DeviceType::kODD) return result;
++  if (title_id == kernel::kRunningTitleID) title_id = GetTitleID();
++  const std::filesystem::path folder = detail::ResolveChain(
++      drive->root, std::string("Content"), std::format("{:016X}", xuid),
++      std::format("{:08X}", title_id), std::format("{:08X}", static_cast<u32>(content_type)));
++  std::error_code ec;
++  for (std::filesystem::directory_iterator it(folder, ec), end; !ec && it != end;
++       it.increment(ec)) {
++    const std::filesystem::directory_entry& entry = *it;
++    std::error_code kind;
++    if (entry.is_symlink(kind) || !entry.is_regular_file(kind)) continue;
++    const std::string name = rex::string::PathToUTF8(entry.path().filename());
++    if (!ValidName(name) || name.size() > 42) continue;
++    auto header = title_.file_system_factory.ReadPackageHeader(entry.path());
++    if (!header) {
++      REXSYS_WARN("disc package '{}' is skipped, {}", name, header.error().GetDescription());
++      continue;
++    }
++    const PackageInfo info = BuildPackageInfo(*header);
++    if (info.title_id != title_id || info.content_type != content_type) continue;
++    kernel::XCONTENT_AGGREGATE_DATA data{};
++    data.device_id = drive->device_id;
++    data.content_type = content_type;
++    data.title_id = title_id;
++    data.xuid = xuid;
++    data.SetFileName(name);
++    data.SetDisplayName(PackageDisplayName(info, entry.path()));
++    result.push_back(data);
++  }
++  return result;
++}
++
++u32 ContentManager::ResolveContentFile(const kernel::XCONTENT_DATA& data, u64 xuid,
++                                       std::string& path) try {
++  const std::string name = data.GetFileName();
++  if (!ValidName(name) || name.size() > 42) return kernel::X_ERROR_INVALID_PARAMETER;
++  const auto content_type = static_cast<kernel::XContentType>(data.content_type);
++  if (content_type == kernel::XContentType::kMarketplaceContent) xuid = 0;
++  const std::optional<ContentDeviceInfo> device = GetContentDeviceInfo(data.device_id);
++  if (!device) return kernel::X_ERROR_DEVICE_NOT_CONNECTED;
++  const std::string relative = std::format("{:016X}\\{:08X}\\{:08X}", xuid, GetTitleID(),
++                                           static_cast<u32>(content_type));
++  if (device->device_type == DeviceType::kODD) {
++    path = std::format("{}\\{}\\{}", kOpticalContentRoot, relative, name);
++    return kernel::X_ERROR_SUCCESS;
++  }
++  // Only the console hard drive takes copies; other devices remain an explicit gap.
++  if (device->device_type != DeviceType::kHDD) return kernel::XResultFromWin32(50);
++  const std::filesystem::path host_root = DeviceRoot(device->device_id) / kCopiedContentDirName;
++  std::filesystem::create_directories(host_root);
++  CheckStoragePath(host_root);
++  auto& files = title_.file_system;
++  const auto mounts = files.GetMounts();
++  if (std::ranges::none_of(mounts, [](const auto& mount) {
++        return rex::string::utf8_equal_case(mount.path, kCopiedContentMount);
++      })) {
++    filesystem::MountEntry entry;
++    entry.path = std::string(kCopiedContentMount);
++    entry.type = filesystem::ProviderType::kHostDirectory;
++    entry.source = host_root;
++    entry.flags = filesystem::MountFlags::kWritable;
++    if (auto mounted = files.Mount(entry); !mounted && filesystem::CodeOf(mounted.error()) != filesystem::FileSystemError::kMountExists) {
++      REXSYS_WARN("package copies cannot be mounted, {}", mounted.error().GetDescription());
++      return kernel::X_ERROR_ACCESS_DENIED;
++    }
++  }
++  const std::string folder = std::format("{}\\{}", kCopiedContentMount, relative);
++  if (auto created = files.CreateDirectories(folder); !created) {
++    REXSYS_WARN("'{}' cannot be created, {}", folder, created.error().GetDescription());
++    return kernel::X_ERROR_ACCESS_DENIED;
++  }
++  path = std::format("{}\\{}", folder, name);
++  return kernel::X_ERROR_SUCCESS;
++} catch (const std::filesystem::filesystem_error&) {
++  return kernel::X_ERROR_ACCESS_DENIED;
++}
++
++void ContentManager::RegisterCopiedPackages() {
++  const std::optional<ContentDeviceInfo> device =
++      GetDevice(std::to_underlying(DummyDeviceID::kHDD));
++  if (!device) return;
++  // Package copies are shared content (marketplace), owned by no profile.
++  const std::filesystem::path owner =
++      DeviceRoot(device->device_id) / kCopiedContentDirName / std::string(kInstalledXuidDirName);
++  std::error_code ec;
++  if (!std::filesystem::is_directory(owner, ec)) return;
++  const auto folders = [](const std::filesystem::path& parent) {
++    std::vector<std::filesystem::path> found;
++    std::error_code error;
++    for (std::filesystem::directory_iterator it(parent, error), end; !error && it != end;
++         it.increment(error)) {
++      std::error_code kind;
++      if (!it->is_symlink(kind) && it->is_directory(kind)) found.push_back(it->path());
++    }
++    return found;
++  };
++  for (const auto& title : folders(owner)) {
++    for (const auto& type : folders(title)) {
++      for (std::filesystem::directory_iterator it(type, ec), end; !ec && it != end;
++           it.increment(ec)) {
++        const std::filesystem::path file = it->path();
++        std::error_code kind;
++        if (it->is_symlink(kind) || !it->is_regular_file(kind)) continue;
++        const std::string name = rex::string::PathToUTF8(file.filename());
++        if (!ValidName(name) || name.size() > 42) continue;
++        const std::string guest = std::format(
++            "{}\\{}\\{}\\{}\\{}", kCopiedContentMount, kInstalledXuidDirName,
++            rex::string::PathToUTF8(title.filename()), rex::string::PathToUTF8(type.filename()),
++            name);
++        // The title is still writing it.
++        if (title_.file_system.IsOpen(guest)) continue;
++        auto header = title_.file_system_factory.ReadPackageHeader(file);
++        if (!header) continue;
++        std::error_code size_error;
++        const u64 size = std::filesystem::file_size(file, size_error);
++        if (size_error || !IsCompletePackage(*header, size) ||
++            header->metadata.volume_type != filesystem::XContentVolumeType::kSTFS)
++          continue;
++        const PackageInfo info = BuildPackageInfo(*header);
++        if (!rex::string::utf8_equal_case(rex::string::PathToUTF8(title.filename()),
++                                          std::format("{:08X}", info.title_id)) ||
++            !rex::string::utf8_equal_case(
++                rex::string::PathToUTF8(type.filename()),
++                std::format("{:08X}", static_cast<u32>(info.content_type))))
++          continue;
++        try {
++          kernel::XCONTENT_AGGREGATE_DATA data{};
++          data.device_id = device->device_id;
++          data.content_type = info.content_type;
++          data.title_id = info.title_id;
++          data.xuid = 0;
++          data.SetFileName(name);
++          const std::optional<PackageManifest> manifest = ReadManifest(ResolveManifestPath(0, data));
++          std::error_code same;
++          if (manifest && manifest->source && std::filesystem::equivalent(*manifest->source, file, same))
++            continue;
++        } catch (const std::filesystem::filesystem_error&) {
++          continue;
++        }
++        auto installed = InstallContent(file, {.require_running_title = false, .extract = false});
++        if (installed) {
++          REXSYS_INFO("package copy '{}' added to the hard drive", name);
++        } else {
++          REXSYS_WARN("package copy '{}' is not added, {}", name,
++                      installed.error().GetDescription());
++        }
++      }
++    }
++  }
++}
++
+ }  // namespace rex::xam
+diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
+index c7ca9e315814b0c9dda97bd72e6a371b75ef251f..af38302a71ed795b0180f3481f487d83a718315f 100644
+--- a/src/xam/xam_content.cpp
++++ b/src/xam/xam_content.cpp
+@@ -219,19 +219,51 @@ u32 XamContentGetLicenseMask_entry(MappedU32 mask_ptr, MappedVoid overlapped_ptr
+   }
+ }
+ 
+-u32 XamContentResolve_entry([[maybe_unused]] u32 user_index,
+-                            [[maybe_unused]] MappedVoid content_data_ptr,
+-                            [[maybe_unused]] MappedVoid buffer_ptr,
+-                            [[maybe_unused]] u32 buffer_size, [[maybe_unused]] u32 unk1,
+-                            [[maybe_unused]] u32 unk2, [[maybe_unused]] u32 unk3) {
+-  REX_XAM_STUB("XamContentResolve");
+-  return kernel::X_ERROR_NOT_FOUND;
++/**
++ * Writes the guest path of a package file, which titles open directly, for example to copy the
++ * packages of a content install disc to the hard drive. create asks for a path to write; the disc
++ * refuses it. The meaning of the two last arguments remains unverified.
++ */
++u32 XamContentResolve_entry(u32 user_index, MappedVoid content_data_ptr, MappedVoid buffer_ptr,
++                            u32 buffer_size, u32 create, [[maybe_unused]] u32 unk2,
++                            [[maybe_unused]] u32 unk3) {
++  auto& title = CurrentTitle();
++  if (!content_data_ptr || !buffer_ptr || !buffer_size ||
++      !title.heap.IsGuestRangeAccessible(content_data_ptr.GetGuestAddress(),
++                                         sizeof(kernel::XCONTENT_DATA), kernel::kMemoryProtectRead) ||
++      !title.heap.IsGuestRangeAccessible(buffer_ptr.GetGuestAddress(), buffer_size,
++                                         kernel::kMemoryProtectWrite))
++    return kernel::X_ERROR_INVALID_PARAMETER;
++  auto& xam = CurrentXAM();
++  const auto data = *content_data_ptr.As<const kernel::XCONTENT_DATA*>();
++  const auto device = GetContentDeviceInfo(data.device_id);
++  if (!device) return kernel::X_ERROR_DEVICE_NOT_CONNECTED;
++  if (create && device->device_type == DeviceType::kODD) return kernel::X_ERROR_ACCESS_DENIED;
++  u64 xuid = 0;
++  if (static_cast<kernel::XContentType>(data.content_type) != kernel::XContentType::kMarketplaceContent) {
++    auto& profile = xam.GetUserProfile();
++    auto session_lock = profile.LockSettings();
++    if (user_index != 0 || !profile.identity().signin_state) return kernel::X_ERROR_NO_SUCH_USER;
++    xuid = profile.GetXUID();
++  }
++  std::string path;
++  if (const u32 result = xam.GetContentManager().ResolveContentFile(data, xuid, path);
++      result != kernel::X_ERROR_SUCCESS)
++    return result;
++  if (path.size() >= buffer_size) return kernel::X_ERROR_INSUFFICIENT_BUFFER;
++  char* buffer = buffer_ptr.As<char*>();
++  std::copy(path.begin(), path.end(), buffer);
++  buffer[path.size()] = '\0';
++  REXXAM_DEBUG("XamContentResolve: '{}'{}", path, create ? " for writing" : "");
++  return kernel::X_ERROR_SUCCESS;
+ }
+ 
+ u32 XamContentCreateEnumerator_entry(u32 user_index, u32 device_id,
+                                      u32 content_type, [[maybe_unused]] u32 content_flags,
+                                      u32 items_per_enumerate, MappedU32 buffer_size_ptr,
+                                      MappedU32 handle_out) try {
++  // Package copies a title finished writing join the hard drive before it looks for them.
++  CurrentXAM().GetContentManager().RegisterCopiedPackages();
+   auto& profile = CurrentXAM().GetUserProfile();
+   auto session_lock = profile.LockSettings();
+   if (!handle_out || !items_per_enumerate || items_per_enumerate > UINT32_MAX / sizeof(kernel::XCONTENT_DATA))
+@@ -282,6 +314,17 @@ u32 XamContentCreateEnumerator_entry(u32 user_index, u32 device_id,
+     }
+   }
+ 
++  // The disc in the drive offers its packages too, for example a content install disc.
++  if (!saved && (!device_id || device_info->device_type == DeviceType::kODD)) {
++    for (const u64 owner : xuid != 0 ? std::vector<u64>{xuid, 0} : std::vector<u64>{0}) {
++      for (const auto& content_data : CurrentXAM().GetContentManager().ListOpticalContent(
++               owner, static_cast<rex::kernel::XContentType>(content_type))) {
++        auto item = items.Append<kernel::XCONTENT_DATA>();
++        *item = content_data;
++      }
++    }
++  }
++
+   REXXAM_DEBUG("XamContentCreateEnumerator: added {} items to enumerator", items.GetItemCount());
+ 
+   kernel::X_HANDLE handle = kernel::kXInvalidHandleValue;
