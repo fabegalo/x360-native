@@ -38,6 +38,12 @@ void Validate(RendererSettings s) {
   if (s.renderer == Renderer::Native && !s.experimental)
     throw std::runtime_error("Native is experimental; current title/gameplay validation has not been completed. Explicit development access is required.");
 }
+bool IsResolveReadbackOption(std::string_view arg) {
+  std::string name(arg.substr(0, arg.find('=')));
+  if (!name.starts_with("--")) return false;
+  std::replace(name.begin() + 2, name.end(), '-', '_');
+  return name == "--gpu.xenos.readback_resolve" || name == "--xenos.readback_resolve" || name == "--readback_resolve";
+}
 }
 RendererSettings LoadRendererSettings(const ProjectPaths& paths) {
   const auto file = paths.local() / "graphics.toml";
@@ -116,8 +122,10 @@ std::vector<std::string> SessionRendererArguments(const std::vector<std::string>
                                                 RendererSettings settings) {
   Validate(settings);
   std::vector<std::string> result;
+  bool resolve_readback_chosen = false;
   for (size_t i = 0; i < args.size(); ++i) {
     const auto& arg = args[i];
+    if (IsResolveReadbackOption(arg)) resolve_readback_chosen = true;
     // Session controls are authoritative; manifests cannot activate enhancements
     // behind the user's selection or carry them into the Xenos baseline.
     bool timing_option = false;
@@ -153,6 +161,11 @@ std::vector<std::string> SessionRendererArguments(const std::vector<std::string>
   result.push_back(std::string("--gpu.driver=") +
       (settings.renderer == Renderer::Native ? "native-" : "") +
       (settings.api == GraphicsApi::Vulkan ? "vulkan" : "d3d12"));
+  // Console memory is unified: the CPU reads what the GPU resolved. Without
+  // this, Xenos leaves the previous bytes there (Forza 3 builds its road from
+  // them). Native always publishes resolves. A manifest may choose otherwise.
+  if (settings.renderer == Renderer::Xenos && !resolve_readback_chosen)
+    result.push_back("--gpu.xenos.readback_resolve=full");
   const bool enhanced = settings.renderer == Renderer::Native && settings.enhanced;
   if (settings.renderer == Renderer::Native) {
     result.push_back(enhanced ? "--native_enhanced=true" : "--native_enhanced=false");

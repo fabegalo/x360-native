@@ -1238,6 +1238,26 @@ registrado como limitação conhecida; `full` permanece uma opção de diagnóst
 A sincronização seletiva não foi implementada e depende de nova validação antes
 de mudar o contrato compartilhado de memória/GPU.
 
+**Decisão do mantenedor (21/12/2026), substitui a de 01/12:** sessões Xenos usam
+`gpu.xenos.readback_resolve=full`, a menos que o manifesto do título escolha
+outro valor. No Forza Motorsport 3, com `none`, o asfalto exibia pedaços de
+ícones do menu durante a corrida; com `full` (Xenos/D3D12), o usuário relatou a
+pista correta. O argumento vem do supervisor; o padrão do SDK continua `none`
+para executáveis abertos fora de uma sessão. Custo no Forza 3 (Xenos/D3D12,
+1280×720, RTX 4070, um par de corridas dirigidas à mão, quadros com número de
+draws parecido): `none`/`full` 57,2/51,0 FPS, CPU por quadro 49,1/55,7 ms
+(+13,5%), quadros acima de 25 ms 4,3%/17,4%, submissões à GPU por quadro 5/13. O
+perfil mostrou que o custo era traduzir cada submissão na thread de comandos (3,5
+ms por quadro), não a cópia, que a CPU quase nunca lê. O patch 0368 passa
+tradução e envio D3D12 para uma thread ordenada, como o 0157 no Vulkan. Numa
+corrida que alternou os modos a cada 240 quadros (12 blocos por modo, carga mais
+leve que a do par acima), `full` sem o patch, `full` com o patch e `none` sem o
+patch deram 59,0, 59,7 e 58,9 FPS e 1,3%, 0,3% e 1,6% de quadros acima de 25 ms.
+O usuário não relatou defeito visual fora do asfalto, esperado nos trechos
+`none`. A medição usou uma DLL de diagnóstico; falta confirmar com os títulos
+preparados de novo. O reteste do corte preto da transição com o novo padrão
+continua pendente. Dados em `.local/evidence/benchmarks/fm3-readback-20261221/`.
+
 O diagnóstico mostrou descarte de 8 frames convidados/1792 bytes após a intro
 e 256/1536 bytes de saída nas trocas. 0025 desliga o callback de preenchimento,
 processa a fila pelo conversor/mix normal, faz flush e aguarda esvaziamento antes

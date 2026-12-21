@@ -25,9 +25,10 @@ TEST_CASE("fullscreen preference persists independently and old settings remain 
 }
 // The default session API of this host: D3D12 on Windows, Vulkan elsewhere.
 const std::string kDefaultBackend = RendererSettings{}.api == GraphicsApi::Vulkan ? "vulkan" : "d3d12";
+const std::string kResolveReadback = "--gpu.xenos.readback_resolve=full";
 TEST_CASE("global renderer overrides manifests and requires development access", "[renderer]") {
   const std::vector<std::string> args{"--gpu_plugin=xenos", "--mnk_mode=true", "--gpu_plugin", "other", "--gpu-plugin=native"};
-  CHECK(SessionRendererArguments(args, {}) == std::vector<std::string>{"--mnk_mode=true", "--gpu.driver=" + kDefaultBackend});
+  CHECK(SessionRendererArguments(args, {}) == std::vector<std::string>{"--mnk_mode=true", "--gpu.driver=" + kDefaultBackend, kResolveReadback});
   CHECK(SessionRendererArguments(args, {Renderer::Native, true}) == std::vector<std::string>{
       "--mnk_mode=true", "--gpu.driver=native-" + kDefaultBackend, "--native_enhanced=false",
       "--native_framerate=30", "--native_present_rate=0", "--native_scale_x=1", "--native_scale_y=1",
@@ -37,9 +38,21 @@ TEST_CASE("global renderer overrides manifests and requires development access",
   CHECK_THROWS(SessionRendererArguments({"--gpu.driver"}, {}));
   CHECK_THROWS(SessionRendererArguments({"--gpu.driver", "--foo"}, {}));
   CHECK(SessionRendererArguments({"--gpu.driver=native-vulkan", "--gpu.driver", "none"}, {}) ==
-        std::vector<std::string>{"--gpu.driver=" + kDefaultBackend});
+        std::vector<std::string>{"--gpu.driver=" + kDefaultBackend, kResolveReadback});
   CHECK_THROWS(SessionRendererArguments({"--"}, {}));
-  CHECK(SessionRendererArguments({"=value"}, {}) == std::vector<std::string>{"=value", "--gpu.driver=" + kDefaultBackend});
+  CHECK(SessionRendererArguments({"=value"}, {}) == std::vector<std::string>{"=value", "--gpu.driver=" + kDefaultBackend, kResolveReadback});
+}
+TEST_CASE("Xenos sessions publish resolves to guest memory unless the manifest chooses", "[renderer][readback]") {
+  const std::string driver = "--gpu.driver=" + kDefaultBackend;
+  for (const std::string option : {"--gpu.xenos.readback_resolve", "--gpu.xenos.readback-resolve", "--readback_resolve"}) {
+    CHECK(SessionRendererArguments({option + "=none"}, {}) == std::vector<std::string>{option + "=none", driver});
+    CHECK(SessionRendererArguments({option, "none"}, {}) == std::vector<std::string>{option, "none", driver});
+  }
+  // Another setting that only shares the prefix is not a choice.
+  const std::string fallback = "--gpu.xenos.readback_resolve_watch_fallback=0";
+  CHECK(SessionRendererArguments({fallback}, {}) == std::vector<std::string>{fallback, driver, kResolveReadback});
+  const auto native = SessionRendererArguments({}, {Renderer::Native, true});
+  CHECK(std::count(native.begin(), native.end(), kResolveReadback) == 0);
 }
 TEST_CASE("global renderer persists and session snapshot does not change", "[renderer]") {
   const auto root = PathFromUtf8(X360N_SOURCE_ROOT) / ".local/tmp" / UniqueTempPath("renderer").filename();
@@ -72,7 +85,7 @@ TEST_CASE("graphics API migrates old files and strips every conflicting manifest
   CHECK(session.api == GraphicsApi::Vulkan);
   CHECK(LoadRendererSettings(paths).api == RendererSettings{}.api);
   const std::vector<std::string> args{"--gpu_backend", "any", "--gpu-backend=d3d12", "--gpu_plugin=native", "--mnk_mode=true"};
-  CHECK(SessionRendererArguments(args, session) == std::vector<std::string>{"--mnk_mode=true", "--gpu.driver=vulkan"});
+  CHECK(SessionRendererArguments(args, session) == std::vector<std::string>{"--mnk_mode=true", "--gpu.driver=vulkan", kResolveReadback});
   CHECK_THROWS(SessionRendererArguments({"--gpu-backend"}, session));
   CHECK_THROWS(SessionRendererArguments({"--gpu_backend", "--foo"}, session));
   CHECK_THROWS(CheckSessionRenderer(root / "game.exe", session)); // Missing preflight.

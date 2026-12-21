@@ -116,7 +116,7 @@ foram auditados de novo.
 | `cfd00b4` corrida no cache de pipelines Vulkan | Equivalente: versão em data e cache de driver com vida do cache, threads unidas antes |
 | `f60fa20` patches por canto na tesselação Vulkan | Já implementado (3/4 pontos para CP-indexed) |
 | `7247cf8` depth bias em shader para unorm24 sobre float32 | Incorporado (0354); só altera GPUs sem D24 (AMD) |
-| `6aba857` resolve `full` nos pontos de sincronização | Incorporado (0355); `readback_resolve=none` continua o padrão |
+| `6aba857` resolve `full` nos pontos de sincronização | Incorporado (0355); sessões Xenos usam `full` por padrão desde 21/12/2026 |
 | `47c5fe5` resolve `full` no primeiro acesso da CPU | Incorporado (0353/0356/0358) por página; localmente, leituras de índices, escritas da CP por span e MEMEXPORT também entregam, e chaves sem resolve há 60 quadros são copiadas. Como no Canary, todo draw descarrega o readback pendente que lê; localmente a faixa é copiada (spans não disparam watches), e escritas da GPU invalidam índices convertidos |
 | `43b0957`, `d6dbd93` encerramento e volta ao dashboard | Desnecessário: título em processo próprio no supervisor; reset do anel já é seguro |
 | `e6b1dbd`, `9197b02`, `4c5f250` FPS e diálogo de perda do dispositivo | Desnecessário: contadores e erros próprios do runtime |
