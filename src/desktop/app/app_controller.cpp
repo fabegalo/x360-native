@@ -343,6 +343,22 @@ void RebuildRows(App& a) {
 void KeepSelectionVisible(App& a) {
   if (std::find(a.rows.begin(), a.rows.end(), a.selected) == a.rows.end()) a.selected = a.rows.empty() ? a.targets.size() : a.rows.front();
 }
+size_t ConsoleDashboard(const App& a, size_t fallback) {
+  // The one last chosen on the Dashboard page, else one that is ready: a stale version
+  // registered later must not hide a ready console.
+  if (a.checked.size() != a.targets.size()) return fallback;
+  const auto session = [&](size_t i) { return i < a.targets.size() && a.targets[i].kind == "dashboard" && a.targets[i].session; };
+  for (size_t i = 0; i < a.targets.size(); ++i)
+    if (session(i) && !a.console_dashboard.empty() && a.targets[i].id == a.console_dashboard) return i;
+  if (session(fallback) && StatusOf(a, fallback) == Row::Ready) return fallback;
+  for (size_t i = 0; i < a.targets.size(); ++i)
+    if (session(i) && StatusOf(a, i) == Row::Ready) return i;
+  return fallback;
+}
+bool ListedGame(const App& a, size_t i) {
+  return i < a.targets.size() && i < a.checked.size() && a.targets[i].kind != "dashboard" &&
+      a.checked[i].added && !SecondaryDisc(a.targets, a.targets[i]);
+}
 // All games use the same persistent import/removal lifecycle.
 bool Removable(const App& a) {
   if (a.selected >= a.targets.size() || a.checked.size() != a.targets.size()) return false;
@@ -355,6 +371,13 @@ void UpdateRendererControls(App& a) {
   a.sharpness_text = std::to_string(a.renderer_settings.present_effect == "cas" ? a.renderer_settings.cas_sharpness : 100 - a.renderer_settings.fsr_sharpness_reduction / 2);
 }
 
+// A game on several discs is one entry: say so where its state is explained.
+static std::string DiscNote(const App& a, const Target& t) {
+  const auto members = OpticalDiscMembers(a.targets, t);
+  if (members.size() < 2) return {};
+  return "\n" + Tr("Jogo em ", "Game on ") + std::to_string(t.disc_count) +
+      Tr(" discos: o console troca para o disco que o jogo pedir.", " discs: the console changes to the disc the game asks for.");
+}
 void InspectSelected(App& a) {
   a.current = {};
   a.current.inputs_ok = false;
@@ -419,8 +442,11 @@ void InspectSelected(App& a) {
       chip(Tr("Falha na última tentativa", "Last attempt failed"), Tone::Err);
       a.status = a.current.launch_candidate ? retry_message :
           Tr("A última tentativa falhou. Selecione Ver erro para consultar o motivo.", "The last attempt failed. Select View error to see the cause.");
-      if (a.current.launch_candidate && !t.session)
-        primary(Tr("Preparado para My Games", "Prepared for My Games"));
+      // The build is valid: the next try starts the console again.
+      if (a.current.launch_candidate && !t.session) {
+        a.next_action = kStartConsole;
+        primary(Tr("Iniciar Xbox 360", "Start Xbox 360"));
+      }
     } else if (row == Row::Imported) {
       chip(a.current.receipt_stale ? Tr("Precisa preparar de novo", "Needs preparing again") : Tr("Não preparado", "Not prepared"), Tone::Warn);
       a.status = a.current.receipt_stale ?
@@ -429,10 +455,13 @@ void InspectSelected(App& a) {
           Tr("Selecione Preparar para usar este conteúdo no computador.",
              "Select Prepare to use this content on your computer.");
     } else if (row == Row::Ready) {
-      chip(t.session ? Tr("Pronta para iniciar", "Ready to start") : Tr("Preparado", "Prepared"), Tone::Ok);
-      primary(t.session ? Tr("Iniciar Xbox 360", "Start Xbox 360") : Tr("Preparado para My Games", "Prepared for My Games"));
-      a.status = Tr("Preparação em dia. Inicie seus jogos pela My Games da dashboard.",
-                    "Preparation up to date. Start your games through the dashboard's My Games.");
+      chip(t.session ? Tr("Pronta para iniciar", "Ready to start") : Tr("Pronto", "Ready"), Tone::Ok);
+      primary(Tr("Iniciar Xbox 360", "Start Xbox 360"));
+      if (!t.session) a.next_action = kStartConsole;
+      a.status = t.session ? Tr("Preparação em dia. Inicie seus jogos pela My Games da dashboard.",
+                                "Preparation up to date. Start your games through the dashboard's My Games.") :
+          Tr("Pronto para jogar. Inicie o Xbox 360 e abra o jogo em My Games.",
+             "Ready to play. Start the Xbox 360 and open the game in My Games.") + DiscNote(a, t);
     } else {
       chip(Tr("Verificação pendente", "Verification pending"), Tone::Info);
       a.status = Tr("Selecione Preparar para verificar os arquivos e deixar o conteúdo pronto.",
@@ -481,7 +510,7 @@ void InspectSelected(App& a) {
     if (!missing.empty()) state += "\n" + Tr("Próximo conjunto: ", "Next set: ") + missing;
     chip(added ? Tr("Conteúdo incompleto", "Content incomplete") : Tr("Aguardando arquivos", "Waiting for files"), added ? Tone::Err : Tone::Warn);
   } else if (!a.current.prepared) chip(Tr("Pronto para preparar", "Ready to prepare"), Tone::Info);
-  else chip(t.session ? Tr("Pronta para iniciar", "Ready to start") : Tr("Preparado para a My Games", "Prepared for My Games"), Tone::Ok);
+  else chip(t.session ? Tr("Pronta para iniciar", "Ready to start") : Tr("Pronto", "Ready"), Tone::Ok);
   if (!t.importable && !t.generic_aot) {
     state = Tr("Preparação ainda indisponível para esta versão.\nConsulte a pendência no Diagnóstico; seus arquivos serão preservados.", "Preparation is not yet available for this version.\nSee Diagnostics for its requirements; your files are preserved.");
     chip(Tr("Indisponível", "Unavailable"), Tone::Warn);
@@ -489,13 +518,20 @@ void InspectSelected(App& a) {
   if (t.session && !t.launch_library && a.current.inputs_ok && a.current.prepared)
     state = Tr("Dashboard pronta para iniciar.",
                "Dashboard ready to start.");
-  if (t.generic_aot) state = a.current.prepared ? Tr("Preparação concluída. Abra o jogo pela My Games.", "Preparation complete. Open the game in My Games.") :
+  if (t.generic_aot) state = a.current.prepared ? Tr("Pronto para jogar. Inicie o Xbox 360 e abra o jogo em My Games.", "Ready to play. Start the Xbox 360 and open the game in My Games.") :
       Tr("Selecione Preparar para adicionar este jogo à My Games.", "Select Prepare to add this game to My Games.");
-  if (a.games && a.current.prepared) primary(Tr("Preparado para My Games", "Prepared for My Games"));
+  if (a.games && a.current.prepared) { a.next_action = kStartConsole; primary(Tr("Iniciar Xbox 360", "Start Xbox 360")); }
+  if (a.games) state += DiscNote(a, t);
   if (t.catalogued) {
     detail += "\nTitle ID: " + (t.title_id.empty() ? "—" : t.title_id) +
       "\nVersion: " + (t.version.empty() ? "—" : t.version) +
       "\nMedia ID: " + (t.media_id.empty() ? "—" : t.media_id) + "\nOriginal PE: " + t.original_name;
+    // A multi-disc game is one entry; its other discs go in the drive when the game asks.
+    if (const auto members = OpticalDiscMembers(a.targets, t); members.size() > 1) {
+      std::string numbers;
+      for (const auto* disc : members) numbers += (numbers.empty() ? "" : ", ") + std::to_string(disc->disc_number);
+      detail += Tr("\nDiscos importados: ", "\nImported discs: ") + numbers + Tr(" de ", " of ") + std::to_string(t.disc_count);
+    }
   }
   if (!t.user_root.empty()) detail += "\nData: " + Utf8(t.user_root);
   if (a.current.prepared && a.current.interrupted) state = retry_message;
@@ -553,10 +589,11 @@ void Load(App& a, const fs::path& root, InspectionMode mode) {
   a.selected = a.targets.size();
   for (size_t i = 0; i < a.targets.size(); ++i) {
     if ((a.targets[i].kind != "dashboard") != a.games) continue;
-    if (a.games && !a.checked.at(i).added) continue;
+    if (a.games && !ListedGame(a, i)) continue;
     a.dashboard_indices.push_back(i);
     if (!a.games && (a.dashboard_indices.size() == 1 || a.targets[i].session)) a.selected = i;
   }
+  if (!a.games) a.selected = ConsoleDashboard(a, a.selected);
   if (a.games && !a.dashboard_indices.empty()) a.selected = a.dashboard_indices.front();
   RebuildRows(a);
   if (a.games && !a.rows.empty() && std::find(a.rows.begin(), a.rows.end(), a.selected) == a.rows.end()) a.selected = a.rows.front();
@@ -809,13 +846,17 @@ bool Enabled(const App& a, int id) {
     // Windows: Vulkan is an experimental API (Xenos or Native); Linux/macOS: the default.
     case kApiVulkan: return configured && (!windows || native);
     case kRemove: return !a.busy && !a.initializing && Removable(a);
+    case kInsertDisc: return !a.busy && !a.initializing && has && InsertableDisc(a.targets[a.selected]) &&
+                             a.targets[a.selected].id != a.tray_disc;
+    case kEjectDisc: return !a.busy && !a.tray_disc.empty();
     case kPrimary: {
       const bool preparable = has && (a.targets[a.selected].importable || a.targets[a.selected].generic_aot);
       const bool ok = a.next_action == kFolder || a.next_action == kDashboards || a.next_action == kImportPage ||
         (a.next_action == kImport && !a.root.empty()) ||
         (a.next_action == kPrepare && preparable && !a.current.prepared && (a.current.inputs_ok || a.current.verification_pending) && a.environment.writable && a.environment.architecture) ||
         (a.next_action == kVerifyTarget && a.current.verification_pending && a.current.launch_candidate) ||
-        (a.next_action == kLaunch && (a.current.prepared || a.current.launch_candidate) && a.environment.graphics);
+        (a.next_action == kLaunch && (a.current.prepared || a.current.launch_candidate) && a.environment.graphics) ||
+        (a.next_action == kStartConsole && a.environment.graphics);
       return !a.busy && ok;
     }
     case kEnhanced: return configured && native && a.renderer_settings.renderer == Renderer::Native;
@@ -908,6 +949,7 @@ std::string Label(const App& a, int id) {
        {kCaptureCrash, "Salvar relatório em caso de falha", "Save a report if a session fails"},
        {kRetry, "Tentar novamente", "Try again"}, {kBannerDetails, "Diagnóstico", "Diagnostics"}, {kBannerLibrary, "Ver biblioteca", "View library"},
        {kDismiss, "Fechar", "Dismiss"}, {kRemove, "Remover da biblioteca", "Remove from library"},
+       {kInsertDisc, "Inserir na bandeja", "Insert in disc tray"}, {kEjectDisc, "Ejetar disco", "Eject disc"},
        {kOpenLogs, "Abrir registros", "Open logs"}};
   if (id == kPrimary) return a.primary_label;
   if (id == kViewIssue) return a.chip_tone == Tone::Err ? Tr("Ver erro", "View error") : Tr("Ver detalhes", "View details");
@@ -930,7 +972,7 @@ std::string OptionCaption(const App& a, int id) {
 }
 const char* PrimaryGlyph(const App& a) {
   if (a.next_action == kDashboards) return "dashboard";
-  return a.next_action == kLaunch ? "play" : a.next_action == kPrepare ? "tools" : a.next_action == kImport ? "file" :
+  return a.next_action == kLaunch || a.next_action == kStartConsole ? "play" : a.next_action == kPrepare ? "tools" : a.next_action == kImport ? "file" :
          a.next_action == kImportPage ? "add" : a.next_action == kFolder ? "folder" : "settings";
 }
 
@@ -1103,6 +1145,14 @@ void Command(App& a, int id) {
       a.prompt = Prompt{"x360-native", question, {Tr("Instalar", "Install"), Tr("Cancelar", "Cancel")}, false, [](App& app, int answer) { if (answer == 0) StartUpdate(app); }};
       return;
     }
+    if (id == kInsertDisc || id == kEjectDisc) {
+      // Console hardware state for the next session; a running session keeps
+      // the disc it started with, as the supervisor verified it.
+      if (!Enabled(a, id)) return;
+      a.tray_disc = id == kInsertDisc ? a.targets[a.selected].id : std::string();
+      InspectSelected(a);
+      return;
+    }
     if (id == kRemove) {
       if (!Removable(a)) return;
       const auto& t = a.targets[a.selected];
@@ -1138,6 +1188,12 @@ void Command(App& a, int id) {
       Load(a, a.root, InspectionMode::Full); return;
     }
     if (id == kPrepare) { Prepare(a); return; }
+    // A game starts through the console: Home's dashboard opens, and the game is in its My Games.
+    if (id == kStartConsole) {
+      Navigate(a, kHome); Load(a, a.root);
+      if (a.next_action == kLaunch && (a.current.prepared || a.current.launch_candidate)) Start(a, kLaunch);
+      return;
+    }
     if (id == kLaunch || id == kVerifyTarget) {
       InspectSelected(a);
       if ((id == kLaunch && (a.current.prepared || a.current.launch_candidate)) ||
@@ -1146,7 +1202,11 @@ void Command(App& a, int id) {
   });
 }
 void SelectRow(App& a, size_t row) {
-  if (row < a.rows.size()) { a.selected = a.rows[row]; Guard(a, [&] { InspectSelected(a); }); }
+  if (row < a.rows.size()) {
+    a.selected = a.rows[row];
+    if (!a.games && a.targets[a.selected].session) a.console_dashboard = a.targets[a.selected].id;
+    Guard(a, [&] { InspectSelected(a); });
+  }
 }
 void SetQuery(App& a, const std::string& text) {
   a.query = Lower(text);

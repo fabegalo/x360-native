@@ -527,19 +527,46 @@ void RemoveGame(const ProjectPaths& paths, const std::vector<Target>& catalog, c
   io::remove(record);
 }
 
-std::string OpticalDiscArgument(const std::vector<Target>& catalog,
-                                const fs::path& active_root) {
-  const auto active = std::find_if(catalog.begin(), catalog.end(), [&](const auto& target) {
-    return InGameLibrary(target) && target.disc_number && target.disc_count > 1 &&
-        io::weakly_canonical(target.game_root) == io::weakly_canonical(active_root);
-  });
-  if (active == catalog.end()) return {};
-  toml::array discs;
+bool InsertableDisc(const Target& target) {
+  // Only media imported from a disc (default XContent type, no package
+  // identity) can sit in the drive; Arcade and Games on Demand are packages.
+  return InGameLibrary(target) && target.disc_number && target.disc_count >= target.disc_number &&
+      target.import_error.empty() && !target.inputs.empty() && target.library.content_type == "00004000";
+}
+
+namespace {
+bool SameDiscSet(const Target& disc, const Target& member) {
+  return InGameLibrary(disc) && disc.disc_number && disc.title_id == member.title_id &&
+      disc.version == member.version && disc.base_version == member.base_version &&
+      disc.region == member.region && disc.disc_count == member.disc_count;
+}
+}
+
+std::vector<const Target*> OpticalDiscMembers(const std::vector<Target>& catalog, const Target& member) {
+  if (!InGameLibrary(member) || !member.disc_number) return {&member};
+  std::vector<const Target*> members;
+  for (const auto& disc : catalog)
+    if (SameDiscSet(disc, member) && disc.library.content_type == member.library.content_type)
+      members.push_back(&disc);
+  // member may be a copy of its catalog entry.
+  if (std::none_of(members.begin(), members.end(), [&](const Target* disc) { return disc->id == member.id; }))
+    members.push_back(&member);
+  std::stable_sort(members.begin(), members.end(), [](const Target* a, const Target* b) { return a->disc_number < b->disc_number; });
+  return members;
+}
+
+bool SecondaryDisc(const std::vector<Target>& catalog, const Target& target) {
+  return OpticalDiscMembers(catalog, target).front()->disc_number < target.disc_number;
+}
+
+OpticalDiscSet VerifiedOpticalDiscSet(const std::vector<Target>& catalog, const Target& member) {
+  if (!InGameLibrary(member) || !member.disc_number)
+    throw std::runtime_error("Not an imported optical disc: " + member.label);
+  OpticalDiscSet set;
+  set.inserted = member.disc_number;
   std::set<unsigned> numbers;
   for (const auto& disc : catalog) {
-    if (!InGameLibrary(disc) || !disc.disc_number || disc.title_id != active->title_id ||
-        disc.version != active->version || disc.base_version != active->base_version ||
-        disc.region != active->region || disc.disc_count != active->disc_count) continue;
+    if (!SameDiscSet(disc, member)) continue;
     if (!numbers.insert(disc.disc_number).second)
       throw std::runtime_error("Ambiguous optical disc " + std::to_string(disc.disc_number) + "; multiple imported revisions match this session.");
     if (!disc.import_error.empty() || disc.inputs.empty())
@@ -557,10 +584,42 @@ std::string OpticalDiscArgument(const std::vector<Target>& catalog,
       if (Key(Utf8(relative)) == "default.xex") executable_hash = input.sha256;
     }
     if (executable_hash.empty()) throw std::runtime_error("Optical disc has no verified default.xex");
-    discs.push_back(toml::table{{"number", disc.disc_number}, {"root", Utf8(disc.game_root)}, {"sha256", executable_hash}});
+    set.discs.push_back({disc.disc_number, disc.game_root, executable_hash});
   }
+  return set;
+}
+
+std::string OpticalDiscArgument(const std::vector<Target>& catalog,
+                                const fs::path& active_root, const OpticalDiscSet& tray) {
+  const auto root = io::weakly_canonical(active_root);
+  OpticalDiscSet set;
+  if (const auto running = std::find_if(tray.discs.begin(), tray.discs.end(), [&](const auto& disc) {
+        return io::weakly_canonical(disc.root) == root;
+      }); running != tray.discs.end()) {
+    // A title started from the drive reads its media there; the running disc
+    // is the inserted one, whatever its number.
+    set = tray;
+    set.inserted = running->number;
+  } else if (const auto active = std::find_if(catalog.begin(), catalog.end(), [&](const auto& target) {
+        return InGameLibrary(target) && target.disc_number && target.disc_count > 1 &&
+            io::weakly_canonical(target.game_root) == root;
+      }); active != catalog.end()) {
+    // A multi-disc title needs its own set in the single drive; it displaces
+    // the tray disc for this title, as the disc must be changed on a console.
+    set = VerifiedOpticalDiscSet(catalog, *active);
+    set.inserted = 0;
+  } else if (!tray.discs.empty()) {
+    set = tray;  // The disc stays in the drive beside this title.
+  } else {
+    return {};
+  }
+  toml::array discs;
+  for (const auto& disc : set.discs)
+    discs.push_back(toml::table{{"number", disc.number}, {"root", Utf8(disc.root)}, {"sha256", disc.xex_sha256}});
+  toml::table table{{"discs", std::move(discs)}};
+  if (set.inserted) table.insert("inserted", set.inserted);
   std::ostringstream encoded;
-  encoded << toml::toml_formatter(toml::table{{"discs", std::move(discs)}});
+  encoded << toml::toml_formatter(table);
   const auto argument = "--title.optical_discs=" + encoded.str();
   if (argument.size() > 24000) throw std::runtime_error("Optical disc descriptor exceeds the session command-line budget");
   return argument;

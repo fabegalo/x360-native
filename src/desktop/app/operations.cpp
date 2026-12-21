@@ -327,7 +327,10 @@ void Start(App& a, int action, fs::path source) {
   a.operation_target = target.id;
   a.show_details = false; a.settings = false;
   const bool capture_crash = a.capture_crash;
-  a.worker = std::thread([&a, target, action, source, capture_crash] {
+  // A removed or changed import leaves the drive empty rather than failing the session.
+  const auto tray = std::find_if(a.targets.begin(), a.targets.end(), [&](const auto& t) { return t.id == a.tray_disc; });
+  const std::string tray_disc = tray != a.targets.end() && InsertableDisc(*tray) ? a.tray_disc : std::string();
+  a.worker = std::thread([&a, target, action, source, capture_crash, tray_disc] {
     auto progress = [&a](std::string text) { Post(a, [text = std::move(text)](App& app) { OnProgress(app, text); }); };
     auto verify_target = [&] {
       if (!a.pending_snapshot) { a.pending_targets = a.targets; a.pending_checked = a.checked; }
@@ -382,7 +385,10 @@ void Start(App& a, int action, fs::path source) {
           throw std::runtime_error("Esta instalação precisa ser atualizada. Selecione novamente o ambiente em Configurações. Seus jogos e dados serão preservados.");
       }
       if (action == kRemove) {
-        RemoveGame(ProjectPaths{a.root}, a.targets, target.id);
+        // A multi-disc game goes whole: its later discs first, so a failure keeps it listed.
+        const auto members = OpticalDiscMembers(a.targets, target);
+        for (auto disc = members.rbegin(); disc != members.rend(); ++disc)
+          RemoveGame(ProjectPaths{a.root}, a.targets, (*disc)->id);
         finish((english ? target.label_en : target.label) + "\n" + Tr("Removido da biblioteca e da My Games. Saves, perfis e o arquivo original foram mantidos.", "Removed from the library and My Games. Saves, profiles and the original file were kept.")); return;
       }
       if (action == kPrepare && !target.aot) throw std::runtime_error("Import a valid XEX game before preparation.");
@@ -541,6 +547,7 @@ void Start(App& a, int action, fs::path source) {
         progress(Tr("Conferindo ", "Verifying ") + (english ? target.label_en : target.label));
         std::vector<std::string> args{"--root", Utf8(a.root), "session", Utf8(target.manifest), "--catalog-target", target.id, "--timeout", "0", "--closed-event", notification.name()};
         if (capture_crash) args.push_back("--crash-stack");
+        if (!tray_disc.empty()) { args.push_back("--insert-disc"); args.push_back(tray_disc); }
         if (!a.session_user_data.empty()) { args.push_back("--user-data-root"); args.push_back(Utf8(a.session_user_data)); }
         run(Supervisor(a), args, "session", notification.handle());
         finish(Tr("Sessão encerrada.", "Session ended."));

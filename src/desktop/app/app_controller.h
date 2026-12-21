@@ -33,6 +33,10 @@ Tone RowTone(Row row);
 bool Matches(const App& a, size_t i);
 void RebuildRows(App& a);
 bool Removable(const App& a);
+// The dashboard Home starts; fallback when none was chosen and none is ready.
+size_t ConsoleDashboard(const App& a, size_t fallback);
+// A game the library and Home show: added, and not a later disc of a game listed through its first disc.
+bool ListedGame(const App& a, size_t i);
 void InspectSelected(App& a);
 void Load(App& a, const std::filesystem::path& root, InspectionMode mode = InspectionMode::Preview);
 void Navigate(App& a, int id);

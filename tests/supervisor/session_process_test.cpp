@@ -43,6 +43,13 @@ struct Fixture {
           << "args = ['--gpu_plugin=native', '--role=" << role << "', '--mode=" << mode << "']\n";
       if (role == "dashboard") out << "launch_targets = ['../game/game_manifest.toml']\ndashboard_return_flags = [256]\n";
       out.close();
+      // A session root is an original dashboard registration.
+      if (role == "dashboard")
+        std::ofstream(manifest.parent_path() / "preparation.toml")
+            << "label='Dashboard fixture'\nlimitations='Synthetic session test'\n"
+            << "kind='dashboard'\ndashboard_version='2.0.1888.0'\n"
+            << "[[files]]\npath='dashboard.xex'\nsource_name='dashboard.xex'\nsha256='"
+            << DigestFile(xex)->sha256 << "'\n";
       WriteTestReceipt(paths, role, manifest, exe, {xex});
     }
   }
@@ -198,6 +205,19 @@ TEST_CASE("session dashboard version reaches the game and dashboard return", "[g
     const auto line = std::string(version) + "\n";
     CHECK(Read(f.paths.inputs() / "version-observed.txt") == line + line + line);
   }
+}
+TEST_CASE("a game cannot be a session root without the dashboard's console parameters", "[session-root][cli]") {
+  Fixture f("version");
+  auto result = RunProcess({PathFromUtf8(X360N_EXE),
+      {"--root", PathUtf8(f.root), "session", PathUtf8(f.root / "titles/game/game_manifest.toml"),
+       "--separate-windows", "--timeout", "10"},
+      f.root, f.root / "out.log", f.root / "err.log", 90s});
+  REQUIRE(result.launched);
+  CHECK(result.exit_code != 0);
+  CHECK(Read(f.root / "err.log").find("A session starts from an original dashboard") != std::string::npos);
+  // Refused before any title process starts.
+  CHECK_FALSE(fs::exists(f.paths.inputs() / "version-observed.txt"));
+  CHECK_FALSE(fs::exists(f.paths.inputs() / "observed.txt"));
 }
 TEST_CASE("session hands only its dashboard's verified avatar files to an avatar title", "[avatar][cli]") {
   for (const std::string variant : {"valid", "missing", "different", "version"}) {

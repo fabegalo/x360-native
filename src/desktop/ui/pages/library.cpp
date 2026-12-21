@@ -124,8 +124,12 @@ void ListPage(Ui& ui, const Frame& f, bool dashboard) {
     return;
   }
   const bool removable = !dashboard && Removable(a);
-  std::vector<int> actions{!dashboard && a.current.prepared ? kDashboards : kPrimary, kViewIssue};
+  // A ready game's primary action starts the console, whose My Games opens it.
+  std::vector<int> actions{kPrimary, kViewIssue};
   if (!a.current.inputs_ok && !a.current.verification_pending) actions.push_back(kAddContent);
+  // The console drive: a disc game goes in the tray; the dashboard sees it.
+  if (!dashboard && a.selected < a.targets.size() && InsertableDisc(a.targets[a.selected]))
+    actions.push_back(a.targets[a.selected].id == a.tray_disc ? kEjectDisc : kInsertDisc);
   if (removable) actions.push_back(kRemove);
   const float dh = std::max(s(dashboard ? 204 : 178), s(44) + actions.size() * s(44));
   const float row_h = s(76), content_h = float(a.rows.size()) * row_h;
@@ -174,7 +178,8 @@ void ListPage(Ui& ui, const Frame& f, bool dashboard) {
     const int id = actions[i];
     Button(ui, id, i == 0 ? Kind::Primary : Kind::Secondary,
       Rect(cx + cw - s(24) - aw, detail.Min.y + s(20) + i * s(44), aw, s(38)),
-      id == kDashboards ? "dashboard" : id == kViewIssue ? "info" : id == kRemove ? "remove" : id == kAddContent ? "add" : nullptr, 2);
+      id == kDashboards ? "dashboard" : id == kViewIssue ? "info" : id == kRemove ? "remove" : id == kAddContent ? "add" :
+      id == kInsertDisc || id == kEjectDisc ? "disc" : nullptr, 2);
   }
   if (dashboard) DashboardNeeds(ui, detail);
   ui.card = {};

@@ -376,6 +376,71 @@ TEST_CASE("session optical media uses verified catalog discs without preparing d
     auto other = games.back(); other.version = "9.9.9.9"; games.push_back(other);
     CHECK_NOTHROW(OpticalDiscArgument(games, root));
   }
+  SECTION("the set is one game listed through its first disc") {
+    const auto second = std::find_if(games.begin(), games.end(), [](const auto& game) { return game.disc_number == 2; });
+    REQUIRE(second != games.end());
+    CHECK_FALSE(SecondaryDisc(games, *first));
+    CHECK(SecondaryDisc(games, *second));
+    // A copy of a member, as the launcher's selection, finds the same set.
+    const Target copy = *second;
+    const auto members = OpticalDiscMembers(games, copy);
+    REQUIRE(members.size() == 2);
+    CHECK(members[0]->id == first->id);
+    CHECK(members[1]->id == second->id);
+    // Without its first disc, the later disc stands for the game.
+    const std::vector<Target> alone{*second};
+    CHECK_FALSE(SecondaryDisc(alone, alone[0]));
+    // Another revision is another game.
+    auto other = *second; other.version = "9.9.9.9";
+    CHECK_FALSE(SecondaryDisc(games, other));
+    CHECK(OpticalDiscMembers(games, other).size() == 1);
+  }
+}
+TEST_CASE("the console drive keeps one verified disc beside every session title", "[universal][optical-disc]") {
+  Fixture f;
+  auto bytes = Xex(); bytes[50] = 1; bytes[51] = 1;
+  Write(f.source / "default.xex", bytes);
+  ImportGame(f.paths, {}, f.source, f.source);
+  auto games = ReadCatalog(f.paths); REQUIRE(games.size() == 1);
+  const auto& disc = games[0];
+  REQUIRE(InsertableDisc(disc));
+  auto descriptor = [](const std::string& arg) {
+    REQUIRE(arg.starts_with("--title.optical_discs="));
+    return toml::parse(arg.substr(std::string("--title.optical_discs=").size()));
+  };
+  // A single disc launched from My Games keeps its hard-drive game mount.
+  CHECK(OpticalDiscArgument(games, disc.game_root).empty());
+  const auto tray = VerifiedOpticalDiscSet(games, disc);
+  REQUIRE(tray.discs.size() == 1);
+  CHECK(tray.inserted == 1);
+  CHECK(tray.discs[0].xex_sha256 == DigestFile(disc.game_root / "default.xex")->sha256);
+  SECTION("beside the dashboard the disc stays in the tray") {
+    const auto table = descriptor(OpticalDiscArgument(games, f.root / "dashboard", tray));
+    CHECK(table["inserted"].value<int64_t>() == 1);
+    REQUIRE(table["discs"].as_array());
+    CHECK(table["discs"].as_array()->size() == 1);
+  }
+  SECTION("a title started from the drive reads that drive") {
+    const auto table = descriptor(OpticalDiscArgument(games, disc.game_root, tray));
+    CHECK(table["inserted"].value<int64_t>() == 1);
+  }
+  SECTION("a multi-disc title displaces the tray with its own set") {
+    auto other = Xex(2); other[50] = 1; other[51] = 2;
+    Write(f.source / "default.xex", other);
+    ImportGame(f.paths, games, f.source, f.source);
+    games = ReadCatalog(f.paths);
+    const auto running = std::find_if(games.begin(), games.end(), [](const auto& game) { return game.disc_count == 2; });
+    REQUIRE(running != games.end());
+    const auto table = descriptor(OpticalDiscArgument(games, running->game_root, tray));
+    CHECK_FALSE(table.contains("inserted"));
+    CHECK(fs::equivalent(PathFromUtf8(*(*table["discs"].as_array())[0].as_table()->get("root")->value<std::string>()), running->game_root));
+  }
+  SECTION("packages are not discs") {
+    auto package = disc; package.library.content_type = "000D0000";
+    CHECK_FALSE(InsertableDisc(package));
+    auto incomplete = disc; incomplete.import_error = "missing";
+    CHECK_FALSE(InsertableDisc(incomplete));
+  }
 }
 TEST_CASE("universal library resumes catalogs in arbitrary existing input locations", "[universal]") {
   Fixture f; const auto id = ImportGame(f.paths, {}, f.source, f.source);

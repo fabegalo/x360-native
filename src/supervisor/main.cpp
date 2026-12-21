@@ -690,7 +690,7 @@ int Run(const ProjectPaths& p, const fs::path& exe_in, std::vector<std::string> 
   return r.exit_code == 0 ? kExitOk : kExitFailed;
 }
 
-int Session(const ProjectPaths& paths, const fs::path& manifest, int timeout, bool separate_windows, bool skip_boot_intro, bool crash_stack, const fs::path& user_data_root, const std::string& closed_event, const std::string& catalog_target, bool diagnostic_xenos) {
+int Session(const ProjectPaths& paths, const fs::path& manifest, int timeout, bool separate_windows, bool skip_boot_intro, bool crash_stack, const fs::path& user_data_root, const std::string& closed_event, const std::string& catalog_target, const std::string& inserted_disc, bool diagnostic_xenos) {
   ActionTrace trace("session.total");
   try {
     WorkspaceLease lease(paths);
@@ -707,6 +707,14 @@ int Session(const ProjectPaths& paths, const fs::path& manifest, int timeout, bo
       if (!user_data_root.empty()) profile.user_root = user_data_root / profile.user_root.filename();
       return profile;
     };
+    // The console powers on into its system software: the session root is a
+    // registered original dashboard, which gives every title its dashboard
+    // version, console hard drive, profiles and (where that version has one)
+    // the Guide. A game as the root would run without them, so it is refused
+    // before any window opens; games start from the dashboard's My Games.
+    if (const auto root = LoadSessionProfile(paths, manifest, false); root.dashboard_version.empty())
+      throw std::runtime_error("A session starts from an original dashboard (preparation.toml dashboard_version); " +
+                               root.name + " is not one. Start the game from the dashboard instead.");
     // Immutable for this session, including Guide and all title transitions.
     const auto renderer_settings = diagnostic_xenos ? RendererSettings{} : LoadRendererSettings(paths);
     const auto console_settings = LoadConsoleSettings(paths);
@@ -727,6 +735,19 @@ int Session(const ProjectPaths& paths, const fs::path& manifest, int timeout, bo
       desktop::CatalogLaunchVerification launch_paths;
       return desktop::ReadCatalog(paths);
     }();
+    // The console drive holds one disc for the whole session, as a tray does:
+    // the dashboard sees it and every title may read \Device\Cdrom0.
+    desktop::OpticalDiscSet tray;
+    if (!inserted_disc.empty()) {
+      desktop::CatalogLaunchVerification launch_paths;
+      const auto disc = std::find_if(catalog.begin(), catalog.end(), [&](const auto& item) {
+        return item.catalog_id == inserted_disc || item.id == inserted_disc;
+      });
+      if (disc == catalog.end() || !desktop::InsertableDisc(*disc))
+        throw std::runtime_error("Only an imported game disc can be inserted: " + inserted_disc);
+      tray = desktop::VerifiedOpticalDiscSet(catalog, *disc);
+      std::print("session: disc in drive {} (disc {} of {})\n", disc->label, disc->disc_number, disc->disc_count);
+    }
     if (!catalog_target.empty()) {
       desktop::CatalogLaunchVerification launch_paths;
       PrimeLaunchVerification(paths, catalog, catalog_target);
@@ -789,7 +810,7 @@ int Session(const ProjectPaths& paths, const fs::path& manifest, int timeout, bo
           renderer_settings), console_settings);
       args.push_back("--title.game_root=" + PathUtf8(active.game_root));
       args.push_back("--app.user_root=" + PathUtf8(active.user_root));
-      if (const auto discs = desktop::OpticalDiscArgument(catalog, active.game_root); !discs.empty())
+      if (const auto discs = desktop::OpticalDiscArgument(catalog, active.game_root, tray); !discs.empty())
         args.push_back(discs);
       // Identity and the console hard drive (XContent: saves, DLC, installs)
       // follow the platform session; caches stay in each title's own root.
@@ -948,6 +969,9 @@ int main(int argc, char** argv) {
   std::string catalog_target;
   session->add_option("--catalog-target", catalog_target, "Verify selected catalog title and library in this launch transaction");
   session->add_option("--closed-event", session_closed_event, "Internal desktop frame-close notification");
+  std::string inserted_disc;
+  session->add_option("--insert-disc", inserted_disc,
+                      "Imported game disc (catalog id) left in the console drive for this session");
   session->add_option("manifest", session_manifest)->required();
   session->add_flag("--separate-windows", separate_windows, "Diagnostic mode: one window per title");
   session->add_flag("--skip-boot-intro", skip_boot_intro, "Diagnostic mode: skip the optional dashboard boot animation");
@@ -1020,7 +1044,7 @@ int main(int argc, char** argv) {
       return kExitOk;
     } catch (const std::exception& error) { std::print(stderr,"prepare: {}\n",error.what()); return kExitFailed; }
   }
-  if (session->parsed()) return Session(*paths, PathFromUtf8(session_manifest), session_timeout, separate_windows, skip_boot_intro, session_crash_stack, PathFromUtf8(session_user_data_root), session_closed_event, catalog_target, diagnostic_xenos);
+  if (session->parsed()) return Session(*paths, PathFromUtf8(session_manifest), session_timeout, separate_windows, skip_boot_intro, session_crash_stack, PathFromUtf8(session_user_data_root), session_closed_event, catalog_target, inserted_disc, diagnostic_xenos);
   if (run->parsed()) {
     try {
       // Session already owns this lease. Standalone prepared-title launches

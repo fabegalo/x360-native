@@ -31,7 +31,8 @@ enum : int {
   kAnisoLabel, kAnisoGuest, kAniso2, kAniso4, kAniso8, kAniso16,
   kAaNone, kAaFxaa, kAaExtreme, kUltrawide, kAaLabel, kOpenLogs, kGoBack, kViewIssue,
   kStoragePage, kMeasureStorage, kBackupUserData, kOpenBackup, kSelectBackup, kRestoreBackup,
-  kCleanLogs, kCleanPreparation, kDeleteUserData, kApplyCleanup, kResetFilters };
+  kCleanLogs, kCleanPreparation, kDeleteUserData, kApplyCleanup, kResetFilters,
+  kInsertDisc, kEjectDisc, kStartConsole };
 enum class Page { Home, Library, Import, Dashboard, Settings, Diagnostics, Storage };
 enum class Row { Ready, Preparing, Imported, Unsupported, Error, Pending, Unchecked };
 enum class Tone { Neutral, Ok, Warn, Err, Info };
@@ -95,6 +96,10 @@ struct App {
   bool import_recognized = false;
   bool import_incomplete = false;
   std::string imported_id;
+  // The game disc left in the console drive for the next sessions (target id).
+  std::string tray_disc;
+  // The dashboard Home starts: the one last chosen on the Dashboard page, for this run.
+  std::string console_dashboard;
   int next_action = kFolder;
   int filter = 0;
   std::string query;  // lowercase search text

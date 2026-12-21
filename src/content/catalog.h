@@ -99,10 +99,33 @@ std::filesystem::path CatalogVerificationPath(const std::filesystem::path& path)
 std::vector<Target> ReadCatalog(const ProjectPaths& paths);
 // Durable local game inventory, independent of the AOT recipe catalog.
 void ReadImportedGames(const ProjectPaths& paths, std::vector<Target>& targets);
+struct OpticalDisc {
+  unsigned number = 0;
+  std::filesystem::path root;
+  std::string xex_sha256;
+};
+// A verified disc set; inserted is the disc in the drive, zero for none.
+struct OpticalDiscSet {
+  std::vector<OpticalDisc> discs;
+  unsigned inserted = 0;
+};
+// An imported disc (not a package) that can be placed in the console drive.
+bool InsertableDisc(const Target& target);
+// The imported discs of member's multi-disc set, lowest number first; just member when it
+// is not a disc. The set is one game: its first imported disc stands for it in the library
+// and in My Games, and the other discs are media the console drive swaps to.
+std::vector<const Target*> OpticalDiscMembers(const std::vector<Target>& catalog, const Target& member);
+// A later disc of a set whose earlier disc is imported too.
+bool SecondaryDisc(const std::vector<Target>& catalog, const Target& target);
+// Hashes every input of each disc of member's set; member becomes the inserted disc.
+// Ambiguous revisions fail explicitly.
+OpticalDiscSet VerifiedOpticalDiscSet(const std::vector<Target>& catalog, const Target& member);
 // Read-only, verified media for a running catalog title; no executable preparation
-// is needed for a data/installation disc. Ambiguous revisions fail explicitly.
+// is needed for a data/installation disc. tray is the session's inserted disc set,
+// verified once at session start; a multi-disc title displaces it with its own set.
 std::string OpticalDiscArgument(const std::vector<Target>& catalog,
-                                const std::filesystem::path& active_root);
+                                const std::filesystem::path& active_root,
+                                const OpticalDiscSet& tray = {});
 // Generate a deterministic local project from verified content and the pinned SDK.
 void GenerateAotProject(const ProjectPaths& paths, const Target& target);
 std::string ImportGame(const ProjectPaths& paths, const std::vector<Target>& targets,

@@ -35,7 +35,19 @@ void ConsolePanel(Ui& ui, const ImRect& panel) {
     Text(dl, Font::Caption, a.selection_title, ImRect(label_x, y + s(24), x + text_w, y + s(50)), P.muted);
   TextBlock(ui, 0, "Xbox 360", Rect(x, y + s(62), text_w, s(42)), Font::Headline, P.text, false);
   const float by = panel.Max.y - s(74);
-  TextBlock(ui, 0, a.status, Rect(x, y + s(110), text_w, by - y - s(114)), Font::Body, P.text);
+  // The disc left in the console drive, shown as the console's own state.
+  const auto tray = std::find_if(a.targets.begin(), a.targets.end(), [&](const auto& t) { return t.id == a.tray_disc; });
+  const bool disc = !a.tray_disc.empty() && tray != a.targets.end();
+  const float status_bottom = disc ? by - s(48) : by - s(4);
+  TextBlock(ui, 0, a.status, Rect(x, y + s(110), text_w, status_bottom - y - s(110)), Font::Body, P.text);
+  if (disc) {
+    const float dy = by - s(44);
+    const float ew = ButtonWidth(ui, kEjectDisc, true) + s(8);
+    Icon(dl, "disc", Rect(x, dy, s(22), s(36)), P.accent_text);
+    Text(dl, Font::Body, Tr("Na bandeja: ", "In the tray: ") + DisplayName(*tray),
+         ImRect(x + s(30), dy, x + text_w - ew - s(12), dy + s(36)), P.text);
+    Button(ui, kEjectDisc, Kind::Ghost, Rect(x + text_w - ew, dy, ew, s(36)), nullptr, 2);
+  }
   const float bw = std::max(s(192), ButtonWidth(ui, kPrimary, true) + s(16));
   Button(ui, kPrimary, Kind::Primary, Rect(x, by, bw, s(48)), nullptr, 2);
   const bool native = a.renderer_settings.renderer == Renderer::Native;
@@ -117,7 +129,7 @@ void HomePage(Ui& ui, const Frame& f) {
   const float tile_h = std::min(s(108), (available - (rows - 1) * gap) / rows);
   size_t count = 0, ready = 0;
   for (size_t i = 0; i < a.targets.size(); ++i) {
-    if (a.targets[i].kind == "dashboard" || !a.checked[i].added) continue;
+    if (!ListedGame(a, i)) continue;
     if (StatusOf(a, i) == Row::Ready) ++ready;
     ++count;
   }
@@ -134,7 +146,7 @@ void HomePage(Ui& ui, const Frame& f) {
   Button(ui, kLibrary, Kind::Ghost, Rect(f.cx + f.cw - bw, top, bw, s(40)), "library");
   int slot = 0;
   for (size_t i = 0; i < a.targets.size() && slot < rows * columns; ++i) {
-    if (a.targets[i].kind == "dashboard" || !a.checked[i].added) continue;
+    if (!ListedGame(a, i)) continue;
     GameTile(ui, i, Rect(f.cx + (slot % columns) * (width + gap), top + s(56) + (slot / columns) * (tile_h + gap), width, tile_h));
     ++slot;
   }

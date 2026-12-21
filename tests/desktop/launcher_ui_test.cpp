@@ -636,7 +636,9 @@ TEST_CASE("runtime failure preserves retry status and diagnostics for a valid bu
   inspection.issues = {"Runtime failed", "Report: preserved-run/report.json"};
   InspectSelected(f.app);
   CHECK(StatusOf(f.app, 0) == Row::Error);
-  CHECK(f.app.primary_label == (en ? "Prepared for My Games" : "Preparado para My Games"));
+  // A valid build is retried by starting the console, whose My Games opens the game.
+  CHECK(f.app.primary_label == (en ? "Start Xbox 360" : "Iniciar Xbox 360"));
+  CHECK(f.app.next_action == kStartConsole);
   CHECK(f.app.status.find(en ? "last run failed" : "última execução falhou") != std::string::npos);
   CHECK(f.app.details.find("preserved-run/report.json") != std::string::npos);
   CHECK_FALSE(f.app.busy);
@@ -1187,4 +1189,48 @@ TEST_CASE("launcher imports local lowercase retail fonts and diagnoses renamed o
   for (const auto& input : target.inputs) CHECK(DigestFile(source / input.source_name)->sha256 == input.sha256);
   const auto digest = DigestFile(save); REQUIRE(digest);
   CHECK(digest->sha256 == Sha256Hex(std::span{reinterpret_cast<const uint8_t*>("preserved"), size_t(9)}));
+}
+TEST_CASE("Home starts the chosen or a ready dashboard, not a stale later one", "[launcher-ui]") {
+  Target ready; ready.kind = "dashboard"; ready.session = true; ready.aot = true; ready.id = "dash_17559";
+  auto stale = ready; stale.id = "dash_1888";
+  App app; app.targets = {ready, stale}; app.checked.resize(2);
+  app.checked[0].state.prepared = app.checked[0].state.inputs_ok = true;
+  app.checked[1].state.inputs_ok = true;  // registered, but its preparation is out of date
+  CHECK(StatusOf(app, 0) == Row::Ready);
+  CHECK(StatusOf(app, 1) == Row::Imported);
+  CHECK(ConsoleDashboard(app, 1) == 0);
+  // The dashboard the user picked on the Dashboard page wins, ready or not.
+  app.console_dashboard = "dash_1888";
+  CHECK(ConsoleDashboard(app, 0) == 1);
+}
+TEST_CASE("a prepared game offers to start the console, whose My Games opens it", "[launcher-ui]") {
+  const bool en = GENERATE(false, true);
+  english = en;
+  Frontend f;
+  auto game = f.TargetFixture(); game.kind = "game"; game.session = false;
+  f.Seed(game); f.app.home = false; f.app.games = true;
+  auto& inspection = f.app.checked[0].state;
+  inspection.verification_pending = false;
+  inspection.prepared = inspection.inputs_ok = true;
+  InspectSelected(f.app);
+  CHECK(f.app.next_action == kStartConsole);
+  CHECK(f.app.primary_label == (en ? "Start Xbox 360" : "Iniciar Xbox 360"));
+  CHECK(Enabled(f.app, kPrimary));
+  CHECK(f.app.status.find("My Games") != std::string::npos);
+  CHECK_FALSE(fs::exists(f.root / "child-started.txt"));
+  english = false;
+}
+TEST_CASE("a multi-disc game is one game on Home and in the library", "[launcher-ui]") {
+  Target first; first.kind = "game"; first.catalogued = true; first.id = first.catalog_id = "disc-1";
+  first.title_id = "4D53084D"; first.disc_number = 1; first.disc_count = 2;
+  auto second = first; second.id = second.catalog_id = "disc-2"; second.disc_number = 2;
+  auto other = first; other.id = other.catalog_id = "other"; other.title_id = "12345678";
+  App app; app.targets = {first, second, other}; app.checked.resize(3);
+  for (auto& checked : app.checked) checked.added = true;
+  CHECK(ListedGame(app, 0));
+  CHECK_FALSE(ListedGame(app, 1));
+  CHECK(ListedGame(app, 2));
+  // Without its first disc, the later disc is the game.
+  app.checked[0].added = false; app.targets.erase(app.targets.begin()); app.checked.erase(app.checked.begin());
+  CHECK(ListedGame(app, 0));
 }

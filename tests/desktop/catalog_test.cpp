@@ -861,6 +861,19 @@ TEST_CASE("generic My Games registration leaves game assets at the import", "[la
   CHECK_FALSE(fs::exists(folder / "system"));
   CHECK_FALSE(NeedsLibraryRegistration(f.paths, dashboard, {game}));
   REQUIRE(InspectLibrary(f.paths, dashboard, {game}).empty());
+  SECTION("each imported disc of a set keeps its own My Games install") {
+    // A console installs every disc on its own; the original dashboard decides how My Games
+    // presents them. The registered import becomes disc 2 once disc 1 of its set is imported.
+    auto second = game; second.disc_number = 2; second.disc_count = 2;
+    auto first = second; first.id = first.catalog_id = "disc-1"; first.disc_number = 1;
+    first.library.file_name = "disc-1"; first.exe = f.paths.local() / "unprepared.exe";
+    const std::vector<Target> set{first, second};
+    CHECK_FALSE(NeedsLibraryRegistration(f.paths, dashboard, set));
+    CHECK(InspectLibrary(f.paths, dashboard, set).empty());
+    PrepareLibrary(f.paths, dashboard, set);
+    CHECK(fs::exists(header));
+    CHECK(DigestFile(folder / "default.xex")->sha256 == Hash("entry"));
+  }
   SECTION("upgrade an XEX-only Arcade registration and invalidate its cached listing once") {
     const auto cache = dashboard.user_root / "0000000000000000/FFFE07DF/00040000/ContentCache.pkg/CDIs.bin";
     const std::string xml = R"(<ArcadeInfo><TitleInfo ImagePath="images\ICON.png"/></ArcadeInfo>)";
