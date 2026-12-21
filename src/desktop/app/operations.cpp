@@ -607,7 +607,14 @@ void Start(App& a, int action, fs::path source) {
     } catch (const std::exception& error) {
       // The driver records failures of builds it actually owns. Tools/import/
       // registration errors stay in this operation's logs and library inspection.
-      a.failed = true; finish(error.what());
+      a.failed = true;
+      // The supervisor refused to start the title. Check it here once, so intact files
+      // with an outdated preparation lead to Prepare instead of Add content.
+      if (action == kLaunch && !a.launch_verified && !a.cancel.load()) try {
+        DigestBatch batch([&a] { return a.cancel.load(); });
+        verify_target();
+      } catch (const std::exception&) {}  // the refusal itself is the error to show
+      finish(error.what());
     }
   });
 }
