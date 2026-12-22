@@ -93,6 +93,21 @@ TEST_CASE("FidelityFX checkout resumes failed fetch and checkout without replaci
   CHECK_THROWS(detail::PrepareFidelityFxCheckout(source, PathUtf8(origin), wrong_commit, command));
   CHECK(fetches == completed_fetches);
 }
+#ifdef _WIN32
+TEST_CASE("preparation searches only the build path the developer shell composed", "[preparation]") {
+  const auto original = x360n::NativeEnvironmentValue("PATH");
+  const auto composed = x360n::NativeEnvironmentValue("X360N_BUILD_PATH");
+  SetEnvironmentVariableW(L"X360N_BUILD_PATH", nullptr);
+  x360n::UseBuildSearchPath();
+  CHECK(x360n::NativeEnvironmentValue("PATH") == original);
+  SetEnvironmentVariableW(L"X360N_BUILD_PATH", L"C:\\Windows\\System32");
+  x360n::UseBuildSearchPath();
+  CHECK(x360n::NativeEnvironmentValue("PATH") == "C:\\Windows\\System32");
+  SetEnvironmentVariableW(L"PATH", x360n::PathFromUtf8(original).c_str());
+  SetEnvironmentVariableW(L"X360N_BUILD_PATH", composed.empty() ? nullptr : x360n::PathFromUtf8(composed).c_str());
+}
+#endif
+
 TEST_CASE("preparation binds content tools configuration and native artifacts by bytes", "[preparation]") {
   Fixture f; REQUIRE_FALSE(f.Check());
   auto files = f.inputs; files.push_back(f.manifest); files.push_back(f.exe); files.push_back(f.exe.parent_path() / "runtime.dll");

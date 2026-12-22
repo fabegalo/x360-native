@@ -28,6 +28,14 @@ if not exist "%X360_LLVM%\bin\clang++.exe" (
   exit /b 3
 )
 
+rem Initialize the toolset from Windows alone. The caller's PATH and a developer
+rem environment it already runs in must not reach the build: the shared SDK's
+rem identity covers these variables, so each way of starting would build its own.
+set "X360_CALLER_PATH=%PATH%"
+set "PATH=%SystemRoot%\System32;%SystemRoot%;%SystemRoot%\System32\Wbem;%SystemRoot%\System32\WindowsPowerShell\v1.0;%ProgramFiles(x86)%\Microsoft Visual Studio\Installer"
+for /f "delims==" %%V in ('set VSCMD_ 2^>nul ^& set __VSCMD 2^>nul') do set "%%V="
+for %%V in (INCLUDE EXTERNAL_INCLUDE LIB LIBPATH VSINSTALLDIR VCINSTALLDIR VCToolsInstallDir VCToolsVersion WindowsSdkDir WindowsSDKVersion WindowsSDKLibVersion UniversalCRTSdkDir UCRTVersion) do set "%%V="
+
 set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
 if not exist "%VSWHERE%" (
   echo [devshell] vswhere.exe not found; install Visual Studio 2022 Build Tools with the C++ workload. 1>&2
@@ -83,7 +91,11 @@ rem (git submodule); git itself keeps the alias spelling.
 set "X360_GIT=%X360_ROOT%\.local\toolchains\mingit-2.56.1.2\cmd"
 for %%I in ("%X360_ROOT%") do set "X360_ROOT_ATTRIBUTES=%%~aI"
 if /i "%X360_ROOT_ATTRIBUTES:~8,1%"=="l" set "X360_GIT=%X360_ROOT%\.local\toolchains\mingit-2.56.1.2\%X360_GIT_NATIVE%\bin"
-set "PATH=%X360_LLVM%\bin;%X360_GIT%;%X360_ROOT%\.local\toolchains\cmake-4.5.1\bin;%X360_ROOT%\.local\toolchains\ninja-1.13.2;%PATH%"
+rem x360n prepare builds with this search path only; other commands also find the
+rem caller's tools after it.
+set "X360N_BUILD_PATH=%X360_LLVM%\bin;%X360_GIT%;%X360_ROOT%\.local\toolchains\cmake-4.5.1\bin;%X360_ROOT%\.local\toolchains\ninja-1.13.2;%PATH%"
+set "PATH=%X360N_BUILD_PATH%;%X360_CALLER_PATH%"
+set "X360_CALLER_PATH="
 
 %*
 exit /b %ERRORLEVEL%

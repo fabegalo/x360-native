@@ -35,6 +35,13 @@ std::string NativeEnvironmentValue(const char* name) {
   return value ? value : "";
 #endif
 }
+void UseBuildSearchPath() {
+#ifdef _WIN32
+  const auto path = NativeEnvironmentValue("X360N_BUILD_PATH");
+  if (!path.empty() && !SetEnvironmentVariableW(L"PATH", PathFromUtf8(path).c_str()))
+    throw std::runtime_error("Could not select the build search path");
+#endif
+}
 std::string HostPlatform() {
 #ifdef _WIN32
   std::string os = "windows";

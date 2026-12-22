@@ -96,7 +96,9 @@ Não há percentual de ISO/STFS disponível no extrator, então a barra **não
 inventa porcentagem**: etapas concluídas ficam sólidas e a etapa atual anima.
 Mostra-se tempo decorrido. A preparação chama o pipeline compartilhado
 `x360n prepare <título> --keep-incomplete` (no Windows dentro de
-`scripts/devshell.cmd`, que só fixa o ambiente MSVC/LLVM) e mostra suas etapas
+`scripts/devshell.cmd`, que só fixa o ambiente MSVC/LLVM; o PATH e o ambiente de
+quem abriu o launcher não entram na compilação nem na identidade do SDK
+compartilhado) e mostra suas etapas
 reais: Ferramentas (`prepare-tools.ps1` no Windows; ferramentas do PATH no
 Linux/macOS), SDK, Configuração, Codegen, Compilação, Verificação (marcadores
 `X360N_STAGE` do supervisor) e Registro. Etapas reutilizadas pelo cache contam

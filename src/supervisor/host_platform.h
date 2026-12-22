@@ -7,6 +7,9 @@ std::string HostPlatform();
 std::string ExecutableSuffix();
 std::string ModuleSuffix();
 std::string NativeEnvironmentValue(const char* name);
+// Makes PATH the one scripts/devshell.cmd composed for builds (X360N_BUILD_PATH), when it ran this
+// process: tools on the caller's PATH take no part in a preparation or its identity.
+void UseBuildSearchPath();
 bool IsNativeModule(const std::filesystem::path& path);
 std::filesystem::path NativeRuntimeFilename(const std::filesystem::path& path);
 void ValidateNativeImage(const std::filesystem::path& path);

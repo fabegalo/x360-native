@@ -1040,6 +1040,7 @@ int main(int argc, char** argv) {
   if (doctor->parsed()) return Doctor(*paths, config,PathFromUtf8(doctor_sdk),PathFromUtf8(doctor_compiler),PathFromUtf8(doctor_tool));
   if (prepare->parsed()) {
     try {
+      UseBuildSearchPath();
       AotOptions options; options.paths=*paths; options.title=prepare_title;
       options.build=PathFromUtf8(prepare_build); options.sdk=PathFromUtf8(prepare_sdk);
       options.cc=PathFromUtf8(prepare_cc); options.cxx=PathFromUtf8(prepare_cxx);
