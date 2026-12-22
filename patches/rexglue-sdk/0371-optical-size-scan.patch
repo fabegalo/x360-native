@@ -1,0 +1,61 @@
+diff --git a/src/xam/xam_content_device.cpp b/src/xam/xam_content_device.cpp
+index 1586478..351809d 100644
+--- a/src/xam/xam_content_device.cpp
++++ b/src/xam/xam_content_device.cpp
+@@ -48,9 +48,13 @@ std::optional<ContentDeviceInfo> GetContentDeviceInfo(u32 id) {
+       std::error_code error;
+       std::filesystem::recursive_directory_iterator item(mount.source, error), end;
+       if (error || !IsUnlinkedStoragePath(mount.source)) return std::nullopt;
++      // The source and its ancestors are validated above. Reject a link or junction by the entry's own
++      // type, before the iterator descends: walking every ancestor of every file took seconds on a disc.
+       for (; item != end; item.increment(error)) {
+-        if (error || !IsUnlinkedStoragePath(item->path())) return std::nullopt;
+-        if (item->is_regular_file(error)) {
++        if (error) return std::nullopt;
++        const auto type = item->symlink_status(error).type();
++        if (error || (type != std::filesystem::file_type::regular && type != std::filesystem::file_type::directory)) return std::nullopt;
++        if (type == std::filesystem::file_type::regular) {
+           const auto size = item->file_size(error);
+           if (error || size > UINT64_MAX - total) return std::nullopt;
+           total += size;
+diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
+index c766893..6f602a9 100644
+--- a/tests/unit/kernel/xam_test.cpp
++++ b/tests/unit/kernel/xam_test.cpp
+@@ -1155,6 +1155,36 @@ REX_TEST_CASE("all-type content enumeration filters canonical directories and pr
+ }
+ 
+ 
++REX_TEST_CASE("an extracted disc reports the size of its whole tree and refuses links", "[kernel][xam][optical-size]") {
++  KernelFixture fixture;
++  const auto optical = fixture.GetRoot() / "optical", outside = fixture.GetRoot() / "outside";
++  std::filesystem::create_directories(optical / "media" / "deep");
++  std::filesystem::create_directories(outside);
++  std::ofstream(optical / "default.xex", std::ios::binary).write("actual bytes", 12);
++  std::ofstream(optical / "media" / "deep" / "more", std::ios::binary).write("abc", 3);
++  std::ofstream(outside / "foreign", std::ios::binary).write("not on the disc", 15);
++  REQUIRE(fixture.GetRuntime().GetFileSystem().Mount({.path = "\\Device\\Cdrom0", .type = rex::filesystem::ProviderType::kHostDirectory, .source = optical, .flags = rex::filesystem::MountFlags::kNone, .null_paths = {}}));
++  fixture.RunOnGuestThread([&](Caller& caller) {
++    const auto data = caller.Alloc(0x50);
++    REQUIRE(caller.XAM("XamContentGetDeviceData", {2, data}) == 0);
++    CHECK(caller.Load32(data) == 2);
++    CHECK(caller.Load32(data + 8) == 0);
++    CHECK(caller.Load32(data + 12) == 15);
++    CHECK(caller.Load32(data + 20) == 0);
++    const auto link = optical / "media" / "link";
++#ifdef _WIN32
++    // A junction needs no privilege, unlike a symbolic link.
++    REQUIRE(std::system(("cmd /d /c mklink /J \"" + link.string() + "\" \"" + outside.string() + "\" >nul").c_str()) == 0);
++#else
++    std::filesystem::create_directory_symlink(outside, link);
++#endif
++    CHECK(caller.XAM("XamContentGetDeviceData", {2, data}) == rex::kernel::X_ERROR_DEVICE_NOT_CONNECTED);
++    std::filesystem::remove(link);
++    CHECK(caller.XAM("XamContentGetDeviceData", {2, data}) == 0);
++  });
++  CHECK(std::filesystem::exists(outside / "foreign"));
++}
++
+ REX_TEST_CASE("content attributes retain packed BE timestamps, recursive byte size and failure completions", "[kernel][xam][content-attributes]") {
+   KernelFixture fixture([](const std::filesystem::path& root) {
+     REQUIRE(std::filesystem::equivalent(root.parent_path(), std::filesystem::temp_directory_path()));
