@@ -690,7 +690,7 @@ int Run(const ProjectPaths& p, const fs::path& exe_in, std::vector<std::string> 
   return r.exit_code == 0 ? kExitOk : kExitFailed;
 }
 
-int Session(const ProjectPaths& paths, const fs::path& manifest, int timeout, bool separate_windows, bool skip_boot_intro, bool crash_stack, const fs::path& user_data_root, const std::string& closed_event, const std::string& catalog_target, const std::string& inserted_disc, bool diagnostic_xenos) {
+int Session(const ProjectPaths& paths, const fs::path& manifest, int timeout, bool separate_windows, bool skip_boot_intro, bool crash_stack, const fs::path& user_data_root, const std::string& closed_event, const std::string& catalog_target, const std::string& inserted_disc, const fs::path& disc_tray, bool diagnostic_xenos) {
   ActionTrace trace("session.total");
   try {
     WorkspaceLease lease(paths);
@@ -706,6 +706,13 @@ int Session(const ProjectPaths& paths, const fs::path& manifest, int timeout, bo
       auto profile = LoadSessionProfile(paths, file, validate_execution, receipt);
       if (!user_data_root.empty()) profile.user_root = user_data_root / profile.user_root.filename();
       return profile;
+    };
+    if (!disc_tray.empty() && (!disc_tray.is_absolute() || !io::is_directory(disc_tray)))
+      throw std::runtime_error("Session disc tray must be an existing absolute directory.");
+    // A disc change belongs to the title that asked for it and ends with its process.
+    const auto clear_tray = [&] {
+      std::error_code ec;
+      if (!disc_tray.empty()) for (const char* name : {"state", "insert"}) io::remove(disc_tray / name, ec);
     };
     // The console powers on into its system software: the session root is a
     // registered original dashboard, which gives every title its dashboard
@@ -812,6 +819,7 @@ int Session(const ProjectPaths& paths, const fs::path& manifest, int timeout, bo
       args.push_back("--app.user_root=" + PathUtf8(active.user_root));
       if (const auto discs = desktop::OpticalDiscArgument(catalog, active.game_root, tray); !discs.empty())
         args.push_back(discs);
+      if (!disc_tray.empty()) args.push_back("--title.optical_tray=" + PathUtf8(disc_tray));
       // Identity and the console hard drive (XContent: saves, DLC, installs)
       // follow the platform session; caches stay in each title's own root.
       // Every title presents through VdSwap, where the session dashboard's own
@@ -831,9 +839,11 @@ int Session(const ProjectPaths& paths, const fs::path& manifest, int timeout, bo
       // Content-derived project IDs may already occupy the complete safe-label
       // budget. Shorten only the diagnostic label, never the routed identity.
       const auto run_label = run_prefix + active.name.substr(0, 64 - run_prefix.size());
+      clear_tray();
       const auto result = Run(paths, active.exe, args,
           run_label, timeout, true, crash_stack, &handoff, window.get(), &child_lifetime, std::move(verification),
           step == 0 ? ReceiptScope::Full : ReceiptScope::Artifacts);
+      clear_tray();
       if (window && window->closed()) return kExitOk;
       if (result != kExitOk) {
         // A successful compilation is not a compatibility verdict. Preserve a
@@ -972,6 +982,9 @@ int main(int argc, char** argv) {
   std::string inserted_disc;
   session->add_option("--insert-disc", inserted_disc,
                       "Imported game disc (catalog id) left in the console drive for this session");
+  std::string session_disc_tray;
+  session->add_option("--disc-tray", session_disc_tray,
+                      "Existing absolute directory where a title that waits for a disc reports it and the launcher answers");
   session->add_option("manifest", session_manifest)->required();
   session->add_flag("--separate-windows", separate_windows, "Diagnostic mode: one window per title");
   session->add_flag("--skip-boot-intro", skip_boot_intro, "Diagnostic mode: skip the optional dashboard boot animation");
@@ -1044,7 +1057,7 @@ int main(int argc, char** argv) {
       return kExitOk;
     } catch (const std::exception& error) { std::print(stderr,"prepare: {}\n",error.what()); return kExitFailed; }
   }
-  if (session->parsed()) return Session(*paths, PathFromUtf8(session_manifest), session_timeout, separate_windows, skip_boot_intro, session_crash_stack, PathFromUtf8(session_user_data_root), session_closed_event, catalog_target, inserted_disc, diagnostic_xenos);
+  if (session->parsed()) return Session(*paths, PathFromUtf8(session_manifest), session_timeout, separate_windows, skip_boot_intro, session_crash_stack, PathFromUtf8(session_user_data_root), session_closed_event, catalog_target, inserted_disc, PathFromUtf8(session_disc_tray), diagnostic_xenos);
   if (run->parsed()) {
     try {
       // Session already owns this lease. Standalone prepared-title launches

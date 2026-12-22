@@ -36,10 +36,11 @@ registrado; reimportação reutiliza o destino anterior, inclusive após interru
 
 Na sessão, discos importados do mesmo título, versão, versão base e região são
 verificados e fornecidos ao runtime como mídia somente leitura. `XamSwapDisc`
-troca a montagem sem reiniciar o jogo e sinaliza o evento de conclusão somente
-após o sucesso. Disco ausente, conteúdo alterado ou revisões ambíguas produzem
-erro explícito; um disco de dados não precisa de um executável nativo preparado
-para ser montado. A troca de mídia não certifica a instalação nem o gameplay.
+espera o jogador inserir o disco pedido, sem reiniciar o jogo, e sinaliza o evento
+de conclusão somente depois de montá-lo. Conteúdo alterado ou revisões ambíguas
+produzem erro explícito; um disco não importado deixa o jogo esperando, e o
+launcher informa qual falta. Um disco de dados não precisa de um executável nativo
+preparado para ser montado. A troca de mídia não certifica a instalação nem o gameplay.
 
 ## Dashboard selecionada pelo perfil
 

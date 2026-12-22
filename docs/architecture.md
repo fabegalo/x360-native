@@ -90,7 +90,7 @@ com identidades e inventários verificados; o supervisor os vincula à sessão.
 O runtime/HLE compartilhado troca a mídia somente leitura no filesystem,
 preservando o processo, o armazenamento do console e as interfaces originais.
 O evento de conclusão de `XamSwapDisc` só é sinalizado após a mídia solicitada
-estar disponível; discos ausentes, incompatíveis ou ambíguos exigem erro explícito.
+estar disponível; discos incompatíveis ou ambíguos exigem erro explícito.
 Não há runtime, fluxo de saves ou implementação de troca por título/renderizador.
 
 **Disco na bandeja (patch 0366, 21/12/2026):** o launcher pode deixar um jogo
@@ -108,7 +108,22 @@ o título abre. As cópias no HD ficam em `Packages`, montado como
 `\Device\Harddisk0\Content` (local próprio deste runtime), e viram conteúdo
 instalado depois de completas e fechadas. No Forza Motorsport 3, o usuário relatou
 a instalação do disco 2; os 4 pacotes copiados são idênticos aos do disco.
-`XamSwapDisc` troca a mídia sem mostrar a tela de troca original.
+
+**Troca de disco original (patch 0369, 21/12/2026):** `XamSwapDisc` segue o XAM
+17559 (81778FE8, 81779DB8): exige o privilégio 15 do título, tira o disco da
+unidade e retorna; o título espera pelo evento e mostra a própria tela. A troca
+termina quando o jogador insere o disco pedido, conferido por Title ID, número e
+media ID (817796F0). Um disco errado abre a caixa de mensagem original com os
+textos do título e a espera continua. `XamSwapCancel` passa a esperar o disco
+retirado e conclui na hora se ele ainda está na unidade fechada. Não há troca
+automática. O jogador insere o disco pelo launcher, por F8 na janela do jogo
+(`ui.bind.disc`) ou pelo botão da bandeja no Guide original
+(`HalOpenCloseODDTray`). O canal com o launcher é a pasta de `--disc-tray`: o
+runtime escreve `state` e o launcher responde com `insert`; o supervisor apaga os
+dois antes e depois de cada título. A dica desenhada na janela é própria deste
+projeto, pois o PC não tem uma unidade física. Fora de uma troca, abrir a bandeja
+de um título que lê do disco é recusado com aviso: o comportamento original nesse
+caso não foi verificado.
 
 Um jogo de vários discos é uma entrada única no launcher, representada pelo
 primeiro disco importado; no HD do console cada disco mantém o próprio registro, e

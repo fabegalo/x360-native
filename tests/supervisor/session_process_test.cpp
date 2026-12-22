@@ -108,6 +108,25 @@ TEST_CASE("dashboard return from the dashboard preserves context instead of clos
     CHECK_FALSE(bool(observed >> step));
   }
 }
+TEST_CASE("the disc tray folder reaches every title and never carries a request over", "[session][session-discs][cli]") {
+  Fixture f("discs");
+  const auto tray = f.root / "tray";
+  fs::create_directories(tray);
+  std::ofstream(tray / "state") << "change=1 status=waiting";
+  std::ofstream(tray / "insert") << "2";
+  const auto run = [&](const std::string& folder) {
+    return RunProcess({PathFromUtf8(X360N_EXE), {"--root", PathUtf8(f.root), "session",
+        PathUtf8(f.root / "titles/dashboard/dashboard_manifest.toml"), "--separate-windows", "--disc-tray", folder},
+        f.root, f.root / "out.log", f.root / "err.log", 90s});
+  };
+  const auto result = run(PathUtf8(tray));
+  INFO(Read(f.root / "err.log"));
+  REQUIRE(result.exit_code == 0);
+  const auto expected = PathUtf8(tray) + "|0\n";
+  CHECK(Read(f.paths.inputs() / "discs-observed.txt") == expected + expected + expected);
+  CHECK(fs::is_empty(tray));
+  CHECK(run("relative").exit_code != 0);
+}
 TEST_CASE("session storage override follows handoffs without changing global storage", "[session-storage][cli]") {
   Fixture f("storage");
   const auto copy = f.paths.local() / "isolated";

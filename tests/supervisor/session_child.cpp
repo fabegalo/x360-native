@@ -69,6 +69,12 @@ int main(int argc, char** argv) {
   if (mode == "version")
     std::ofstream(root / "version-observed.txt", std::ios::app | std::ios::binary)
         << arg("--x360n_dashboard_version=") << '\n';
+  if (mode == "discs") {
+    const auto tray = PathFromUtf8(arg("--title.optical_tray="));
+    std::ofstream(root / "discs-observed.txt", std::ios::app | std::ios::binary)
+        << PathUtf8(tray) << '|' << (std::filesystem::exists(tray / "state") || std::filesystem::exists(tray / "insert")) << '\n';
+    std::ofstream(tray / "state") << "left by this title";
+  }
   if (mode == "storage") {
     if (PathFromUtf8(arg("--app.user_root=")) != storage / (dashboard ? "dashboard" : "game")) return 77;
     std::ofstream(root / "storage-observed.txt", std::ios::app | std::ios::binary)
@@ -89,7 +95,7 @@ int main(int argc, char** argv) {
   if (dashboard && !self_return) request.path = PathUtf8(root / "game.xex");
   if (self_return && step == 1) request.kind = LaunchRequest::WindowClose;
   if (mode == "dashboard-self-invalid") request.flags = 0x200;
-  if (step == 80 || ((mode == "locale" || mode == "version" || mode == "avatar" || mode == "storage" || mode == "graphics") && step == 2)) { request.kind = LaunchRequest::WindowClose; request.path.clear(); }
+  if (step == 80 || ((mode == "locale" || mode == "version" || mode == "avatar" || mode == "storage" || mode == "graphics" || mode == "discs") && step == 2)) { request.kind = LaunchRequest::WindowClose; request.path.clear(); }
   if (!dashboard && mode == "invalid-flags") request.flags = 0x200;
   if ((mode == "firmware-dashboard" && dashboard) || (mode == "firmware-child" && !dashboard)) {
     request.kind = LaunchRequest::FirmwareExit; request.flags = 5;

@@ -1,0 +1,1320 @@
+diff --git a/include/rex/filesystem/file_system.h b/include/rex/filesystem/file_system.h
+index 8f231f5..a6c1cf9 100644
+--- a/include/rex/filesystem/file_system.h
++++ b/include/rex/filesystem/file_system.h
+@@ -237,8 +237,13 @@ class IFileSystem : public NonCopyable {
+   [[nodiscard]] virtual Result<void> ConfigureOpticalDiscs(
+       std::span<const OpticalDisc> discs, const std::filesystem::path& active_root,
+       u32 inserted) = 0;
+-  /** Atomically replace optical media, revoking its old open files only after success. */
++  /** Atomically replace optical media, revoking its old open files only after success. Also puts a
++   * disc in the drive EjectOpticalDisc emptied. */
+   [[nodiscard]] virtual Result<void> SwapOpticalDisc(u32 number) = 0;
++  /** Empty the drive and revoke its open files. The verified set stays available to put back. */
++  [[nodiscard]] virtual Result<void> EjectOpticalDisc() = 0;
++  /** Verifies a disc of the set again and reads its identity, whether or not it is in the drive. */
++  [[nodiscard]] virtual Result<OpticalMedium> ReadOpticalMedium(u32 number) const = 0;
+   /** The mounted optical disc number, or zero when none is configured. */
+   [[nodiscard]] virtual u32 GetOpticalDiscNumber() const = 0;
+   /** The title ID shared by the configured disc set, or zero when no disc is in the drive. */
+diff --git a/include/rex/filesystem/file_system_factory.h b/include/rex/filesystem/file_system_factory.h
+index c6c1b6a..23596e0 100644
+--- a/include/rex/filesystem/file_system_factory.h
++++ b/include/rex/filesystem/file_system_factory.h
+@@ -31,7 +31,7 @@ class IContainerImage;
+ struct XContentPackageHeader;
+ 
+ /** Creates file systems and parsers. Its objects must be destroyed before the module unloads. */
+-REX_DECLARE_INTERFACE(IFileSystemFactory, 12)
++REX_DECLARE_INTERFACE(IFileSystemFactory, 13)
+ /**
+  * Creates an empty mount table.
+  *
+diff --git a/include/rex/filesystem/mount.h b/include/rex/filesystem/mount.h
+index 220290f..c404871 100644
+--- a/include/rex/filesystem/mount.h
++++ b/include/rex/filesystem/mount.h
+@@ -10,6 +10,7 @@
+ 
+ #pragma once
+ 
++#include <array>
+ #include <filesystem>
+ #include <memory>
+ #include <string>
+@@ -124,6 +125,16 @@ struct OpticalDisc {
+   std::string xex_sha256;
+ };
+ 
++/** What XAM reads from the executable header of a disc to recognize it. */
++struct OpticalMedium {
++  u32 number = 0;
++  u32 title_id = 0;
++  u32 disc_count = 0;
++  u32 system_flags = 0;
++  std::array<u8, 16> media_id{};                /**< Media ID of this disc. */
++  std::vector<std::array<u8, 16>> set_media_ids; /**< Media ID of each disc of the title, by number. */
++};
++
+ }  // namespace rex::filesystem
+ 
+ template <>
+diff --git a/include/rex/kernel/title_paths.h b/include/rex/kernel/title_paths.h
+index e24f696..02ad64e 100644
+--- a/include/rex/kernel/title_paths.h
++++ b/include/rex/kernel/title_paths.h
+@@ -31,6 +31,10 @@ class REX_KERNEL_API TitlePaths final : public SettingOwner {
+   REX_SETTING(std::string, optical_discs, "",
+               "Supervisor-verified optical disc set, encoded as a TOML discs array; an optional "
+               "inserted number keeps that disc in the drive beside another title", kLockedInGame);
++  REX_SETTING(std::filesystem::path, optical_tray, "",
++              "Folder shared with the launcher: a disc number in its insert file goes in the drive "
++              "during a disc swap, and its state file tells what the title waits for",
++              kLockedInGame);
+   REX_SETTING(std::filesystem::path, content_root, "",
+               "Console XContent hard drive, empty uses app.user_root", kLockedInGame);
+   REX_SETTING(std::filesystem::path, game_vfs_write_overlay, "",
+diff --git a/include/rex/ui/ui_system.h b/include/rex/ui/ui_system.h
+index fbee5db..66fd2d7 100644
+--- a/include/rex/ui/ui_system.h
++++ b/include/rex/ui/ui_system.h
+@@ -153,7 +153,7 @@ class REX_UI_API UISettings final : public SettingOwner {
+  * Window, ImGui, overlay and dialog calls belong on the UI thread. Calls marked "any thread" are
+  * safe everywhere.
+  */
+-REX_DECLARE_INTERFACE(IUISystem, 7)
++REX_DECLARE_INTERFACE(IUISystem, 8)
+ /** Returns the player's UI settings. */
+   virtual UISettings& GetSettings() = 0;
+   /** Original system text owns keyboard delivery before overlays. Any thread. */
+@@ -275,6 +275,15 @@ REX_DECLARE_INTERFACE(IUISystem, 7)
+    */
+   virtual void AddDialog(std::unique_ptr<ui::IDialog> dialog) = 0;
+ 
++  /**
++   * Shows which disc the title waits for, with the disc key, F8 unless the player changed it. Any
++   * thread.
++   *
++   * @param text What the player is asked for, empty when the title waits for no disc.
++   * @param insert Called on the UI thread each time the player presses the key.
++   */
++  virtual void SetDiscRequest(std::string text, MoveOnlyFunction<void()> insert) = 0;
++
+   /** Reports whether any dialog or prompt is open. Any thread. */
+   virtual bool HasDialogs() const = 0;
+ 
+diff --git a/include/rex/xam/system_ui.h b/include/rex/xam/system_ui.h
+index 83521bf..ef2d6a9 100644
+--- a/include/rex/xam/system_ui.h
++++ b/include/rex/xam/system_ui.h
+@@ -67,6 +67,8 @@ class SystemUIState {
+   std::atomic<u32> launch_request_callback{0}, launch_request_internal_flags{0};
+   std::atomic<u32> content_change_callback{0};
+   std::function<u32()> launch_display_transition;
++  // The tray button of the original Guide and dashboard, true to open.
++  std::function<void(bool)> optical_tray;
+   SystemUiInputState input_ownership;
+   std::function<void(u32)> capture_opening, capture_closing;
+   // The original-system host selects and renders the original module.
+diff --git a/include/rex/xam/title_lifecycle.h b/include/rex/xam/title_lifecycle.h
+index 451c729..4bc774a 100644
+--- a/include/rex/xam/title_lifecycle.h
++++ b/include/rex/xam/title_lifecycle.h
+@@ -61,10 +61,11 @@ struct XAMKernelInterfaces {
+   rex::memory::GuestMembase membase;
+   std::filesystem::path user_data_root; /**< Root of the per user data, empty when there is none. */
+   std::filesystem::path content_data_root; /**< Console XContent root; empty uses user_data_root. */
++  std::filesystem::path optical_tray{};    /**< title.optical_tray, empty without a launcher. */
+ };
+ 
+ /** Title load and unload calls from the kernel to XAM. */
+-REX_DECLARE_INTERFACE(IXAMTitleLifecycle, 5)
++REX_DECLARE_INTERFACE(IXAMTitleLifecycle, 6)
+   virtual ~IXAMTitleLifecycle() = default;
+ 
+   /**
+@@ -99,7 +100,7 @@ REX_DECLARE_INTERFACE(IXAMTitleLifecycle, 5)
+   virtual void DetachTitle() = 0;
+ };
+ 
+-REX_DECLARE_INTERFACE(IXAMTitleServices, 11)
++REX_DECLARE_INTERFACE(IXAMTitleServices, 12)
+   virtual ~IXAMTitleServices() = default;
+ 
+   /**
+diff --git a/src/filesystem/file_system.cpp b/src/filesystem/file_system.cpp
+index 97a3961..df7079e 100644
+--- a/src/filesystem/file_system.cpp
++++ b/src/filesystem/file_system.cpp
+@@ -1,6 +1,8 @@
+ #include "filesystem/file_system.h"
+ 
+ #include <algorithm>
++#include <cstddef>
++#include <cstring>
+ #include <filesystem>
+ #include <format>
+ #include <system_error>
+@@ -23,6 +25,7 @@
+ #include "filesystem/provider.h"
+ #include "filesystem/host_layer.h"
+ #include "filesystem/xex_image.h"
++#include <rex/memory/endian.h>
+ #include <rex/memory/virtual_memory.h>
+ #include <rex/platform/file.h>
+ #include "excrypt.h"
+@@ -45,7 +48,8 @@ constexpr u64 kCachePartitionSize = 0x80000000;
+ constexpr size_t kMaxLinkDepth = 64;
+ constexpr std::string_view kOpticalDrive = "\\Device\\Cdrom0";
+ 
+-Result<kernel::XEXOptExecutionInfo> OpticalIdentity(const OpticalDisc& disc) {
++Result<kernel::XEXOptExecutionInfo> OpticalIdentity(const OpticalDisc& disc,
++                                                    OpticalMedium* medium = nullptr) {
+   if (disc.number == 0 || disc.number > 255 || !disc.source.is_absolute() ||
+       disc.xex_sha256.size() != 64 ||
+       disc.xex_sha256.find_first_not_of("0123456789abcdef") != std::string::npos)
+@@ -70,6 +74,24 @@ Result<kernel::XEXOptExecutionInfo> OpticalIdentity(const OpticalDisc& disc) {
+   const auto* info = image.GetOptHeader<kernel::XEXOptExecutionInfo>(kernel::kXEXHeaderExecutionInfo);
+   if (!info || info->disc_number != disc.number || info->disc_count < disc.number)
+     return Err<kernel::XEXOptExecutionInfo>(BuildError(FileSystemError::kCorrupt, "optical disc number disagrees with its executable"));
++  if (medium) {
++    const auto header = image.GetHeaderBytes();
++    const u64 media_id = u64{image.GetHeader().security_offset} +
++        offsetof(kernel::XEXSecurityInfoHeader, xgd2_media_id);
++    if (media_id + medium->media_id.size() > header.size())
++      return Err<kernel::XEXOptExecutionInfo>(BuildError(FileSystemError::kCorrupt, "optical disc has no media ID"));
++    medium->number = info->disc_number;
++    medium->title_id = info->title_id;
++    medium->disc_count = info->disc_count;
++    medium->system_flags = image.GetOptHeaderValue(kernel::kXEXHeaderSystemFlags).value_or(0);
++    std::memcpy(medium->media_id.data(), header.data() + media_id, medium->media_id.size());
++    // 0x406FF holds its own size, then the media ID of disc 1, 2, ...
++    if (const auto* list = image.GetOptHeader<u8>(kernel::kXEXHeaderMultiDiscMediaIDs)) {
++      const auto size = memory::load_and_swap<u32>(list);
++      for (u32 at = 4; at + 16 <= size && list + at + 16 <= header.data() + header.size(); at += 16)
++        std::memcpy(medium->set_media_ids.emplace_back().data(), list + at, 16);
++    }
++  }
+   return *info;
+ }
+ 
+@@ -666,19 +688,52 @@ Result<void> FileSystem::SwapOpticalDisc(u32 number) {
+   const auto mounted = std::ranges::find_if(providers_, [](const auto& provider) {
+     return string::utf8_equal_case(provider->GetMountPath(), kOpticalDrive);
+   });
+-  if (mounted == providers_.end()) return Err(BuildError(FileSystemError::kNoMount, "optical drive is not mounted"));
+-  if (number == optical_disc_number_) return Ok();
++  if (mounted != providers_.end() && number == optical_disc_number_) return Ok();
+   REX_TRY(auto next, Provider::Create({std::string(kOpticalDrive), ProviderType::kHostDirectory,
+       disc->source, MountFlags::kRevokeOnUnmount, {}}, {}));
++  if (mounted == providers_.end()) {
++    providers_.push_back(std::move(next));
++  } else {
++    const auto old = *mounted;
++    old->ReleaseLocks();
++    const std::unique_lock access(old->GetMutex());
++    old->Revoke();
++    *mounted = std::move(next);
++  }
++  optical_disc_number_ = number;
++  REXLOG_INFO("optical disc {} mounted", number);
++  return Ok();
++}
++Result<void> FileSystem::EjectOpticalDisc() {
++  std::lock_guard lock(mutex_);
++  const auto mounted = std::ranges::find_if(providers_, [](const auto& provider) {
++    return string::utf8_equal_case(provider->GetMountPath(), kOpticalDrive);
++  });
++  if (mounted == providers_.end() || !optical_disc_number_)
++    return Err(BuildError(FileSystemError::kNoMount, "optical drive is empty"));
+   const auto old = *mounted;
+   old->ReleaseLocks();
+   const std::unique_lock access(old->GetMutex());
+   old->Revoke();
+-  *mounted = std::move(next);
+-  optical_disc_number_ = number;
+-  REXLOG_INFO("optical disc {} mounted", number);
++  providers_.erase(mounted);
++  REXLOG_INFO("optical disc {} ejected", optical_disc_number_);
++  optical_disc_number_ = 0;
+   return Ok();
+ }
++Result<OpticalMedium> FileSystem::ReadOpticalMedium(u32 number) const {
++  OpticalDisc disc;
++  {
++    std::lock_guard lock(mutex_);
++    const auto found = std::ranges::find_if(optical_discs_, [number](const auto& value) { return value.number == number; });
++    if (found == optical_discs_.end())
++      return Err<OpticalMedium>(BuildError(FileSystemError::kNotFound, "requested optical disc is not in the verified set"));
++    disc = *found;
++  }
++  OpticalMedium medium;
++  REX_TRY(auto identity, OpticalIdentity(disc, &medium));
++  (void)identity;
++  return medium;
++}
+ 
+ u32 FileSystem::GetOpticalDiscNumber() const {
+   std::lock_guard lock(mutex_);
+diff --git a/src/filesystem/file_system.h b/src/filesystem/file_system.h
+index 0e6fe0b..0356394 100644
+--- a/src/filesystem/file_system.h
++++ b/src/filesystem/file_system.h
+@@ -66,6 +66,8 @@ class FileSystem final : public IFileSystem {
+       std::span<const OpticalDisc> discs, const std::filesystem::path& active_root,
+       u32 inserted) override;
+   [[nodiscard]] Result<void> SwapOpticalDisc(u32 number) override;
++  [[nodiscard]] Result<void> EjectOpticalDisc() override;
++  [[nodiscard]] Result<OpticalMedium> ReadOpticalMedium(u32 number) const override;
+   [[nodiscard]] u32 GetOpticalDiscNumber() const override;
+   [[nodiscard]] u32 GetOpticalDiscTitleId() const override;
+   [[nodiscard]] bool IsOpen(std::string_view path) const override;
+diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
+index 3eed722..26ec4f2 100644
+--- a/src/kernel/title_state.cpp
++++ b/src/kernel/title_state.cpp
+@@ -1130,6 +1130,7 @@ Result<void> TitleState::CreateXAM() {
+           .membase = memory_->GetMembase(),
+           .user_data_root = std::move(user_data_root),
+           .content_data_root = std::move(content_root),
++          .optical_tray = GetTitlePaths().optical_tray.Get(),
+       });
+       !attached) {
+     return attached;
+diff --git a/src/kernel/xboxkrnl/xboxkrnl_hal.cpp b/src/kernel/xboxkrnl/xboxkrnl_hal.cpp
+index d385744..b4d3890 100644
+--- a/src/kernel/xboxkrnl/xboxkrnl_hal.cpp
++++ b/src/kernel/xboxkrnl/xboxkrnl_hal.cpp
+@@ -21,6 +21,7 @@
+ #include "kernel/rexkernel_module.h"
+ #include <rex/xam/title_lifecycle.h>
+ #include <rex/xam/loader_state.h>
++#include <rex/xam/system_ui.h>
+ 
+ namespace rex::kernel::xboxkrnl {
+ 
+@@ -47,13 +48,21 @@ void HalPowerDownToBackgroundMode_entry() {
+   HalReturnToFirmware_entry(5);
+ }
+ 
++/**
++ * Opens or closes the disc tray. Guide 17559 (913E5838) and dashboard 17559 (923324FC) pass 1 in
++ * the closed states of XamLoaderGetDvdTrayState and 0 in the open ones.
++ */
++void HalOpenCloseODDTray_entry(u32 open) {
++  if (const auto& tray = GetKernelServices()->managers->GetSystemUI().optical_tray) tray(open != 0);
++}
++
+ }  // namespace rex::kernel::xboxkrnl
+ 
+ REX_EXPORT(__imp__HalReturnToFirmware, rex::kernel::xboxkrnl::HalReturnToFirmware_entry)
+ 
+ REX_EXPORT_STUB(__imp__HalGetCurrentAVPack);
+ REX_EXPORT_STUB(__imp__HalGpioControl);
+-REX_EXPORT_STUB(__imp__HalOpenCloseODDTray);
++REX_EXPORT(__imp__HalOpenCloseODDTray, rex::kernel::xboxkrnl::HalOpenCloseODDTray_entry)
+ REX_EXPORT_STUB(__imp__HalReadWritePCISpace);
+ REX_EXPORT_STUB(__imp__HalRegisterPowerDownNotification);
+ REX_EXPORT_STUB(__imp__HalRegisterSMCNotification);
+diff --git a/src/ui/CMakeLists.txt b/src/ui/CMakeLists.txt
+index 266b0cc..73fe07b 100644
+--- a/src/ui/CMakeLists.txt
++++ b/src/ui/CMakeLists.txt
+@@ -11,6 +11,7 @@ add_library(
+   overlay/console_host.cpp
+   overlay/console_overlay.cpp
+   overlay/debug_overlay.cpp
++  overlay/disc_request.cpp
+   overlay/overlay_registry.cpp
+   overlay/settings_overlay.cpp
+   prompt.cpp
+diff --git a/src/ui/overlay/disc_request.cpp b/src/ui/overlay/disc_request.cpp
+new file mode 100644
+index 0000000..6250289
+--- /dev/null
++++ b/src/ui/overlay/disc_request.cpp
+@@ -0,0 +1,48 @@
++/**
++ * @file        ui/overlay/disc_request.cpp
++ *
++ * @license     BSD 3-Clause License
++ *              See LICENSE file in the project root for full license text.
++ */
++
++#include "ui/overlay/disc_request.h"
++
++#include <utility>
++
++#include <imgui.h>
++
++#include <rex/ui/style.h>
++
++namespace rex::ui {
++
++DiscRequestDialog::DiscRequestDialog(IUISystem& ui, std::string text, std::string key)
++    : ui_(ui), text_(std::move(text)), key_(std::move(key)) {
++  registration_ = ui_.AddDialog(*this);
++}
++
++bool DiscRequestDialog::Draw(ImGuiIO& io) {
++  const Style& style = ui_.GetStyle();
++  const Metrics& metrics = style.metrics;
++  const f32 pad = metrics.toast_padding;
++  ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x - pad, io.DisplaySize.y - pad), ImGuiCond_Always,
++                          ImVec2(1.0f, 1.0f));
++  ImGui::SetNextWindowBgAlpha(metrics.window_alpha.toast);
++  ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, metrics.toast_rounding);
++  ImGui::PushStyleColor(ImGuiCol_Text, ToImVec4(style.toast.text));
++  if (ImGui::Begin("##disc_request", nullptr,
++                   ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoMove |
++                       ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoInputs |
++                       ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoFocusOnAppearing)) {
++    ImGui::TextUnformatted(text_.c_str());
++    if (!key_.empty()) {
++      ImGui::SameLine();
++      ImGui::TextColored(ToImVec4(style.toast.title), "[%s]", key_.c_str());
++    }
++  }
++  ImGui::End();
++  ImGui::PopStyleColor();
++  ImGui::PopStyleVar();
++  return true;
++}
++
++}  // namespace rex::ui
+diff --git a/src/ui/overlay/disc_request.h b/src/ui/overlay/disc_request.h
+new file mode 100644
+index 0000000..00c7a77
+--- /dev/null
++++ b/src/ui/overlay/disc_request.h
+@@ -0,0 +1,32 @@
++/**
++ * @file        ui/overlay/disc_request.h
++ * @brief       The disc the title waits for, shown in the bottom right corner until it is in.
++ *
++ * @license     BSD 3-Clause License
++ *              See LICENSE file in the project root for full license text.
++ */
++#pragma once
++
++#include <string>
++
++#include <rex/ui/ui_system.h>
++#include <rex/utility.h>
++
++namespace rex::ui {
++
++class DiscRequestDialog final : public DialogBase {
++ public:
++  /** @param key The key that puts the disc in, empty when the player unbound it. */
++  DiscRequestDialog(IUISystem& ui, std::string text, std::string key);
++
++  bool Draw(ImGuiIO& io) override;
++  bool NeedsContinuousPaint() const override { return false; }
++
++ private:
++  IUISystem& ui_;
++  std::string text_;
++  std::string key_;
++  ScopeGuard registration_;
++};
++
++}  // namespace rex::ui
+diff --git a/src/ui/ui_state.h b/src/ui/ui_state.h
+index badbe3a..207f755 100644
+--- a/src/ui/ui_state.h
++++ b/src/ui/ui_state.h
+@@ -40,6 +40,7 @@
+ #include "ui/overlay/console_command_table.h"
+ #include "ui/overlay/console_host.h"
+ #include "ui/overlay/bind_table.h"
++#include "ui/overlay/disc_request.h"
+ #include "ui/overlay/overlay_context.h"
+ #include "ui/overlay/overlay_registry.h"
+ 
+@@ -138,6 +139,9 @@ struct UISystem::State {
+   std::mutex toast_mutex;
+   std::unique_ptr<ui::AchievementToastDialog> toast;
+   ScopeGuard toast_listener;
++  /** The disc the title waits for, on the UI thread only. */
++  std::unique_ptr<ui::DiscRequestDialog> disc_request;
++  MoveOnlyFunction<void()> insert_disc;
+ 
+   u32 window_width = 0;
+   u32 window_height = 0;
+diff --git a/src/ui/ui_system.cpp b/src/ui/ui_system.cpp
+index 9f5f42c..113a0b3 100644
+--- a/src/ui/ui_system.cpp
++++ b/src/ui/ui_system.cpp
+@@ -42,6 +42,8 @@ constexpr rex::ui::OverlayConfig kStandardOverlayEntries[] = {
+     {"achievements", {VirtualKey::kF7}, nullptr},
+ };
+ 
++constexpr std::string_view kDiscKeySetting = "ui.bind.disc";
++
+ void LogMessage(MessageType type, std::string_view title, std::string_view body) {
+   switch (type) {
+     case MessageType::kError:
+@@ -378,6 +380,11 @@ void UISystem::State::OpenWindow() {
+   if (auto added = overlays->Add(kStandardOverlayEntries); !added) {
+     REXUI_WARN("{}", added.error().message);
+   }
++  binds.Register("disc", {VirtualKey::kF8}, "Put in the disc the title asks for", [this] {
++    if (insert_disc) {
++      insert_disc();
++    }
++  });
+   WatchWindowSettings();
+   if (input) {
+     pointer_guard =
+@@ -415,6 +422,9 @@ void UISystem::State::CloseWindow() {
+   }
+   watches.clear();
+   ReleaseToast();
++  disc_request.reset();
++  insert_disc = {};
++  binds.Unregister("disc");
+   achievements = nullptr;
+   overlays.reset();
+   overlay_context.reset();
+@@ -552,6 +562,19 @@ void UISystem::AddDialog(std::unique_ptr<ui::IDialog> dialog) {
+   }
+ }
+ 
++void UISystem::SetDiscRequest(std::string text, MoveOnlyFunction<void()> insert) {
++  PostTask([this, text = std::move(text), insert = std::move(insert)]() mutable {
++    State& s = *state_;
++    s.disc_request.reset();
++    s.insert_disc = text.empty() ? MoveOnlyFunction<void()>() : std::move(insert);
++    if (!text.empty() && s.imgui) {
++      auto key = s.registry->Find(kDiscKeySetting);
++      s.disc_request = std::make_unique<ui::DiscRequestDialog>(
++          *this, std::move(text), key ? (*key)->GetText() : std::string());
++    }
++  });
++}
++
+ bool UISystem::HasDialogs() const {
+   return state_->dialog_count.load(std::memory_order_relaxed) != 0;
+ }
+diff --git a/src/ui/ui_system.h b/src/ui/ui_system.h
+index 2acc37a..9cb31a5 100644
+--- a/src/ui/ui_system.h
++++ b/src/ui/ui_system.h
+@@ -77,6 +77,7 @@ class UISystem final : public rex::ui::IUISystem, public IUIControl, public IUIT
+   bool IsExclusiveInputActive() const override;
+   [[nodiscard]] ScopeGuard AddDialog(ui::IDialog& dialog) override;
+   void AddDialog(std::unique_ptr<ui::IDialog> dialog) override;
++  void SetDiscRequest(std::string text, MoveOnlyFunction<void()> insert) override;
+   bool HasDialogs() const override;
+   void DrawOverlays(IOverlayRenderer& renderer) override;
+   void ShowMessage(MessageType type, std::string_view heading, std::string_view body) override;
+diff --git a/src/xam/CMakeLists.txt b/src/xam/CMakeLists.txt
+index d996a53..8a1d044 100644
+--- a/src/xam/CMakeLists.txt
++++ b/src/xam/CMakeLists.txt
+@@ -10,6 +10,7 @@ set(REXXAM_SOURCES
+     socket_object.cpp
+     content_manager.cpp
+     content_package.cpp
++    disc_swap.cpp
+     user_profile.cpp
+     xam_module.cpp
+     xam_avatar.cpp
+diff --git a/src/xam/disc_swap.cpp b/src/xam/disc_swap.cpp
+new file mode 100644
+index 0000000..990638f
+--- /dev/null
++++ b/src/xam/disc_swap.cpp
+@@ -0,0 +1,350 @@
++/**
++ * @file        xam/disc_swap.cpp
++ *
++ * @license     BSD 3-Clause License
++ *              See LICENSE file in the project root for full license text.
++ */
++
++#include "xam/disc_swap.h"
++
++#include <algorithm>
++#include <charconv>
++#include <chrono>
++#include <cstring>
++#include <format>
++#include <fstream>
++#include <string>
++#include <system_error>
++#include <thread>
++#include <utility>
++
++#include <rex/filesystem/file_system.h>
++#include <rex/kernel/heap.h>
++#include <rex/kernel/object/event_object.h>
++#include <rex/kernel/object/notification_broadcaster.h>
++#include <rex/kernel/object/object_table.h>
++#include <rex/kernel/types/io.h>
++#include <rex/kernel/types/status.h>
++#include <rex/kernel/types/xex.h>
++#include <rex/platform/file.h>
++#include <rex/string/text.h>
++#include <rex/ui/ui_system.h>
++
++#include "xam/categories.h"
++#include "xam/xam_state.h"
++#include "xam/xam_ui.h"
++
++namespace rex::xam {
++
++using namespace rex::kernel;
++using namespace std::chrono_literals;
++
++namespace {
++
++constexpr auto kPollInterval = 100ms;
++constexpr u32 kErrorBoxSize = sizeof(XOVERLAPPED) + 8;
++/** Broadcast when the medium in the drive changes; the data is its type (816ADEB0). */
++constexpr u32 kXNotificationMediaChanged = 0x8000000D;
++constexpr u32 kMediaTypeXbox360 = 1;
++
++/** True while the running title reads its own files from the optical drive. */
++bool RunsFromDrive() {
++  const auto root = CurrentTitle().file_system.ResolveLinks("game:");
++  return root && string::utf8_starts_with_case(*root, "\\Device\\Cdrom0");
++}
++
++/** error_box is the guest address of the overlapped block and result of the message box. */
++bool IsErrorPending(u32 error_box) {
++  return error_box &&
++      CurrentTitle().membase.TranslateVirtual<XOVERLAPPED*>(error_box)->result == X_ERROR_IO_PENDING;
++}
++
++// Original 17559 817798E8: the title's own three strings, in the original message box.
++void ShowError(u32 error_message, u32& error_box) {
++  const auto& title = CurrentTitle();
++  if (IsErrorPending(error_box)) return;
++  if (!error_box && !(error_box = title.heap.SystemHeapAlloc(kErrorBoxSize))) return;
++  if (!title.heap.IsGuestRangeAccessible(error_message, 12, kMemoryProtectRead)) return;
++  auto text = [&](u32 index) {
++    const u32 address = *title.membase.TranslateVirtual<be_u32*>(error_message + index * 4);
++    return MappedWString(address ? title.membase.TranslateVirtual<char16_t*>(address) : nullptr, address);
++  };
++  const u32 result = error_box + sizeof(XOVERLAPPED), button = error_message + 8;
++  for (int attempt = 0; attempt < 4; ++attempt) {
++    if (attempt) title.threads.SleepCurrentThread(1s);
++    std::memset(title.membase.TranslateVirtual(error_box), 0, kErrorBoxSize);
++    // Only a system UI that cannot open now, as with the Guide on screen, is worth another try.
++    if (XamShowMessageBoxUI_entry(0xFF, text(0), text(1), 1,
++            MappedU32(title.membase.TranslateVirtual<be_u32*>(button), button), 0, 2,
++            MappedU32(title.membase.TranslateVirtual<be_u32*>(result), result),
++            MappedVoid(title.membase.TranslateVirtual(error_box), error_box)) != X_ERROR_FUNCTION_FAILED)
++      return;
++  }
++}
++
++// Original 17559 81779698 unloads the system UI and waits for the box to complete.
++void CloseError(u32 error_box) {
++  if (!IsErrorPending(error_box)) return;
++  CurrentXAM().GetSystemUI().RequestSystemUiClose(true);
++  for (int left = 100; left && IsErrorPending(error_box); --left)
++    CurrentTitle().threads.SleepCurrentThread(kPollInterval);
++}
++
++}  // namespace
++
++// Original 17559 81778FE8 and 81779DB8, whose order decides which error a bad request gets.
++u32 DiscSwap::Begin(u32 number, u32 completion_event, u32 error_message) {
++  const auto& title = CurrentTitle();
++  if (!number || !completion_event || !error_message ||
++      !title.heap.IsGuestRangeAccessible(completion_event, sizeof(X_KEVENT),
++                                         kMemoryProtectRead | kMemoryProtectWrite) ||
++      !title.heap.IsGuestRangeAccessible(error_message, 12, kMemoryProtectRead) ||
++      !title.objects.Resolve<IGuestEvent>(completion_event)) {
++    return X_ERROR_INVALID_PARAMETER;
++  }
++  std::lock_guard lock(mutex_);
++  if (swap_) return X_ERROR_FUNCTION_FAILED;
++  const u32 inserted = title.file_system.GetOpticalDiscNumber();
++  auto medium = title.file_system.ReadOpticalMedium(inserted);
++  if (!medium || number > medium->set_media_ids.size()) {
++    REXXAM_WARN("XamSwapDisc({}): disc {} in the drive does not name that disc", number, inserted);
++    return X_ERROR_FUNCTION_FAILED;
++  }
++  if (!(medium->system_flags & kXEXSystemMultiDiscSwap)) return X_ERROR_ACCESS_DENIED;
++  if (number == inserted || number > medium->disc_count) return X_ERROR_INVALID_PARAMETER;
++  if (auto ejected = title.file_system.EjectOpticalDisc(); !ejected) {
++    REXXAM_WARN("XamSwapDisc({}): {}", number, ejected.error().message);
++    return X_ERROR_FUNCTION_FAILED;
++  }
++  const auto wanted = medium->set_media_ids[number - 1];
++  swap_ = Swap{.original = std::move(*medium), .number = number, .media_id = wanted,
++               .event = completion_event, .error_message = error_message, .in_drive = inserted, .id = ++last_id_};
++  for (u32 disc = 1; disc <= swap_->original.disc_count; ++disc)
++    if (title.file_system.ReadOpticalMedium(disc)) swap_->available.push_back(disc);
++  // A request left from an earlier swap is not the player's answer to this one.
++  (void)TakeLauncherRequest();
++  auto waiter = title.threads.LaunchHostThread("XAM disc swap", 256 * 1024,
++      [this, id = last_id_] { return Wait(id); });
++  if (!waiter) {
++    swap_.reset();
++    (void)title.file_system.SwapOpticalDisc(inserted);
++    return X_ERROR_FUNCTION_FAILED;
++  }
++  CloseOwned(title.objects, *waiter);
++  REXXAM_INFO("XamSwapDisc: waiting for disc {}, disc {} left the drive", number, inserted);
++  Publish(Status::kWaiting);
++  return X_ERROR_SUCCESS;
++}
++
++// Original 17559 81778E50 and 8177A0C0: the swap now waits for the disc it took out, and ends at
++// once when that disc is still in the closed drive.
++u32 DiscSwap::Cancel() {
++  u32 present = 0;
++  {
++    std::lock_guard lock(mutex_);
++    if (!swap_ || swap_->cancelled) return 0;
++    swap_->cancelled = true;
++    swap_->number = swap_->original.number;
++    swap_->media_id = swap_->original.media_id;
++    if (tray_ != DvdTrayState::kClosed || swap_->in_drive != swap_->number) Publish(Status::kReturning);
++    // Its message box is still to be closed, which only the waiting thread does.
++    else if (swap_->refused) swap_->inserted = swap_->number;
++    else present = swap_->number;
++  }
++  if (present) (void)Finish(present);
++  return 1;
++}
++
++void DiscSwap::Insert(u32 number) {
++  std::lock_guard lock(mutex_);
++  if (!swap_) return;
++  if (!number && WantedIsMissing()) {
++    // The player has no such disc: the tray closes empty and the title keeps waiting.
++    swap_->in_drive = 0;
++    tray_ = DvdTrayState::kClosed;
++    return;
++  }
++  swap_->inserted = number ? number : swap_->number;
++  tray_ = DvdTrayState::kReading;
++}
++
++void DiscSwap::SetTrayOpen(bool open) {
++  auto& file_system = CurrentTitle().file_system;
++  std::unique_lock lock(mutex_);
++  if (open == (tray_ == DvdTrayState::kOpen)) return;
++  if (swap_) {
++    if (open) {
++      tray_ = DvdTrayState::kOpen;
++      swap_->in_drive = 0;
++      swap_->inserted.reset();
++    } else {
++      // The player opened the tray to change the disc: it closes with the one asked for.
++      lock.unlock();
++      Insert(0);
++      return;
++    }
++  } else if (open) {
++    if (RunsFromDrive()) {
++      REXXAM_WARN("The tray stays closed: the running title reads its files from the disc");
++      return;
++    }
++    ejected_ = file_system.GetOpticalDiscNumber();
++    if (ejected_) (void)file_system.EjectOpticalDisc();
++    tray_ = DvdTrayState::kOpen;
++  } else {
++    if (const u32 number = std::exchange(ejected_, 0)) {
++      if (auto inserted = file_system.SwapOpticalDisc(number); !inserted)
++        REXXAM_WARN("Disc {} is unreadable: {}", number, inserted.error().message);
++    }
++    tray_ = DvdTrayState::kClosed;
++  }
++  const u32 type = file_system.GetOpticalDiscNumber() ? kMediaTypeXbox360 : 0;
++  lock.unlock();
++  CurrentTitle().notifier.BroadcastNotification(kXNotificationMediaChanged, type);
++}
++
++u32 DiscSwap::GetTrayState() const {
++  std::lock_guard lock(mutex_);
++  return static_cast<u32>(tray_);
++}
++
++int DiscSwap::Wait(u32 id) {
++  const auto& title = CurrentTitle();
++  u32 error_box = 0;
++  // A stopping title unwinds this thread from its sleep.
++  for (;;) {
++    std::optional<u32> number;
++    {
++      std::lock_guard lock(mutex_);
++      if (!swap_ || swap_->id != id) break;
++      number = std::exchange(swap_->inserted, std::nullopt);
++      if (!number) number = TakeLauncherRequest();
++      if (number && !*number) number = WantedIsMissing() ? std::nullopt : std::optional(swap_->number);
++    }
++    if (number) Recognize(*number, error_box);
++    else title.threads.SleepCurrentThread(kPollInterval);
++  }
++  if (error_box && !IsErrorPending(error_box)) title.heap.SystemHeapFree(error_box);
++  return 0;
++}
++
++// Original 17559 817796F0, run when the drive has classified the disc of a closed tray.
++void DiscSwap::Recognize(u32 number, u32& error_box) {
++  const auto& title = CurrentTitle();
++  const auto medium = title.file_system.ReadOpticalMedium(number);
++  u32 error_message = 0;
++  bool valid = false;
++  {
++    std::lock_guard lock(mutex_);
++    if (!swap_) return;
++    swap_->in_drive = number;
++    tray_ = DvdTrayState::kClosed;
++    valid = medium && medium->title_id == swap_->original.title_id && medium->number == swap_->number &&
++        medium->media_id == swap_->media_id;
++    error_message = swap_->error_message;
++    if (!valid) {
++      swap_->refused = true;
++      Publish(Status::kWrongDisc);
++    }
++  }
++  title.notifier.BroadcastNotification(kXNotificationMediaChanged, medium ? kMediaTypeXbox360 : 0);
++  if (!valid) {
++    REXXAM_WARN("Disc swap: disc {} is not the requested one{}{}", number, medium ? "" : ": ",
++                medium ? "" : medium.error().message);
++    ShowError(error_message, error_box);
++    return;
++  }
++  CloseError(error_box);
++  // A cancel in between changed the disc this swap waits for.
++  if (!Finish(number)) Insert(number);
++}
++
++// Original 17559 81779BD0.
++bool DiscSwap::Finish(u32 number) {
++  const auto& title = CurrentTitle();
++  u32 event = 0;
++  {
++    std::lock_guard lock(mutex_);
++    if (!swap_) return true;
++    if (swap_->number != number) return false;
++    if (auto mounted = title.file_system.SwapOpticalDisc(number); !mounted) {
++      // The files changed after Recognize read them; the player can try again.
++      REXXAM_ERROR("Disc swap: disc {} was not mounted: {}", number, mounted.error().message);
++      return true;
++    }
++    event = swap_->event;
++    swap_.reset();
++    tray_ = DvdTrayState::kClosed;
++    Publish(Status::kIdle);
++  }
++  if (auto completion = title.objects.Resolve<IGuestEvent>(event)) completion->Set();
++  else REXXAM_WARN("Disc swap: completion event {:08X} no longer exists", event);
++  return true;
++}
++
++std::optional<u32> DiscSwap::TakeLauncherRequest() {
++  const auto& tray = CurrentTitle().optical_tray;
++  if (tray.empty()) return std::nullopt;
++  const auto file = platform::HostPath(tray / "insert");
++  std::string text;
++  {
++    std::ifstream in(file, std::ios::binary);
++    if (!in || !(in >> text)) return std::nullopt;
++  }
++  std::error_code ec;
++  std::filesystem::remove(file, ec);
++  u32 number = 0;
++  const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), number);
++  if (error != std::errc{} || end != text.data() + text.size()) return std::nullopt;
++  return number;
++}
++
++/** Call with the mutex held, during a swap. */
++bool DiscSwap::WantedIsMissing() const {
++  return std::ranges::find(swap_->available, swap_->number) == swap_->available.end();
++}
++
++/** Tells the player and the launcher which disc the swap waits for. Call with the mutex held. */
++void DiscSwap::Publish(Status status) {
++  const u32 wanted = swap_ ? swap_->number : 0;
++  if (auto* ui = xam_.GetUI()) {
++    const bool portuguese = xam_.GetUserLanguage() == XLanguage::kPortuguese;
++    std::string text;
++    if (wanted && WantedIsMissing())
++      text = portuguese ? std::format("Falta importar o disco {}", wanted) : std::format("Disc {} is not imported", wanted);
++    else if (wanted && status == Status::kWrongDisc)
++      text = std::format("{} {}", portuguese ? "Disco errado. Coloque o disco" : "Wrong disc. Insert disc", wanted);
++    else if (wanted)
++      text = std::format("{} {}", portuguese ? "Coloque o disco" : "Insert disc", wanted);
++    ui->SetDiscRequest(std::move(text), [] {
++      if (auto* xam = FindCurrentXAM()) xam->GetDiscSwap().Insert(0);
++    });
++  }
++  const auto& tray = CurrentTitle().optical_tray;
++  if (tray.empty()) return;
++  constexpr std::string_view names[] = {"idle", "waiting", "wrong", "returning"};
++  const auto pending = platform::HostPath(tray / "state.new"), state = platform::HostPath(tray / "state");
++  {
++    std::ofstream out(pending, std::ios::binary | std::ios::trunc);
++    out << std::format("change={} status={}", ++reports_, names[static_cast<size_t>(status)]);
++    if (swap_) {
++      out << std::format(" title={:08X} wanted={} count={} discs=", swap_->original.title_id, wanted,
++                         swap_->original.disc_count);
++      for (const char* separator = ""; const u32 disc : swap_->available) {
++        out << separator << disc;
++        separator = ",";
++      }
++    }
++    out << '\n';
++  }
++  std::error_code ec;
++  // The launcher may be reading the previous state, which Windows does not let a rename replace.
++  for (int attempt = 0; attempt < 50; ++attempt) {
++    std::filesystem::rename(pending, state, ec);
++    if (!ec) break;
++    std::this_thread::sleep_for(2ms);
++  }
++  if (ec) REXXAM_WARN("Disc swap: the launcher was not told: {}", ec.message());
++}
++
++}  // namespace rex::xam
+diff --git a/src/xam/disc_swap.h b/src/xam/disc_swap.h
+new file mode 100644
+index 0000000..261f1fb
+--- /dev/null
++++ b/src/xam/disc_swap.h
+@@ -0,0 +1,88 @@
++/**
++ * @file        xam/disc_swap.h
++ * @brief       The console's disc tray and the disc swap of XamSwapDisc and XamSwapCancel.
++ *
++ * @license     BSD 3-Clause License
++ *              See LICENSE file in the project root for full license text.
++ */
++
++#pragma once
++
++#include <array>
++#include <mutex>
++#include <optional>
++#include <string_view>
++#include <vector>
++
++#include <rex/filesystem/mount.h>
++#include <rex/types.h>
++#include <rex/utility.h>
++
++namespace rex::xam {
++
++class XAMState;
++
++/** Tray states of XamLoaderGetDvdTrayState, from original XAM 17559 816ADD88. */
++enum class DvdTrayState : u32 {
++  kClosed = 0,  /**< At rest, with or without a disc. */
++  kClosing = 1,
++  kOpen = 2,
++  kOpening = 3,
++  kReading = 4, /**< Closed, the disc is not recognized yet. */
++};
++
++/**
++ * A swap takes the running disc out of the drive and lasts until the player puts the requested
++ * disc in, as on the console. The host thread that waits for the player exists only during a swap.
++ */
++class DiscSwap : public rex::NonCopyable {
++ public:
++  explicit DiscSwap(XAMState& xam) : xam_(xam) {}
++
++  /** Starts a swap, XamSwapDisc. Returns a Win32 error code. */
++  u32 Begin(u32 number, u32 completion_event, u32 error_message);
++
++  /** Goes back to the disc the swap took out, XamSwapCancel. Returns 1 when that applied. */
++  u32 Cancel();
++
++  /** Puts a disc in the drive, zero for the one the swap waits for. Any thread. */
++  void Insert(u32 number);
++
++  /** The tray button of the original Guide and dashboard. */
++  void SetTrayOpen(bool open);
++
++  u32 GetTrayState() const;
++
++ private:
++  enum class Status { kIdle, kWaiting, kWrongDisc, kReturning };
++  struct Swap {
++    filesystem::OpticalMedium original;
++    u32 number = 0; /**< The disc the swap waits for. */
++    std::array<u8, 16> media_id{};
++    u32 event = 0;
++    u32 error_message = 0;
++    u32 in_drive = 0; /**< The disc physically in the drive, still unmounted. */
++    std::vector<u32> available = {}; /**< The discs of the set that can be put in. */
++    std::optional<u32> inserted = {};
++    bool cancelled = false;
++    bool refused = false; /**< A wrong disc was put in, so the message box may be open. */
++    u32 id = 0;
++  };
++
++  int Wait(u32 id);
++  void Recognize(u32 number, u32& error_box);
++  bool Finish(u32 number);
++  std::optional<u32> TakeLauncherRequest();
++  void Publish(Status status);
++  bool WantedIsMissing() const;
++
++  XAMState& xam_;
++  mutable std::mutex mutex_;
++  std::optional<Swap> swap_;
++  DvdTrayState tray_ = DvdTrayState::kClosed;
++  u32 reports_ = 0; /**< Tells the launcher one report from the next. */
++  u32 ejected_ = 0; /**< The disc on the open tray of a title that does not run from it. */
++  u32 last_id_ = 0;
++};
++
++}  // namespace rex::xam
+diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
+index e525a49..037aa02 100644
+--- a/src/xam/xam_info.cpp
++++ b/src/xam/xam_info.cpp
+@@ -509,8 +509,8 @@ u32 XamQueryLiveHiveW_entry([[maybe_unused]] MappedWString name,
+ 
+ u32 XamLoaderGetDvdTrayState_entry() {
+   // Retail 17559 export 0x1AA (8169CEB0) returns the state in r3, with no output
+-  // pointer. X_DVD_TRAY_STATE: UNKNOWN=1, CLOSED=2 (Canary kernel/smc.h).
+-  return CurrentTitle().file_system.GetOpticalDiscNumber() ? 2u : 1u;
++  // pointer. Zero is a tray at rest: Guide 17559 (913E5838) labels it Open Tray.
++  return CurrentXAM().GetDiscSwap().GetTrayState();
+ }
+ 
+ void XamLoaderGetMediaInfo_entry(MappedU32 media_type, MappedU32 title_id) {
+@@ -526,79 +526,18 @@ void XamLoaderGetMediaInfo_entry(MappedU32 media_type, MappedU32 title_id) {
+   if (title_id) *title_id = present ? file_system.GetOpticalDiscTitleId() : 0u;
+ }
+ 
+-u32 XamSwapDisc_entry(u32 disc_number, u32 completion_event, u32 error_message) {
+-  if (!disc_number || !completion_event || !error_message) {
+-    return kernel::X_ERROR_INVALID_PARAMETER;
+-  }
+-  if (CurrentTitle().file_system.GetOpticalDiscNumber()) {
+-    const auto& title = CurrentTitle();
+-    // The supervisor-verified set can supply the requested medium synchronously.
+-    if (disc_number > 255 ||
+-        !title.heap.IsGuestRangeAccessible(completion_event, sizeof(X_KEVENT),
+-                                          kMemoryProtectRead | kMemoryProtectWrite) ||
+-        !title.heap.IsGuestRangeAccessible(error_message, 12, kMemoryProtectRead))
+-      return X_ERROR_INVALID_PARAMETER;
+-    auto event = title.objects.Resolve<EventObject>(completion_event);
+-    if (!event) return X_ERROR_INVALID_PARAMETER;
+-    const auto swapped = title.file_system.SwapOpticalDisc(disc_number);
+-    if (!swapped) {
+-      REXLOG_WARN("XamSwapDisc({}) failed: {}", disc_number, swapped.error().message);
+-      switch (filesystem::CodeOf(swapped.error())) {
+-        case filesystem::FileSystemError::kNotFound:
+-        case filesystem::FileSystemError::kNoMount: return X_ERROR_FILE_NOT_FOUND;
+-        case filesystem::FileSystemError::kCorrupt: return XResultFromWin32(13);
+-        default: return X_ERROR_FUNCTION_FAILED;
+-      }
+-    }
+-    event->Set();
+-    return X_ERROR_SUCCESS;
+-  }
+-  XAMState& state = CurrentXAM();
+-  if (state.IsDiscSwapInProgress()) {
+-    return kernel::X_ERROR_FUNCTION_FAILED;
+-  }
+-  auto module = CurrentTitle().objects.Get<kernel::ILoadedModule>(
+-      CurrentTitle().modules.GetExecutable().value_or(0));
+-  u32 flags = 0;
+-  if (!module ||
+-      module->OptHeader<u32>(kernel::kXEXHeaderSystemFlags, &flags) != kernel::X_STATUS_SUCCESS ||
+-      !(flags & kernel::kXEXSystemMultiDiscSwap)) {
+-    return kernel::X_ERROR_ACCESS_DENIED;
+-  }
+-  kernel::XEXOptExecutionInfo* info = nullptr;
+-  module->OptHeader(kernel::kXEXHeaderExecutionInfo, &info);
+-  const u32 running = info && info->disc_number ? info->disc_number : 1;
+-  const u32 count = info && info->disc_count ? info->disc_count : 1;
+-  if (disc_number > count) {
+-    return kernel::X_ERROR_INVALID_PARAMETER;
+-  }
+-  if (disc_number == running) {
+-    if (auto event = CurrentTitle().objects.Resolve<kernel::IGuestEvent>(completion_event)) {
+-      event->Set();
+-    }
+-    return kernel::X_ERROR_SUCCESS;
+-  }
+-  if (!state.BeginDiscSwap(completion_event)) {
+-    return kernel::X_ERROR_FUNCTION_FAILED;
+-  }
+-  return kernel::X_ERROR_SUCCESS;
+-}
+-
+ /**
+- * Cancels the disc swap in progress. The swap returns to the disc the title runs from, which is in
+- * the drive, so the completion event of the request is set and the swap ends.
++ * Takes the running disc out of the drive and waits for the player to insert another one.
+  *
+- * @return 1 when a swap was in progress, otherwise 0.
++ * @param completion_event KEVENT set when the requested disc is mounted.
++ * @param error_message Three guest strings, title, text and button, shown for a wrong disc.
+  */
++u32 XamSwapDisc_entry(u32 disc_number, u32 completion_event, u32 error_message) {
++  return CurrentXAM().GetDiscSwap().Begin(disc_number, completion_event, error_message);
++}
++
+ u32 XamSwapCancel_entry() {
+-  const std::optional<u32> completion_event = CurrentXAM().EndDiscSwap();
+-  if (!completion_event) {
+-    return 0;
+-  }
+-  if (auto event = CurrentTitle().objects.Resolve<kernel::IGuestEvent>(*completion_event)) {
+-    event->Set();
+-  }
+-  return 1;
++  return CurrentXAM().GetDiscSwap().Cancel();
+ }
+ 
+ // Original retail console mode has no data-center flag.
+diff --git a/src/xam/xam_state.cpp b/src/xam/xam_state.cpp
+index 0e38148..1c76187 100644
+--- a/src/xam/xam_state.cpp
++++ b/src/xam/xam_state.cpp
+@@ -56,6 +56,7 @@ XAMTitle::XAMTitle(const XAMKernelInterfaces& title)
+ XAMState::XAMState(const XAMKernelInterfaces& title) : title_(title), offline_achievement_store_(title.file_system_factory) {
+   system_ui_.capture_opening = CaptureSystemUiOpeningInput;
+   system_ui_.capture_closing = CaptureSystemUiClosingInput;
++  system_ui_.optical_tray = [this](bool open) { disc_swap_.SetTrayOpen(open); };
+   app_manager_ = std::make_unique<rex::xam::AppManager>();
+   user_profile_ = std::make_unique<rex::xam::UserProfile>();
+   content_manager_ = std::make_unique<ContentManager>(title_, *user_profile_);
+@@ -177,7 +178,10 @@ void XAMState::AttachInput(rex::hid::IInputSystem* input) {
+ void XAMState::DetachInput() {
+   pad_watch_ = {};
+   if (input_) input_->SetKeyboardTranslation(true);
+-  if (ui_) ui_->SetSystemTextInputActive(false);
++  if (ui_) {
++    ui_->SetSystemTextInputActive(false);
++    ui_->SetDiscRequest({}, {});
++  }
+   input_ = nullptr;
+ }
+ 
+diff --git a/src/xam/xam_state.h b/src/xam/xam_state.h
+index 06059b6..28f0a26 100644
+--- a/src/xam/xam_state.h
++++ b/src/xam/xam_state.h
+@@ -38,6 +38,7 @@
+ #include "xam/achievement_manager.h"
+ #include <rex/xam/offline_achievement_store.h>
+ #include "xam/content_manager.h"
++#include "xam/disc_swap.h"
+ 
+ namespace rex::ui {
+ class IUISystem;
+@@ -192,41 +193,7 @@ class XAMState : public rex::NonCopyable {
+    */
+   int CountInputStateCall() { return ++input_state_calls_; }
+ 
+-  /** Returns true while a disc swap that XamSwapDisc started has not ended. */
+-  bool IsDiscSwapInProgress() const {
+-    std::lock_guard lock(disc_swap_mutex_);
+-    return disc_swap_in_progress_;
+-  }
+-
+-  /**
+-   * Marks a disc swap as in progress.
+-   *
+-   * @param completion_event Guest address of the event the swap sets when it ends.
+-   * @return False when a swap was already in progress.
+-   */
+-  bool BeginDiscSwap(u32 completion_event) {
+-    std::lock_guard lock(disc_swap_mutex_);
+-    if (disc_swap_in_progress_) {
+-      return false;
+-    }
+-    disc_swap_in_progress_ = true;
+-    disc_swap_event_ = completion_event;
+-    return true;
+-  }
+-
+-  /**
+-   * Ends the disc swap in progress.
+-   *
+-   * @return The completion event of the swap, empty when no swap was in progress.
+-   */
+-  std::optional<u32> EndDiscSwap() {
+-    std::lock_guard lock(disc_swap_mutex_);
+-    if (!disc_swap_in_progress_) {
+-      return std::nullopt;
+-    }
+-    disc_swap_in_progress_ = false;
+-    return std::exchange(disc_swap_event_, 0);
+-  }
++  DiscSwap& GetDiscSwap() { return disc_swap_; }
+ 
+  private:
+   XAMTitle title_;
+@@ -258,9 +225,7 @@ class XAMState : public rex::NonCopyable {
+   std::atomic<u32> legacy_flags_{0};
+   std::atomic<int> shown_prompts_{0};
+   std::atomic<int> input_state_calls_{0};
+-  mutable std::mutex disc_swap_mutex_;
+-  bool disc_swap_in_progress_ = false;
+-  u32 disc_swap_event_ = 0;
++  DiscSwap disc_swap_{*this};
+   ScopeGuard pad_watch_;
+ };
+ 
+diff --git a/src/xam/xam_ui.h b/src/xam/xam_ui.h
+index 19cd426..884b064 100644
+--- a/src/xam/xam_ui.h
++++ b/src/xam/xam_ui.h
+@@ -12,6 +12,7 @@
+ #pragma once
+ 
+ #include <rex/types.h>
++#include <rex/memory/mapped_ptr.h>
+ #include <rex/platform.h>
+ #include <rex/kernel/title_runtime.h>
+ 
+@@ -21,5 +22,10 @@ namespace xam {
+ /** Reports whether an XAM dialog is on screen. */
+ bool XAMIsUIActive();
+ 
++/** Shows the title's message in the original message box, XAM export 0x2CA. */
++u32 XamShowMessageBoxUI_entry(u32 user_index, MappedWString title_ptr, MappedWString text_ptr,
++                              u32 button_count, MappedU32 button_ptrs, u32 active_button,
++                              u32 flags, MappedU32 result_ptr, MappedVoid overlapped);
++
+ }  // namespace xam
+ }  // namespace rex
+diff --git a/tests/unit/ui/ui_system_test.cpp b/tests/unit/ui/ui_system_test.cpp
+index 60167a1..09ec0a4 100644
+--- a/tests/unit/ui/ui_system_test.cpp
++++ b/tests/unit/ui/ui_system_test.cpp
+@@ -935,6 +935,32 @@ REX_TEST_CASE("RunSynchronous after the UI system stopped returns without runnin
+   CHECK_FALSE(ran);
+ }
+ 
++REX_TEST_CASE("the disc key answers a disc request only while there is one", "[ui][bind]") {
++  UIApp app;
++  REQUIRE(app.Start());
++  rex::ui::IUISystem& ui = app.GetUI();
++  NullRenderer renderer;
++  int inserted = 0;
++  auto press = [&] {
++    rex::test_ui::DeliverKey(rex::InputEvent::Type::kKeyDown, rex::VirtualKey::kF8);
++    rex::test_ui::DeliverKey(rex::InputEvent::Type::kKeyUp, rex::VirtualKey::kF8);
++    app.Pump();
++  };
++  press();
++  CHECK(inserted == 0);
++  ui.SetDiscRequest("Insert disc 2", [&] { ++inserted; });
++  Frames(app, ui, renderer, 2);
++  CHECK(ui.HasDialogs());
++  press();
++  CHECK(inserted == 1);
++  ui.SetDiscRequest({}, {});
++  Frames(app, ui, renderer, 2);
++  CHECK_FALSE(ui.HasDialogs());
++  press();
++  CHECK(inserted == 1);
++  app.Shutdown();
++}
++
+ REX_TEST_CASE("the UI starts without an input system and shows bindings as text", "[ui][bind]") {
+   UIApp app;
+   app.without_input = true;
+diff --git a/tests/unit/xam/xam_info_test.cpp b/tests/unit/xam/xam_info_test.cpp
+index 6d4566e..1f544f7 100644
+--- a/tests/unit/xam/xam_info_test.cpp
++++ b/tests/unit/xam/xam_info_test.cpp
+@@ -93,61 +93,19 @@ struct SwapEvent {
+   rex::u32 kevent = 0;
+ };
+ 
+-rex::u32 SwapDisc(Caller& c, rex::u32 disc, const SwapEvent& event) {
+-  return c.XAM("XamSwapDisc", {disc, event.kevent, c.Alloc(4)});
+-}
+-
+ rex::u32 SwapCancel(Caller& c) {
+   return c.XAM("XamSwapCancel", {});
+ }
+ 
+ }  // namespace
+ 
+-REX_TEST_CASE("XamSwapDisc for the running disc sets the event and finishes", "[xam]") {
+-  auto fixture = NewDiscFixture(1, 2);
+-  fixture->RunOnGuestThread([](Caller& c) {
+-    SwapEvent first(c);
+-    CHECK(SwapDisc(c, 1, first) == rex::kernel::X_ERROR_SUCCESS);
+-    CHECK(IsSet(c, first.handle));
+-    SwapEvent second(c);
+-    CHECK(SwapDisc(c, 1, second) == rex::kernel::X_ERROR_SUCCESS);
+-    CHECK(IsSet(c, second.handle));
+-  });
+-}
+-
+-REX_TEST_CASE("XamSwapDisc for another disc leaves the event clear and stays in progress",
+-              "[xam]") {
+-  auto fixture = NewDiscFixture(1, 2);
+-  fixture->RunOnGuestThread([](Caller& c) {
+-    SwapEvent first(c);
+-    CHECK(SwapDisc(c, 2, first) == rex::kernel::X_ERROR_SUCCESS);
+-    CHECK_FALSE(IsSet(c, first.handle));
+-    SwapEvent second(c);
+-    CHECK(SwapDisc(c, 2, second) == rex::kernel::X_ERROR_FUNCTION_FAILED);
+-    CHECK_FALSE(IsSet(c, second.handle));
+-  });
+-}
+-
+-REX_TEST_CASE("XamSwapCancel sets the event of the swap and ends it", "[xam]") {
+-  auto fixture = NewDiscFixture(1, 2);
+-  fixture->RunOnGuestThread([](Caller& c) {
+-    SwapEvent first(c);
+-    CHECK(SwapDisc(c, 2, first) == rex::kernel::X_ERROR_SUCCESS);
+-    CHECK(SwapCancel(c) == 1);
+-    CHECK(IsSet(c, first.handle));
+-    SwapEvent second(c);
+-    CHECK(SwapDisc(c, 2, second) == rex::kernel::X_ERROR_SUCCESS);
+-    CHECK_FALSE(IsSet(c, second.handle));
+-  });
+-}
+-
+-REX_TEST_CASE("XamSwapCancel returns 0 with no swap in progress", "[xam]") {
++REX_TEST_CASE("XamSwapDisc fails with no disc in the drive", "[xam]") {
+   auto fixture = NewDiscFixture(1, 2);
+   fixture->RunOnGuestThread([](Caller& c) {
+-    CHECK(SwapCancel(c) == 0);
+     SwapEvent event(c);
+-    CHECK(SwapDisc(c, 2, event) == rex::kernel::X_ERROR_SUCCESS);
+-    CHECK(SwapCancel(c) == 1);
++    CHECK(c.XAM("XamSwapDisc", {2, event.kevent, c.Alloc(12)}) ==
++          rex::kernel::X_ERROR_FUNCTION_FAILED);
++    CHECK_FALSE(IsSet(c, event.handle));
+     CHECK(SwapCancel(c) == 0);
+   });
+ }
+@@ -164,23 +122,3 @@ REX_TEST_CASE("XamSwapDisc rejects a zero disc number and null pointers", "[xam]
+     CHECK(SwapCancel(c) == 0);
+   });
+ }
+-
+-REX_TEST_CASE("XamSwapDisc rejects a disc past the disc count", "[xam]") {
+-  auto fixture = NewDiscFixture(1, 2);
+-  fixture->RunOnGuestThread([](Caller& c) {
+-    SwapEvent event(c);
+-    CHECK(SwapDisc(c, 3, event) == rex::kernel::X_ERROR_INVALID_PARAMETER);
+-    CHECK_FALSE(IsSet(c, event.handle));
+-    CHECK(SwapCancel(c) == 0);
+-  });
+-}
+-
+-REX_TEST_CASE("XamSwapDisc denies a title without the multi disc swap privilege", "[xam]") {
+-  auto fixture = NewDiscFixture(1, 2, 0);
+-  fixture->RunOnGuestThread([](Caller& c) {
+-    SwapEvent event(c);
+-    CHECK(SwapDisc(c, 2, event) == rex::kernel::X_ERROR_ACCESS_DENIED);
+-    CHECK_FALSE(IsSet(c, event.handle));
+-    CHECK(SwapCancel(c) == 0);
+-  });
+-}
