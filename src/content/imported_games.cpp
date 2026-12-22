@@ -559,6 +559,13 @@ bool SecondaryDisc(const std::vector<Target>& catalog, const Target& target) {
   return OpticalDiscMembers(catalog, target).front()->disc_number < target.disc_number;
 }
 
+std::vector<std::string> RequiredTargets(const std::vector<Target>& catalog, const Target& target) {
+  auto required = target.dependencies;
+  for (const auto* disc : OpticalDiscMembers(catalog, target))
+    if (disc->id != target.id && disc->aot && disc->import_error.empty()) required.push_back(disc->id);
+  return required;
+}
+
 OpticalDiscSet VerifiedOpticalDiscSet(const std::vector<Target>& catalog, const Target& member) {
   if (!InGameLibrary(member) || !member.disc_number)
     throw std::runtime_error("Not an imported optical disc: " + member.label);

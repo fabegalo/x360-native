@@ -387,6 +387,12 @@ TEST_CASE("session optical media uses verified catalog discs without preparing d
     REQUIRE(members.size() == 2);
     CHECK(members[0]->id == first->id);
     CHECK(members[1]->id == second->id);
+    // Preparing either disc prepares both: a console starts each one.
+    CHECK(RequiredTargets(games, *first) == std::vector<std::string>{second->id});
+    CHECK(RequiredTargets(games, copy) == std::vector<std::string>{first->id});
+    auto damaged = games;
+    for (auto& game : damaged) if (game.id == second->id) game.import_error = "damaged";
+    CHECK(RequiredTargets(damaged, *first).empty());
     // Without its first disc, the later disc stands for the game.
     const std::vector<Target> alone{*second};
     CHECK_FALSE(SecondaryDisc(alone, alone[0]));

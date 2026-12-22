@@ -350,7 +350,7 @@ void Start(App& a, int action, fs::path source) {
         return item.state;
       };
       auto state = check(target.id);
-      for (const auto& dep : target.dependencies) {
+      for (const auto& dep : RequiredTargets(a.targets, target)) {
         const auto dependency = check(dep);
         state.inputs_ok = state.inputs_ok && dependency.inputs_ok;
         state.prepared = state.prepared && dependency.prepared;
@@ -394,14 +394,23 @@ void Start(App& a, int action, fs::path source) {
         finish((english ? target.label_en : target.label) + "\n" + Tr("Removido da biblioteca e da My Games. Saves, perfis e o arquivo original foram mantidos.", "Removed from the library and My Games. Saves, profiles and the original file were kept.")); return;
       }
       if (action == kPrepare && !target.aot) throw std::runtime_error("Import a valid XEX game before preparation.");
-      if (action == kPrepare && !target.preparation_source.empty())
-        Import(ProjectPaths{a.root}, target, target.preparation_source, [&] { return a.cancel.load(); });
+      // The selected game goes first; the other discs of its set are prepared with it.
+      std::vector<Target> discs{target};
+      if (action == kPrepare) for (const auto& disc : OpticalDiscMembers(a.targets, target))
+        if (disc->id != target.id && disc->aot && disc->import_error.empty()) discs.push_back(*disc);
+      if (action == kPrepare) for (const auto& disc : discs) if (!disc.preparation_source.empty())
+        Import(ProjectPaths{a.root}, disc, disc.preparation_source, [&] { return a.cancel.load(); });
+      auto complete = [&] {
+        for (const auto& disc : discs)
+          if (!CompleteLibraryPreparation(ProjectPaths{a.root}, disc, a.targets, [&] { return a.cancel.load(); })) return false;
+        return true;
+      };
       if (action == kPrepare || action == kVerifyTarget || action == kLaunch) {
         ActionTrace trace("launch.preflight");
         if (action == kPrepare || (action == kLaunch &&
             NeedsLibraryRegistration(ProjectPaths{a.root}, target, a.targets, [&] { return a.cancel.load(); }))) {
           progress(Tr("Conferindo a preparação e concluindo o registro na My Games...", "Checking preparation and completing My Games registration..."));
-          if (CompleteLibraryPreparation(ProjectPaths{a.root}, target, a.targets, [&] { return a.cancel.load(); })) {
+          if (complete()) {
             if (action == kPrepare) {
               a.stage = 7;
               finish(Tr("Preparação concluída. Conteúdo verificado e registrado na My Games.", "Preparation complete. Content verified and registered in My Games.")); return;
@@ -588,7 +597,7 @@ void Start(App& a, int action, fs::path source) {
       if (!missing.empty()) throw std::runtime_error(Tr("Ferramentas de compilação ausentes no PATH: ", "Build tools missing from PATH: ") + missing);
 #endif
       a.stage = 1;
-      if (target.generic_aot) GenerateAotProject(ProjectPaths{a.root}, target);
+      for (const auto& disc : discs) if (disc.generic_aot) GenerateAotProject(ProjectPaths{a.root}, disc);
       auto prepare = [&](const std::string& id) {
         if (a.cancel) throw std::runtime_error("Preparação cancelada.");
         Target pending; pending.id = id;
@@ -602,11 +611,11 @@ void Start(App& a, int action, fs::path source) {
         if (id != target.id) io::remove(marker);
       };
       for (const auto& dep : target.dependencies) prepare(dep);
-      prepare(target.id);
+      for (const auto& disc : discs) { a.stage = 1; prepare(disc.id); }
       a.stage = 6;
       progress(Tr("Registrando conteúdo verificado na biblioteca original...", "Registering verified content in the original library..."));
       io::remove(PreparationMarker(ProjectPaths{a.root}, target));
-      if (!CompleteLibraryPreparation(ProjectPaths{a.root}, target, a.targets, [&] { return a.cancel.load(); }))
+      if (!complete())
         throw std::runtime_error(Tr("A preparação não produziu componentes válidos. Consulte o Diagnóstico.", "Preparation did not produce valid components. See Diagnostics."));
       io::remove(PreparationMarker(ProjectPaths{a.root}, target));
       a.stage = 7;

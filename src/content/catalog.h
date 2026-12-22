@@ -112,11 +112,13 @@ struct OpticalDiscSet {
 // An imported disc (not a package) that can be placed in the console drive.
 bool InsertableDisc(const Target& target);
 // The imported discs of member's multi-disc set, lowest number first; just member when it
-// is not a disc. The set is one game: its first imported disc stands for it in the library
-// and in My Games, and the other discs are media the console drive swaps to.
+// is not a disc. The set is one game: its first imported disc stands for it in the launcher.
 std::vector<const Target*> OpticalDiscMembers(const std::vector<Target>& catalog, const Target& member);
 // A later disc of a set whose earlier disc is imported too.
 bool SecondaryDisc(const std::vector<Target>& catalog, const Target& target);
+// What target needs prepared besides itself: its dependencies and the other discs of its set,
+// whose own executables a console starts too (for example an install disc).
+std::vector<std::string> RequiredTargets(const std::vector<Target>& catalog, const Target& target);
 // Hashes every input of each disc of member's set; member becomes the inserted disc.
 // Ambiguous revisions fail explicitly.
 OpticalDiscSet VerifiedOpticalDiscSet(const std::vector<Target>& catalog, const Target& member);

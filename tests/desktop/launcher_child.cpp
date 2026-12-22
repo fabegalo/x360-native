@@ -55,6 +55,8 @@ int main(int argc, char** argv) {
     }
     std::this_thread::sleep_for(std::chrono::milliseconds(400));
   }
+  if (mode == "unprepared")
+    std::cerr << "session: no verified AOT profile for D:\\user\\4D53084D\\00004000\\second-disc\\default.xex (flags 00000000)\n";
   if (mode == "cleanup") {
     std::string event;
     for (int i = 1; i + 1 < argc; ++i) if (std::string(argv[i]) == "--closed-event") event = argv[i + 1];
@@ -66,5 +68,5 @@ int main(int argc, char** argv) {
   }
   std::ofstream("child-ended.txt") << std::chrono::duration_cast<std::chrono::milliseconds>(
       std::chrono::steady_clock::now().time_since_epoch()).count();
-  return mode == "fail" ? 7 : 0;
+  return mode == "fail" ? 7 : mode == "unprepared" ? 1 : 0;
 }

@@ -207,7 +207,7 @@ std::string DiagnosticReport(const App& a, DiagnosticSection section, bool techn
       if (a.current.verification_pending) out += Tr("Verificação completa pendente.\n", "Full verification pending.\n");
       for (const auto& issue : a.current.issues) out += "\n" + issue.Describe(english) + "\n";
       if (a.selected < a.checked.size()) for (const auto& issue : a.checked[a.selected].library) out += "\n" + issue + "\n";
-      for (const auto& dependency : t.dependencies) {
+      for (const auto& dependency : RequiredTargets(a.targets, t)) {
         value(Tr("Dependência", "Dependency"), dependency);
         const auto index = IndexOf(a, dependency);
         if (index >= a.targets.size() || index >= a.checked.size()) {
@@ -286,11 +286,12 @@ Row StatusOf(const App& a, size_t i) {
     if (c.state.interrupted) return Row::Error;
     if (!c.state.launch_candidate) return Row::Imported;
     if (!c.state.receipt_current) return c.state.receipt_stale ? Row::Imported : Row::Unchecked;
-    for (const auto& dep : t.dependencies) {
+    for (const auto& dep : RequiredTargets(a.targets, t)) {
       const auto it = std::find_if(a.targets.begin(), a.targets.end(), [&](const auto& d) { return d.id == dep; });
       if (it == a.targets.end()) return Row::Error;
       const auto& state = a.checked.at(size_t(it - a.targets.begin())).state;
-      if (!state.receipt_current && !state.prepared) return state.receipt_stale ? Row::Imported : Row::Unchecked;
+      if (!state.receipt_current && !state.prepared)
+        return state.receipt_stale || !state.launch_candidate ? Row::Imported : Row::Unchecked;
     }
     // Reuse the preparation receipt for presentation. Starting still completes
     // any pending registration and performs the supervisor's independent check.
@@ -299,8 +300,12 @@ Row StatusOf(const App& a, size_t i) {
   }
   if (!c.state.inputs_ok || c.state.interrupted) return t.kind == "dashboard" && !c.state.interrupted ? Row::Pending : Row::Error;
   if (!t.aot) return Row::Unsupported;
-  if (c.state.prepared && c.library.empty()) return Row::Ready;
-  return Row::Imported;
+  if (!c.state.prepared || !c.library.empty()) return Row::Imported;
+  for (const auto* disc : OpticalDiscMembers(a.targets, t)) {
+    const auto& state = a.checked.at(size_t(disc - a.targets.data())).state;
+    if (disc->aot && disc->import_error.empty() && !state.prepared && !state.receipt_current) return Row::Imported;
+  }
+  return Row::Ready;
 }
 std::string RowLabel(Row row, bool dashboard) {
   switch (row) {
@@ -478,12 +483,13 @@ void InspectSelected(App& a) {
   if (a.current.verification_pending) {
     std::string detail = a.environment.description;
     a.current.launch_candidate &= a.supervisor_available;
-    for (const auto& dep : t.dependencies) {
+    for (const auto& dep : RequiredTargets(a.targets, t)) {
       const auto found = std::find_if(a.targets.begin(), a.targets.end(), [&](const auto& candidate) { return candidate.id == dep; });
       if (found == a.targets.end()) { a.current.launch_candidate = false; detail += "\n" + Tr("Perfil necessário ausente: ", "Required profile missing: ") + dep; }
       else {
         const auto& state = a.checked.at(size_t(found - a.targets.begin())).state;
         a.current.launch_candidate &= state.prepared || state.launch_candidate;
+        a.current.receipt_stale |= state.receipt_stale;
       }
     }
     a.next_action = a.current.launch_candidate && t.session ? kLaunch : kPrepare;
@@ -529,7 +535,7 @@ void InspectSelected(App& a) {
   std::string detail;
   detail += a.environment.description + "\n";
   for (const auto& issue : a.current.issues) detail += issue.Describe(english) + "\n";
-  for (const auto& dep : t.dependencies) {
+  for (const auto& dep : RequiredTargets(a.targets, t)) {
     auto it = std::find_if(a.targets.begin(), a.targets.end(), [&](const auto& candidate) { return candidate.id == dep; });
     if (it == a.targets.end()) {
       a.current.prepared = false; a.current.inputs_ok = false;
@@ -734,6 +740,13 @@ void OnEnvironmentChecked(App& a, const std::string& error) {
   }
   InitializeRoot(a, root);
 }
+// The game the dashboard opened when the supervisor found no preparation for it.
+static const Target* UnpreparedTitle(const App& a, const std::string& failure) {
+  if (failure.find("no verified AOT profile for ") == std::string::npos) return nullptr;
+  for (const auto& t : a.targets)
+    if (InGameLibrary(t) && !t.library.file_name.empty() && failure.find(t.library.file_name) != std::string::npos) return &t;
+  return nullptr;
+}
 void OnFinished(App& a, std::string text) {
   ActionTrace trace("ui.finished");
   if (a.worker.joinable()) a.worker.join();
@@ -791,6 +804,13 @@ void OnFinished(App& a, std::string text) {
   }
   a.activity_text = cancelled ? Tr("A operação foi cancelada. Você pode tentar novamente.", "The operation was cancelled. You can try again.") :
     a.failed ? Tr("Consulte o Diagnóstico para ver o motivo e tente novamente.", "Check Diagnostics for the cause and try again.") : text;
+  if (const auto* title = a.failed && !cancelled && a.last_action == kLaunch ? UnpreparedTitle(a, text) : nullptr) {
+    a.result_title = Tr("Falta preparar o jogo", "The game is not prepared");
+    a.activity_text = DisplayName(*title) +
+        (title->disc_count > 1 ? Tr(", disco ", ", disc ") + std::to_string(title->disc_number) + Tr(" de ", " of ") + std::to_string(title->disc_count) + "," : "") +
+        Tr(" precisa ser preparado. Selecione o jogo na Biblioteca, escolha Preparar e inicie o console de novo.",
+           " must be prepared. Select the game in the Library, choose Prepare and start the console again.");
+  }
   StartHints(a);
 }
 void OnProgress(App& a, const std::string& text) {

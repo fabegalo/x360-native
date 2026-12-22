@@ -926,6 +926,48 @@ TEST_CASE("a game that asks for a disc nobody imported says what to do", "[launc
   CHECK_FALSE(Enabled(app, kSwapDisc + 3));
   CHECK(Enabled(app, kSwapDisc + 2));
 }
+TEST_CASE("a game is ready only when each of its discs is", "[launcher-ui][launcher-discs]") {
+  Frontend f; f.Seed(f.TargetFixture());
+  ApplyPreview(f.app, 8);
+  const auto game = f.app.selected;
+  REQUIRE(f.app.targets[game].id == "preview_4");
+  const auto second = game + 1;
+  REQUIRE(f.app.targets[second].id == "preview_4_2");
+  CHECK(StatusOf(f.app, game) == Row::Ready);
+  // A full check found the second disc out of date.
+  f.app.checked[second].state.prepared = false;
+  InspectSelected(f.app);
+  CHECK(StatusOf(f.app, game) == Row::Imported);
+  CHECK(f.app.next_action == kPrepare);
+  // The same from the receipts read for the listing.
+  for (const auto index : {game, second}) {
+    auto& state = f.app.checked[index].state;
+    state.prepared = false; state.verification_pending = state.launch_candidate = state.receipt_current = true;
+  }
+  CHECK(StatusOf(f.app, game) == Row::Ready);
+  f.app.checked[second].state.receipt_current = false; f.app.checked[second].state.receipt_stale = true;
+  InspectSelected(f.app);
+  CHECK(StatusOf(f.app, game) == Row::Imported);
+  CHECK(f.app.next_action == kPrepare);
+  // A disc that was just imported has no build yet.
+  f.app.checked[second].state.receipt_stale = f.app.checked[second].state.launch_candidate = false;
+  InspectSelected(f.app);
+  CHECK(StatusOf(f.app, game) == Row::Imported);
+  CHECK(f.app.next_action == kPrepare);
+}
+TEST_CASE("opening a disc that is not prepared names it and says what to do", "[launcher-ui][launcher-discs]") {
+  Frontend f; f.Seed(f.TargetFixture());
+  Target disc; disc.kind = "game"; disc.catalogued = true; disc.id = disc.catalog_id = "fm3-2"; disc.title_id = "4D53084D";
+  disc.label = disc.label_en = "Forza Motorsport 3"; disc.disc_number = 2; disc.disc_count = 2; disc.library.file_name = "second-disc";
+  f.app.targets.push_back(disc); f.app.checked.resize(2);
+  std::ofstream(f.root / "child-mode.txt") << "unprepared";
+  Start(f.app, kLaunch);
+  REQUIRE(f.Until([&] { return !f.app.busy; }));
+  INFO(f.app.details);
+  CHECK(f.app.failed);
+  CHECK(f.app.result_title == "Falta preparar o jogo");
+  CHECK(f.app.activity_text.find("Forza Motorsport 3, disco 2 de 2, precisa ser preparado") != std::string::npos);
+}
 TEST_CASE("the library guides the missing disc and the tray survives a restart", "[launcher-ui][launcher-discs]") {
   Frontend f; f.Seed(f.TargetFixture());
   ApplyPreview(f.app, 8);
