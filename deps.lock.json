@@ -1709,7 +1709,7 @@
           "src/gpu/xenos/command_processor.cpp": "322d7dc550a6d62ceb3f45c499b3aed54083d6b229b8dd13879d54f00b4b36e3"
         },
         "files": {
-          "src/gpu/xenos/command_processor.cpp": "06e3f8c200c822b5544e29ae9593c8c3bbc220390628ed3aebf34b166462d2f8"
+          "src/gpu/xenos/command_processor.cpp": "4238df20f5e58eaa5c365ceef26ab2939c3c455cc2030ed71d5693edcf42cbb8"
         },
         "test": "tests/sdkcheck/tiled_address_test.cpp",
         "original_patches": {
@@ -3058,7 +3058,7 @@
           "src/gpu/xenos/command_processor.cpp": "5d28835192989afe2fb67f309c25f1b4c069e58dedb892de3b372c322ce3aeae"
         },
         "files": {
-          "src/gpu/xenos/command_processor.cpp": "06e3f8c200c822b5544e29ae9593c8c3bbc220390628ed3aebf34b166462d2f8"
+          "src/gpu/xenos/command_processor.cpp": "4238df20f5e58eaa5c365ceef26ab2939c3c455cc2030ed71d5693edcf42cbb8"
         },
         "test": "tests/sdkcheck/tiled_address_test.cpp",
         "original_patches": {
@@ -3091,7 +3091,7 @@
           "src/gpu/xenos/command_processor.cpp": "6b785660af7a35765ade935ac330043a23a1662e616ffc94e088ceadcff14f12"
         },
         "files": {
-          "src/gpu/xenos/command_processor.cpp": "06e3f8c200c822b5544e29ae9593c8c3bbc220390628ed3aebf34b166462d2f8"
+          "src/gpu/xenos/command_processor.cpp": "4238df20f5e58eaa5c365ceef26ab2939c3c455cc2030ed71d5693edcf42cbb8"
         },
         "test": "tests/sdkcheck/tiled_address_test.cpp",
         "original_patches": {
@@ -3277,7 +3277,7 @@
           "src/gpu/xenos/command_processor.h": "7c5694caa4beda205a339fde6dbe64ac7a53300229225b63e44ea0984bb820ae"
         },
         "files": {
-          "src/gpu/xenos/command_processor.cpp": "06e3f8c200c822b5544e29ae9593c8c3bbc220390628ed3aebf34b166462d2f8",
+          "src/gpu/xenos/command_processor.cpp": "4238df20f5e58eaa5c365ceef26ab2939c3c455cc2030ed71d5693edcf42cbb8",
           "src/gpu/xenos/command_processor.h": "3929a973496537f0c4a398509dcfd6b0c6a582cdd9ec6b1f0c2d49e121609ea2"
         },
         "test": "tests/sdkcheck/tiled_address_test.cpp",
@@ -3918,7 +3918,7 @@
         "files": {
           "include/rex/driver_module.h": "ffea41170e602610a500b0f4e87b1b3ca497b2c77e9a053e9b5d586ed0de45a7",
           "include/rex/guest.h": "dbc4f61ae53bce02ecf2e79b93995d8bd1e210e7d433a12bd21f774a422443c3",
-          "src/gpu/xenos/command_processor.cpp": "06e3f8c200c822b5544e29ae9593c8c3bbc220390628ed3aebf34b166462d2f8",
+          "src/gpu/xenos/command_processor.cpp": "4238df20f5e58eaa5c365ceef26ab2939c3c455cc2030ed71d5693edcf42cbb8",
           "src/kernel/title_context.cpp": "a9e7f3f8b2332dfcf02c43e06154f39f2bb5bb8dd6a757be86092e7fef0db61e",
           "src/kernel/title_context.h": "2112057b98cde1d6c536f5888c2716965a45fa390a970ff647c986fec82446b4",
           "tests/unit/gpu/fake_title_context.h": "040cf4ff8494a8d18a255db31e5246b524a108813d24d937c1e247edbd609ce5"
@@ -4005,7 +4005,7 @@
           "include/rex/xenos/register.h": "207863d4b56bf07bcd3ceaacf6da8a407821f7d2c2851caf1dd81868ce95f278",
           "src/base/settings/aliases.cpp": "44b73fc8e84f1ddf92508a671ac094dab128c309821f45b771ce00524cb3421f",
           "src/gpu/xenos/CMakeLists.txt": "ff54fcf46d7c61117da17d26584f96be042e2989d9b39f842c7b30f1f065bc0b",
-          "src/gpu/xenos/command_processor.cpp": "06e3f8c200c822b5544e29ae9593c8c3bbc220390628ed3aebf34b166462d2f8",
+          "src/gpu/xenos/command_processor.cpp": "4238df20f5e58eaa5c365ceef26ab2939c3c455cc2030ed71d5693edcf42cbb8",
           "src/gpu/xenos/command_processor.h": "3929a973496537f0c4a398509dcfd6b0c6a582cdd9ec6b1f0c2d49e121609ea2",
           "src/gpu/xenos/d3d12/command_processor.cpp": "a42c595ac416c8faa2875076ef4ceb36a7a13860c31c6ab790dab49fbbc5b3f4",
           "src/gpu/xenos/d3d12/command_processor.h": "e839ea8932ff6cd68d25bae568629d2ec539b2e7b90bb142c92ff4b0fcc262ce",
@@ -4136,7 +4136,7 @@
           "src/gpu/xenos/xenos_settings.h": "62f280be3c3c2c9a214a2836fde0b68c063db13d831cf0b4c6a191e3920192ac"
         },
         "files": {
-          "src/gpu/xenos/command_processor.cpp": "06e3f8c200c822b5544e29ae9593c8c3bbc220390628ed3aebf34b166462d2f8",
+          "src/gpu/xenos/command_processor.cpp": "4238df20f5e58eaa5c365ceef26ab2939c3c455cc2030ed71d5693edcf42cbb8",
           "src/gpu/xenos/command_processor.h": "3929a973496537f0c4a398509dcfd6b0c6a582cdd9ec6b1f0c2d49e121609ea2",
           "src/gpu/xenos/d3d12/command_processor.cpp": "a42c595ac416c8faa2875076ef4ceb36a7a13860c31c6ab790dab49fbbc5b3f4",
           "src/gpu/xenos/vulkan/command_processor.cpp": "86890d6a27ab06fe01256de98977ce3bfa9d01d459a563015e81bb110cd3011b",
@@ -5362,7 +5362,7 @@
         "files": {
           "include/rex/kernel/xboxkrnl.h": "c803edccb5f2a1928c5e24bda0d80a5de5ab9d587e79433c8969ce961f239a3e",
           "include/rex/xenos/packet.h": "6601999dd5408eca988f898a8b024fdbad94120e0f7b4daaf387c4d7827de5b5",
-          "src/gpu/xenos/command_processor.cpp": "06e3f8c200c822b5544e29ae9593c8c3bbc220390628ed3aebf34b166462d2f8",
+          "src/gpu/xenos/command_processor.cpp": "4238df20f5e58eaa5c365ceef26ab2939c3c455cc2030ed71d5693edcf42cbb8",
           "src/gpu/xenos/command_processor.h": "3929a973496537f0c4a398509dcfd6b0c6a582cdd9ec6b1f0c2d49e121609ea2",
           "src/kernel/title_state.cpp": "d18b9aee28aaa9e8e59a428294ac054ab7e5fcdcf38345ae3f7034e720bd97d5",
           "src/kernel/title_state.h": "bc69dcfc9270ec5642083cb0915afd590e028be52acc1deaa7f6b627cb023a2f",
@@ -5400,7 +5400,7 @@
           "src/gpu/xenos/command_processor.h": "e5e89a9fa843d629806d19dd264764a66b15da71eb33d26841d8eab677087fb5"
         },
         "files": {
-          "src/gpu/xenos/command_processor.cpp": "06e3f8c200c822b5544e29ae9593c8c3bbc220390628ed3aebf34b166462d2f8",
+          "src/gpu/xenos/command_processor.cpp": "4238df20f5e58eaa5c365ceef26ab2939c3c455cc2030ed71d5693edcf42cbb8",
           "src/gpu/xenos/command_processor.h": "3929a973496537f0c4a398509dcfd6b0c6a582cdd9ec6b1f0c2d49e121609ea2"
         },
         "test": "tests/sdkcheck/tiled_address_test.cpp",
@@ -5472,7 +5472,7 @@
         },
         "files": {
           "include/rex/xenos/display_overlay.h": "612bc5b69e9f337d8d0f4f8be6c4b0fafe3b7460eaa1114fdba7731a1dd048a1",
-          "src/gpu/xenos/command_processor.cpp": "06e3f8c200c822b5544e29ae9593c8c3bbc220390628ed3aebf34b166462d2f8",
+          "src/gpu/xenos/command_processor.cpp": "4238df20f5e58eaa5c365ceef26ab2939c3c455cc2030ed71d5693edcf42cbb8",
           "src/gpu/xenos/d3d12/command_processor.cpp": "a42c595ac416c8faa2875076ef4ceb36a7a13860c31c6ab790dab49fbbc5b3f4",
           "src/gpu/xenos/d3d12/command_processor.h": "e839ea8932ff6cd68d25bae568629d2ec539b2e7b90bb142c92ff4b0fcc262ce",
           "src/gpu/xenos/d3d12/texture_cache.cpp": "746f9dd22537669584c453058327e68810d93f30245b41c5086d22ba9b42afa6",
@@ -7781,8 +7781,8 @@
           "tests/unit/gpu/null_command_processor_test.cpp": "84b4f72178c34b94a9274cb5532c15669acf913b7f33507b5b216bd4c163d05e"
         },
         "files": {
-          "src/gpu/xenos/command_processor.cpp": "06e3f8c200c822b5544e29ae9593c8c3bbc220390628ed3aebf34b166462d2f8",
-          "tests/unit/gpu/null_command_processor_test.cpp": "a1cbbb9214b4f1f199fc07d39140fd9ab72046a88ca0155d996c45187b5f3b45"
+          "src/gpu/xenos/command_processor.cpp": "4238df20f5e58eaa5c365ceef26ab2939c3c455cc2030ed71d5693edcf42cbb8",
+          "tests/unit/gpu/null_command_processor_test.cpp": "33c7e76f5ab311833fceef27a9d276c804d123297e8459f227255e43811421e8"
         },
         "test": "tests/unit/gpu/null_command_processor_test.cpp [ring-reinitialization]",
         "original_patches": {
@@ -9133,7 +9133,7 @@
           "src/apu/sdl3/sdl3_audio_driver.cpp": "f762db43f92e6b0f1b17991642a2d5cbc5ffbf54ef636a0eb6a68e9015bfcd0c",
           "src/gpu/graphics_system.cpp": "5d3764e64b07e6bc1cf5b6de7222331c92db45ff861058e7e74100df940492d0",
           "src/gpu/graphics_system.h": "e84116e66667edb379ae910f9e3c7bcaa3fe827978dbd57adeb023f08846a4c4",
-          "src/gpu/xenos/command_processor.cpp": "06e3f8c200c822b5544e29ae9593c8c3bbc220390628ed3aebf34b166462d2f8",
+          "src/gpu/xenos/command_processor.cpp": "4238df20f5e58eaa5c365ceef26ab2939c3c455cc2030ed71d5693edcf42cbb8",
           "src/gpu/xenos/command_processor.h": "3929a973496537f0c4a398509dcfd6b0c6a582cdd9ec6b1f0c2d49e121609ea2",
           "src/gpu/xenos/d3d12/command_processor.cpp": "a42c595ac416c8faa2875076ef4ceb36a7a13860c31c6ab790dab49fbbc5b3f4",
           "src/gpu/xenos/vulkan/command_processor.cpp": "86890d6a27ab06fe01256de98977ce3bfa9d01d459a563015e81bb110cd3011b",
@@ -9144,7 +9144,7 @@
           "src/kernel/title_state.h": "bc69dcfc9270ec5642083cb0915afd590e028be52acc1deaa7f6b627cb023a2f",
           "src/kernel/xboxkrnl/xboxkrnl_video.cpp": "328b11d2fd6ed88507adc753319c63f69f06aa4bc93a75aa460b9dd965a4c770",
           "src/xam/xam_content.cpp": "f0005b4883abc9f9f0e77581c5e3d3546e58df5fd2db3dc26f6688a2b5fe1fb3",
-          "tests/unit/gpu/null_command_processor_test.cpp": "a1cbbb9214b4f1f199fc07d39140fd9ab72046a88ca0155d996c45187b5f3b45"
+          "tests/unit/gpu/null_command_processor_test.cpp": "33c7e76f5ab311833fceef27a9d276c804d123297e8459f227255e43811421e8"
         },
         "test": "tests/sdkcheck/persist_display_test.cpp; tests/unit/gpu/null_command_processor_test.cpp system-frame/vblank regressions; launch callback transition errors",
         "original_patches": {
@@ -9192,7 +9192,7 @@
           "src/base/core_settings.h": "aceb122f7bf36c03eb1da23486dac80001599ad923426f6956eb1878b6c92dd2",
           "src/base/init.cpp": "a6ebd378de4784eb6c7395d0aa9422206372dd931ca1aa7e36e5ed33333740cc",
           "src/base/perf/counter.cpp": "d908e3a2c4687365514486065db65244ac34e7f504927127867a1d526340d752",
-          "src/gpu/xenos/command_processor.cpp": "06e3f8c200c822b5544e29ae9593c8c3bbc220390628ed3aebf34b166462d2f8",
+          "src/gpu/xenos/command_processor.cpp": "4238df20f5e58eaa5c365ceef26ab2939c3c455cc2030ed71d5693edcf42cbb8",
           "src/gpu/xenos/command_processor.h": "3929a973496537f0c4a398509dcfd6b0c6a582cdd9ec6b1f0c2d49e121609ea2",
           "src/gpu/xenos/d3d12/pipeline_cache.cpp": "60c876205b240798512fe304d6ab1aabe65dcf79b78659adb402e32470e3e00e",
           "src/gpu/xenos/xenos_counters.h": "a315d3fbfeabb1666cd91f964b27055bf333c526c625721c1004aeee57d8b9bc",
@@ -11050,7 +11050,7 @@
           "tests/unit/gpu/xenos_base_test.cpp": "48be53d7365a4abbebdc1630f60ee27fe923df827271cc31fb931fc9dd49df3c"
         },
         "files": {
-          "src/gpu/xenos/command_processor.cpp": "06e3f8c200c822b5544e29ae9593c8c3bbc220390628ed3aebf34b166462d2f8",
+          "src/gpu/xenos/command_processor.cpp": "4238df20f5e58eaa5c365ceef26ab2939c3c455cc2030ed71d5693edcf42cbb8",
           "src/gpu/xenos/command_processor.h": "3929a973496537f0c4a398509dcfd6b0c6a582cdd9ec6b1f0c2d49e121609ea2",
           "tests/unit/gpu/xenos_base_test.cpp": "a4ed70362a2223de5c6506cb0db1a6d35a953570c25f0d2972587dae70840aa9"
         },
@@ -11546,7 +11546,7 @@
           "src/gpu/xenos/vulkan/command_processor.cpp": "6bf6aefffbdc321afa0e97b3c3d2517a75aa93379a34507ed13f5025368464c5"
         },
         "files": {
-          "src/gpu/xenos/command_processor.cpp": "06e3f8c200c822b5544e29ae9593c8c3bbc220390628ed3aebf34b166462d2f8",
+          "src/gpu/xenos/command_processor.cpp": "4238df20f5e58eaa5c365ceef26ab2939c3c455cc2030ed71d5693edcf42cbb8",
           "src/gpu/xenos/d3d12/command_processor.cpp": "a42c595ac416c8faa2875076ef4ceb36a7a13860c31c6ab790dab49fbbc5b3f4",
           "src/gpu/xenos/vulkan/command_processor.cpp": "86890d6a27ab06fe01256de98977ce3bfa9d01d459a563015e81bb110cd3011b"
         },
@@ -11575,7 +11575,7 @@
           "src/gpu/xenos/vulkan/command_processor.h": "2c1e6ebef88a4a54bb52a673082b8a07efcb67ce280a8bcfd6b88b2eb3af342b"
         },
         "files": {
-          "src/gpu/xenos/command_processor.cpp": "06e3f8c200c822b5544e29ae9593c8c3bbc220390628ed3aebf34b166462d2f8",
+          "src/gpu/xenos/command_processor.cpp": "4238df20f5e58eaa5c365ceef26ab2939c3c455cc2030ed71d5693edcf42cbb8",
           "src/gpu/xenos/command_processor.h": "3929a973496537f0c4a398509dcfd6b0c6a582cdd9ec6b1f0c2d49e121609ea2",
           "src/gpu/xenos/d3d12/command_processor.cpp": "a42c595ac416c8faa2875076ef4ceb36a7a13860c31c6ab790dab49fbbc5b3f4",
           "src/gpu/xenos/d3d12/command_processor.h": "e839ea8932ff6cd68d25bae568629d2ec539b2e7b90bb142c92ff4b0fcc262ce",
@@ -11702,7 +11702,7 @@
           "src/gpu/xenos/xenos_settings.h": "cd8a9b8880e7602eb00189a058d7975d4508c2e37e41a23c0e98f36ebd6801ae"
         },
         "files": {
-          "src/gpu/xenos/command_processor.cpp": "06e3f8c200c822b5544e29ae9593c8c3bbc220390628ed3aebf34b166462d2f8",
+          "src/gpu/xenos/command_processor.cpp": "4238df20f5e58eaa5c365ceef26ab2939c3c455cc2030ed71d5693edcf42cbb8",
           "src/gpu/xenos/command_processor.h": "3929a973496537f0c4a398509dcfd6b0c6a582cdd9ec6b1f0c2d49e121609ea2",
           "src/gpu/xenos/d3d12/command_processor.cpp": "a42c595ac416c8faa2875076ef4ceb36a7a13860c31c6ab790dab49fbbc5b3f4",
           "src/gpu/xenos/d3d12/command_processor.h": "e839ea8932ff6cd68d25bae568629d2ec539b2e7b90bb142c92ff4b0fcc262ce",
@@ -11992,7 +11992,7 @@
           "src/base/perf/counter.cpp": "d908e3a2c4687365514486065db65244ac34e7f504927127867a1d526340d752",
           "src/codegen/function_scanner.cpp": "26627591426f03d381dff41bfdbf803ece6258436a68b0ff5e35f74e0cbc4077",
           "src/filesystem/filesystem_module.h": "5eed26f15876e3b077bacc3c590d5f2820bd8ddc36c85bd7d462420ffe6ed772",
-          "src/gpu/xenos/command_processor.cpp": "06e3f8c200c822b5544e29ae9593c8c3bbc220390628ed3aebf34b166462d2f8",
+          "src/gpu/xenos/command_processor.cpp": "4238df20f5e58eaa5c365ceef26ab2939c3c455cc2030ed71d5693edcf42cbb8",
           "src/gpu/xenos/command_processor.h": "3929a973496537f0c4a398509dcfd6b0c6a582cdd9ec6b1f0c2d49e121609ea2",
           "src/gpu/xenos/d3d12/command_processor.cpp": "a42c595ac416c8faa2875076ef4ceb36a7a13860c31c6ab790dab49fbbc5b3f4",
           "src/gpu/xenos/d3d12/command_processor.h": "e839ea8932ff6cd68d25bae568629d2ec539b2e7b90bb142c92ff4b0fcc262ce",
@@ -12232,6 +12232,20 @@
         },
         "test": "tests/sdkcheck/optical_disc_test.cpp ([optical-disc])",
         "note": "XamSwapDisc mounted the requested disc at once. Original XAM 17559 (81778FE8, 81779DB8, 817796F0, 81779BD0) takes the running disc out of the drive, returns, and sets the event only when the player has put the requested disc in; a wrong disc gets the title's three strings in the original message box (817798E8) and XamSwapCancel (8177A0C0) waits for the first disc. The wait is a host thread that exists only during a swap. The disc comes from the launcher (title.optical_tray), from the disc key (F8) or from the tray button of the original Guide and dashboard, whose HalOpenCloseODDTray was a stub. XamLoaderGetDvdTrayState now returns 0 for a tray at rest (Guide 913E5838); 2 means open."
+      },
+      {
+        "file": "patches/rexglue-sdk/0370-system-frame-present-signal.patch",
+        "sha256": "df766e1b4a12947383b2cb643890f6c913c4101e690ff1f391c9089eafcf59df",
+        "base_files": {
+          "src/gpu/xenos/command_processor.cpp": "06e3f8c200c822b5544e29ae9593c8c3bbc220390628ed3aebf34b166462d2f8",
+          "tests/unit/gpu/null_command_processor_test.cpp": "a1cbbb9214b4f1f199fc07d39140fd9ab72046a88ca0155d996c45187b5f3b45"
+        },
+        "files": {
+          "src/gpu/xenos/command_processor.cpp": "4238df20f5e58eaa5c365ceef26ab2939c3c455cc2030ed71d5693edcf42cbb8",
+          "tests/unit/gpu/null_command_processor_test.cpp": "33c7e76f5ab311833fceef27a9d276c804d123297e8459f227255e43811421e8"
+        },
+        "test": "tests/unit/gpu/null_command_processor_test.cpp ([persist-display])",
+        "note": "The present thread repaints when WaitForFrame reports a frame or its 100 ms wait times out. Only PM4_XE_SWAP reported one, so the 33 frames of the original launch fade (0024) reached the screen at about 10 FPS. PresentSystemFrame now reports each frame it swapped."
       }
     ],
     "upstream_equivalents": [

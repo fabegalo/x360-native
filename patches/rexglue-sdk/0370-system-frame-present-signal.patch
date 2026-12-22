@@ -1,0 +1,26 @@
+diff --git a/src/gpu/xenos/command_processor.cpp b/src/gpu/xenos/command_processor.cpp
+index f33443d..742e8f4 100644
+--- a/src/gpu/xenos/command_processor.cpp
++++ b/src/gpu/xenos/command_processor.cpp
+@@ -1185,6 +1185,8 @@ bool CommandProcessor::PresentSystemFrame(const uint32_t* fetch, const uint16_t*
+   const uint32_t* saved = reinterpret_cast<const uint32_t*>(&saved_fetch);
+   for (uint32_t i = 0; i < 6; ++i)
+     WriteRegister(std::to_underlying(xenos::Register::SHADER_CONSTANT_FETCH_00_0) + i, saved[i]);
++  // The present thread shows the frame only once it is reported, like a guest swap.
++  if (last_swap_succeeded_ && graphics_system_) graphics_system_->NotifySwap();
+   return last_swap_succeeded_;
+ }
+ 
+diff --git a/tests/unit/gpu/null_command_processor_test.cpp b/tests/unit/gpu/null_command_processor_test.cpp
+index 5445ddb..eab02a4 100644
+--- a/tests/unit/gpu/null_command_processor_test.cpp
++++ b/tests/unit/gpu/null_command_processor_test.cpp
+@@ -197,6 +197,8 @@ REX_TEST_CASE_METHOD(Fixture, "system frames preserve the fetch and apply the re
+       CHECK(table[255].color_10_red == 1023); CHECK(table[255].color_10_green == 0); CHECK(table[255].color_10_blue == 512);
+     });
+     CHECK(result == success);
++    // The present thread only repaints without a frame report when its wait times out.
++    CHECK(driver.WaitForFrame(0).new_frame == success);
+     CHECK(processor.swap == std::array<rex::u32, 3>{0x4000, 32, 16});
+     CHECK(processor.GetCounter() == counter);
+   }

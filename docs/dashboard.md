@@ -1258,6 +1258,13 @@ O usuário não relatou defeito visual fora do asfalto, esperado nos trechos
 preparados de novo. O reteste do corte preto da transição com o novo padrão
 continua pendente. Dados em `.local/evidence/benchmarks/fm3-readback-20261221/`.
 
+**Fade de abertura a 10 FPS (21/12/2026, patch 0370):** com D3D12/Xenos, a captura
+da janela mostrou o fade original de 33 quadros em 0,57 s chegando à tela uma vez a
+cada ~100 ms, com a dashboard a 60 FPS logo antes. Desde o ReXGlue 0.11 a pintura
+espera o aviso de quadro novo ou 100 ms, e só `PM4_XE_SWAP` avisava;
+`PresentSystemFrame` agora avisa também. Falta medir na tela com a dashboard
+preparada de novo.
+
 O diagnóstico mostrou descarte de 8 frames convidados/1792 bytes após a intro
 e 256/1536 bytes de saída nas trocas. 0025 desliga o callback de preenchimento,
 processa a fila pelo conversor/mix normal, faz flush e aguarda esvaziamento antes
