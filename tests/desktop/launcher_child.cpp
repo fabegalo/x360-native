@@ -1,5 +1,6 @@
 // A supervised fixture, never a title. The frontend launches it as x360n.exe.
 #include <chrono>
+#include <filesystem>
 #include <fstream>
 #include <thread>
 #include <string>
@@ -32,6 +33,28 @@ int main(int argc, char** argv) {
   std::ofstream("child-started.txt") << std::chrono::duration_cast<std::chrono::milliseconds>(
       std::chrono::steady_clock::now().time_since_epoch()).count();
   std::this_thread::sleep_for(std::chrono::milliseconds(mode == "wait" ? 2000 : 80));
+  if (mode == "disc") {
+    // A title that waits for disc 2: a wrong disc first, then the right one.
+    std::string tray;
+    for (int i = 1; i + 1 < argc; ++i) if (std::string(argv[i]) == "--disc-tray") tray = argv[i + 1];
+    const auto folder = x360n::PathFromUtf8(tray);
+    unsigned change = 0;
+    const auto report = [&](const char* status) {
+      std::ofstream(folder / "state") << "change=" << ++change << " status=" << status << " title=4D53084D wanted=2 count=2 discs=1,2\n";
+    };
+    report("waiting");
+    for (int left = 1000; left; --left) {
+      std::string number;
+      { std::ifstream in(folder / "insert"); in >> number; }
+      if (!number.empty()) {
+        std::error_code ec; std::filesystem::remove(folder / "insert", ec);
+        if (number == "2") { std::ofstream(folder / "state") << "change=9 status=idle\n"; break; }
+        report("wrong");
+      }
+      std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(400));
+  }
   if (mode == "cleanup") {
     std::string event;
     for (int i = 1; i + 1 < argc; ++i) if (std::string(argv[i]) == "--closed-event") event = argv[i + 1];

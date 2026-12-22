@@ -14,6 +14,43 @@ const char* BannerGlyph(const App& a) {
                      a.activity_kind == Activity::Session ? "play" : "refresh";
   return a.result == 3 ? "error" : a.result == 2 ? "warning" : "check";
 }
+// A running game waits for the player to change the disc: what it asks for and the discs at hand.
+float DiscBanner(Ui& ui, const Frame& f, float yc) {
+  auto& a = ui.a;
+  const auto prompt = DescribeDiscRequest(a);
+  const auto& request = *a.disc_request;
+  const float tw = f.cw - s(76) - s(24), text_top = s(58);
+  const float text_h = std::clamp(WrappedHeight(Font::Body, prompt.text, tw), FontSize(Font::Body) * 1.2f, FontSize(Font::Body) * 4.8f);
+  // The disc the game wants comes first; any other of the set may go in too, as on the console.
+  std::vector<int> discs;
+  for (const auto number : request.available)
+    if (number && int(number) <= kSwapDiscLast - kSwapDisc)
+      discs.insert(number == request.wanted ? discs.begin() : discs.end(), kSwapDisc + int(number));
+  const float gap = s(8), bh = s(40), left = f.cx + s(76), right = f.cx + f.cw - s(24);
+  float x = left, y = yc + text_top + text_h + s(14);
+  std::vector<ImRect> places;
+  for (const int id : discs) {
+    const float w = ButtonWidth(ui, id, true) + s(8);
+    if (x > left && x + w > right) { x = left; y += bh + gap; }
+    places.push_back(Rect(x, y, w, bh));
+    x += w + gap;
+  }
+  const float height = (places.empty() ? yc + text_top + text_h : places.back().Max.y) + s(18) - yc;
+  const ImRect b = Rect(f.cx, yc, f.cw, height);
+  const Color color = ToneColor(prompt.tone);
+  Round(ui.dl, b, s(14), Mix(P.surface, color, 8), color, 2.0f);
+  if (ui.record) ui.cards.push_back(b);
+  ui.card = b;
+  const ImRect disc(b.Min.x + s(24), b.Min.y + s(16), b.Min.x + s(64), b.Min.y + s(56));
+  Circle(ui.dl, disc, Mix(P.surface, color, 24));
+  Icon(ui.dl, "disc", disc, color);
+  TextBlock(ui, 0, prompt.title, ImRect(left, b.Min.y + s(14), right, b.Min.y + s(48)), Font::Big, P.text, false);
+  TextBlock(ui, 0, prompt.text, Rect(left, yc + text_top, tw, text_h), Font::Body, P.text);
+  for (size_t i = 0; i < discs.size(); ++i)
+    Button(ui, discs[i], discs[i] == kSwapDisc + int(request.wanted) ? Kind::Primary : Kind::Secondary, places[i], "disc", 2);
+  ui.card = {};
+  return height;
+}
 // Activity/result banner: title, wrapped message, real stages and actions.
 float Banner(Ui& ui, const Frame& f, float yc) {
   auto& a = ui.a;
@@ -276,10 +313,10 @@ void DrawFrame(Ui& ui) {
   }
   if (diag) Button(ui, kData, Kind::Secondary, Rect(f.cx + f.cw - s(204), y + s(2), s(204), s(40)));
   f.yc = s(home ? 94 : 116); f.bottom = f.H - s(28);
-  f.banner = (a.busy || a.result) && !diag;
+  f.banner = ((a.busy || a.result) && !diag) || a.disc_request;
   if (f.banner) {
     ImGui::PushID("operation");
-    f.yc += Banner(ui, f, f.yc) + s(16);
+    f.yc += (a.disc_request ? DiscBanner(ui, f, f.yc) : Banner(ui, f, f.yc)) + s(16);
     ImGui::PopID();
   }
   ImGui::PushID(int(page));

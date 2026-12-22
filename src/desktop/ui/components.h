@@ -34,7 +34,7 @@ struct Ui {
   int last_page = -1;
   explicit Ui(App& app) : a(app) {}
   void Run(int id) { deferred.push_back([this, id] {
-    if (id == desktop::kResetFilters) search.clear();
+    if (id == desktop::kResetFilters || id == desktop::kDiscGames) search.clear();
     if (id == desktop::kViewIssue) diagnostic_tab = 1;
     if (id == desktop::kBannerDetails) diagnostic_tab = 2;
     if (id == desktop::kDetails || id == desktop::kViewIssue || id == desktop::kBannerDetails) diagnostic_technical = false;

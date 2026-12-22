@@ -211,7 +211,7 @@ int main(int argc, char** argv) {
     presenter.reset(); ImGui_ImplSDL3_Shutdown(); ImGui::DestroyContext(); SDL_DestroyWindow(window); SDL_Quit(); return 1;
   }
   Open(a);
-  bool pick_open = false, launch_running = false, gamepad = true;
+  bool pick_open = false, launch_running = false, disc_asked = false, gamepad = true;
   int drops = 0; fs::path dropped;
   int settle = 3;  // frames to draw after the last event so ImGui settles
   while (running) {
@@ -271,6 +271,12 @@ int main(int argc, char** argv) {
     const bool launching = a.busy && a.last_action == kLaunch;
     if (launch_running && !launching) SDL_RaiseWindow(window);
     launch_running = launching;
+    // The game stopped for a disc: ask for attention without taking the focus from its window.
+    if (const bool asks = a.disc_request.has_value(); asks != disc_asked) {
+      disc_asked = asks;
+      if (const bool focused_now = (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0; !focused_now || !asks)
+        SDL_FlashWindow(window, asks ? SDL_FLASH_UNTIL_FOCUSED : SDL_FLASH_CANCEL);
+    }
     if (!smoke.empty() && a.busy) frames = 0;
     if (!smoke.empty() && ++frames == 60) {
       int w = 0, h = 0; SDL_GetWindowSizeInPixels(window, &w, &h);

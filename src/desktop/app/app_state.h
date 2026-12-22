@@ -11,6 +11,7 @@
 #include <string>
 #include <thread>
 #include <vector>
+#include "disc_tray.h"
 #include "catalog.h"
 #include "console_settings.h"
 #include "environment.h"
@@ -23,7 +24,7 @@ namespace x360n::desktop {
 // the pages, the keyboard/gamepad and the tests issue the same commands.
 enum : int {
   kFolder = 101, kTargets, kCheck, kImport, kPrepare, kLaunch, kDetails, kData, kCancel, kLanguage, kInstall, kStorage, kPrimary, kSettings, kImportFolder, kDashboards, kGames, kHome, kImportPage, kAddContent, kLibrary, kGameList, kRenderer, kNativeDevelopment,
-  kSearch, kFilter0, kFilter1, kFilter2, kFilter3, kLangPt, kLangEn, kRendererNative, kRetry, kDismiss, kBannerLibrary, kBannerDetails,
+  kSearch, kFilter0, kFilter1, kFilter2, kFilter3, kFilter4, kLangPt, kLangEn, kRendererNative, kRetry, kDismiss, kBannerLibrary, kBannerDetails,
   kConsoleLanguage, kConsoleCountry, kVerifyTarget, kUpdate, kRemove, kFullscreen, kCaptureCrash, kApiD3D12, kApiVulkan,
   kEnhanced, kFps30, kFps60, kFps120, kFps144, kFpsCustom, kPresentRate, kTimingApply, kFpsLabel, kPresentLabel,
   kEffectBilinear, kEffectCas, kEffectFsr, kSharpnessLabel, kSharpness,
@@ -32,7 +33,9 @@ enum : int {
   kAaNone, kAaFxaa, kAaExtreme, kUltrawide, kAaLabel, kOpenLogs, kGoBack, kViewIssue,
   kStoragePage, kMeasureStorage, kBackupUserData, kOpenBackup, kSelectBackup, kRestoreBackup,
   kCleanLogs, kCleanPreparation, kDeleteUserData, kApplyCleanup, kResetFilters,
-  kInsertDisc, kEjectDisc, kStartConsole };
+  kInsertDisc, kEjectDisc, kStartConsole, kImportDisc, kDiscGames,
+  // kSwapDisc + n answers a running game that asks for disc n.
+  kSwapDisc, kSwapDiscLast = kSwapDisc + 15 };
 enum class Page { Home, Library, Import, Dashboard, Settings, Diagnostics, Storage };
 enum class Row { Ready, Preparing, Imported, Unsupported, Error, Pending, Unchecked };
 enum class Tone { Neutral, Ok, Warn, Err, Info };
@@ -98,6 +101,10 @@ struct App {
   std::string imported_id;
   // The game disc left in the console drive for the next sessions (target id).
   std::string tray_disc;
+  // The running game stopped to have its disc changed; disc_inserting was sent and not answered yet.
+  std::filesystem::path disc_channel;
+  std::optional<DiscRequest> disc_request;
+  unsigned disc_inserting = 0;
   // The dashboard Home starts: the one last chosen on the Dashboard page, for this run.
   std::string console_dashboard;
   int next_action = kFolder;

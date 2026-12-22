@@ -325,6 +325,8 @@ void Start(App& a, int action, fs::path source) {
     SetActivity(a, Activity::Prepare, Tr("Preparando conteúdo", "Preparing content"), Tr("Preparando para este computador. Você pode cancelar e continuar depois.", "Preparing for this computer. You can cancel and continue later."),
       PreparationStageNames());
   a.operation_target = target.id;
+  a.disc_request.reset(); a.disc_inserting = 0;
+  a.disc_channel = a.logs / "disc-tray";
   a.show_details = false; a.settings = false;
   const bool capture_crash = a.capture_crash;
   // A removed or changed import leaves the drive empty rather than failing the session.
@@ -481,6 +483,13 @@ void Start(App& a, int action, fs::path source) {
         spec.no_console = true;
         spec.collect_metrics = action == kPrepare && (ActionTrace::Enabled() || std::getenv("X360N_PREPARATION_METRICS"));
         if (action != kInstall) spec.should_cancel = [&] { return a.cancel.load(); };
+        std::optional<DiscRequest> asked;
+        if (action == kLaunch) spec.on_tick = [&] {
+          auto request = ReadDiscRequest(a.disc_channel);
+          if (request == asked) return;
+          asked = request;
+          Post(a, [request](App& app) { OnDiscRequest(app, request); });
+        };
         if (action == kLaunch) spec.on_started = [&] { Post(a, [](App& app) { OnSessionStarted(app); }); };
         spec.notification_event = closed_event;
         spec.on_notification = [&] { Post(a, [](App& app) { OnSessionClosed(app); }); };
@@ -544,10 +553,12 @@ void Start(App& a, int action, fs::path source) {
       };
       if (action == kLaunch) {
         SessionNotification notification({}, true);
+        io::create_directories(a.disc_channel);
         progress(Tr("Conferindo ", "Verifying ") + (english ? target.label_en : target.label));
         std::vector<std::string> args{"--root", Utf8(a.root), "session", Utf8(target.manifest), "--catalog-target", target.id, "--timeout", "0", "--closed-event", notification.name()};
         if (capture_crash) args.push_back("--crash-stack");
         if (!tray_disc.empty()) { args.push_back("--insert-disc"); args.push_back(tray_disc); }
+        args.push_back("--disc-tray"); args.push_back(Utf8(a.disc_channel));
         if (!a.session_user_data.empty()) { args.push_back("--user-data-root"); args.push_back(Utf8(a.session_user_data)); }
         run(Supervisor(a), args, "session", notification.handle());
         finish(Tr("Sessão encerrada.", "Session ended."));
@@ -637,11 +648,16 @@ void ApplyPreview(App& a, int state) {
       a.operation_details = "codegen failed; exit_code=1"; break;
     case 4: a.busy = false; a.result = 1; a.importing = true; a.result_title = Tr("Importação concluída", "Import finished");
       a.activity_text = Tr("Forza Horizon 0.0.0.10\nConteúdo verificado e adicionado. Seus originais foram preservados.", "Forza Horizon 0.0.0.10\nContent verified and added. Your originals are preserved."); break;
-    case 5: a.busy = false; a.result = 0; a.importing = false; a.preview_empty = false; a.preparing_id.clear(); break;
+    case 9: case 10: a.busy = true; a.session = true; a.importing = false; a.initializing = false; a.last_action = kLaunch; a.result = 0;
+      SetActivity(a, Activity::Session, Tr("Sessão em andamento", "Session running"), {});
+      a.disc_request = state == 9 ? DiscRequest{DiscRequest::Kind::Waiting, 1, 2, 2, "4D53084D", {1, 2}} :
+                                    DiscRequest{DiscRequest::Kind::Wrong, 1, 3, 4, "4D5307EC", {1, 2}};
+      a.started = App::Clock::now() - 912s; break;
+    case 5: a.session = false; a.disc_request.reset(); a.disc_inserting = 0; a.busy = false; a.result = 0; a.importing = false; a.preview_empty = false; a.preparing_id.clear(); break;
     case 6: {
       a.preview_empty = false;
-      const char* names[] = {"Castle Crashers", "Forza Horizon", "Halo 3", "Gears of War 3", "Alan Wake", "Fable III", "Minecraft: Xbox 360 Edition", "Red Dead Redemption: Game of the Year Edition with a very long title", "Crimson Skies: High Road to Revenge"};
-      const char* ids[] = {"584111F7", "4D5309C9", "4D5307E6", "4D5308AB", "4D53082D", "4D5308CC", "584111F7", "5454082B", "4D53004C"};
+      const char* names[] = {"Castle Crashers", "Forza Motorsport 3", "Halo 3", "Gears of War 3", "Lost Odyssey", "Fable III", "Minecraft: Xbox 360 Edition", "Red Dead Redemption: Game of the Year Edition with a very long title", "Crimson Skies: High Road to Revenge"};
+      const char* ids[] = {"584111F7", "4D53084D", "4D5307E6", "4D5308AB", "4D5307EC", "4D5308CC", "584111F7", "5454082B", "4D53004C"};
       std::vector<Target> targets; std::vector<App::CheckedTarget> checked;
       for (size_t i = 0; i < a.targets.size(); ++i) if (a.targets[i].id.rfind("preview_", 0) != 0) {
         targets.push_back(a.targets[i]); checked.push_back(i < a.checked.size() ? a.checked[i] : App::CheckedTarget{});
@@ -652,13 +668,24 @@ void ApplyPreview(App& a, int state) {
         t.version = std::string("0.0.") + std::to_string(i + 1) + ".0"; t.catalogued = true; t.aot = i != 5 && i != 7; t.kind = "game";
         App::CheckedTarget c; c.added = true; c.state.inputs_ok = i != 3; c.state.prepared = i % 3 == 0 || i == 4; c.state.interrupted = i == 8;
         if (i == 2) c.library.push_back("missing");
+        // One game with every disc and one with half of them; the later discs are not listed.
+        const unsigned count = i == 1 ? 2 : i == 4 ? 4 : 0;
+        if (count) {
+          t.disc_number = 1; t.disc_count = count; t.catalog_id = t.id; t.generic_aot = true;
+          t.library.content_type = "00004000"; t.inputs.push_back({});
+        }
         a.targets.push_back(t); a.checked.push_back(c);
+        if (count) { t.disc_number = 2; t.id = t.catalog_id += "_2"; a.targets.push_back(t); a.checked.push_back(c); }
       }
       a.home = false; a.import_view = false; a.games = true; a.settings = a.show_details = false;
       a.dashboard_indices.clear();
-      for (size_t i = 0; i < a.targets.size(); ++i) if (a.targets[i].kind != "dashboard" && a.checked[i].added) a.dashboard_indices.push_back(i);
+      for (size_t i = 0; i < a.targets.size(); ++i) if (ListedGame(a, i)) a.dashboard_indices.push_back(i);
       RebuildRows(a); if (!a.rows.empty()) a.selected = a.rows.front(); break;
     }
+    case 8:
+      ApplyPreview(a, 6);
+      for (size_t i = 0; i < a.targets.size(); ++i) if (a.targets[i].id == "preview_4") a.selected = i;
+      break;
     case 7: a.preview_empty = true; a.games = true; a.home = false; a.import_view = false; a.settings = a.show_details = false; a.selected = a.targets.size(); RebuildRows(a); break;
   }
   if (state == 7) a.selected = a.targets.size();

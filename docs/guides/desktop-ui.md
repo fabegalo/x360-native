@@ -62,8 +62,8 @@ válidos. Builds sem D3D12 e outras plataformas não ativam Native por padrão.
 
 | Tela | Conteúdo |
 |---|---|
-| Início | Estado da dashboard, ação principal, renderizador e atalho para importar. Sem jogos, mostra os primeiros passos. Com jogos, mostra uma prévia da biblioteca e quantos estão preparados. Selecionar um jogo limpa os filtros e abre seus detalhes na Biblioteca. O jogo continua sendo iniciado pela My Games da dashboard original. |
-| Biblioteca | Miniaturas, nome, versão e estado de cada jogo, busca por nome de exibição, título, ID ou versão (Ctrl+F), filtros Todos/Prontos/Preparar/Atenção e painel da seleção. Quando a busca não retorna jogos, é possível limpar a busca e os filtros em uma só ação. |
+| Início | Estado da dashboard, bandeja do console (disco inserido ou vazia), ação principal, renderizador e atalho para importar. Sem jogos, mostra os primeiros passos. Com jogos, mostra uma prévia da biblioteca e quantos estão preparados. Selecionar um jogo limpa os filtros e abre seus detalhes na Biblioteca. O jogo continua sendo iniciado pela My Games da dashboard original. |
+| Biblioteca | Miniaturas, nome, versão e estado de cada jogo, busca por nome de exibição, título, ID ou versão (Ctrl+F), filtros Todos/Prontos/Preparar/Atenção/Discos e painel da seleção. Um jogo de vários discos é uma entrada só, com o selo **2 discos** ou **1 de 2 discos**; o painel mostra cada disco (importado, na bandeja, falta importar) e **Importar disco N**. Quando a busca não retorna jogos, é possível limpar a busca e os filtros em uma só ação. |
 | Importar | Área de soltar arquivo/pasta, ISO/GDFX, XBLA/STFS e pasta extraída; progresso por etapas (Extração → Verificação → Importação) |
 | Dashboard | Versões da dashboard original, estado de cada preparação e requisitos (arquivos originais, preparação AOT, ambiente do PC) |
 | Configurações | Colunas estáveis: console, aplicativo e armazenamento à esquerda; gráficos e ajustes de imagem à direita. Em janelas estreitas, uma coluna na mesma ordem. Ajustes de imagem recolhidos por padrão. Países traduzidos e ordenados em PT/EN; seletores de país e idioma sem busca, com nomes nativos preservados ([contratos e validação](console-language-locale.md)) |
@@ -71,7 +71,10 @@ válidos. Builds sem D3D12 e outras plataformas não ativam Native por padrão.
 
 O banner no topo mostra a operação em andamento (título, mensagem, tempo,
 etapas, Cancelar) ou o resultado (sucesso/aviso/erro) com **Tentar novamente**,
-**Diagnóstico** e **Fechar**. A janela é redimensionável (mínimo 1000×700 na
+**Diagnóstico** e **Fechar**. Quando um jogo em execução pede outro disco, o banner
+passa a mostrar o pedido em todas as páginas, com um botão por disco do conjunto, e
+a janela pisca na barra de tarefas sem tirar o foco do jogo. O disco da bandeja
+fica salvo nas preferências do launcher. A janela é redimensionável (mínimo 1000×700 na
 escala 100 %, proporcional à escala do monitor). Teclado: Tab/setas movem o
 foco, Enter ativa, Esc fecha primeiro a lista aberta e só depois volta de
 Configurações/Diagnóstico, Ctrl+F busca. Controle:
@@ -109,7 +112,7 @@ e em PT-BR/EN, conferindo que cada controle fica dentro da janela e do seu card,
 sem sobreposição e com o texto cabendo. Com `X360N_LAYOUT_CAPTURE=<pasta>` grava
 PNGs pelo rasterizador do próprio launcher, sem captura de tela do sistema.
 `X360N_LAYOUT_CAPTURE_QUICK=1` limita a gravação às telas PT-BR em 1220×800,
-100 %, com os quatro estados de banner; as verificações continuam completas.
+100 %, com todos os estados de banner; as verificações continuam completas.
 
 Opções somente de builds fora da distribuição: `--lang pt|en`, `--import
 <caminho>` (inicia a importação ao fim da primeira verificação) e `--smoke

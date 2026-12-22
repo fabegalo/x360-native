@@ -328,6 +328,7 @@ bool Matches(const App& a, size_t i) {
     const auto row = StatusOf(a, i);
     const bool ok = a.filter == 1 ? row == Row::Ready :
       a.filter == 2 ? (row == Row::Imported || row == Row::Preparing || row == Row::Unchecked) :
+      a.filter == 4 ? InsertableDisc(a.targets[i]) :
       (row == Row::Error || row == Row::Unsupported || row == Row::Pending);
     if (!ok) return false;
   }
@@ -372,11 +373,62 @@ void UpdateRendererControls(App& a) {
 }
 
 // A game on several discs is one entry: say so where its state is explained.
+GameDiscs DiscsOf(const App& a, const Target& t) {
+  GameDiscs discs;
+  if (!InGameLibrary(t) || !t.disc_number || t.disc_count < 2) return discs;
+  discs.count = t.disc_count;
+  std::vector<bool> found(t.disc_count + 1);
+  for (const auto* disc : OpticalDiscMembers(a.targets, t))
+    if (disc->import_error.empty() && disc->disc_number <= t.disc_count) found[disc->disc_number] = true;
+  for (unsigned number = 1; number <= t.disc_count; ++number) (found[number] ? discs.imported : discs.missing).push_back(number);
+  return discs;
+}
+static std::string DiscNumbers(const std::vector<unsigned>& numbers) {
+  std::string text = numbers.size() == 1 ? Tr("o disco ", "disc ") : Tr("os discos ", "discs ");
+  for (size_t i = 0; i < numbers.size(); ++i)
+    text += (i == 0 ? "" : i + 1 == numbers.size() ? Tr(" e ", " and ") : ", ") + std::to_string(numbers[i]);
+  return text;
+}
+std::string DiscSummary(const GameDiscs& discs) {
+  const auto count = std::to_string(discs.count) + Tr(" discos", " discs");
+  return discs.missing.empty() ? count : std::to_string(discs.imported.size()) + Tr(" de ", " of ") + count;
+}
+bool DiscInTray(const App& a, const Target& t) { return !a.tray_disc.empty() && t.id == a.tray_disc; }
+bool HasDiscGames(const App& a) {
+  for (size_t i = 0; i < a.targets.size(); ++i) if (ListedGame(a, i) && InsertableDisc(a.targets[i])) return true;
+  return false;
+}
 static std::string DiscNote(const App& a, const Target& t) {
-  const auto members = OpticalDiscMembers(a.targets, t);
-  if (members.size() < 2) return {};
-  return "\n" + Tr("Jogo em ", "Game on ") + std::to_string(t.disc_count) +
-      Tr(" discos: o console troca para o disco que o jogo pedir.", " discs: the console changes to the disc the game asks for.");
+  const auto discs = DiscsOf(a, t);
+  if (!discs.count) return {};
+  if (!discs.missing.empty())
+    return "\n" + Tr("Falta importar ", "Still to import: ") + DiscNumbers(discs.missing) +
+        Tr(". Sem isso, o jogo fica parado quando pedir a troca.", ". Until then the game stays stopped when it asks for the change.");
+  return "\n" + Tr("Quando o jogo pedir outro disco, insira-o pelo aplicativo ou com F8 na janela do jogo.",
+                   "When the game asks for another disc, insert it here or with F8 in the game window.");
+}
+DiscPrompt DescribeDiscRequest(const App& a) {
+  if (!a.disc_request) return {};
+  const auto& request = *a.disc_request;
+  std::string game = Tr("O jogo", "The game");
+  for (const auto& t : a.targets)
+    if (InGameLibrary(t) && t.title_id == request.title_id && t.disc_count == request.count && !SecondaryDisc(a.targets, t)) { game = DisplayName(t); break; }
+  const auto wanted = std::to_string(request.wanted), of = Tr(" de ", " of ") + std::to_string(request.count);
+  if (!request.CanInsert(request.wanted))
+    return {Tr("Falta o disco ", "Missing disc ") + wanted + of,
+      game + Tr(" pediu um disco que não está na biblioteca. Desista da troca no próprio jogo, se ele permitir, ou feche a janela. Depois importe o disco e inicie o console de novo.",
+                " asked for a disc that is not in the library. Give up the change in the game, if it offers that, or close its window. Then import the disc and start the console again."), Tone::Err};
+  if (a.disc_inserting)
+    return {Tr("Inserindo o disco ", "Inserting disc ") + std::to_string(a.disc_inserting), Tr("O console está lendo o disco.", "The console is reading the disc."), Tone::Info};
+  if (request.kind == DiscRequest::Kind::Wrong)
+    return {Tr("Disco errado", "Wrong disc"),
+      game + Tr(" ainda espera o disco ", " is still waiting for disc ") + wanted + of + ".", Tone::Err};
+  if (request.kind == DiscRequest::Kind::Returning)
+    return {Tr("Coloque de volta o disco ", "Put back disc ") + wanted,
+      game + Tr(" desistiu da troca e espera o disco ", " gave up the change and is waiting for disc ") + wanted + of + ".", Tone::Warn};
+  return {Tr("Troque para o disco ", "Change to disc ") + wanted + of,
+    game + Tr(" está parado até o disco entrar. Insira por aqui ou aperte F8 na janela do jogo.",
+              " is stopped until the disc goes in. Insert it here or press F8 in the game window."), Tone::Warn};
 }
 void InspectSelected(App& a) {
   a.current = {};
@@ -527,10 +579,10 @@ void InspectSelected(App& a) {
       "\nVersion: " + (t.version.empty() ? "—" : t.version) +
       "\nMedia ID: " + (t.media_id.empty() ? "—" : t.media_id) + "\nOriginal PE: " + t.original_name;
     // A multi-disc game is one entry; its other discs go in the drive when the game asks.
-    if (const auto members = OpticalDiscMembers(a.targets, t); members.size() > 1) {
+    if (const auto discs = DiscsOf(a, t); discs.count) {
       std::string numbers;
-      for (const auto* disc : members) numbers += (numbers.empty() ? "" : ", ") + std::to_string(disc->disc_number);
-      detail += Tr("\nDiscos importados: ", "\nImported discs: ") + numbers + Tr(" de ", " of ") + std::to_string(t.disc_count);
+      for (const auto number : discs.imported) numbers += (numbers.empty() ? "" : ", ") + std::to_string(number);
+      detail += Tr("\nDiscos importados: ", "\nImported discs: ") + numbers + Tr(" de ", " of ") + std::to_string(discs.count);
     }
   }
   if (!t.user_root.empty()) detail += "\nData: " + Utf8(t.user_root);
@@ -604,7 +656,8 @@ void SavePreferences(const App& a) {
   io::create_directories(a.preferences.parent_path());
   io::ofstream out(a.preferences, std::ios::binary);
   const bool portable = a.root == a.preferences.parent_path() / "environment";
-  out << (english ? "en" : "pt") << '\n' << (portable ? "." : Utf8(a.root)) << '\n';
+  // The disc stays in the tray when the application closes, as it does in a console.
+  out << (english ? "en" : "pt") << '\n' << (portable ? "." : Utf8(a.root)) << '\n' << a.tray_disc << '\n';
 }
 void Navigate(App& a, int id) {
   a.result = 0;
@@ -681,10 +734,11 @@ void OnEnvironmentChecked(App& a, const std::string& error) {
   }
   InitializeRoot(a, root);
 }
-void OnFinished(App& a, const std::string& text) {
+void OnFinished(App& a, std::string text) {
   ActionTrace trace("ui.finished");
   if (a.worker.joinable()) a.worker.join();
   a.busy = false; a.session = false; a.finishing_session = false; a.installing = false; a.preparing_id.clear();
+  a.disc_request.reset(); a.disc_inserting = 0;
   // A launch refused after the worker verified the title (a changed preparation)
   // adopts that verified state, so intact files lead to Prepare again.
   const bool verified = a.pending_snapshot && !a.cancel.load();
@@ -702,7 +756,19 @@ void OnFinished(App& a, const std::string& text) {
   if (a.importing) {
     Load(a, a.root);
     const auto index = IndexOf(a, a.imported_id);
-    if (index < a.targets.size()) a.selected = index;
+    if (index < a.targets.size()) {
+      a.selected = index;
+      // A later disc belongs to the game the library lists through its first one.
+      if (!a.failed && a.import_recognized) {
+        const auto& disc = a.targets[index];
+        if (const auto discs = DiscsOf(a, disc); discs.count) {
+          text = DisplayName(disc) + "\n" + Tr("Disco ", "Disc ") + std::to_string(disc.disc_number) + Tr(" de ", " of ") + std::to_string(discs.count) +
+              Tr(" adicionado. ", " added. ") + (discs.missing.empty() ? Tr("Todos os discos estão na biblioteca.", "Every disc is in the library.") :
+              Tr("Falta importar ", "Still to import: ") + DiscNumbers(discs.missing) + ".");
+          a.selected = IndexOf(a, OpticalDiscMembers(a.targets, disc).front()->id);
+        }
+      }
+    }
   }
   InspectSelected(a);
   a.details = text + "\n\nLogs: " + Utf8(a.logs) + "\n\n" + a.details;
@@ -747,9 +813,16 @@ void OnSessionStarted(App& a) {
     a.activity_text = Tr("Feche a janela da dashboard para encerrar a sessão.", "Close the dashboard window to end the session.");
   }
 }
+void OnDiscRequest(App& a, std::optional<DiscRequest> request) {
+  if (!a.busy || !a.session || a.last_action != kLaunch) return;
+  if (request) ActionTrace::Event("ui.disc.request");
+  a.disc_request = std::move(request);
+  a.disc_inserting = 0;
+}
 void OnSessionClosed(App& a) {
   if (a.busy && a.last_action == kLaunch) {
     a.session = false; a.finishing_session = true;
+    a.disc_request.reset(); a.disc_inserting = 0;
     a.activity_title = Tr("Sessão encerrada", "Session ended");
     a.activity_text = Tr("Finalizando a sessão…", "Finishing the session…");
     ActionTrace::Event("ui.session.closed");
@@ -785,7 +858,7 @@ void ConfigureFromPreferences(App& a) {
   a.preferences = a.self.parent_path() / "data/preferences.txt";
   {
     io::ifstream in(a.preferences); std::string language, root;
-    std::getline(in, language); std::getline(in, root);
+    std::getline(in, language); std::getline(in, root); std::getline(in, a.tray_disc);
     if (!language.empty()) english = language == "en";
     auto saved = root == "." ? a.preferences.parent_path() / "environment" : PathFromUtf8(root);
     if (a.root.empty() && !root.empty() && io::is_regular_file(saved / "deps.lock.json")) a.root = saved;
@@ -827,9 +900,12 @@ bool Enabled(const App& a, int id) {
 #else
   constexpr bool windows = false;
 #endif
+  if (id > kSwapDisc && id <= kSwapDiscLast)
+    return a.session && a.disc_request && !a.disc_inserting && a.disc_request->CanInsert(unsigned(id - kSwapDisc));
   switch (id) {
     case kHome: case kDashboards: case kGames: case kImportPage: case kLibrary: case kSearch:
-    case kFilter0: case kFilter1: case kFilter2: case kFilter3: case kResetFilters: return !a.initializing;
+    case kFilter0: case kFilter1: case kFilter2: case kFilter3: case kFilter4: case kResetFilters:
+    case kDiscGames: return !a.initializing;
     case kGameList: return !a.initializing && a.checked.size() == a.targets.size();
     case kDetails: case kDismiss: case kGoBack: case kViewIssue: return true;
     case kData: case kOpenLogs: return !a.root.empty();
@@ -849,6 +925,7 @@ bool Enabled(const App& a, int id) {
     case kInsertDisc: return !a.busy && !a.initializing && has && InsertableDisc(a.targets[a.selected]) &&
                              a.targets[a.selected].id != a.tray_disc;
     case kEjectDisc: return !a.busy && !a.tray_disc.empty();
+    case kImportDisc: return configured && !a.initializing && has && !DiscsOf(a, a.targets[a.selected]).missing.empty();
     case kPrimary: {
       const bool preparable = has && (a.targets[a.selected].importable || a.targets[a.selected].generic_aot);
       const bool ok = a.next_action == kFolder || a.next_action == kDashboards || a.next_action == kImportPage ||
@@ -881,7 +958,7 @@ bool Selected(const App& a, int id) {
     case kSettings: return page == Page::Settings;
     case kStoragePage: return page == Page::Storage;
     case kDetails: return page == Page::Diagnostics;
-    case kFilter0: case kFilter1: case kFilter2: case kFilter3: return a.filter == id - kFilter0;
+    case kFilter0: case kFilter1: case kFilter2: case kFilter3: case kFilter4: return a.filter == id - kFilter0;
     case kLangPt: return !english;
     case kLangEn: return english;
     case kRenderer: return r.renderer == Renderer::Xenos;
@@ -926,7 +1003,7 @@ std::string Label(const App& a, int id) {
        {kSettings, "Configurações", "Settings"}, {kImportFolder, "Escolher pasta", "Choose folder"},
        {kDashboards, "Dashboard", "Dashboard"}, {kGames, "Biblioteca", "Library"}, {kHome, "Início", "Home"},
        {kImportPage, "Importar", "Import"}, {kAddContent, "Adicionar conteúdo", "Add content"}, {kLibrary, "Ver biblioteca", "View library"},
-       {kFilter0, "Todos", "All"}, {kFilter1, "Prontos", "Ready"}, {kFilter2, "Preparar", "To prepare"}, {kFilter3, "Atenção", "Attention"},
+       {kFilter0, "Todos", "All"}, {kFilter1, "Prontos", "Ready"}, {kFilter2, "Preparar", "To prepare"}, {kFilter3, "Atenção", "Attention"}, {kFilter4, "Discos", "Discs"},
        {kResetFilters, "Limpar busca e filtros", "Clear search and filters"},
        {kLangPt, "Português (BR)", "Portuguese (BR)"}, {kLangEn, "English", "English"},
        {kRenderer, "Xenos", "Xenos"}, {kRendererNative, "Native", "Native"},
@@ -949,9 +1026,14 @@ std::string Label(const App& a, int id) {
        {kCaptureCrash, "Salvar relatório em caso de falha", "Save a report if a session fails"},
        {kRetry, "Tentar novamente", "Try again"}, {kBannerDetails, "Diagnóstico", "Diagnostics"}, {kBannerLibrary, "Ver biblioteca", "View library"},
        {kDismiss, "Fechar", "Dismiss"}, {kRemove, "Remover da biblioteca", "Remove from library"},
-       {kInsertDisc, "Inserir na bandeja", "Insert in disc tray"}, {kEjectDisc, "Ejetar disco", "Eject disc"},
+       {kInsertDisc, "Inserir na bandeja", "Insert in disc tray"}, {kEjectDisc, "Ejetar disco", "Eject disc"}, {kDiscGames, "Inserir disco", "Insert disc"},
        {kOpenLogs, "Abrir registros", "Open logs"}};
   if (id == kPrimary) return a.primary_label;
+  if (id > kSwapDisc && id <= kSwapDiscLast) return Tr("Inserir disco ", "Insert disc ") + std::to_string(id - kSwapDisc);
+  if (id == kImportDisc && a.selected < a.targets.size()) {
+    const auto missing = DiscsOf(a, a.targets[a.selected]).missing;
+    return Tr("Importar disco", "Import disc") + (missing.empty() ? std::string() : " " + std::to_string(missing.front()));
+  }
   if (id == kViewIssue) return a.chip_tone == Tone::Err ? Tr("Ver erro", "View error") : Tr("Ver detalhes", "View details");
   if (id == kLanguage) return english ? "Language: English" : "Idioma: Português";
   if (id == kUpdate) return a.update ? Tr("Instalar ", "Install ") + a.update->version : std::string();
@@ -1031,7 +1113,13 @@ void Command(App& a, int id) {
     if (id == kBannerLibrary) id = kLibrary;
     if (a.busy && id != kDetails && id != kData && id != kOpenLogs && id != kCancel && id != kDismiss &&
         id != kHome && id != kDashboards && id != kGames && id != kImportPage && id != kLibrary && id != kStoragePage &&
-        id != kSearch && id != kResetFilters && id != kGameList && !(id >= kFilter0 && id <= kFilter3)) return;
+        id != kSearch && id != kResetFilters && id != kGameList && id != kDiscGames && !(id >= kFilter0 && id <= kFilter4) &&
+        !(id > kSwapDisc && id <= kSwapDiscLast)) return;
+    if (id > kSwapDisc && id <= kSwapDiscLast) {
+      // The console reads whatever disc is put in; the game itself refuses a wrong one.
+      if (Enabled(a, id) && InsertDisc(a.disc_channel, unsigned(id - kSwapDisc))) a.disc_inserting = unsigned(id - kSwapDisc);
+      return;
+    }
     if (id == kDetails || id == kSettings) {
       if (id == kDetails) { a.show_details = !a.show_details; a.settings = false; }
       else { if (a.busy) return; a.settings = !a.settings; a.show_details = false; }
@@ -1121,7 +1209,15 @@ void Command(App& a, int id) {
       Navigate(a, id); Load(a, a.root); return;
     }
     if (id == kResetFilters) { a.filter = 0; SetQuery(a, {}); return; }
-    if (id >= kFilter0 && id <= kFilter3) { a.filter = id - kFilter0; RebuildRows(a); KeepSelectionVisible(a); InspectSelected(a); return; }
+    if (id == kDiscGames) { Navigate(a, kLibrary); a.query.clear(); a.filter = kFilter4 - kFilter0; Load(a, a.root); return; }
+    if (id == kImportDisc) {
+      if (!Enabled(a, id)) return;
+      const auto& t = a.targets[a.selected];
+      a.pick = PickRequest{kImport, false, Tr("Selecione o disco ", "Select disc ") + std::to_string(DiscsOf(a, t).missing.front()) +
+          Tr(" de ", " of ") + DisplayName(t)};
+      return;
+    }
+    if (id >= kFilter0 && id <= kFilter4) { a.filter = id - kFilter0; RebuildRows(a); KeepSelectionVisible(a); InspectSelected(a); return; }
     if (id == kStorage) { a.pick = PickRequest{kStorage, true, Tr("Selecione a pasta de saves e perfis", "Select the saves and profiles folder")}; return; }
     if (id == kFolder) { a.pick = PickRequest{kFolder, true, Tr("Escolha uma pasta vazia para o ambiente ou uma existente do x360-native", "Choose an empty environment folder or an existing x360-native environment")}; return; }
     if (id == kImport || id == kImportFolder) {
@@ -1150,6 +1246,7 @@ void Command(App& a, int id) {
       // the disc it started with, as the supervisor verified it.
       if (!Enabled(a, id)) return;
       a.tray_disc = id == kInsertDisc ? a.targets[a.selected].id : std::string();
+      SavePreferences(a);
       InspectSelected(a);
       return;
     }

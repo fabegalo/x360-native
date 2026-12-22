@@ -25,7 +25,7 @@ void ImportPage(Ui& ui, const Frame& f) {
   if (f.banner) return;
   struct Tile { const char* glyph; std::string title, text; };
   const Tile tiles[3] = {
-    {"disc", "ISO / GDFX", Tr("Imagem de disco do Xbox 360", "Xbox 360 disc image")},
+    {"disc", "ISO / GDFX", Tr("Imagem de disco. Jogo de vários discos: importe um por vez.", "Disc image. Game on several discs: import one at a time.")},
     {"package", "XBLA / STFS", Tr("Pacote de conteúdo (CON, LIVE, PIRS)", "Content package (CON, LIVE, PIRS)")},
     {"folder", Tr("Pasta extraída", "Extracted folder"), Tr("Jogo já extraído, com default.xex", "Already extracted game with default.xex")}};
   const float tw = (cw - 2 * gap) / 3, ty = drop.Max.y + s(16);

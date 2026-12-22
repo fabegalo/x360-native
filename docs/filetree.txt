@@ -399,6 +399,7 @@ x360-native/  (tracked source + additions from this reorganization)
 |   |   |   |-- app_controller.cpp
 |   |   |   |-- app_controller.h
 |   |   |   |-- app_state.h
+|   |   |   |-- disc_tray.h
 |   |   |   |-- environment.h
 |   |   |   |-- environment_common.cpp
 |   |   |   |-- environment_posix.cpp

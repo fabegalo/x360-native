@@ -870,6 +870,92 @@ TEST_CASE("control borders have crisp physical pixel edges", "[launcher-layout]"
 }
 // Geometry review of every page, banner state, size and scale without showing
 // a window. Set X360N_LAYOUT_CAPTURE to a folder to also save PNG renders.
+TEST_CASE("a disc request is read whole or not at all", "[launcher-ui][launcher-discs]") {
+  const auto request = ParseDiscRequest("change=3 status=wrong title=4D53084D wanted=2 count=2 discs=1,2");
+  REQUIRE(request);
+  CHECK(request->kind == DiscRequest::Kind::Wrong);
+  CHECK(request->change == 3); CHECK(request->wanted == 2); CHECK(request->count == 2);
+  CHECK(request->title_id == "4D53084D");
+  CHECK(request->CanInsert(1)); CHECK(request->CanInsert(2)); CHECK_FALSE(request->CanInsert(3));
+  CHECK_FALSE(ParseDiscRequest("change=4 status=idle"));
+  CHECK_FALSE(ParseDiscRequest(""));
+  CHECK_FALSE(ParseDiscRequest("status=waiting wanted=two"));
+  CHECK_FALSE(ParseDiscRequest("status=waiting wanted=0"));
+  CHECK_FALSE(ParseDiscRequest("damaged"));
+}
+TEST_CASE("the launcher changes the disc of a running game", "[launcher-ui][launcher-discs]") {
+  Frontend f; f.Seed(f.TargetFixture());
+  Target game; game.kind = "game"; game.catalogued = true; game.id = game.catalog_id = "fm3"; game.title_id = "4D53084D";
+  game.label = game.label_en = "Forza Motorsport 3"; game.disc_number = 1; game.disc_count = 2;
+  f.app.targets.push_back(game); f.app.checked.resize(2);
+  std::ofstream(f.root / "child-mode.txt") << "disc";
+  CHECK_FALSE(Enabled(f.app, kSwapDisc + 2));
+  Start(f.app, kLaunch);
+  REQUIRE(f.Until([&] { return f.app.disc_request.has_value(); }));
+  auto prompt = DescribeDiscRequest(f.app);
+  CHECK(prompt.title == "Troque para o disco 2 de 2");
+  CHECK(prompt.text.starts_with("Forza Motorsport 3 "));
+  CHECK(Label(f.app, kSwapDisc + 2) == "Inserir disco 2");
+  CHECK(Enabled(f.app, kSwapDisc + 1)); CHECK(Enabled(f.app, kSwapDisc + 2)); CHECK_FALSE(Enabled(f.app, kSwapDisc + 3));
+  Command(f.app, kSwapDisc + 3);
+  CHECK(f.app.disc_inserting == 0);
+  Command(f.app, kSwapDisc + 1);
+  CHECK(f.app.disc_inserting == 1);
+  CHECK_FALSE(Enabled(f.app, kSwapDisc + 2));  // One disc at a time.
+  REQUIRE(f.Until([&] { return f.app.disc_request && f.app.disc_request->kind == DiscRequest::Kind::Wrong; }));
+  CHECK(DescribeDiscRequest(f.app).title == "Disco errado");
+  // The same wrong disc again is a new answer, never a launcher stuck on "inserting".
+  Command(f.app, kSwapDisc + 1);
+  REQUIRE(f.Until([&] { return f.app.disc_request && f.app.disc_request->change == 3; }));
+  CHECK(f.app.disc_inserting == 0);
+  Command(f.app, kSwapDisc + 2);
+  REQUIRE(f.Until([&] { return !f.app.disc_request; }));
+  CHECK(f.app.busy);  // The game goes on.
+  REQUIRE(f.Until([&] { return !f.app.busy; }));
+  INFO(f.app.details);
+  CHECK_FALSE(f.app.failed);
+  CHECK_FALSE(Enabled(f.app, kSwapDisc + 2));
+}
+TEST_CASE("a game that asks for a disc nobody imported says what to do", "[launcher-ui][launcher-discs]") {
+  App app; app.busy = app.session = true;
+  app.disc_request = DiscRequest{DiscRequest::Kind::Waiting, 1, 3, 4, "4D5307EC", {1, 2}};
+  const auto prompt = DescribeDiscRequest(app);
+  CHECK(prompt.title == "Falta o disco 3 de 4");
+  CHECK(prompt.tone == Tone::Err);
+  CHECK(prompt.text.find("importe") != std::string::npos);
+  CHECK_FALSE(Enabled(app, kSwapDisc + 3));
+  CHECK(Enabled(app, kSwapDisc + 2));
+}
+TEST_CASE("the library guides the missing disc and the tray survives a restart", "[launcher-ui][launcher-discs]") {
+  Frontend f; f.Seed(f.TargetFixture());
+  ApplyPreview(f.app, 8);
+  REQUIRE(f.app.targets[f.app.selected].id == "preview_4");
+  CHECK(f.app.status.find("Falta importar os discos 3 e 4") != std::string::npos);
+  CHECK(Label(f.app, kImportDisc) == "Importar disco 3");
+  Command(f.app, kImportDisc);
+  REQUIRE(f.app.pick);
+  CHECK(f.app.pick->command == kImport);
+  CHECK(f.app.pick->title == "Selecione o disco 3 de Lost Odyssey");
+  f.app.pick.reset();
+  Command(f.app, kFilter4);
+  CHECK(f.app.rows.size() == 2);
+  f.app.preferences = f.root / "data/preferences.txt";
+  const auto disc = f.app.targets[f.app.selected].id;
+  Command(f.app, kInsertDisc);
+  CHECK(DiscInTray(f.app, f.app.targets[f.app.selected]));
+  {
+    std::ifstream in(f.app.preferences); std::string line;
+    for (int i = 0; i < 3; ++i) std::getline(in, line);
+    CHECK(line == disc);
+  }
+  Command(f.app, kEjectDisc);
+  CHECK(f.app.tray_disc.empty());
+  // A complete set needs nothing.
+  SelectRow(f.app, 0);
+  CHECK(f.app.targets[f.app.selected].id == "preview_1");
+  CHECK_FALSE(Enabled(f.app, kImportDisc));
+  CHECK(f.app.status.find("F8") != std::string::npos);
+}
 TEST_CASE("launcher layout keeps controls inside the window, their cards and their labels", "[launcher-layout]") {
   const bool expanded = GENERATE(false, true);
   INFO((expanded ? "expanded experiments" : "collapsed experiments"));
@@ -889,11 +975,11 @@ TEST_CASE("launcher layout keeps controls inside the window, their cards and the
   view.upload = ui::UpdateSoftTexture;
   view.record = true;
   struct PageCase { const char* name; int command; int preview; int diagnostic_tab = 0; };  // preview 6: game list, 7: empty library
-  const PageCase pages[] = {{"home", kHome, 0}, {"home-setup", kHome, 7}, {"library", kGames, 7}, {"library-list", kGames, 6}, {"import", kImportPage, 0},
+  const PageCase pages[] = {{"home", kHome, 0}, {"home-setup", kHome, 7}, {"library", kGames, 7}, {"library-list", kGames, 6}, {"library-discs", kGames, 8}, {"import", kImportPage, 0},
                             {"dashboard", kDashboards, 0}, {"settings", kSettings, 0}, {"diagnostics", kDetails, 0}, {"storage", kStoragePage, 0},
                             {"diagnostics-content", kDetails, 0, 1}, {"diagnostics-operation", kDetails, 0, 2}};
   struct BannerCase { const char* name; int preview; };
-  const BannerCase banners[] = {{"idle", 5}, {"busy", 2}, {"error", 3}, {"imported", 4}};
+  const BannerCase banners[] = {{"idle", 5}, {"busy", 2}, {"error", 3}, {"imported", 4}, {"disc", 9}, {"disc-missing", 10}};
   struct SizeCase { const char* name; int w, h; };
   // Every page and banner at the minimum and default sizes; idle Settings, whose
   // card grid changes with the width, also at common window sizes and scale steps.
@@ -916,6 +1002,7 @@ TEST_CASE("launcher layout keeps controls inside the window, their cards and the
     } else if (page.preview) ApplyPreview(f.app, page.preview);
     if (page.command == kSettings || page.command == kDetails) Command(f.app, page.command);
     if (banner.preview != 5) ApplyPreview(f.app, banner.preview);
+    f.app.tray_disc = expanded ? "preview_4" : "";
     view.settings_scroll = 0;
     view.diagnostic_tab = page.diagnostic_tab;
     for (int frame = 0; frame != 3; ++frame) headless.Frame(view, W, H);
@@ -1230,6 +1317,13 @@ TEST_CASE("a multi-disc game is one game on Home and in the library", "[launcher
   CHECK(ListedGame(app, 0));
   CHECK_FALSE(ListedGame(app, 1));
   CHECK(ListedGame(app, 2));
+  CHECK(DiscsOf(app, first).imported == std::vector<unsigned>{1, 2});
+  CHECK(DiscsOf(app, first).missing.empty());
+  CHECK(DiscSummary(DiscsOf(app, first)) == "2 discos");
+  CHECK(DiscSummary(DiscsOf(app, other)) == "1 de 2 discos");
+  CHECK(DiscsOf(app, other).missing == std::vector<unsigned>{2});
+  auto single = other; single.id = "single"; single.title_id = "11111111"; single.disc_count = 1;
+  CHECK(DiscsOf(app, single).count == 0);
   // Without its first disc, the later disc is the game.
   app.checked[0].added = false; app.targets.erase(app.targets.begin()); app.checked.erase(app.checked.begin());
   CHECK(ListedGame(app, 0));

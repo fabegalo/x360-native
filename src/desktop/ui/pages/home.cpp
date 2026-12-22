@@ -7,7 +7,8 @@ using namespace desktop;
 namespace {
 float s(float v) { return T().S(v); }
 
-void ConsolePanel(Ui& ui, const ImRect& panel) {
+// drive: the panel has room for the status and the console drive; otherwise the drive takes its place.
+void ConsolePanel(Ui& ui, const ImRect& panel, bool drive, bool compact) {
   auto* dl = ui.dl;
   const auto& a = ui.a;
   const float x = panel.Min.x + s(28), y = panel.Min.y;
@@ -38,15 +39,21 @@ void ConsolePanel(Ui& ui, const ImRect& panel) {
   // The disc left in the console drive, shown as the console's own state.
   const auto tray = std::find_if(a.targets.begin(), a.targets.end(), [&](const auto& t) { return t.id == a.tray_disc; });
   const bool disc = !a.tray_disc.empty() && tray != a.targets.end();
-  const float status_bottom = disc ? by - s(48) : by - s(4);
-  TextBlock(ui, 0, a.status, Rect(x, y + s(110), text_w, status_bottom - y - s(110)), Font::Body, P.text);
-  if (disc) {
-    const float dy = by - s(44);
-    const float ew = ButtonWidth(ui, kEjectDisc, true) + s(8);
-    Icon(dl, "disc", Rect(x, dy, s(22), s(36)), P.accent_text);
-    Text(dl, Font::Body, Tr("Na bandeja: ", "In the tray: ") + DisplayName(*tray),
-         ImRect(x + s(30), dy, x + text_w - ew - s(12), dy + s(36)), P.text);
-    Button(ui, kEjectDisc, Kind::Ghost, Rect(x + text_w - ew, dy, ew, s(36)), nullptr, 2);
+  const float status_bottom = drive ? by - s(56) : by - s(4);
+  if (!drive || !compact) TextBlock(ui, 0, a.status, Rect(x, y + s(110), text_w, status_bottom - y - s(110)), Font::Body, P.text);
+  if (drive) {
+    const ImRect slot = Rect(x, by - s(52), text_w, s(40));
+    const int action = disc ? kEjectDisc : kDiscGames;
+    const float bw = ButtonWidth(ui, action, true);
+    Round(dl, slot, s(10), Mix(P.sidebar, P.accent_text, 6), disc ? P.accent_text : P.border);
+    Icon(dl, "disc", Rect(slot.Min.x + s(10), slot.Min.y, s(22), s(40)), disc ? P.accent_text : P.muted);
+    std::string text = Tr("Bandeja vazia", "Disc tray is empty");
+    if (disc) {
+      text = DisplayName(*tray);
+      if (DiscsOf(a, *tray).count) text = Tr("Disco ", "Disc ") + std::to_string(tray->disc_number) + " · " + text;
+    }
+    Text(dl, Font::Body, text, ImRect(slot.Min.x + s(40), slot.Min.y, slot.Max.x - bw - s(12), slot.Max.y), disc ? P.text : P.muted);
+    Button(ui, action, Kind::Secondary, Rect(slot.Max.x - bw - s(4), slot.Min.y + s(4), bw, s(32)), nullptr, 2);
   }
   const float bw = std::max(s(192), ButtonWidth(ui, kPrimary, true) + s(16));
   Button(ui, kPrimary, Kind::Primary, Rect(x, by, bw, s(48)), nullptr, 2);
@@ -105,8 +112,10 @@ void GameTile(Ui& ui, size_t index, const ImRect& tile) {
   const auto label = RowLabel(row, false);
   Chip(ui, x, cy + s(4), label, RowTone(row));
   const float version_x = x + ChipWidth(label) + s(10);
-  if (!target.version.empty() && version_x < right)
-    Text(ui.dl, Font::Caption, target.version, ImRect(version_x, cy + s(4), right, cy + s(30)), P.muted);
+  const auto discs = DiscsOf(a, target);
+  const auto detail = discs.count ? DiscSummary(discs) : target.version;
+  if (!detail.empty() && version_x < right)
+    Text(ui.dl, Font::Caption, detail, ImRect(version_x, cy + s(4), right, cy + s(30)), discs.missing.empty() ? P.muted : P.warn);
   Icon(ui.dl, "right", Rect(right, cy - s(12), s(24), s(24)), hot ? P.accent_text : P.faint);
   if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal) && TextWidth(Font::Bold, name) > right - x)
     ImGui::SetTooltip("%s", name.c_str());
@@ -117,9 +126,11 @@ void GameTile(Ui& ui, size_t index, const ImRect& tile) {
 
 void HomePage(Ui& ui, const Frame& f) {
   const auto& a = ui.a;
-  const float height = std::clamp(f.H * .33f, s(252), s(294));
+  // What is in the tray for the next session; a running one asks for its discs in the banner.
+  const bool drive = !a.session && (!a.tray_disc.empty() || HasDiscGames(a));
+  const float height = std::clamp(f.H * .33f, s(252), s(294)) + (drive && !f.banner ? s(44) : 0);
   const auto panel = Rect(f.cx, f.yc, f.cw, height);
-  ConsolePanel(ui, panel);
+  ConsolePanel(ui, panel, drive, f.banner);
   const float top = panel.Max.y + s(24);
   const float available = f.bottom - top - s(56);
   if (available < s(84) || a.checked.size() != a.targets.size()) return;

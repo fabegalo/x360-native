@@ -62,12 +62,46 @@ void DrawRow(Ui& ui, size_t row, size_t index, const ImRect& item) {
   const float chip_x = card.Max.x - s(16) - bw, chip_y = card.GetCenter().y - s(13);
   auto* page = ui.dl; ui.dl = dl;
   Chip(ui, chip_x, chip_y, status, tone);
+  float text_right = chip_x - s(12);
+  if (const auto discs = DiscsOf(a, t); discs.count) {
+    const auto summary = DiscSummary(discs);
+    text_right -= ChipWidth(summary);
+    Chip(ui, text_right, chip_y, summary, discs.missing.empty() ? Tone::Info : Tone::Warn);
+    text_right -= s(12);
+  }
   ui.dl = page;
   const float tx = badge.Max.x + s(16);
-  Text(dl, Font::Bold, DisplayName(t), ImRect(tx, card.Min.y + s(10), chip_x - s(12), card.Min.y + s(32)), P.text);
+  Text(dl, Font::Bold, DisplayName(t), ImRect(tx, card.Min.y + s(10), text_right, card.Min.y + s(32)), P.text);
   const std::string line = dashboard ? Tr("Dashboard Xbox 360", "Xbox 360 dashboard") :
-    Tr("Versão: ", "Version: ") + (t.version.empty() ? std::string("—") : t.version);
-  Text(dl, Font::Caption, line, ImRect(tx, card.Min.y + s(34), chip_x - s(12), card.Min.y + s(56)), P.muted);
+    (DiscInTray(a, t) ? Tr("Na bandeja  ·  ", "In the tray  ·  ") : std::string()) + Tr("Versão: ", "Version: ") + (t.version.empty() ? std::string("—") : t.version);
+  Text(dl, Font::Caption, line, ImRect(tx, card.Min.y + s(34), text_right, card.Min.y + s(56)), DiscInTray(a, t) ? P.accent_text : P.muted);
+}
+}  // namespace
+namespace {
+// One mark per disc of the selected game; a missing one is a warning, not a disc.
+void DiscStrip(Ui& ui, const Target& t, const GameDiscs& discs, const ImRect& r) {
+  const auto& a = ui.a;
+  struct Mark { std::string name, state; Tone tone; };
+  std::vector<Mark> marks;
+  for (unsigned number = 1; number <= discs.count; ++number) {
+    const bool missing = std::find(discs.missing.begin(), discs.missing.end(), number) != discs.missing.end();
+    const bool tray = !missing && DiscInTray(a, t) && number == t.disc_number;
+    marks.push_back({Tr("Disco ", "Disc ") + std::to_string(number),
+      missing ? Tr("falta importar", "not imported") : tray ? Tr("na bandeja", "in the tray") : Tr("importado", "imported"),
+      missing ? Tone::Warn : tray ? Tone::Info : Tone::Ok});
+  }
+  const auto full = [](const Mark& mark) { return mark.name + ": " + mark.state; };
+  float width = -s(8);
+  for (const auto& mark : marks) width += ChipWidth(full(mark)) + s(8);
+  float x = r.Min.x;
+  for (const auto& mark : marks) {
+    const auto text = width <= r.GetWidth() ? full(mark) : mark.name;
+    const float w = ChipWidth(text);
+    if (x + w > r.Max.x + 0.5f) break;
+    Chip(ui, x, r.Min.y, text, mark.tone);
+    ui.Place(0, Rect(x, r.Min.y, w, s(26)), "disc", text);
+    x += w + s(8);
+  }
 }
 }  // namespace
 void ListPage(Ui& ui, const Frame& f, bool dashboard) {
@@ -75,7 +109,10 @@ void ListPage(Ui& ui, const Frame& f, bool dashboard) {
   const float cx = f.cx, cw = f.cw;
   float top = f.yc;
   if (!dashboard) {
-    const float sw = std::min(s(300), cw / 2);
+    constexpr int filters = 5;
+    float filters_w = 0;
+    for (int i = 0; i < filters; ++i) filters_w += TextWidth(Font::Body, Label(a, kFilter0 + i)) + s(32) + s(8);
+    const float sw = std::clamp(cw - filters_w - s(8), s(160), s(300));
     const ImRect search = Rect(cx, top, sw, s(40));
     Round(ui.dl, search, s(10), P.surface2, P.border);
     Icon(ui.dl, "search", ImRect(search.Min.x + s(12), search.Min.y, search.Min.x + s(34), search.Max.y), P.muted);
@@ -99,7 +136,7 @@ void ListPage(Ui& ui, const Frame& f, bool dashboard) {
     ImGui::PopStyleVar(); ImGui::PopStyleColor();
     ui.Place(kSearch, Rect(cx + s(38), top + (s(40) - eh) / 2, sw - s(38) - s(12), eh), "edit");
     float fx = cx + sw + s(16);
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < filters; ++i) {
       const float w = TextWidth(Font::Body, Label(a, kFilter0 + i)) + s(32);
       Button(ui, kFilter0 + i, Kind::Chip, Rect(fx, top, w, s(40)));
       fx += w + s(8);
@@ -129,7 +166,9 @@ void ListPage(Ui& ui, const Frame& f, bool dashboard) {
   if (!a.current.inputs_ok && !a.current.verification_pending) actions.push_back(kAddContent);
   // The console drive: a disc game goes in the tray; the dashboard sees it.
   if (!dashboard && a.selected < a.targets.size() && InsertableDisc(a.targets[a.selected]))
-    actions.push_back(a.targets[a.selected].id == a.tray_disc ? kEjectDisc : kInsertDisc);
+    actions.push_back(DiscInTray(a, a.targets[a.selected]) ? kEjectDisc : kInsertDisc);
+  const auto discs = !dashboard && a.selected < a.targets.size() ? DiscsOf(a, a.targets[a.selected]) : GameDiscs{};
+  if (!discs.missing.empty()) actions.insert(actions.begin() + 1, kImportDisc);
   if (removable) actions.push_back(kRemove);
   const float dh = std::max(s(dashboard ? 204 : 178), s(44) + actions.size() * s(44));
   const float row_h = s(76), content_h = float(a.rows.size()) * row_h;
@@ -161,11 +200,15 @@ void ListPage(Ui& ui, const Frame& f, bool dashboard) {
   ImGui::PopStyleVar(2);
   ui.Place(kGameList, list, "list");
   Card(ui, detail); ui.card = detail;
-  const float aw = std::min(cw / 2, std::max({s(220), ButtonWidth(ui, kPrimary, true), ButtonWidth(ui, kAddContent, true)}));
+  float aw = s(220);
+  for (const int id : actions) aw = std::max(aw, ButtonWidth(ui, id, true));
+  aw = std::min(cw / 2, aw);
   const float message_w = cw - s(48) - aw - s(24);
   Text(ui.dl, Font::Bold, a.selection_title, Rect(cx + s(24), detail.Min.y + s(16), message_w, s(26)), P.text);
   Chip(ui, detail.Min.x + s(24), detail.Min.y + s(46), a.chip_text, a.chip_tone);
-  const ImRect message = Rect(cx + s(24), detail.Min.y + s(84), message_w, dashboard ? s(64) : dh - s(104));
+  if (discs.count) DiscStrip(ui, a.targets[a.selected], discs, Rect(cx + s(24), detail.Min.y + s(80), message_w, s(26)));
+  const float strip = discs.count ? s(32) : 0;
+  const ImRect message = Rect(cx + s(24), detail.Min.y + s(84) + strip, message_w, dashboard ? s(64) : dh - s(104) - strip);
   ImGui::SetCursorScreenPos(message.Min);
   ImGui::BeginChild("selection-status", message.GetSize(), ImGuiChildFlags_None, ImGuiWindowFlags_NoBackground);
   Push(Font::Body);
@@ -178,7 +221,7 @@ void ListPage(Ui& ui, const Frame& f, bool dashboard) {
     const int id = actions[i];
     Button(ui, id, i == 0 ? Kind::Primary : Kind::Secondary,
       Rect(cx + cw - s(24) - aw, detail.Min.y + s(20) + i * s(44), aw, s(38)),
-      id == kDashboards ? "dashboard" : id == kViewIssue ? "info" : id == kRemove ? "remove" : id == kAddContent ? "add" :
+      id == kDashboards ? "dashboard" : id == kViewIssue ? "info" : id == kRemove ? "remove" : id == kAddContent || id == kImportDisc ? "add" :
       id == kInsertDisc || id == kEjectDisc ? "disc" : nullptr, 2);
   }
   if (dashboard) DashboardNeeds(ui, detail);

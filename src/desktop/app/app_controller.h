@@ -37,6 +37,16 @@ bool Removable(const App& a);
 size_t ConsoleDashboard(const App& a, size_t fallback);
 // A game the library and Home show: added, and not a later disc of a game listed through its first disc.
 bool ListedGame(const App& a, size_t i);
+// The discs of a multi-disc game, by number. count is zero for any other content.
+struct GameDiscs { unsigned count = 0; std::vector<unsigned> imported, missing; };
+GameDiscs DiscsOf(const App& a, const Target& t);
+std::string DiscSummary(const GameDiscs& discs);
+bool DiscInTray(const App& a, const Target& t);
+// Whether the library has any disc for the console drive.
+bool HasDiscGames(const App& a);
+// What a running game that waits for a disc needs from the player.
+struct DiscPrompt { std::string title, text; Tone tone = Tone::Warn; };
+DiscPrompt DescribeDiscRequest(const App& a);
 void InspectSelected(App& a);
 void Load(App& a, const std::filesystem::path& root, InspectionMode mode = InspectionMode::Preview);
 void Navigate(App& a, int id);
@@ -72,10 +82,11 @@ std::string Lower(const std::string& utf8);
 void OnInspected(App& a, const std::string& error);
 void OnInitialized(App& a, const std::string& error);
 void OnEnvironmentChecked(App& a, const std::string& error);
-void OnFinished(App& a, const std::string& text);
+void OnFinished(App& a, std::string text);
 void OnProgress(App& a, const std::string& text);
 void OnHinted(App& a, const App::Hints& found);
 void OnSessionStarted(App& a);
+void OnDiscRequest(App& a, std::optional<DiscRequest> request);
 void OnSessionClosed(App& a);
 void OnUpdateChecked(App& a, std::optional<AvailableUpdate> found);
 void OnUpdateFinished(App& a, std::string error);
