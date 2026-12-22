@@ -1257,13 +1257,18 @@ O usuário não relatou defeito visual fora do asfalto, esperado nos trechos
 `none`. A medição usou uma DLL de diagnóstico; falta confirmar com os títulos
 preparados de novo. O reteste do corte preto da transição com o novo padrão
 continua pendente. Dados em `.local/evidence/benchmarks/fm3-readback-20261221/`.
+O Forza 3 renderiza a foto de cada carro da garagem, lê os pixels pela CPU e a
+grava no save (`ForzaProfile/Thumbnails/*.xdc`); a tela Car Select só a exibe. Uma
+foto gravada com `none` saiu como ruído e continua assim com `full`, até o jogo
+gravá-la de novo. Falta confirmar em jogo uma foto gravada com `full`.
 
 **Fade de abertura a 10 FPS (21/12/2026, patch 0370):** com D3D12/Xenos, a captura
 da janela mostrou o fade original de 33 quadros em 0,57 s chegando à tela uma vez a
 cada ~100 ms, com a dashboard a 60 FPS logo antes. Desde o ReXGlue 0.11 a pintura
 espera o aviso de quadro novo ou 100 ms, e só `PM4_XE_SWAP` avisava;
-`PresentSystemFrame` agora avisa também. Falta medir na tela com a dashboard
-preparada de novo.
+`PresentSystemFrame` agora avisa também. Medido na tela em 22/12/2026, com a
+dashboard preparada de novo e ao abrir o Forza Motorsport 3: os 33 quadros em
+0,51 s, um a cada ~16 ms.
 
 O diagnóstico mostrou descarte de 8 frames convidados/1792 bytes após a intro
 e 256/1536 bytes de saída nas trocas. 0025 desliga o callback de preenchimento,
