@@ -75,11 +75,21 @@ TEST_CASE("Guide opening and closing preserve held-input ownership without consu
     CHECK(c.Load32(state + 4) == 0);
     input.ButtonsFor(0);
     CHECK(c.XAM("XamInputGetKeystroke", {0, 1, stroke}) == 4306);
-    input.ButtonsFor(rex::hid::kPadX);
-    REQUIRE(c.XAM("XamInputGetState", {0, 1, state}) == 0);
-    CHECK((c.Load32(state + 4) >> 16) == rex::hid::kPadX);
-    REQUIRE(c.XAM("XamInputGetKeystroke", {0, 1, stroke}) == 0);
-    CHECK((c.Load32(stroke) >> 16) == 0x5802);
+    // Exercise both face buttons, including the high bit of the guest mask.
+    // A release must clear the previous press before the next one arrives.
+    for (auto button : {rex::hid::kPadX, rex::hid::kPadY}) {
+      const auto key = button == rex::hid::kPadX ? 0x5802u : 0x5803u;
+      input.ButtonsFor(button);
+      REQUIRE(c.XAM("XamInputGetState", {0, 1, state}) == 0);
+      CHECK((c.Load32(state + 4) >> 16) == button);
+      REQUIRE(c.XAM("XamInputGetKeystroke", {0, 1, stroke}) == 0);
+      CHECK((c.Load32(stroke) >> 16) == key);
+      input.ButtonsFor(0);
+      REQUIRE(c.XAM("XamInputGetState", {0, 1, state}) == 0);
+      CHECK(c.Load32(state + 4) == 0);
+      REQUIRE(c.XAM("XamInputGetKeystroke", {0, 1, stroke}) == 0);
+      CHECK((c.Load32(stroke) >> 16) == key);
+    }
   });
 }
 
