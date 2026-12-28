@@ -367,7 +367,10 @@ void D3D12Render::LoadTextureGpu(const TextureLoadPlan& plan, ID3D12Resource* te
   const uint64_t offset = scratch->used; scratch->used += need;
   Transition(scratch->buffer.Get(), scratch->state, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
   const unsigned v = Views(4);
-  D3D12_SHADER_RESOURCE_VIEW_DESC srv{}; srv.Format = UintPow2Format(plan.source_bpe_log2);
+  const bool raw = plan.shader == LoadShader::kDepthUnorm;
+  D3D12_SHADER_RESOURCE_VIEW_DESC srv{};
+  srv.Format = raw ? DXGI_FORMAT_R32_TYPELESS : UintPow2Format(plan.source_bpe_log2);
+  if (raw) srv.Buffer.Flags = D3D12_BUFFER_SRV_FLAG_RAW;
   srv.ViewDimension = D3D12_SRV_DIMENSION_BUFFER; srv.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
   D3D12_GPU_DESCRIPTOR_HANDLE base_source{}, mip_source{};
   if (scaled) {
@@ -388,7 +391,10 @@ void D3D12Render::LoadTextureGpu(const TextureLoadPlan& plan, ID3D12Resource* te
     srv.Buffer.NumElements = UINT(0x20000000u >> plan.source_bpe_log2);
     device_->CreateShaderResourceView(memory_.Get(), &srv, Cpu(v));
   }
-  D3D12_UNORDERED_ACCESS_VIEW_DESC uav{}; uav.Format = UintPow2Format(plan.dest_bpe_log2); uav.ViewDimension = D3D12_UAV_DIMENSION_BUFFER;
+  D3D12_UNORDERED_ACCESS_VIEW_DESC uav{};
+  uav.Format = raw ? DXGI_FORMAT_R32_TYPELESS : UintPow2Format(plan.dest_bpe_log2);
+  if (raw) uav.Buffer.Flags = D3D12_BUFFER_UAV_FLAG_RAW;
+  uav.ViewDimension = D3D12_UAV_DIMENSION_BUFFER;
   uav.Buffer.NumElements = UINT(scratch->size >> plan.dest_bpe_log2);
   device_->CreateUnorderedAccessView(scratch->buffer.Get(), nullptr, &uav, Cpu(v + 1));
   ID3D12DescriptorHeap* heaps[]{views_.Get(), samplers_.Get()}; cmd_.SetDescriptorHeaps(2, heaps);

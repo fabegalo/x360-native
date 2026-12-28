@@ -1,5 +1,5 @@
 diff --git a/include/rex/xam/system_ui.h b/include/rex/xam/system_ui.h
-index 4291053bb9662b5446c78bd8254b652f13814359..83521bf794865a26391be408aece99404ce3a00a 100644
+index 4291053..83521bf 100644
 --- a/include/rex/xam/system_ui.h
 +++ b/include/rex/xam/system_ui.h
 @@ -65,6 +65,7 @@ REX_XAM_API bool PollGuideButton(u32 user);
@@ -11,7 +11,7 @@ index 4291053bb9662b5446c78bd8254b652f13814359..83521bf794865a26391be408aece9940
    SystemUiInputState input_ownership;
    std::function<void(u32)> capture_opening, capture_closing;
 diff --git a/include/rex/xam/title_lifecycle.h b/include/rex/xam/title_lifecycle.h
-index 366a6e6405b8a0842ba557b65a9a801330fa9737..31734d86e96a75906515d84ff58c801e711cc9a2 100644
+index 366a6e6..31734d8 100644
 --- a/include/rex/xam/title_lifecycle.h
 +++ b/include/rex/xam/title_lifecycle.h
 @@ -98,7 +98,7 @@ REX_DECLARE_INTERFACE(IXAMTitleLifecycle, 4)
@@ -24,7 +24,7 @@ index 366a6e6405b8a0842ba557b65a9a801330fa9737..31734d86e96a75906515d84ff58c801e
  
    /**
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 860d5fd1a60f0d6c19e86227de11f906df0badd8..2cf7c3106387b8304f81cda5d9b03a6fd45d6cb2 100644
+index 860d5fd..2cf7c31 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
 @@ -429,3 +429,7 @@ REX_XAM_FORWARD(__imp__XamLoaderRegisterLaunchRequestCallback)
@@ -36,10 +36,10 @@ index 860d5fd1a60f0d6c19e86227de11f906df0badd8..2cf7c3106387b8304f81cda5d9b03a6f
 +REX_XAM_FORWARD(__imp__XamContentMoveInternal)
 +REX_XAM_FORWARD(__imp__XamContentRegisterChangeCallback)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 3bf06fdbcd31a63cf1d7ff02dd55796cb51c0824..16b1ab4407b53b0dae1000bfdf4c96daf49db28f 100644
+index 3bf06fd..16b1ab4 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1046,7 +1046,6 @@
+@@ -1046,7 +1046,6 @@ REX_EXPORT_STUB(__imp__XamAvatarSetManifest);
  REX_EXPORT_STUB(__imp__XamAvatarSetMocks);
  REX_EXPORT_STUB(__imp__XamAvatarWearNow);
  REX_EXPORT_STUB(__imp__XamContentClosePackageFile);
@@ -47,7 +47,7 @@ index 3bf06fdbcd31a63cf1d7ff02dd55796cb51c0824..16b1ab4407b53b0dae1000bfdf4c96da
  REX_EXPORT_STUB(__imp__XamContentCreateAndMountPackage);
  REX_EXPORT_STUB(__imp__XamContentCreateEnumeratorInternal);
  REX_EXPORT_STUB(__imp__XamContentDismountAndClosePackage);
-@@ -1070,11 +1069,9 @@
+@@ -1070,11 +1069,9 @@ REX_EXPORT_STUB(__imp__XamContentLaunchImageInternal);
  REX_EXPORT_STUB(__imp__XamContentLockUnlockPackageHeaders);
  REX_EXPORT_STUB(__imp__XamContentMountInstalledGame);
  REX_EXPORT_STUB(__imp__XamContentMountPackage);
@@ -60,7 +60,7 @@ index 3bf06fdbcd31a63cf1d7ff02dd55796cb51c0824..16b1ab4407b53b0dae1000bfdf4c96da
  REX_EXPORT_STUB(__imp__XamContentSetAttributes);
  REX_EXPORT_STUB(__imp__XamContentSetMediaMetaDataInternal);
 diff --git a/src/xam/app/xam_app.cpp b/src/xam/app/xam_app.cpp
-index b662f0d638bd283098207cb0f0b2cee55d97566e..346d8c43a45006f04cbc253ead42b34bee49143e 100644
+index b662f0d..346d8c4 100644
 --- a/src/xam/app/xam_app.cpp
 +++ b/src/xam/app/xam_app.cpp
 @@ -30,6 +30,7 @@ namespace rex {
@@ -80,7 +80,7 @@ index b662f0d638bd283098207cb0f0b2cee55d97566e..346d8c43a45006f04cbc253ead42b34b
      case 0x00021005:
      case 0x00021010:
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
-index 66296488946beb20f0f3595aa933bc606056fec0..b77d5e2f93fd3c8a1d20cd5455a1a195e8924b4f 100644
+index 6629648..b77d5e2 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
 @@ -752,6 +752,53 @@ std::filesystem::path ContentManager::DeviceRoot(uint32_t id) const {
@@ -138,7 +138,7 @@ index 66296488946beb20f0f3595aa933bc606056fec0..b77d5e2f93fd3c8a1d20cd5455a1a195
    if (name.empty() || name == "." || name == ".." || name.back() == '.' || name.back() == ' ') return false;
    if (std::any_of(name.begin(), name.end(), [](unsigned char ch) { return ch >= 128; }) &&
 diff --git a/src/xam/content_manager.h b/src/xam/content_manager.h
-index b4c67a93134a8bdf81ee15804755ff61e941e27f..2677370412f60bc950e6ab13bcafbda9477eeec6 100644
+index b4c67a9..2677370 100644
 --- a/src/xam/content_manager.h
 +++ b/src/xam/content_manager.h
 @@ -100,6 +100,17 @@ class ContentManager final : public rex::xam::IContentManager {
@@ -170,10 +170,10 @@ index b4c67a93134a8bdf81ee15804755ff61e941e27f..2677370412f60bc950e6ab13bcafbda9
    mutable std::unordered_map<std::filesystem::path, u32> active_transfers_;
    mutable std::unordered_set<u32> recovered_devices_;
 diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
-index 0c0eb0005e366203b7174ca0957353eee0cae029..0e1023370ff5537a15af6218e86879cdb86328e1 100644
+index b42586a..42ebf4f 100644
 --- a/src/xam/xam_content.cpp
 +++ b/src/xam/xam_content.cpp
-@@ -42,6 +42,135 @@ namespace xam {
+@@ -43,6 +43,135 @@ namespace xam {
  
  using namespace rex::kernel;
  
@@ -309,7 +309,7 @@ index 0c0eb0005e366203b7174ca0957353eee0cae029..0e1023370ff5537a15af6218e86879cd
  u32 XamContentGetAttributesInternal_entry(MappedVoid content, MappedVoid attributes, MappedVoid overlapped) {
    u32 result = kernel::X_ERROR_INVALID_PARAMETER;
    if (content && attributes) {
-@@ -521,8 +650,9 @@ u32 XamContentDelete_entry(u32 user_index, MappedVoid content_data_ptr,
+@@ -511,8 +640,9 @@ u32 XamContentDelete_entry(u32 user_index, MappedVoid content_data_ptr,
    kernel::XCONTENT_AGGREGATE_DATA content_data = *content_data_ptr.As<kernel::XCONTENT_DATA*>();
    if (const auto error = ContentUser(user_index, content_data, xuid)) return error;
  
@@ -321,7 +321,7 @@ index 0c0eb0005e366203b7174ca0957353eee0cae029..0e1023370ff5537a15af6218e86879cd
  
    if (overlapped_ptr) {
      CurrentTitle().overlapped_dispatcher.Complete(overlapped_ptr.GetGuestAddress(),
-@@ -534,13 +664,16 @@ u32 XamContentDelete_entry(u32 user_index, MappedVoid content_data_ptr,
+@@ -524,13 +654,16 @@ u32 XamContentDelete_entry(u32 user_index, MappedVoid content_data_ptr,
  }
  
  u32 XamContentDeleteInternal_entry(MappedVoid content_data_ptr, MappedVoid overlapped_ptr) {
@@ -340,7 +340,7 @@ index 0c0eb0005e366203b7174ca0957353eee0cae029..0e1023370ff5537a15af6218e86879cd
  
    if (overlapped_ptr) {
      CurrentTitle().overlapped_dispatcher.Complete(overlapped_ptr.GetGuestAddress(),
-@@ -665,3 +798,7 @@ REX_XAM_BODY(__imp__XamContentLaunchImageInternalEx, rex::xam::XamContentLaunchI
+@@ -655,3 +788,7 @@ REX_XAM_BODY(__imp__XamContentLaunchImageInternalEx, rex::xam::XamContentLaunchI
  REX_XAM_BODY(__imp__XamContentGetMetaDataInternal, rex::xam::XamContentGetMetaDataInternal_entry)
  
  REX_XAM_BODY(__imp__XamLoaderRegisterLaunchRequestCallback, rex::xam::XamLoaderRegisterLaunchRequestCallback_entry)
@@ -349,7 +349,7 @@ index 0c0eb0005e366203b7174ca0957353eee0cae029..0e1023370ff5537a15af6218e86879cd
 +REX_XAM_BODY(__imp__XamContentMoveInternal, rex::xam::XamContentMoveInternal_entry)
 +REX_XAM_BODY(__imp__XamContentRegisterChangeCallback, rex::xam::XamContentRegisterChangeCallback_entry)
 diff --git a/src/xam/xam_msg.cpp b/src/xam/xam_msg.cpp
-index 7676153954d624655bf2266ed2867bd68adf92e4..b787332b9a5bf997eecfaa77da6d2247aee7f154 100644
+index 7676153..b787332 100644
 --- a/src/xam/xam_msg.cpp
 +++ b/src/xam/xam_msg.cpp
 @@ -59,6 +59,13 @@ struct XMSGSTARTIOREQUEST_UNKNOWNARG {
@@ -387,7 +387,7 @@ index 7676153954d624655bf2266ed2867bd68adf92e4..b787332b9a5bf997eecfaa77da6d2247
  
  u32 XMsgCompleteIORequest_entry(GuestPtrT<kernel::XOVERLAPPED> overlapped_ptr, u32 result,
 diff --git a/src/xam/xam_state.cpp b/src/xam/xam_state.cpp
-index 1de1e9ae5b00a87b3af71db844338f9c84b2d244..6db6cac20c29243dab66fb434b944d988c9e1449 100644
+index 1de1e9a..6db6cac 100644
 --- a/src/xam/xam_state.cpp
 +++ b/src/xam/xam_state.cpp
 @@ -96,6 +96,7 @@ std::unique_ptr<rex::filesystem::IXDBFTitleData> XAMState::OpenTitleXDBF() const

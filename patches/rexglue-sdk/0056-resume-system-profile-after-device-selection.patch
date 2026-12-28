@@ -1,5 +1,5 @@
 diff --git a/include/rex/xam/system_ui.h b/include/rex/xam/system_ui.h
-index 840f5c6ba9fba202ec0d6a7991ba3278a5ee92e8..b5f6aa2c8c7d1debbe58a01ea9dc81aac3b52c22 100644
+index 840f5c6..b5f6aa2 100644
 --- a/include/rex/xam/system_ui.h
 +++ b/include/rex/xam/system_ui.h
 @@ -24,7 +24,7 @@ class SystemUIState {
@@ -31,10 +31,10 @@ index 840f5c6ba9fba202ec0d6a7991ba3278a5ee92e8..b5f6aa2c8c7d1debbe58a01ea9dc81aa
      std::lock_guard lock(system_apps_mutex_);
      if (!module || module != system_ui_.module) return false;
 diff --git a/src/xam/xam_ui.cpp b/src/xam/xam_ui.cpp
-index d9b0d23397b51d897de489f9aff73200e731404d..744fd185330c7edfa403b0351206ec7ef4cdff26 100644
+index 6467185..8ca9661 100644
 --- a/src/xam/xam_ui.cpp
 +++ b/src/xam/xam_ui.cpp
-@@ -352,6 +352,15 @@ u32 XamShowDeviceSelectorUI_entry(u32 user_index, u32 content_type, u32 content_
+@@ -354,6 +354,15 @@ u32 XamShowDeviceSelectorUI_entry(u32 user_index, u32 content_type, u32 content_
                 static_cast<u32>(user_index), static_cast<u32>(content_type),
                 static_cast<u32>(content_flags), static_cast<u64>(total_requested),
                 device_id_ptr.GetGuestAddress(), overlapped.GetGuestAddress());

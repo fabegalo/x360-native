@@ -1,5 +1,5 @@
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
-index 494ba79906b3fe113f3edcfcc56e7ff49853dfcd..37ac2365dac961074f726ff3535b3d1273ac2854 100644
+index 494ba79..37ac236 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
 @@ -122,6 +122,13 @@ ContentManager::ContentManager(const XAMTitle& title, rex::xam::UserProfile& use
@@ -26,7 +26,7 @@ index 494ba79906b3fe113f3edcfcc56e7ff49853dfcd..37ac2365dac961074f726ff3535b3d12
    kernel::XEXOptExecutionInfo* exec_info = 0;
    module->OptHeader(kernel::kXEXHeaderExecutionInfo, &exec_info);
 diff --git a/src/xam/content_manager.h b/src/xam/content_manager.h
-index ef134be87203bbf982d28f05da611e2e3c45a97f..4c3bc45aa48741a12712822bea1d5da2aec94de5 100644
+index ef134be..4c3bc45 100644
 --- a/src/xam/content_manager.h
 +++ b/src/xam/content_manager.h
 @@ -93,6 +93,7 @@ class ContentManager final : public rex::xam::IContentManager {
@@ -38,10 +38,10 @@ index ef134be87203bbf982d28f05da611e2e3c45a97f..4c3bc45aa48741a12712822bea1d5da2
  
    std::vector<kernel::XCONTENT_AGGREGATE_DATA> ListContent(u32 device_id, u64 xuid,
 diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
-index 6779b40489d60b37e46c74efbf3fe213bd203c1f..14ecd25c2ab857c4605d9e8de32b8bd00badf2da 100644
+index e2ee992..b50da4c 100644
 --- a/src/xam/xam_content.cpp
 +++ b/src/xam/xam_content.cpp
-@@ -76,11 +76,19 @@ u32 XamContentResolve_entry([[maybe_unused]] u32 user_index,
+@@ -77,11 +77,19 @@ u32 XamContentResolve_entry([[maybe_unused]] u32 user_index,
    return kernel::X_ERROR_NOT_FOUND;
  }
  
@@ -63,7 +63,7 @@ index 6779b40489d60b37e46c74efbf3fe213bd203c1f..14ecd25c2ab857c4605d9e8de32b8bd0
  
    auto device_info = device_id == 0 ? nullptr : rex::xam::GetPlaceholderDevice(device_id);
    if ((device_id && device_info == nullptr) || !handle_out) {
-@@ -90,6 +98,9 @@ u32 XamContentCreateEnumerator_entry([[maybe_unused]] u32 user_index, u32 device
+@@ -91,6 +99,9 @@ u32 XamContentCreateEnumerator_entry([[maybe_unused]] u32 user_index, u32 device
      return kernel::X_E_INVALIDARG;
    }
  
@@ -73,7 +73,7 @@ index 6779b40489d60b37e46c74efbf3fe213bd203c1f..14ecd25c2ab857c4605d9e8de32b8bd0
    if (buffer_size_ptr) {
      *buffer_size_ptr = sizeof(kernel::XCONTENT_DATA) * items_per_enumerate;
    }
-@@ -107,7 +118,7 @@ u32 XamContentCreateEnumerator_entry([[maybe_unused]] u32 user_index, u32 device
+@@ -108,7 +119,7 @@ u32 XamContentCreateEnumerator_entry([[maybe_unused]] u32 user_index, u32 device
        *item = content_data;
      }
  
@@ -82,7 +82,7 @@ index 6779b40489d60b37e46c74efbf3fe213bd203c1f..14ecd25c2ab857c4605d9e8de32b8bd0
        auto common_datas = CurrentXAM().GetContentManager().ListContent(
            std::to_underlying(rex::xam::DummyDeviceID::kHDD), 0,
            static_cast<rex::kernel::XContentType>(content_type));
-@@ -127,7 +138,12 @@ u32 XamContentCreateEnumerator_entry([[maybe_unused]] u32 user_index, u32 device
+@@ -128,7 +139,12 @@ u32 XamContentCreateEnumerator_entry([[maybe_unused]] u32 user_index, u32 device
        &handle, EnumeratorInit{0xFF, 0xFE, 0x20005, 0x20007, 0},
        EnumeratorObject(
            items_per_enumerate, sizeof(kernel::XCONTENT_DATA),
@@ -96,7 +96,7 @@ index 6779b40489d60b37e46c74efbf3fe213bd203c1f..14ecd25c2ab857c4605d9e8de32b8bd0
              return items.Write(buffer_data, written_count);
            }));
    if (result == kernel::X_STATUS_NO_MEMORY) {
-@@ -143,10 +159,15 @@ u32 XamContentCreateEnumerator_entry([[maybe_unused]] u32 user_index, u32 device
+@@ -144,10 +160,15 @@ u32 XamContentCreateEnumerator_entry([[maybe_unused]] u32 user_index, u32 device
  
  enum class DispositionState : u8 { kUnknown = 0, kCreate = 1, kOpen = 2 };
  
@@ -114,33 +114,7 @@ index 6779b40489d60b37e46c74efbf3fe213bd203c1f..14ecd25c2ab857c4605d9e8de32b8bd0
  
    kernel::XCONTENT_AGGREGATE_DATA content_data;
    if (content_data_size == sizeof(kernel::XCONTENT_DATA)) {
-@@ -171,8 +192,23 @@ u32 CreateAndMountContent(MappedString root_name, MappedVoid content_data_ptr,
-   }
- 
-   auto run = [content_manager, xuid, root_name = root_name.GetValue(), flags, content_data,
--              disposition_ptr,
--              license_mask_ptr](u32& extended_error, u32& length) -> kernel::X_RESULT {
-+              disposition_ptr, user_index, epoch,
-+              license_mask_ptr](u32& extended_error, u32& length) mutable -> kernel::X_RESULT {
-+    auto& profile = CurrentXAM().GetUserProfile();
-+    auto session_lock = profile.LockSettings();
-+    const auto fail = [&](u32 error) {
-+      if (disposition_ptr) *disposition_ptr = 0;
-+      extended_error = kernel::XHRESULTFromWin32(error); length = 0;
-+      return error;
-+    };
-+    if (!ContentManager::ValidName(content_data.GetFileName())) return fail(kernel::X_ERROR_INVALID_PARAMETER);
-+    const auto* device = GetPlaceholderDevice(content_data.device_id);
-+    if (!device || device->device_id != DummyDeviceID::kHDD) return fail(kernel::X_ERROR_DEVICE_NOT_CONNECTED);
-+    if (content_data.content_type == kernel::XContentType::kSavedGame) {
-+      const auto identity = profile.identity();
-+      if (user_index != 0 || !identity.signin_state || epoch != profile.GetStorageEpoch()) return fail(kernel::X_ERROR_NO_SUCH_USER);
-+      xuid = identity.xuid; content_data.xuid = xuid; content_data.title_id = content_manager->GetTitleID();
-+    }
-     kernel::X_RESULT result = kernel::X_ERROR_INVALID_PARAMETER;
-     DispositionState disposition = DispositionState::kUnknown;
-     switch (flags & 0xF) {
-@@ -229,7 +265,7 @@ u32 CreateAndMountContent(MappedString root_name, MappedVoid content_data_ptr,
+@@ -230,7 +251,7 @@ u32 CreateAndMountContent(MappedString root_name, MappedVoid content_data_ptr,
          }
          break;
        default:
@@ -149,7 +123,7 @@ index 6779b40489d60b37e46c74efbf3fe213bd203c1f..14ecd25c2ab857c4605d9e8de32b8bd0
          break;
      }
  
-@@ -288,18 +324,18 @@ u32 CreateAndMountContent(MappedString root_name, MappedVoid content_data_ptr,
+@@ -289,18 +310,18 @@ u32 CreateAndMountContent(MappedString root_name, MappedVoid content_data_ptr,
    }
  }
  
@@ -172,7 +146,7 @@ index 6779b40489d60b37e46c74efbf3fe213bd203c1f..14ecd25c2ab857c4605d9e8de32b8bd0
                                 disposition_ptr, license_mask_ptr, overlapped_ptr);
  }
  
-@@ -307,7 +343,7 @@ u32 XamContentCreateInternal_entry(MappedString root_name, MappedVoid content_da
+@@ -308,7 +329,7 @@ u32 XamContentCreateInternal_entry(MappedString root_name, MappedVoid content_da
                                     MappedU32 disposition_ptr, MappedU32 license_mask_ptr,
                                     [[maybe_unused]] u32 cache_size,
                                     [[maybe_unused]] u64 content_size, MappedVoid overlapped_ptr) {
@@ -182,10 +156,10 @@ index 6779b40489d60b37e46c74efbf3fe213bd203c1f..14ecd25c2ab857c4605d9e8de32b8bd0
  }
  
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index 99c26e80b05a96e25e69b5d2a2b004d813ab81d1..5b7760a632be61ce2eef5e9ab6fd85052f644182 100644
+index b14b49a..2d2538a 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1585,3 +1585,40 @@ REX_TEST_CASE("content flush validates real mounted roots and publishes the orig
+@@ -1520,3 +1520,40 @@ REX_TEST_CASE("content flush validates real mounted roots and publishes the orig
      CHECK(c.XAM("XamContentFlush", {name, 0}) == rex::kernel::X_ERROR_FILE_NOT_FOUND);
    });
  }

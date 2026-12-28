@@ -1,5 +1,5 @@
 diff --git a/include/rex/xenos/register.h b/include/rex/xenos/register.h
-index 251710cde5a97ad337e352da38a212538decc11b..2784ce44c5f512a3024eab7952a4839f59bed7ce 100644
+index de7f89d..2cacd62 100644
 --- a/include/rex/xenos/register.h
 +++ b/include/rex/xenos/register.h
 @@ -28,6 +28,7 @@
@@ -10,7 +10,7 @@ index 251710cde5a97ad337e352da38a212538decc11b..2784ce44c5f512a3024eab7952a4839f
  #include <rex/xenos/format.h>
  #include <rex/xenos/state.h>
  #include <rex/xenos/fetch.h>
-@@ -829,12 +830,33 @@ class RegisterFile {
+@@ -831,12 +832,33 @@ class RegisterFile {
      return Get<T>(T::kRegisterIndex);
    }
  
@@ -51,10 +51,10 @@ index 251710cde5a97ad337e352da38a212538decc11b..2784ce44c5f512a3024eab7952a4839f
      REX_ASSERT(index < 96);
      xenos::VertexFetch fetch;
 diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
-index 54f9d70b257b597d47e4fd808badefc29e683bca..c17a4f40a030f29cbfaeb918facb792210a4d58a 100644
+index d141eb5..6b2dae9 100644
 --- a/src/gpu/xenos/d3d12/command_processor.cpp
 +++ b/src/gpu/xenos/d3d12/command_processor.cpp
-@@ -1788,12 +1788,12 @@
+@@ -1783,12 +1783,12 @@ void D3D12CommandProcessor::WriteRegistersFromMem(u32 start_index, u32* base, u3
  
    if (start_index >= std::to_underlying(xenos::Register::SHADER_CONSTANT_FETCH_00_0) &&
        end_index <= std::to_underlying(xenos::Register::SHADER_CONSTANT_FETCH_31_5)) {
@@ -72,14 +72,13 @@ index 54f9d70b257b597d47e4fd808badefc29e683bca..c17a4f40a030f29cbfaeb918facb7922
      if (texture_cache_) {
        texture_cache_->TextureFetchConstantsWritten(first_fetch_dword / 6, last_fetch_dword / 6);
      }
-@@ -2389,8 +2389,16 @@
+@@ -2408,8 +2408,16 @@ bool D3D12CommandProcessor::IssueDraw(xenos::PrimitiveType primitive_type,
    if (!UpdateBindings(vertex_shader, pixel_shader, root_signature, memexport_used)) {
      return false;
    }
 -  // Must not call anything that can change the descriptor heap from now on.
--
 +  // Must not call anything that can change the descriptor heap from now on!
-+
+ 
 +  // Descriptor equality alone does not imply current memory contents. CPU
 +  // invalidation may occur on guest threads; reset only on the CP thread.
 +  const u64 memory_generation = shared_memory_->residency_generation();
@@ -92,10 +91,10 @@ index 54f9d70b257b597d47e4fd808badefc29e683bca..c17a4f40a030f29cbfaeb918facb7922
    for (u32 i = 0; i < rex::CountOf(constant_map_vertex.vertex_fetch_bitmap); ++i) {
      u32 vfetch_bits_remaining = constant_map_vertex.vertex_fetch_bitmap[i];
 diff --git a/src/gpu/xenos/d3d12/command_processor.h b/src/gpu/xenos/d3d12/command_processor.h
-index b7ab5b47b7c16be0889d341a36955389b1c6e710..fa737a7b9010e7f9351fbb99d040b2630d1d8348 100644
+index 8137067..9a85d41 100644
 --- a/src/gpu/xenos/d3d12/command_processor.h
 +++ b/src/gpu/xenos/d3d12/command_processor.h
-@@ -251,6 +251,7 @@
+@@ -260,6 +260,7 @@ class D3D12CommandProcessor : public CommandProcessor {
    bool IssueCopy() override;
  
   private:
@@ -104,63 +103,30 @@ index b7ab5b47b7c16be0889d341a36955389b1c6e710..fa737a7b9010e7f9351fbb99d040b263
  
    /**
 diff --git a/src/gpu/xenos/shared_memory.cpp b/src/gpu/xenos/shared_memory.cpp
-index 480c0c6c633489b3af7a6178d57b07d33b4597be..e992952e682bfa89647063621e7fd52dd03a1cc8 100644
+index 56dd456..6a9d607 100644
 --- a/src/gpu/xenos/shared_memory.cpp
 +++ b/src/gpu/xenos/shared_memory.cpp
-@@ -107,19 +107,16 @@
-   }
-   std::fill(system_page_flags_valid_and_gpu_written_.begin(),
-             system_page_flags_valid_and_gpu_written_.end(), static_cast<u64>(0));
-+  residency_generation_.fetch_add(1, std::memory_order_release);
- }
- 
- void SharedMemory::SetSystemPageFlagsValidWithGPUDataWritten() {
-   auto lock = AcquireLock();
- 
--  for (u32 i = 0; i < num_system_page_flags_; ++i) {
--    StoreBits(system_page_flags_valid_[i], system_page_flags_valid_and_gpu_written_[i]);
--  }
--}
--
--void SharedMemory::SetExactWriteInvalidation(bool exact) {
--  auto lock = AcquireLock();
--  exact_write_invalidation_ = exact;
-+  // Pages that are valid only because the CPU uploaded them lose their valid
-+  // bit here, so the next frame re-reads them from guest memory.
-+  system_page_flags_valid_ = system_page_flags_valid_and_gpu_written_;
-+  residency_generation_.fetch_add(1, std::memory_order_release);
- }
- 
- void SharedMemory::ClearCache() {
-@@ -275,6 +272,7 @@
+@@ -277,6 +277,7 @@ void SharedMemory::RangeWrittenByGPU(u32 start, u32 length) {
    FireWatches(page_first, page_last, true);
  
    MarkRangeValid(start, length, true);
 +  residency_generation_.fetch_add(1, std::memory_order_release);
  }
  
- bool SharedMemory::IsRangeValid(const ScopeGuard&, u32 start, u32 length) const {
-@@ -610,6 +608,7 @@
-     system_page_flags_valid_and_gpu_written_[i] &= ~invalidate_bits;
+ void SharedMemory::RangeWrittenByCommandProcessor(u32 start, u32 length) {
+@@ -700,6 +701,7 @@ PhysicalRange SharedMemory::OnPhysicalWrite(PhysicalRange range, bool exact_rang
    }
+   invalidation_generation_.fetch_add(1, std::memory_order_release);
  
 +  residency_generation_.fetch_add(1, std::memory_order_release);
    FireWatchesLocked(page_first, page_last, false);
  
    return PhysicalRange{page_first << page_size_log2_, (page_last - page_first + 1)
 diff --git a/src/gpu/xenos/shared_memory.h b/src/gpu/xenos/shared_memory.h
-index dd153091c675d293966175e40ffde7b10420a0ee..60ec9ee694c1a6c3f948d199d2c1c109b892f20e 100644
+index 0364661..d34fcdc 100644
 --- a/src/gpu/xenos/shared_memory.h
 +++ b/src/gpu/xenos/shared_memory.h
-@@ -11,6 +11,7 @@
- 
- #pragma once
- 
-+#include <atomic>
- #include <cstdint>
- #include <memory>
- #include <mutex>
-@@ -40,6 +41,11 @@
+@@ -41,6 +41,11 @@ class REX_GPU_XENOS_API SharedMemory : public rex::NonCopyable, public IPhysical
    virtual void ClearCache();
    void SetSystemPageFlagsValidWithGPUDataWritten();
    void InvalidateAllPages();
@@ -172,7 +138,7 @@ index dd153091c675d293966175e40ffde7b10420a0ee..60ec9ee694c1a6c3f948d199d2c1c109
  
    using GlobalWatchCallback = void (*)(void* context, u32 address_first, u32 address_last,
                                         bool invalidated_by_gpu);
-@@ -177,6 +183,7 @@
+@@ -211,6 +216,7 @@ class REX_GPU_XENOS_API SharedMemory : public rex::NonCopyable, public IPhysical
  
   private:
    IPhysicalMemory& physical_memory_;
@@ -181,10 +147,10 @@ index dd153091c675d293966175e40ffde7b10420a0ee..60ec9ee694c1a6c3f948d199d2c1c109
  
    /** Log2 of the system page size, the invalidation granularity. */
 diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
-index a86e9579f0ac7a3312262e431d4720cb95d4ca56..f3ed6d7d7451043a35770f046a158f2dfd416b9a 100644
+index 896621e..8279763 100644
 --- a/src/gpu/xenos/vulkan/command_processor.cpp
 +++ b/src/gpu/xenos/vulkan/command_processor.cpp
-@@ -2106,13 +2106,13 @@
+@@ -1806,13 +1806,13 @@ void VulkanCommandProcessor::WriteRegistersFromMem(u32 start_index, u32* base, u
  
    if (start_index >= std::to_underlying(xenos::Register::SHADER_CONSTANT_FETCH_00_0) &&
        end_index <= std::to_underlying(xenos::Register::SHADER_CONSTANT_FETCH_31_5)) {
@@ -203,7 +169,7 @@ index a86e9579f0ac7a3312262e431d4720cb95d4ca56..f3ed6d7d7451043a35770f046a158f2d
      if (texture_cache_) {
        texture_cache_->TextureFetchConstantsWritten(first_fetch_dword / 6, last_fetch_dword / 6);
      }
-@@ -3793,6 +3793,14 @@
+@@ -3524,6 +3524,14 @@ bool VulkanCommandProcessor::IssueDraw(xenos::PrimitiveType prim_type, u32 index
      return draw_fail("update_bindings");
    }
  
@@ -216,13 +182,13 @@ index a86e9579f0ac7a3312262e431d4720cb95d4ca56..f3ed6d7d7451043a35770f046a158f2d
 +  }
 +  // Ensure vertex buffers are resident.
    const Shader::ConstantRegisterMap& constant_map_vertex = vertex_shader->GetConstantRegisterMap();
-   for (u32 i = 0; i < rex::CountOf(constant_map_vertex.vertex_fetch_bitmap); ++i) {
-     u32 vfetch_bits_remaining = constant_map_vertex.vertex_fetch_bitmap[i];
+   RevalidateVertexBufferResidency(shared_memory_->GetInvalidationGeneration());
+   draw_request_ranges_.clear();
 diff --git a/src/gpu/xenos/vulkan/command_processor.h b/src/gpu/xenos/vulkan/command_processor.h
-index f0f4103528c3045459575537d613ddfd1d6a4c5c..39369ce54afeccd037682728e26836bed375b983 100644
+index df15964..21446a4 100644
 --- a/src/gpu/xenos/vulkan/command_processor.h
 +++ b/src/gpu/xenos/vulkan/command_processor.h
-@@ -302,6 +302,7 @@
+@@ -310,6 +310,7 @@ class VulkanCommandProcessor : public CommandProcessor {
    bool IssueCopy() override;
  
   private:

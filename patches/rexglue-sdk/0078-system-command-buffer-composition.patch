@@ -1,5 +1,5 @@
 diff --git a/include/rex/kernel/xboxkrnl.h b/include/rex/kernel/xboxkrnl.h
-index 08168a8012621cce1ebdae7c359566444b1b883f..5f99989b5eb4e0721ba24c7e23e843096b14a0c2 100644
+index 08168a8..5f99989 100644
 --- a/include/rex/kernel/xboxkrnl.h
 +++ b/include/rex/kernel/xboxkrnl.h
 @@ -185,4 +185,18 @@ namespace rex::kernel::xboxkrnl {
@@ -22,7 +22,7 @@ index 08168a8012621cce1ebdae7c359566444b1b883f..5f99989b5eb4e0721ba24c7e23e84309
 +
  }  // namespace rex::kernel::xboxkrnl
 diff --git a/include/rex/xenos/packet.h b/include/rex/xenos/packet.h
-index 5e91ea767261f0112f223fbcbf9153cdf102fd75..f4d348b6833dd5eeb3362bcdf323b51edc09c5bd 100644
+index 5e91ea7..f4d348b 100644
 --- a/include/rex/xenos/packet.h
 +++ b/include/rex/xenos/packet.h
 @@ -93,9 +93,12 @@ enum Type3Opcode : u8 {
@@ -42,20 +42,20 @@ index 5e91ea767261f0112f223fbcbf9153cdf102fd75..f4d348b6833dd5eeb3362bcdf323b51e
    PM4_SET_BIN_MASK_HI       = 0x61,
    PM4_SET_BIN_SELECT_LO     = 0x62,
 diff --git a/src/gpu/xenos/command_processor.cpp b/src/gpu/xenos/command_processor.cpp
-index ae2b2bb63c74b621b6917907465fd89b4aa8195b..d198a0fb5ba8825d0c9a2c7988e961a20f468819 100644
+index 3a3494c..9f8adb2 100644
 --- a/src/gpu/xenos/command_processor.cpp
 +++ b/src/gpu/xenos/command_processor.cpp
-@@ -886,6 +886,9 @@
-       break;
+@@ -912,6 +912,9 @@ bool CommandProcessor::ExecutePacketType3(memory::RingBuffer* reader, u32 packet
      case PM4_XE_SWAP:
        result = ExecutePacketType3_XE_SWAP(reader, packet, count);
-+      break;
+       break;
 +    case PM4_XE_SYSTEM_COMMANDS:
 +      result = ExecutePacketType3_XE_SYSTEM_COMMANDS(reader, packet, count);
-       break;
++      break;
      case PM4_INDIRECT_BUFFER:
      case PM4_INDIRECT_BUFFER_PFD:
-@@ -1085,6 +1088,55 @@
+       result = ExecutePacketType3_INDIRECT_BUFFER(reader, packet, count);
+@@ -1120,6 +1123,55 @@ bool CommandProcessor::ExecutePacketType3_XE_SWAP(memory::RingBuffer* reader,
    return true;
  }
  
@@ -112,10 +112,10 @@ index ae2b2bb63c74b621b6917907465fd89b4aa8195b..d198a0fb5ba8825d0c9a2c7988e961a2
                                                            [[maybe_unused]] u32 packet,
                                                            [[maybe_unused]] u32 count) {
 diff --git a/src/gpu/xenos/command_processor.h b/src/gpu/xenos/command_processor.h
-index 84e03a22563fb54ff3971fad782efa9665047ff0..69066f5cf5d57a7fbdf7aa9b72767ba6a43ca4b9 100644
+index 43e3912..794013c 100644
 --- a/src/gpu/xenos/command_processor.h
 +++ b/src/gpu/xenos/command_processor.h
-@@ -353,7 +353,10 @@
+@@ -364,7 +364,10 @@ class REX_GPU_XENOS_API CommandProcessor : public rex::NonCopyable {
     * @return True when the packet executed.
     */
    bool ExecutePacketType3_XE_SWAP(memory::RingBuffer* reader, u32 packet, u32 count);
@@ -125,9 +125,9 @@ index 84e03a22563fb54ff3971fad782efa9665047ff0..69066f5cf5d57a7fbdf7aa9b72767ba6
 +  bool ExecutePacketType3_XE_SYSTEM_COMMANDS(memory::RingBuffer* reader, u32 packet,
 +                                             u32 count);
    bool ExecutePacketType3_WAIT_REG_MEM(memory::RingBuffer* reader, u32 packet, u32 count);
-   bool ExecutePacketType3_REG_RMW(memory::RingBuffer* reader, u32 packet, u32 count);
-   bool ExecutePacketType3_REG_TO_MEM(memory::RingBuffer* reader, u32 packet, u32 count);
-@@ -671,6 +674,9 @@
+   /**
+    * Waits until the masked register or memory value compares with the reference as WAIT_REG_MEM's
+@@ -687,6 +690,9 @@ class REX_GPU_XENOS_API CommandProcessor : public rex::NonCopyable {
    u64 bin_select_ = 0xFFFFFFFFull;
    u64 bin_mask_ = 0xFFFFFFFFull;
  
@@ -138,10 +138,10 @@ index 84e03a22563fb54ff3971fad782efa9665047ff0..69066f5cf5d57a7fbdf7aa9b72767ba6
    Shader* active_pixel_shader_ = nullptr;
  
 diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
-index e3351df01b5caa8c10934bcdbc409a767ffbf570..fecf70dd81e4e4cf4ce4bf731da5cb071cfad05d 100644
+index e3351df..fecf70d 100644
 --- a/src/kernel/title_state.cpp
 +++ b/src/kernel/title_state.cpp
-@@ -487,30 +487,7 @@
+@@ -487,30 +487,7 @@ void TitleState::Shutdown() {
      return;
    }
    StopThreads();
@@ -174,7 +174,7 @@ index e3351df01b5caa8c10934bcdbc409a767ffbf570..fecf70dd81e4e4cf4ce4bf731da5cb07
    DestroySubsystems();
    EndServing();
 diff --git a/src/kernel/title_state.h b/src/kernel/title_state.h
-index 1e25aa06aa0c7657d7b7b7f5873b2ce35613cbef..517df27cd1359072c851fa07b664926fa48b1053 100644
+index 1e25aa0..517df27 100644
 --- a/src/kernel/title_state.h
 +++ b/src/kernel/title_state.h
 @@ -53,6 +53,8 @@
@@ -186,7 +186,7 @@ index 1e25aa06aa0c7657d7b7b7f5873b2ce35613cbef..517df27cd1359072c851fa07b664926f
  struct PPCFuncMapping;
  
  namespace rex {
-@@ -246,6 +248,15 @@
+@@ -246,6 +248,15 @@ class TitleState : public ITitleExit,
  
    bool IsAudioPaused() const;
  
@@ -202,7 +202,7 @@ index 1e25aa06aa0c7657d7b7b7f5873b2ce35613cbef..517df27cd1359072c851fa07b664926f
    const VideoMode& GetVideoMode() const { return video_mode_; }
  
    kernel::FunctionDispatcher* GetFunctionDispatcher() const { return function_dispatcher_.get(); }
-@@ -500,6 +511,7 @@
+@@ -500,6 +511,7 @@ class TitleState : public ITitleExit,
    rex::kernel::XLanguage user_language_ = rex::kernel::XLanguage::kEnglish;
    bool tool_mode_ = false;
    VideoMode video_mode_;
@@ -211,7 +211,7 @@ index 1e25aa06aa0c7657d7b7b7f5873b2ce35613cbef..517df27cd1359072c851fa07b664926f
    const PPCFuncMapping* func_mappings_ = nullptr;
    const ppc::PPCCallUsage* call_usage_ = nullptr;
 diff --git a/src/kernel/xboxkrnl/xboxkrnl_video.cpp b/src/kernel/xboxkrnl/xboxkrnl_video.cpp
-index a8dcc2f5cc044923bd4e734c469de964420da9c1..e8250ee496bb45c25ebfe45ded0c47e9a2a3985d 100644
+index a8dcc2f..e8250ee 100644
 --- a/src/kernel/xboxkrnl/xboxkrnl_video.cpp
 +++ b/src/kernel/xboxkrnl/xboxkrnl_video.cpp
 @@ -10,8 +10,13 @@

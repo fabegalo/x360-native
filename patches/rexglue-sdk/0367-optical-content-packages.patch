@@ -1,5 +1,5 @@
 diff --git a/include/rex/filesystem/file_system.h b/include/rex/filesystem/file_system.h
-index 99fc797c8a40e1fff49dfd2012b99fbaab8e9492..8f231f5fea69be17335449ff2f077b6cad766d8b 100644
+index 99fc797..8f231f5 100644
 --- a/include/rex/filesystem/file_system.h
 +++ b/include/rex/filesystem/file_system.h
 @@ -243,6 +243,8 @@ class IFileSystem : public NonCopyable {
@@ -12,10 +12,10 @@ index 99fc797c8a40e1fff49dfd2012b99fbaab8e9492..8f231f5fea69be17335449ff2f077b6c
  
  }  // namespace rex::filesystem
 diff --git a/src/filesystem/file_system.cpp b/src/filesystem/file_system.cpp
-index 87d41c52593001cc2d8c067688099900fb19edbb..97a3961bc79027dd3428a50cbf8755b015c42cd2 100644
+index 99d87c4..d83b9e7 100644
 --- a/src/filesystem/file_system.cpp
 +++ b/src/filesystem/file_system.cpp
-@@ -690,6 +690,15 @@ u32 FileSystem::GetOpticalDiscTitleId() const {
+@@ -688,6 +688,15 @@ u32 FileSystem::GetOpticalDiscTitleId() const {
    return optical_disc_number_ ? optical_title_id_ : 0;
  }
  
@@ -32,7 +32,7 @@ index 87d41c52593001cc2d8c067688099900fb19edbb..97a3961bc79027dd3428a50cbf8755b0
    const Operation operation = StartOperation(path);
    std::lock_guard lock(mutex_);
 diff --git a/src/filesystem/file_system.h b/src/filesystem/file_system.h
-index d1e8b1c41ea2c08dc1c3c4f9edc12ea1fbc25320..0e6fe0bf783e206ca475ea111d1d6bf7d422d149 100644
+index d1e8b1c..0e6fe0b 100644
 --- a/src/filesystem/file_system.h
 +++ b/src/filesystem/file_system.h
 @@ -68,6 +68,7 @@ class FileSystem final : public IFileSystem {
@@ -44,7 +44,7 @@ index d1e8b1c41ea2c08dc1c3c4f9edc12ea1fbc25320..0e6fe0bf783e206ca475ea111d1d6bf7
   private:
    [[nodiscard]] Result<void> Move(Node& node, std::string_view to, bool replace_existing,
 diff --git a/src/xam/content_manager.h b/src/xam/content_manager.h
-index bcd2a8c4c912c2c5b9942556f765a807e7c87adf..e1753c883aff1d7e908ab8fbfa8ede5110d73551 100644
+index bcd2a8c..e1753c8 100644
 --- a/src/xam/content_manager.h
 +++ b/src/xam/content_manager.h
 @@ -129,6 +129,18 @@ class ContentManager final : public rex::xam::IContentManager {
@@ -67,7 +67,7 @@ index bcd2a8c4c912c2c5b9942556f765a807e7c87adf..e1753c883aff1d7e908ab8fbfa8ede51
    u32 GetContentAttributes(const kernel::XCONTENT_AGGREGATE_DATA& data, u8* output);
    u32 GetContentMetadata(const kernel::XCONTENT_AGGREGATE_DATA& data, u8* output);
 diff --git a/src/xam/content_package.cpp b/src/xam/content_package.cpp
-index 2bbcea8afcb7f468c08800991efc75338abef1a7..2262bb3dda8d17377ac398bfab877c7e67d10309 100644
+index 2bbcea8..2262bb3 100644
 --- a/src/xam/content_package.cpp
 +++ b/src/xam/content_package.cpp
 @@ -32,6 +32,8 @@
@@ -274,10 +274,10 @@ index 2bbcea8afcb7f468c08800991efc75338abef1a7..2262bb3dda8d17377ac398bfab877c7e
 +
  }  // namespace rex::xam
 diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
-index c7ca9e315814b0c9dda97bd72e6a371b75ef251f..af38302a71ed795b0180f3481f487d83a718315f 100644
+index 23ae39b..4cbb24f 100644
 --- a/src/xam/xam_content.cpp
 +++ b/src/xam/xam_content.cpp
-@@ -219,19 +219,51 @@ u32 XamContentGetLicenseMask_entry(MappedU32 mask_ptr, MappedVoid overlapped_ptr
+@@ -220,19 +220,51 @@ u32 XamContentGetLicenseMask_entry(MappedU32 mask_ptr, MappedVoid overlapped_ptr
    }
  }
  
@@ -336,7 +336,7 @@ index c7ca9e315814b0c9dda97bd72e6a371b75ef251f..af38302a71ed795b0180f3481f487d83
    auto& profile = CurrentXAM().GetUserProfile();
    auto session_lock = profile.LockSettings();
    if (!handle_out || !items_per_enumerate || items_per_enumerate > UINT32_MAX / sizeof(kernel::XCONTENT_DATA))
-@@ -282,6 +314,17 @@ u32 XamContentCreateEnumerator_entry(u32 user_index, u32 device_id,
+@@ -283,6 +315,17 @@ u32 XamContentCreateEnumerator_entry(u32 user_index, u32 device_id,
      }
    }
  

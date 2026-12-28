@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "sdk_commit": "0a5135fadf3befbf7782a7417cef68c730c5b443",
+  "sdk_commit": "62ca06cdb403dcd7c3b87407d8295d6ec90d5e60",
   "desktop_dependencies": [
     "tomlplusplus",
     "cli11",
@@ -14,7 +14,7 @@
     "excrypt",
     "xxHash"
   ],
-  "attributions_sha256": "5622af642e66715a2bb5bb1a27f0f1c25d92944a8c613b4c17b982a3a8f5ada7",
+  "attributions_sha256": "2a49e877e71288c611840d24066205a34b8aa3d16dc96035eb7ca1582bdd0742",
   "components": [
     {
       "id": "xenia-canary-gpu",
@@ -277,14 +277,38 @@
     {
       "id": "glslang",
       "origin": "https://github.com/KhronosGroup/glslang.git",
-      "revision": "f4f1d8a352ca1908943aea2ad8c54b39b4879080",
+      "revision": "e1b562a8bed273a02f30b59b66a5d499793cede5",
       "spdx": "NOASSERTION",
       "original": "thirdparty/glslang/LICENSE.txt",
       "license_file": "licenses/glslang.txt",
       "scope": "download-optional",
-      "integration": "optional Vulkan disabled; mixed per-file licenses",
+      "integration": "Vulkan and build-time shader compilation. Mixed per-file licenses.",
       "obligations": "Per-file review required before redistribution; not in desktop binaries.",
-      "license_sha256": "130b2e98901db02a83e5e83c132b22d22d9279155feb53c49d6471b75af3c352"
+      "license_sha256": "17e70c676e1521ff3e4686f04a2053d93a7e28a33be8de7ec37ab0ff72feb677"
+    },
+    {
+      "id": "zstd",
+      "origin": "https://github.com/facebook/zstd.git",
+      "revision": "916e8e70b33317d469a41ee837e47317807815c8",
+      "original": "thirdparty/zstd/LICENSE",
+      "spdx": "BSD-3-Clause",
+      "license_file": "licenses/zstd.txt",
+      "scope": "download-optional",
+      "integration": "Shader cache compression.",
+      "license_sha256": "7055266497633c9025b777c78eb7235af13922117480ed5c674677adc381c9d8",
+      "obligations": "Retain the copyright notice, license and disclaimer."
+    },
+    {
+      "id": "smol-v",
+      "origin": "https://github.com/aras-p/smol-v.git",
+      "revision": "6303e979b59153ee7007fd14e06d3fed8687b64c",
+      "original": "thirdparty/smol-v/license.txt",
+      "spdx": "MIT",
+      "license_file": "licenses/smol-v.txt",
+      "scope": "download-optional",
+      "integration": "SPIR-V compression for shader caches.",
+      "license_sha256": "9cea538cc1ee6680f4d13e212bfef5b581cd5d873cbedf6dc07699dbe7e69651",
+      "obligations": "Retain the copyright notice, license and disclaimer."
     },
     {
       "id": "spirv-headers",
@@ -362,7 +386,7 @@
     {
       "id": "rexglue-sdk",
       "origin": "https://github.com/rexglue/rexglue-sdk",
-      "revision": "0a5135fadf3befbf7782a7417cef68c730c5b443",
+      "revision": "62ca06cdb403dcd7c3b87407d8295d6ec90d5e60",
       "spdx": "BSD-3-Clause",
       "original": "LICENSE",
       "license_file": "licenses/rexglue-sdk.txt",
@@ -370,6 +394,18 @@
       "integration": "Canonical SDK base/filesystem/content services, local patches and optional GPU/runtime modules. SDK libraries remain BSD-3-Clause; the standalone rexglue tool is GPL-2.0-or-later.",
       "obligations": "Preserve copyright, conditions, disclaimer, no endorsement. Root license does not override thirdparty licenses.",
       "license_sha256": "8e065be1da2ff9a16b1f063d4636d8b67e6a654bb90583ea4332e66ac421bb18"
+    },
+    {
+      "id": "fxaa",
+      "origin": "https://github.com/rexglue/rexglue-sdk",
+      "revision": "62ca06cdb403dcd7c3b87407d8295d6ec90d5e60",
+      "original": "docs/licenses/fxaa/LICENSE",
+      "spdx": "BSD-3-Clause",
+      "license_file": "licenses/fxaa.txt",
+      "scope": "binary-and-source-patches",
+      "integration": "NVIDIA FXAA in the Xenos and Native shader paths.",
+      "obligations": "Retain the copyright notice, license and disclaimer. No endorsement.",
+      "license_sha256": "d9ed2ec516ddb4dc5ba47021b7a0b217a24eaae4df3f9cfa324b28b512d4a623"
     },
     {
       "id": "nlohmann-json",
@@ -3298,7 +3334,7 @@
         "stb": "stb",
         "pe": "pe"
       },
-      "scope_validation": "Windows x64 Release compiler/linker evidence with stable ReXGlue v0.15.0"
+      "scope_validation": "ReXGlue v0.16.1 source selection pending compiler and linker validation"
     },
     "linux-x64": {
       "executables": [
@@ -5015,7 +5051,7 @@
         "stb": "stb",
         "pe": "pe"
       },
-      "scope_validation": "Release compiler inputs verified against ReXGlue v0.15.0; linker validation pending"
+      "scope_validation": "ReXGlue v0.16.1 source selection pending compiler and linker validation"
     },
     "macos-arm64": {
       "executables": [
@@ -6598,7 +6634,7 @@
         "stb": "stb",
         "pe": "pe"
       },
-      "scope_validation": "Release compiler inputs verified against ReXGlue v0.15.0; linker validation pending"
+      "scope_validation": "ReXGlue v0.16.1 source selection pending compiler and linker validation"
     },
     "linux-arm64": {
       "executables": [
@@ -8315,7 +8351,7 @@
         "stb": "stb",
         "pe": "pe"
       },
-      "scope_validation": "Canonical v0.15.0 SDK CMake source selection; fresh platform compiler/linker validation pending"
+      "scope_validation": "ReXGlue v0.16.1 source selection pending compiler and linker validation"
     },
     "macos-x64": {
       "executables": [
@@ -9900,7 +9936,7 @@
         "stb": "stb",
         "pe": "pe"
       },
-      "scope_validation": "Canonical v0.15.0 SDK CMake source selection; fresh platform compiler/linker validation pending"
+      "scope_validation": "ReXGlue v0.16.1 source selection pending compiler and linker validation"
     },
     "windows-arm64": {
       "executables": [
@@ -11535,7 +11571,7 @@
         "stb": "stb",
         "pe": "pe"
       },
-      "scope_validation": "Canonical v0.15.0 SDK CMake source selection; fresh platform compiler/linker validation pending"
+      "scope_validation": "ReXGlue v0.16.1 source selection pending compiler and linker validation"
     }
   }
 }

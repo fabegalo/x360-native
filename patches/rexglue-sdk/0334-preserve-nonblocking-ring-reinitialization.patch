@@ -1,8 +1,8 @@
 diff --git a/src/gpu/xenos/command_processor.cpp b/src/gpu/xenos/command_processor.cpp
-index 192df5a103e55d955f5817865e210b9d8ce23f95..0633a2ef6b8dfe2dfb8e2297c8990bf784358dc2 100644
+index 74f05e8..c6ddb35 100644
 --- a/src/gpu/xenos/command_processor.cpp
 +++ b/src/gpu/xenos/command_processor.cpp
-@@ -406,18 +406,20 @@
+@@ -427,18 +427,20 @@ void CommandProcessor::ShutdownContext() {
  }
  
  void CommandProcessor::InitializeRingBuffer(u32 ptr, u32 size_log2) {
@@ -26,7 +26,7 @@ index 192df5a103e55d955f5817865e210b9d8ce23f95..0633a2ef6b8dfe2dfb8e2297c8990bf7
      read_ptr_writeback_ptr_ = ptr;
      // RB_BLKSZ is log2 of quadwords, at most 19.
      read_ptr_update_freq_ = (UINT32_C(1) << std::min<u32>(block_size_log2, 19)) * 2;
-@@ -435,6 +437,14 @@
+@@ -456,6 +458,14 @@ void CommandProcessor::PublishReadPointer(u32 index) {
  }
  
  void CommandProcessor::UpdateWritePointer(u32 value) {
@@ -42,10 +42,10 @@ index 192df5a103e55d955f5817865e210b9d8ce23f95..0633a2ef6b8dfe2dfb8e2297c8990bf7
    write_ptr_index_event_->Set();
  }
 diff --git a/src/gpu/xenos/command_processor.h b/src/gpu/xenos/command_processor.h
-index de27131f0276847612d5ac9dc9448051ee6e0adb..2562f56e0ee14d3f9a1a658f433d2d9e60d39e2a 100644
+index 407e969..a7aa250 100644
 --- a/src/gpu/xenos/command_processor.h
 +++ b/src/gpu/xenos/command_processor.h
-@@ -674,6 +674,7 @@
+@@ -690,6 +690,7 @@ class REX_GPU_XENOS_API CommandProcessor : public rex::NonCopyable {
  
    std::unique_ptr<rex::platform::Event> write_ptr_index_event_;
    std::atomic<u32> write_ptr_index_;
@@ -54,10 +54,10 @@ index de27131f0276847612d5ac9dc9448051ee6e0adb..2562f56e0ee14d3f9a1a658f433d2d9e
    /** Register writes beyond the emulated register file range, kept for dependent packet logic. */
    std::unordered_map<u32, u32> extended_register_values_;
 diff --git a/tests/unit/gpu/xenos_base_test.cpp b/tests/unit/gpu/xenos_base_test.cpp
-index 50e4aace4f78f57b257109fa17282c64cb9747a8..ef2118d4c22f449acd8fc70db8998dbcaa508cc6 100644
+index a2ee5c4..9a05080 100644
 --- a/tests/unit/gpu/xenos_base_test.cpp
 +++ b/tests/unit/gpu/xenos_base_test.cpp
-@@ -658,6 +658,8 @@
+@@ -755,6 +755,8 @@ REX_TEST_CASE_METHOD(Fixture,
    driver.WriteRegister(kWritePointerRegister, rings.first_count);
    REQUIRE(WaitFor([&] { return Get(memory, rings.reached_marker) == kReachedValue; }));
  

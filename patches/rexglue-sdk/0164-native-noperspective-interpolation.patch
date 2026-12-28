@@ -1,29 +1,8 @@
-diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
-index c7da142bf20e6db7581f122eb07f1462e73191e5..d8c4024fe6a28667cf75a71898cdf6218cc78207 100644
---- a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
-+++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
-@@ -2876,9 +2876,13 @@
-         break;
-       }
-       ao_.OpDclInputPS(
--          (shader_modification.pixel.interpolators_centroid & (UINT32_C(1) << interpolator_index))
--              ? dxbc::InterpolationMode::kLinearCentroid
--              : dxbc::InterpolationMode::kLinear,
-+          (shader_modification.value & Modification::kInterpolatorNoPerspective)
-+              ? ((shader_modification.pixel.interpolators_centroid & (UINT32_C(1) << interpolator_index))
-+                     ? dxbc::InterpolationMode::kLinearNoPerspectiveCentroid
-+                     : dxbc::InterpolationMode::kLinearNoPerspective)
-+              : ((shader_modification.pixel.interpolators_centroid & (UINT32_C(1) << interpolator_index))
-+                     ? dxbc::InterpolationMode::kLinearCentroid
-+                     : dxbc::InterpolationMode::kLinear),
-           dxbc::Dest::V1D(interpolator_register_index));
-       ++interpolator_register_index;
-     }
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-index daaabb3703e32019399ef344f1a761cc9f3ef0a3..9c098ae793935e2ab4058b8c7f754a3130e55673 100644
+index 157589e..fe3c86a 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-@@ -79,6 +79,8 @@
+@@ -86,6 +86,8 @@ class DXBCShaderTranslator : public ShaderTranslator {
      // synchronize writes when eA is computed rather than a known stream MAD.
      // Bit 63 is outside both stage layouts. Zero preserves existing bytecode.
      static constexpr u64 kMemExportDynamicAddress = static_cast<u64>(1) << 63;
@@ -33,24 +12,24 @@ index daaabb3703e32019399ef344f1a761cc9f3ef0a3..9c098ae793935e2ab4058b8c7f754a31
      enum class DepthStencilMode : u32 {
        kNoModifiers,
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
-index 41e7bb78249987f27a43866187dd18a698956ea1..0bd844318cf4814671f7c3f2af8c26a3849f3d79 100644
+index cf2e6db..2323c4f 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
-@@ -2698,6 +2698,9 @@
+@@ -3055,6 +3055,9 @@ void SPIRVShaderTranslator::StartFragmentShaderBeforeMain() {
          spv::Id interpolator = builder_->createVariable(
-             spv::NoPrecision, spv::StorageClassInput, type_float4,
+             spv::NoPrecision, spv::StorageClass::Input, type_float4,
              std::format("xe_in_interpolator_{}", interpolator_index).c_str());
 +        if (shader_modification.value & Modification::kInterpolatorNoPerspective) {
-+          builder_->addDecoration(interpolator, spv::DecorationNoPerspective);
++          builder_->addDecoration(interpolator, spv::Decoration::NoPerspective);
 +        }
          input_output_interpolators_[interpolator_index] = interpolator;
-         builder_->addDecoration(interpolator, spv::DecorationLocation,
+         builder_->addDecoration(interpolator, spv::Decoration::Location,
                                  static_cast<int>(input_location));
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-index a4c17d4a1a74e34064835e1ed8432150e83660e5..edd1a800362fbf37efb66c6d493036e4220cfd04 100644
+index ed57f54..18f9ef0 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-@@ -44,6 +44,8 @@
+@@ -45,6 +45,8 @@ class SPIRVShaderTranslator : public ShaderTranslator {
      // synchronize writes when eA is computed rather than a known stream MAD.
      // Bit 63 is outside both stage layouts. Zero preserves existing bytecode.
      static constexpr u64 kMemExportDynamicAddress = static_cast<u64>(1) << 63;

@@ -1,4 +1,4 @@
-"""Extract original resolve binaries from the pinned SDK for GPU comparisons.
+"""Extract the last pre-generated upstream resolve kernels (v0.15.0) for GPU comparisons.
 
 Reads existing Git objects only. No network access or shader compiler is needed.
 Use with gamma_resolve_gpu_checks --baseline-dir <output>.
@@ -9,6 +9,11 @@ from pathlib import Path
 import re
 import struct
 import subprocess
+
+
+# ReXGlue 0.16 generates these headers at build time. Keep the comparison
+# independent of the candidate binaries, including in incremental builds.
+REFERENCE = "0a5135fadf3befbf7782a7417cef68c730c5b443"
 
 
 def main():
@@ -26,9 +31,10 @@ def main():
                                          ("vulkan_spirv", ".spv")):
                 relative = f"src/gpu/xenos/shaders/{directory}/{name}.h"
                 source = subprocess.check_output(
-                    ["git", "-C", str(sdk), "show", sdk_info["commit"] + ":" + relative],
+                    ["git", "-C", str(sdk), "show", REFERENCE + ":" + relative],
                     text=True)
-                declaration = re.search(r"\b" + name + r"\[\]\s*=\s*\{(.*?)\};",
+                symbol = f"kResolveFull{bpp}BPP{'Scaled' if suffix else ''}CS"
+                declaration = re.search(r"\b" + symbol + r"\[\]\s*=\s*\{(.*?)\};",
                                         source, re.S)
                 if not declaration:
                     raise RuntimeError(f"missing original shader array: {relative}")
@@ -40,7 +46,7 @@ def main():
                 if len(data) < 20 or data[:4] != expected_magic:
                     raise RuntimeError(f"invalid original resource: {relative}")
                 (args.output / (name + extension)).write_bytes(data)
-    print("20 original SDK resources extracted from", sdk_info["commit"])
+    print("20 original SDK resources extracted from", REFERENCE)
 
 
 if __name__ == "__main__":

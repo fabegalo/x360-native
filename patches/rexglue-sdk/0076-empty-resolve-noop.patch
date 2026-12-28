@@ -1,8 +1,8 @@
 diff --git a/src/gpu/xenos/draw_state.cpp b/src/gpu/xenos/draw_state.cpp
-index 8447ef9f4691eca88c5a41351ebc5a55a25fe84e..0428b703a3fc8e3ef09c069eaf0d5f922a0ebb87 100644
+index 8fb31bc..20865de 100644
 --- a/src/gpu/xenos/draw_state.cpp
 +++ b/src/gpu/xenos/draw_state.cpp
-@@ -830,19 +830,34 @@
+@@ -1205,13 +1205,9 @@ bool GetResolveInfo(const XenosSettings& settings, const xenos::RegisterFile& re
  
    REX_ASSERT(x0 <= x1 && y0 <= y1);
  
@@ -17,10 +17,10 @@ index 8447ef9f4691eca88c5a41351ebc5a55a25fe84e..0428b703a3fc8e3ef09c069eaf0d5f92
      REX_ASSERT_ALWAYS();
      REXGPU_FAIL(false,
                  "{}x MSAA requested by the guest in a resolve, Xenos only supports up "
-                 "to 4x",
+@@ -1219,6 +1215,25 @@ bool GetResolveInfo(const XenosSettings& settings, const xenos::RegisterFile& re
                  static_cast<u32>(1) << static_cast<u32>(rb_surface_info.msaa_samples));
    }
-+
+ 
 +  // Clipping or top-left rasterization may leave no covered pixels. Test
 +  // before alignment: rounding an empty interval outwards can create a tile
 +  // that the guest never requested to copy or clear. The backend already
@@ -39,10 +39,11 @@ index 8447ef9f4691eca88c5a41351ebc5a55a25fe84e..0428b703a3fc8e3ef09c069eaf0d5f92
 +  y0 &= ~static_cast<i32>(xenos::kResolveAlignmentPixels - 1);
 +  x1 = rex::RoundUpPow2(x1, static_cast<i32>(xenos::kResolveAlignmentPixels));
 +  y1 = rex::RoundUpPow2(y1, static_cast<i32>(xenos::kResolveAlignmentPixels));
- 
++
    // The maximum surface pitch is assumed to be the largest resolvable size.
    i32 surface_pitch_aligned = static_cast<i32>(
-@@ -861,9 +876,9 @@
+       rb_surface_info.surface_pitch & ~static_cast<u32>(xenos::kResolveAlignmentPixels - 1));
+@@ -1236,9 +1251,9 @@ bool GetResolveInfo(const XenosSettings& settings, const xenos::RegisterFile& re
      y1 = y0 + static_cast<i32>(xenos::kMaxResolveSize);
    }
  

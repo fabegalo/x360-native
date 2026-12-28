@@ -1,8 +1,8 @@
 diff --git a/include/rex/gpu/graphics_system.h b/include/rex/gpu/graphics_system.h
-index 47adebb0143bc1baf01125ee091dba01ff99dad7..70919b348cabe962ddd0fe181878ac094761a365 100644
+index 47adebb..70919b3 100644
 --- a/include/rex/gpu/graphics_system.h
 +++ b/include/rex/gpu/graphics_system.h
-@@ -55,9 +55,13 @@
+@@ -55,9 +55,13 @@ class REX_GPU_API GraphicsSettings final : public SettingOwner {
   * Vd calls and GPU register accesses to a Xenos driver. With no driver a project that presents
   * itself calls ReportFrame and UISystem::DrawOverlays from its own present.
   */
@@ -18,7 +18,7 @@ index 47adebb0143bc1baf01125ee091dba01ff99dad7..70919b348cabe962ddd0fe181878ac09
  
    /** Returns the name of the selected driver, with any resolved to d3d12 or vulkan, or none. */
 diff --git a/include/rex/gpu/xenos_graphics_driver.h b/include/rex/gpu/xenos_graphics_driver.h
-index e38eab6f47f6ecc04796554ef46320c9f9d79f46..38e9c95dd2156f5e6b46b399c7c85697c2a413ff 100644
+index e38eab6..38e9c95 100644
 --- a/include/rex/gpu/xenos_graphics_driver.h
 +++ b/include/rex/gpu/xenos_graphics_driver.h
 @@ -38,6 +38,9 @@ class IXenosGraphicsDriver : public IGraphicsDriver {
@@ -32,10 +32,10 @@ index e38eab6f47f6ecc04796554ef46320c9f9d79f46..38e9c95dd2156f5e6b46b399c7c85697
    virtual u32 ReadRegister(u32 index) = 0;
  
 diff --git a/include/rex/kernel/title_runtime.h b/include/rex/kernel/title_runtime.h
-index 1576d54412676b43a66dcb3bb876fa11c9e3bc9a..8eb737c06cb2849b7da17c994ee6c8f9d7e2b995 100644
+index 1576d54..8eb737c 100644
 --- a/include/rex/kernel/title_runtime.h
 +++ b/include/rex/kernel/title_runtime.h
-@@ -101,6 +101,13 @@
+@@ -101,6 +101,13 @@ using ImageSelector = rex::MoveOnlyFunction<Result<IRecompiledImage*>(const Imag
   */
  class REX_KERNEL_API TitleRuntime final : public rex::NonCopyable {
   public:
@@ -50,7 +50,7 @@ index 1576d54412676b43a66dcb3bb876fa11c9e3bc9a..8eb737c06cb2849b7da17c994ee6c8f9
     * Creates an unloaded runtime.
     *
 diff --git a/include/rex/xam/system_ui.h b/include/rex/xam/system_ui.h
-index 99f0ecc8dfb3c877b10ab7b51fe7bbd19fec334a..4291053bb9662b5446c78bd8254b652f13814359 100644
+index 99f0ecc..4291053 100644
 --- a/include/rex/xam/system_ui.h
 +++ b/include/rex/xam/system_ui.h
 @@ -65,6 +65,7 @@ REX_XAM_API bool PollGuideButton(u32 user);
@@ -62,10 +62,10 @@ index 99f0ecc8dfb3c877b10ab7b51fe7bbd19fec334a..4291053bb9662b5446c78bd8254b652f
    std::function<void(u32)> capture_opening, capture_closing;
    // The original-system host selects and renders the original module.
 diff --git a/src/apu/sdl3/sdl3_audio_driver.cpp b/src/apu/sdl3/sdl3_audio_driver.cpp
-index f3d13568065202f1235cfba53b0454906b6d836f..b8bd375bc16115f4739a27d1c69d4ea51dc05389 100644
+index 0c93d90..d74b3ed 100644
 --- a/src/apu/sdl3/sdl3_audio_driver.cpp
 +++ b/src/apu/sdl3/sdl3_audio_driver.cpp
-@@ -99,6 +99,8 @@
+@@ -109,6 +109,8 @@ Result<u32> SDL3AudioDriver::OpenDevice(u32 channels, AudioFill fill) {
  
  void SDL3AudioDriver::CloseDevice() {
    if (stream_) {
@@ -75,7 +75,7 @@ index f3d13568065202f1235cfba53b0454906b6d836f..b8bd375bc16115f4739a27d1c69d4ea5
      if (!SDL_SetAudioStreamGetCallback(stream_, nullptr, nullptr)) {
        REXAPU_WARN("audio shutdown: could not detach callback: {}", SDL_GetError());
 diff --git a/src/gpu/graphics_system.cpp b/src/gpu/graphics_system.cpp
-index 5e9ea22a37fa0f2b3767ee137a643f9378696890..2f389a033d39774f0b3b3cd6c14b82b6ca14dd6e 100644
+index 803ad7d..4cc928e 100644
 --- a/src/gpu/graphics_system.cpp
 +++ b/src/gpu/graphics_system.cpp
 @@ -26,6 +26,14 @@ GraphicsSystem::~GraphicsSystem() {
@@ -94,7 +94,7 @@ index 5e9ea22a37fa0f2b3767ee137a643f9378696890..2f389a033d39774f0b3b3cd6c14b82b6
    return state_->driver != nullptr;
  }
 diff --git a/src/gpu/graphics_system.h b/src/gpu/graphics_system.h
-index e0c17a403f01e447b7c3eb8a4e317d66f3ae7505..3966f36afee030104e6001d8428858067c257d42 100644
+index 7940f25..677038e 100644
 --- a/src/gpu/graphics_system.h
 +++ b/src/gpu/graphics_system.h
 @@ -34,6 +34,8 @@ class GraphicsSystem final : public rex::gpu::IGraphicsSystem, public IGraphicsC
@@ -107,10 +107,10 @@ index e0c17a403f01e447b7c3eb8a4e317d66f3ae7505..3966f36afee030104e6001d842885806
    std::string GetDriverName() const override;
    void ReportFrame() override;
 diff --git a/src/gpu/xenos/command_processor.cpp b/src/gpu/xenos/command_processor.cpp
-index 7452c4259f9787992328ba2cb23e1ca884b39385..29b1ac32e661f348141553a2389690b82315a033 100644
+index 20a19dc..da53cd5 100644
 --- a/src/gpu/xenos/command_processor.cpp
 +++ b/src/gpu/xenos/command_processor.cpp
-@@ -1053,6 +1053,28 @@
+@@ -1091,6 +1091,28 @@ bool CommandProcessor::ExecutePacketType3_INTERRUPT(memory::RingBuffer* reader,
    return true;
  }
  
@@ -138,12 +138,12 @@ index 7452c4259f9787992328ba2cb23e1ca884b39385..29b1ac32e661f348141553a2389690b8
 +
  bool CommandProcessor::ExecutePacketType3_XE_SWAP(memory::RingBuffer* reader,
                                                    [[maybe_unused]] u32 packet, u32 count) {
-   REX_PROFILE_SCOPE("gpu");
+ #ifdef REXGLUE_ENABLE_PERF_COUNTERS
 diff --git a/src/gpu/xenos/command_processor.h b/src/gpu/xenos/command_processor.h
-index 42415a8217fb9b3cc136a78986de51ba49428b19..9964f3200925227300f863693bb18c3541c904d8 100644
+index f9e3623..3231050 100644
 --- a/src/gpu/xenos/command_processor.h
 +++ b/src/gpu/xenos/command_processor.h
-@@ -137,6 +137,8 @@
+@@ -128,6 +128,8 @@ class REX_GPU_XENOS_API CommandProcessor : public rex::NonCopyable {
    virtual void Shutdown();
  
    void CallInThread(rex::MoveOnlyFunction<void()> fn);
@@ -152,7 +152,7 @@ index 42415a8217fb9b3cc136a78986de51ba49428b19..9964f3200925227300f863693bb18c35
  
    /**
     * Runs a function on the worker and waits for it. It runs on the calling thread when that is the
-@@ -185,6 +187,7 @@
+@@ -176,6 +178,7 @@ class REX_GPU_XENOS_API CommandProcessor : public rex::NonCopyable {
    void ExecutePacket(u32 ptr, u32 count);
  
   protected:
@@ -161,18 +161,10 @@ index 42415a8217fb9b3cc136a78986de51ba49428b19..9964f3200925227300f863693bb18c35
    static constexpr u32 kQueryFinished = std::byteswap(0xFFFFFEEDu);
  
 diff --git a/src/gpu/xenos/d3d12/command_processor.cpp b/src/gpu/xenos/d3d12/command_processor.cpp
-index 1b43ca9387f1658e6a21f1e5807b797477b3b0bb..2327fc17dbbaaf783e45a8b5a3e8b553ca67cf07 100644
+index 099baf0..2bc208d 100644
 --- a/src/gpu/xenos/d3d12/command_processor.cpp
 +++ b/src/gpu/xenos/d3d12/command_processor.cpp
-@@ -1881,6 +1881,7 @@
- 
- void D3D12CommandProcessor::IssueSwap([[maybe_unused]] u32 frontbuffer_ptr, u32 frontbuffer_width,
-                                       u32 frontbuffer_height) {
-+  last_swap_succeeded_ = false;
-   REX_PROFILE_SCOPE("gpu");
-   vertex_buffers_in_sync_[0] = 0;
-   vertex_buffers_in_sync_[1] = 0;
-@@ -1971,7 +1972,7 @@
+@@ -1966,7 +1966,7 @@ void D3D12CommandProcessor::IssueSwap([[maybe_unused]] u32 frontbuffer_ptr, u32
    swap_texture_resource = ComposeDisplayOverlay(swap_texture_resource, swap_texture_srv_desc,
        guest_output_width, guest_output_height, display_width, display_height);
  
@@ -182,18 +174,10 @@ index 1b43ca9387f1658e6a21f1e5807b797477b3b0bb..2327fc17dbbaaf783e45a8b5a3e8b553
        [this, &swap_texture_srv_desc, frontbuffer_format, swap_texture_resource, guest_output_width,
         guest_output_height](gpu::Presenter::GuestOutputRefreshContext& context) -> bool {
 diff --git a/src/gpu/xenos/vulkan/command_processor.cpp b/src/gpu/xenos/vulkan/command_processor.cpp
-index 69e6b96c2fe6c0713ace9bc2b3a21b2816f82a4e..1c8a619ce17cebf1772ba65de2b753ac88eed9fe 100644
+index fc7fec0..8f095ba 100644
 --- a/src/gpu/xenos/vulkan/command_processor.cpp
 +++ b/src/gpu/xenos/vulkan/command_processor.cpp
-@@ -2470,6 +2470,7 @@
- 
- void VulkanCommandProcessor::IssueSwap([[maybe_unused]] u32 frontbuffer_ptr, u32 frontbuffer_width,
-                                        u32 frontbuffer_height) {
-+  last_swap_succeeded_ = false;
-   REX_PROFILE_SCOPE("gpu");
-   vertex_buffers_in_sync_[0] = 0;
-   vertex_buffers_in_sync_[1] = 0;
-@@ -2613,7 +2614,7 @@
+@@ -2314,7 +2314,7 @@ void VulkanCommandProcessor::IssueSwap([[maybe_unused]] u32 frontbuffer_ptr, u32
      return;
    }
  
@@ -203,10 +187,10 @@ index 69e6b96c2fe6c0713ace9bc2b3a21b2816f82a4e..1c8a619ce17cebf1772ba65de2b753ac
        [this, guest_output_width, guest_output_height, frontbuffer_format, swap_texture_view,
         swap_post_effect,
 diff --git a/src/gpu/xenos/xenos_graphics_driver_base.cpp b/src/gpu/xenos/xenos_graphics_driver_base.cpp
-index 1d76b2609a9cb3edaab91dad2f35b1c01a9b583d..4d0a2d8e9893b3d27e1439d0bcda7081d2250253 100644
+index 68ce01a..ef76d38 100644
 --- a/src/gpu/xenos/xenos_graphics_driver_base.cpp
 +++ b/src/gpu/xenos/xenos_graphics_driver_base.cpp
-@@ -187,6 +187,7 @@ Result<void> XenosGraphicsDriverBase::AttachTitle(const TitleInfo& info, IPhysic
+@@ -192,6 +192,7 @@ Result<void> XenosGraphicsDriverBase::AttachTitle(const TitleInfo& info, IPhysic
    });
    if (!thread) {
      vsync_worker_running_ = false;
@@ -214,7 +198,7 @@ index 1d76b2609a9cb3edaab91dad2f35b1c01a9b583d..4d0a2d8e9893b3d27e1439d0bcda7081
      return Err(ErrorCategory::kRuntime,
                 std::format("Unable to start the vsync thread, {}", thread.error().message));
    }
-@@ -200,7 +201,12 @@ Result<void> XenosGraphicsDriverBase::AttachTitle(const TitleInfo& info, IPhysic
+@@ -205,7 +206,12 @@ Result<void> XenosGraphicsDriverBase::AttachTitle(const TitleInfo& info, IPhysic
  }
  
  void XenosGraphicsDriverBase::DetachTitle() {
@@ -228,7 +212,7 @@ index 1d76b2609a9cb3edaab91dad2f35b1c01a9b583d..4d0a2d8e9893b3d27e1439d0bcda7081
    vsync_worker_thread_ = ScopeGuard();
  
    if (command_processor_) {
-@@ -300,7 +306,27 @@ void XenosGraphicsDriverBase::DispatchInterruptCallback(u32 source, u32 cpu) {
+@@ -306,6 +312,21 @@ void XenosGraphicsDriverBase::DispatchInterruptCallback(u32 source, u32 cpu) {
    }
  }
  
@@ -248,16 +232,10 @@ index 1d76b2609a9cb3edaab91dad2f35b1c01a9b583d..4d0a2d8e9893b3d27e1439d0bcda7081
 +}
 +
  void XenosGraphicsDriverBase::MarkVblank() {
-+  {
-+    std::lock_guard lock(vblank_mutex_);
-+    ++vblank_sequence_;
-+  }
-+  vblank_condition_.notify_all();
-   if (command_processor_) {
-     command_processor_->IncrementCounter();
-   }
+   DispatchInterruptCallback(0, 2);
+ }
 diff --git a/src/gpu/xenos/xenos_graphics_driver_base.h b/src/gpu/xenos/xenos_graphics_driver_base.h
-index 4892b3eb7bf43a0b62fea0ad4746743cf499fc00..be23d8cfde974fd3da629370e7c469c4badd4e19 100644
+index e3ef038..18b900f 100644
 --- a/src/gpu/xenos/xenos_graphics_driver_base.h
 +++ b/src/gpu/xenos/xenos_graphics_driver_base.h
 @@ -80,6 +80,8 @@ class REX_GPU_XENOS_API XenosGraphicsDriverBase : public IXenosGraphicsDriver,
@@ -280,10 +258,10 @@ index 4892b3eb7bf43a0b62fea0ad4746743cf499fc00..be23d8cfde974fd3da629370e7c469c4
    ScopeGuard vsync_worker_thread_;
  
 diff --git a/src/kernel/title_runtime.cpp b/src/kernel/title_runtime.cpp
-index 13b35e81d7fe1e2919d15d75d0a050712b7be524..9ae4d669ab3573d9214ba074bdbb743c7d4a648f 100644
+index 13b35e8..9ae4d66 100644
 --- a/src/kernel/title_runtime.cpp
 +++ b/src/kernel/title_runtime.cpp
-@@ -54,6 +54,10 @@
+@@ -54,6 +54,10 @@ TitleRuntime::TitleRuntime(const ppc::PPCImage& image) : TitleRuntime(image, fal
  TitleRuntime::TitleRuntime(const ppc::PPCImage& image, bool host_function_table)
      : state_(std::make_unique<kernel::TitleState>(*this, image, host_function_table)) {}
  
@@ -295,10 +273,10 @@ index 13b35e81d7fe1e2919d15d75d0a050712b7be524..9ae4d669ab3573d9214ba074bdbb743c
    state_->Unload(TitleUnloadReason::kAppStop);
    state_.reset();
 diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
-index e8a8fa033756112c09f1a87f93bbbcaf28bd35c3..360f48389996646c728a150079f8a1febb00c0a5 100644
+index e8a8fa0..360f483 100644
 --- a/src/kernel/title_state.cpp
 +++ b/src/kernel/title_state.cpp
-@@ -506,6 +506,7 @@
+@@ -506,6 +506,7 @@ void TitleState::Shutdown() {
    }
    StopThreads();
    chrono::FrameTiming::Reset();
@@ -307,10 +285,10 @@ index e8a8fa033756112c09f1a87f93bbbcaf28bd35c3..360f48389996646c728a150079f8a1fe
    DetachSystems();
    DestroySubsystems();
 diff --git a/src/kernel/title_state.h b/src/kernel/title_state.h
-index b544d3d134ce33f306bac604ef40a41d5f020cff..ac1087eb34bc705f0b5d9a390ae5649312ce3d12 100644
+index b544d3d..ac1087e 100644
 --- a/src/kernel/title_state.h
 +++ b/src/kernel/title_state.h
-@@ -125,6 +125,16 @@
+@@ -125,6 +125,16 @@ class TitleState : public ITitleExit,
  
    /** Unloads the title when it is loaded. */
    ~TitleState();
@@ -327,7 +305,7 @@ index b544d3d134ce33f306bac604ef40a41d5f020cff..ac1087eb34bc705f0b5d9a390ae56493
  
    /**
     * Maps guest memory, mounts the game, loads default.xex and its modules, and reads content and
-@@ -441,6 +451,8 @@
+@@ -441,6 +451,8 @@ class TitleState : public ITitleExit,
                                             const VideoMode& video_mode);
  
   private:
@@ -337,7 +315,7 @@ index b544d3d134ce33f306bac604ef40a41d5f020cff..ac1087eb34bc705f0b5d9a390ae56493
    const bool host_function_table_;
  
 diff --git a/src/kernel/xboxkrnl/xboxkrnl_video.cpp b/src/kernel/xboxkrnl/xboxkrnl_video.cpp
-index 7f5d32edf391884579077bfe2c8116c31c41a9de..9247457ea3979956749ca4980e5ef5522961d02c 100644
+index 7f5d32e..9247457 100644
 --- a/src/kernel/xboxkrnl/xboxkrnl_video.cpp
 +++ b/src/kernel/xboxkrnl/xboxkrnl_video.cpp
 @@ -395,22 +395,33 @@ u32 VdIsHSIOTrainingSucceeded_entry() {
@@ -388,10 +366,10 @@ index 7f5d32edf391884579077bfe2c8116c31c41a9de..9247457ea3979956749ca4980e5ef552
  
  u32 VdRetrainEDRAMWorker_entry([[maybe_unused]] u32 unk0) {
 diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
-index 8da5d15104b05bae17e535b754681221ded18cd2..9f625feffdea2add5883bf3dc9ca8f6b85edca8a 100644
+index 81c5e46..fa92c40 100644
 --- a/src/xam/xam_content.cpp
 +++ b/src/xam/xam_content.cpp
-@@ -623,7 +623,10 @@ u32 XamContentLaunchImageInternalEx_entry(MappedVoid content, MappedString image
+@@ -613,7 +613,10 @@ u32 XamContentLaunchImageInternalEx_entry(MappedVoid content, MappedString image
        REXXAM_WARN("Failed to close rejected content launch: {}", closed.error().message);
      return kernel::X_ERROR_FILE_NOT_FOUND;
    }
@@ -404,7 +382,7 @@ index 8da5d15104b05bae17e535b754681221ded18cd2..9f625feffdea2add5883bf3dc9ca8f6b
      if (auto closed = manager.CloseContent("XSYSLAUNCH"); !closed)
        REXXAM_WARN("Failed to close unprepared content launch: {}", closed.error().message);
 diff --git a/tests/unit/gpu/null_command_processor_test.cpp b/tests/unit/gpu/null_command_processor_test.cpp
-index ae86faed6b5699565237c7c4fc4ddc097df52e02..5445ddb00f79b50201cbbc03af5127b1da5bebf0 100644
+index ae86fae..5445ddb 100644
 --- a/tests/unit/gpu/null_command_processor_test.cpp
 +++ b/tests/unit/gpu/null_command_processor_test.cpp
 @@ -94,9 +94,18 @@ REX_TEST_CASE_METHOD(Fixture, "Enabling the read pointer write back stores the r

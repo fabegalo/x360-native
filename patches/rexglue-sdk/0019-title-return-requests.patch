@@ -1,6 +1,5 @@
 diff --git a/include/rex/xam/loader_state.h b/include/rex/xam/loader_state.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..96346b019433b01ca1f914f6246d5040cc535103
 --- /dev/null
 +++ b/include/rex/xam/loader_state.h
 @@ -0,0 +1,24 @@
@@ -29,7 +28,7 @@ index 0000000000000000000000000000000000000000..96346b019433b01ca1f914f6246d5040
 +
 +}  // namespace rex::xam
 diff --git a/include/rex/xam/title_lifecycle.h b/include/rex/xam/title_lifecycle.h
-index 52bcaed953107ef608099f4d2b6baa77fb9bc2e8..a9ecc712a2b16152181d377ed2e5ee11fc85c71e 100644
+index 52bcaed..a9ecc71 100644
 --- a/include/rex/xam/title_lifecycle.h
 +++ b/include/rex/xam/title_lifecycle.h
 @@ -43,6 +43,7 @@ class IUISystem;
@@ -58,7 +57,7 @@ index 52bcaed953107ef608099f4d2b6baa77fb9bc2e8..a9ecc712a2b16152181d377ed2e5ee11
    /**
     * @return The manager, valid between AttachTitle and DetachTitle.
 diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
-index 1e2c628938a7b59a23f75d5f1006d655374f25dc..f1ced8a6a29b8cced1d9c02bc9a4286aec8f3674 100644
+index 1e2c628..f1ced8a 100644
 --- a/src/xam/xam_info.cpp
 +++ b/src/xam/xam_info.cpp
 @@ -297,6 +297,7 @@ void XamLoaderLaunchTitle_entry(MappedString raw_name_ptr, u32 flags) {
@@ -90,7 +89,7 @@ index 1e2c628938a7b59a23f75d5f1006d655374f25dc..f1ced8a6a29b8cced1d9c02bc9a4286a
    CurrentTitle().exit.TerminateTitle();
  }
 diff --git a/src/xam/xam_state.h b/src/xam/xam_state.h
-index d1d014e0bc9f2f5dabf0aff3814eda8ac78bbf4a..806f1baba7d0a53412a0889c47fe8fc8310c2103 100644
+index d1d014e..806f1ba 100644
 --- a/src/xam/xam_state.h
 +++ b/src/xam/xam_state.h
 @@ -27,6 +27,7 @@
@@ -116,7 +115,7 @@ index d1d014e0bc9f2f5dabf0aff3814eda8ac78bbf4a..806f1baba7d0a53412a0889c47fe8fc8
  class XAMState;
  
 diff --git a/src/xam/xam_title_lifecycle.cpp b/src/xam/xam_title_lifecycle.cpp
-index e66d11624102a7297a86d66fd53e7b626a1eb3d2..2f8608835fd6d23dd60da2512994975352a4da46 100644
+index e66d116..2f86088 100644
 --- a/src/xam/xam_title_lifecycle.cpp
 +++ b/src/xam/xam_title_lifecycle.cpp
 @@ -54,6 +54,7 @@ void XAMTitleLifecycle::DetachTitle() {
@@ -128,7 +127,7 @@ index e66d11624102a7297a86d66fd53e7b626a1eb3d2..2f8608835fd6d23dd60da25129949753
  IContentManager& XAMTitleLifecycle::GetContentManager() {
    return state_->GetContentManager();
 diff --git a/src/xam/xam_title_lifecycle.h b/src/xam/xam_title_lifecycle.h
-index 6a82b92fe6a101e70172d8e318d00e31cae40f70..03d067464c9791a7684fad204f216aa2b1688840 100644
+index 6a82b92..03d0674 100644
 --- a/src/xam/xam_title_lifecycle.h
 +++ b/src/xam/xam_title_lifecycle.h
 @@ -35,6 +35,7 @@ class XAMTitleLifecycle final : public IXAMTitleLifecycle, public IXAMTitleServi
@@ -140,10 +139,10 @@ index 6a82b92fe6a101e70172d8e318d00e31cae40f70..03d067464c9791a7684fad204f216aa2
    [[nodiscard]] u32 GetTitleID() const override;
    [[nodiscard]] std::unique_ptr<filesystem::IXDBFTitleData> GetTitleXDBF() const override;
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index 8213947dad2985204a4fc800e3b5f8055beb04cc..f6bca6ab58b11d3c91f091f6d45a0095f5233478 100644
+index 06af7fa..9734d92 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1285,3 +1285,30 @@ REX_TEST_CASE("profile setting sizing precedes account lookup for both exports",
+@@ -1220,3 +1220,30 @@ REX_TEST_CASE("profile setting sizing precedes account lookup for both exports",
      }
    });
  }

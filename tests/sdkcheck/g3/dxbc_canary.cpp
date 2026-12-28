@@ -48,7 +48,7 @@ std::vector<uint32_t> Microcode(bool unnormalized, bool offset_z,
 struct Op {
   uint32_t opcode;
   bool half, minus_half;
-  bool scalar_zero = false, scalar_255 = false;
+  bool scalar_min = false, scalar_max = false;
   bool physical_mask = false;
 };
 
@@ -73,8 +73,8 @@ std::vector<Op> ProgramOps(const std::vector<uint8_t>& blob) {
         op.minus_half |= words[w] == std::bit_cast<uint32_t>(-0.5f);
         op.physical_mask |= words[w] == 0x1FFFFFFC;
         if (words[w] == 0x4001 && w + 1 < at + length) {
-          op.scalar_zero |= words[w + 1] == 0;
-          op.scalar_255 |= words[w + 1] == std::bit_cast<uint32_t>(255.0f);
+          op.scalar_min |= words[w + 1] == std::bit_cast<uint32_t>(-256.0f);
+          op.scalar_max |= words[w + 1] == std::bit_cast<uint32_t>(256.0f);
         }
       }
       ops.push_back(op);
@@ -100,7 +100,7 @@ uint32_t CountLayerClamps(const std::vector<uint8_t>& blob) {
 // Counts ubfe (mip min/max), ieq, ushr, umax, movc: the locked mip size.
 uint32_t CountLockedMipSizes(const std::vector<uint8_t>& blob) {
   const auto ops = ProgramOps(blob);
-  const uint32_t sequence[] = {0x8A, 0x20, 0x55, 0x53, 0x37};
+  const uint32_t sequence[] = {0x8A, 0x55, 0x53, 0x20, 0x37};
   uint32_t count = 0;
   for (size_t j = 0; j + std::size(sequence) <= ops.size(); ++j) {
     bool match = true;
@@ -120,10 +120,10 @@ std::vector<uint32_t> VertexFetchMicrocode() {
           0x688u | (uint32_t(xenos::VertexFormat::k_32_32_32_32_FLOAT) << 16), 4};
 }
 
-// Official v0.14.0: mask base/size, add word offset, subtract base, compare, zero outside.
+// Mask base and size, form the inclusive upper bound, compare and zero outside.
 uint32_t CountVertexFetchBounds(const std::vector<uint8_t>& blob) {
   const auto ops = ProgramOps(blob);
-  const uint32_t sequence[] = {0x01, 0x1E, 0x1E, 0x4F, 0x01};
+  const uint32_t sequence[] = {0x01, 0x53, 0x1E, 0x37, 0x1E, 0x1E, 0x50, 0x01};
   uint32_t count = 0;
   for (size_t j = 0; j + std::size(sequence) <= ops.size(); ++j) {
     bool match = true;
@@ -154,10 +154,8 @@ std::vector<uint8_t> Translate(const std::vector<uint32_t>& code,
   modification &= ~DXBCShaderTranslator::Modification::kUnorm8Fixed16;
   if (premultiply) {
     DXBCShaderTranslator::Modification m(modification | extra);
-    m.pixel.rt0_premultiply_color_by_source_alpha = premultiply & 1;
-    m.pixel.rt0_premultiply_alpha_by_source_alpha = premultiply & 1;
-    m.pixel.rt0_blend_rgb_factor_for_premult = (premultiply & 2) ? xenos::BlendFactor::kSrcAlpha : xenos::BlendFactor::kOne;
-    m.pixel.rt0_blend_a_factor_for_premult = (premultiply & 2) ? xenos::BlendFactor::kSrcAlpha : xenos::BlendFactor::kOne;
+    m.pixel_rtv.premultiply_color_by_source_alpha = premultiply & 1;
+    m.pixel_rtv.premultiply_alpha_by_source_alpha = (premultiply >> 1) & 1;
     modification = m.value;
     extra = 0;
   }
@@ -200,12 +198,12 @@ int main(int argc, char** argv) {
   {
     using M = DXBCShaderTranslator::Modification;
     M m;
-    m.pixel.rt0_blend_rgb_factor_for_premult = xenos::BlendFactor::kSrcAlpha;
-    m.pixel.rt0_blend_a_factor_for_premult = xenos::BlendFactor::kOne;
+    m.pixel_rtv.premultiply_color_by_source_alpha = 1;
+    m.pixel_rtv.premultiply_alpha_by_source_alpha = 2;
     m.pixel.resolution_scale_native = m.pixel.zpd_total = m.pixel.rov_sample_counts = 1;
-    check(m.value == ShaderModificationKey((uint64_t(xenos::BlendFactor::kSrcAlpha) << 51) |
-        (uint64_t(xenos::BlendFactor::kOne) << 56) | (UINT64_C(1) << 61) | (UINT64_C(1) << 62),
-        UINT64_C(1) << 16), "DXBC Canary fields remain separate from local counters");
+    check(m.value == ShaderModificationKey((UINT64_C(1) << 49) | (UINT64_C(2) << 53),
+          (UINT64_C(3) << 12) | (UINT64_C(1) << 16)),
+          "Per-target premultiply masks remain separate from local counters");
     m.value = m.value | M::kMulscRTZ | M::kExtendedEDRAM | M::kTexturePointSnap;
     const auto local_key = m.value;
     m.pixel.rov_depth_stencil_disabled = 1;
@@ -222,19 +220,21 @@ int main(int argc, char** argv) {
   {
     const auto code = Microcode(false, false);
     const auto baseline = Translate(code);
-    const auto official = Translate(code, xenos::ShaderType::kPixel, false, false, 0, 1);
-    const auto local = Translate(code, xenos::ShaderType::kPixel, false, false, 0, 2);
+    const auto color = Translate(code, xenos::ShaderType::kPixel, false, false, 0, 1);
+    const auto alpha = Translate(code, xenos::ShaderType::kPixel, false, false, 0, 2);
     const auto combined = Translate(code, xenos::ShaderType::kPixel, false, false, 0, 3);
-    check(!official.empty() && official != baseline && official == local && official == combined,
-          "official and local MIN/MAX source-alpha factors multiply once");
+    check(!color.empty() && !alpha.empty() && !combined.empty() &&
+              color != baseline && alpha != baseline && color != alpha &&
+              combined != color && combined != alpha && combined != baseline,
+          "MIN/MAX color and alpha premultiplication are independently selectable");
   }
   for (auto opcode : {ucode::AluScalarOpcode::kMaxAs, ucode::AluScalarOpcode::kMaxAsf}) {
     const auto ops = ProgramOps(Translate(ScalarMicrocode(opcode)));
     unsigned clamps = 0;
     for (size_t i = 0; i + 1 < ops.size(); ++i)
-      clamps += ops[i].opcode == 0x34 && ops[i].scalar_zero &&
-                ops[i + 1].opcode == 0x33 && ops[i + 1].scalar_255;
-    check(clamps == 1, "scalar address register clamps to [0,255]");
+      clamps += ops[i].opcode == 0x34 && ops[i].scalar_min &&
+                ops[i + 1].opcode == 0x33 && ops[i + 1].scalar_max;
+    check(clamps == 1, "scalar address register clamps to [-256,256]");
   }
   {
     const auto code = Microcode(false, false);

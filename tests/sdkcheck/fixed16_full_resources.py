@@ -10,6 +10,8 @@ import argparse
 root = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--sdk-root', type=Path, default=root / 'external/rexglue-sdk')
+parser.add_argument('--generated', type=Path, required=True)
+parser.add_argument('--dxbc', action='store_true')
 args = parser.parse_args()
 shaders = args.sdk_root / 'src/gpu/xenos/shaders'
 sources = shaders / 'resolve_sources'
@@ -20,6 +22,24 @@ for filename, count in [('standard_generated.json', 44), ('generated.json', 20)]
     assert len(other['resources']) == count, filename
     for name, expected in other['sources'].items():
         assert sha((sources / name).read_bytes()) == expected, name
+    if filename == 'standard_generated.json':
+        # v0.16 builds ordinary resolves from HLSL, separately for each API.
+        # Keep the historical XESL source checks above and validate the bytes
+        # that the current SDK actually includes in the runtime.
+        expected = dict(line.split() for line in
+                        Path(__file__).with_name('resolve_kernels.sha256').read_text().splitlines())
+        assert expected.keys() == other['resources'].keys()
+        for name, digest in expected.items():
+            spirv = name.startswith('vulkan_spirv/')
+            if not spirv and not args.dxbc:
+                continue
+            text = (args.generated / name).read_text()
+            body = re.search(r'\[\]\s*=\s*\{(.*?)\};', text, re.S)[1]
+            values = [int(v, 0) for v in re.findall(r'0x[0-9a-fA-F]+|\b[0-9]+\b', body)]
+            binary = struct.pack('<' + 'I' * len(values), *values) if spirv else bytes(values)
+            assert binary[:4] == (b'\x03\x02\x23\x07' if spirv else b'DXBC'), name
+            assert sha(binary) == digest, name
+        continue
     for name, record in other['resources'].items():
         text = (shaders / name).read_text()
         body = re.search(r'\[\]\s*=\s*\{(.*?)\};', text, re.S)[1]

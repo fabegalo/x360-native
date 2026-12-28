@@ -3,18 +3,18 @@
 #include <d3d12.h>
 namespace x360n::native {
 namespace tessellation_bytecode {
-#include "src/gpu/xenos/shaders/bytecode/d3d12_5_1/tessellation_indexed_vs.h"
-#include "src/gpu/xenos/shaders/bytecode/d3d12_5_1/tessellation_adaptive_vs.h"
-#include "src/gpu/xenos/shaders/bytecode/d3d12_5_1/discrete_triangle_3cp_hs.h"
-#include "src/gpu/xenos/shaders/bytecode/d3d12_5_1/discrete_triangle_1cp_hs.h"
-#include "src/gpu/xenos/shaders/bytecode/d3d12_5_1/discrete_quad_4cp_hs.h"
-#include "src/gpu/xenos/shaders/bytecode/d3d12_5_1/discrete_quad_1cp_hs.h"
-#include "src/gpu/xenos/shaders/bytecode/d3d12_5_1/continuous_triangle_3cp_hs.h"
-#include "src/gpu/xenos/shaders/bytecode/d3d12_5_1/continuous_triangle_1cp_hs.h"
-#include "src/gpu/xenos/shaders/bytecode/d3d12_5_1/continuous_quad_4cp_hs.h"
-#include "src/gpu/xenos/shaders/bytecode/d3d12_5_1/continuous_quad_1cp_hs.h"
-#include "src/gpu/xenos/shaders/bytecode/d3d12_5_1/adaptive_triangle_hs.h"
-#include "src/gpu/xenos/shaders/bytecode/d3d12_5_1/adaptive_quad_hs.h"
+#include "gpu/xenos/shaders/bytecode/d3d12_5_1/tessellation_indexed_vs.h"
+#include "gpu/xenos/shaders/bytecode/d3d12_5_1/tessellation_adaptive_vs.h"
+#include "gpu/xenos/shaders/bytecode/d3d12_5_1/discrete_triangle_3cp_hs.h"
+#include "gpu/xenos/shaders/bytecode/d3d12_5_1/discrete_triangle_1cp_hs.h"
+#include "gpu/xenos/shaders/bytecode/d3d12_5_1/discrete_quad_4cp_hs.h"
+#include "gpu/xenos/shaders/bytecode/d3d12_5_1/discrete_quad_1cp_hs.h"
+#include "gpu/xenos/shaders/bytecode/d3d12_5_1/continuous_triangle_3cp_hs.h"
+#include "gpu/xenos/shaders/bytecode/d3d12_5_1/continuous_triangle_1cp_hs.h"
+#include "gpu/xenos/shaders/bytecode/d3d12_5_1/continuous_quad_4cp_hs.h"
+#include "gpu/xenos/shaders/bytecode/d3d12_5_1/continuous_quad_1cp_hs.h"
+#include "gpu/xenos/shaders/bytecode/d3d12_5_1/adaptive_triangle_hs.h"
+#include "gpu/xenos/shaders/bytecode/d3d12_5_1/adaptive_quad_hs.h"
 }
 inline void SetTessellationStages(D3D12_GRAPHICS_PIPELINE_STATE_DESC& pd, const Tessellation& t) {
   using namespace tessellation_bytecode;

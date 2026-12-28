@@ -1,8 +1,8 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 7f677cff25487419d38520917000e707342201eb..ed8f323014d44c19f16df441b36012b69a72a3a7 100644
+index acdfc40..d4c4d57 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -48,6 +48,7 @@
+@@ -48,6 +48,7 @@ option(REXGLUE_BUILD_TESTS "Build unit tests" ${PROJECT_IS_TOP_LEVEL})
  option(REXGLUE_BUILD_PPC_TESTS "Build PPC instruction tests" OFF)
  option(REXGLUE_ENABLE_SANITIZERS "Enable UndefinedBehaviorSanitizer" OFF)
  option(REXGLUE_ENABLE_TSAN "Enable ThreadSanitizer" OFF)
@@ -12,7 +12,6 @@ index 7f677cff25487419d38520917000e707342201eb..ed8f323014d44c19f16df441b36012b6
  option(REXGLUE_VERIFY_HEADERS "Create the CMake targets that compile each public header alone" OFF)
 diff --git a/cmake/rexglue_fidelityfx.cmake b/cmake/rexglue_fidelityfx.cmake
 new file mode 100644
-index 0000000000000000000000000000000000000000..8170bf8d47f2ddb70ca91afbe538c0e2edbb4873
 --- /dev/null
 +++ b/cmake/rexglue_fidelityfx.cmake
 @@ -0,0 +1,139 @@
@@ -156,11 +155,11 @@ index 0000000000000000000000000000000000000000..8170bf8d47f2ddb70ca91afbe538c0e2
 +  endif()
 +endforeach()
 diff --git a/src/base/settings/aliases.cpp b/src/base/settings/aliases.cpp
-index abaf6a7a47b51ece380a53cf4e786194966a2557..9c4403e5f7e509d8f3fedba5e258358a924028ce 100644
+index aa3eb7d..d02d07f 100644
 --- a/src/base/settings/aliases.cpp
 +++ b/src/base/settings/aliases.cpp
-@@ -23,6 +23,13 @@ constexpr std::pair<const char*, const char*> kAliases[] = {
-     {"xenos.allow_invalid_fetch_constants", "gpu.xenos.allow_invalid_fetch_constants"},
+@@ -22,6 +22,13 @@ constexpr std::pair<const char*, const char*> kAliases[] = {
+     {"xenos.query_occlusion_fake_sample_count", "gpu.xenos.query_occlusion_fake_sample_count"},
      {"xenos.dump_shaders", "gpu.xenos.dump_shaders"},
      {"xenos.swap_post_effect", "gpu.xenos.swap_post_effect"},
 +    {"present_effect", "gpu.xenos.present_effect"},
@@ -174,10 +173,10 @@ index abaf6a7a47b51ece380a53cf4e786194966a2557..9c4403e5f7e509d8f3fedba5e258358a
      {"xenos.mrt_edram_used_range_clamp_to_min", "gpu.xenos.mrt_edram_used_range_clamp_to_min"},
      {"xenos.execute_unclipped_draw_vs_on_cpu_for_psi_render_backend",
 diff --git a/src/gpu/xenos/CMakeLists.txt b/src/gpu/xenos/CMakeLists.txt
-index 277f2dc8c54bf7e8119d2bf7d44fb9c6ec71d519..54c91d9b87238618a2a51a21b47476347146aea0 100644
+index e64e863..6b917d9 100644
 --- a/src/gpu/xenos/CMakeLists.txt
 +++ b/src/gpu/xenos/CMakeLists.txt
-@@ -223,3 +223,17 @@ if (REXGLUE_GPU_D3D12)
+@@ -347,3 +347,17 @@ if (REXGLUE_GPU_D3D12)
      )
    endif ()
  endif ()
@@ -196,11 +195,11 @@ index 277f2dc8c54bf7e8119d2bf7d44fb9c6ec71d519..54c91d9b87238618a2a51a21b4747634
 +  endforeach()
 +endif()
 diff --git a/src/gpu/xenos/host/d3d12/d3d12_presenter.cpp b/src/gpu/xenos/host/d3d12/d3d12_presenter.cpp
-index b23476f88762e9d615cd6fd940a83c340a8c15e4..d23a6b0b189b6fae0533fddec59afddbb5824117 100644
+index be8c0b4..89438da 100644
 --- a/src/gpu/xenos/host/d3d12/d3d12_presenter.cpp
 +++ b/src/gpu/xenos/host/d3d12/d3d12_presenter.cpp
-@@ -31,11 +31,26 @@
- #include <rex/platform/perf.h>
+@@ -30,11 +30,26 @@
+ #include <string>
  #endif
  
 +#if defined(REX_HAS_FIDELITYFX_RUNTIME) && REX_HAS_FIDELITYFX_RUNTIME
@@ -226,14 +225,14 @@ index b23476f88762e9d615cd6fd940a83c340a8c15e4..d23a6b0b189b6fae0533fddec59afddb
  #include "gpu/xenos/host/shaders/bytecode/d3d12_5_1/guest_output_triangle_strip_rect_vs.h"
  }  // namespace shaders
  
-@@ -56,7 +71,142 @@
+@@ -55,8 +70,143 @@ D3D12Presenter::~D3D12Presenter() {
    paint_context_.AwaitSwapChainUsageCompletion();
    guest_output_resource_refresher_submission_tracker_.Shutdown();
    ui_submission_tracker_.Shutdown();
 +#if defined(REX_HAS_FIDELITYFX_RUNTIME) && REX_HAS_FIDELITYFX_RUNTIME
 +  DestroyTemporalUpscalerContext();
 +#endif
- }
++}
 +
 +#if defined(REX_HAS_FIDELITYFX_RUNTIME) && REX_HAS_FIDELITYFX_RUNTIME
 +void D3D12Presenter::DestroyTemporalUpscalerContext() {
@@ -302,8 +301,8 @@ index b23476f88762e9d615cd6fd940a83c340a8c15e4..d23a6b0b189b6fae0533fddec59afddb
 +  }
 +
 +  return temporal_upscaler_context_ != nullptr;
-+}
-+
+ }
+ 
 +bool D3D12Presenter::DispatchTemporalUpscaler(ID3D12GraphicsCommandList* command_list,
 +                                              ID3D12Resource* input_resource, uint32_t input_width,
 +                                              uint32_t input_height,
@@ -366,19 +365,17 @@ index b23476f88762e9d615cd6fd940a83c340a8c15e4..d23a6b0b189b6fae0533fddec59afddb
 +  return true;
 +}
 +#endif
- 
++
  gpu::Surface::TypeFlags D3D12Presenter::GetSupportedSurfaceTypes() const {
    gpu::Surface::TypeFlags types = 0;
-@@ -311,12 +461,22 @@
+ #if WINAPI_FAMILY_PARTITION(WINAPI_PARTITION_DESKTOP | WINAPI_PARTITION_GAMES)
+@@ -317,9 +467,19 @@ Presenter::PaintResult D3D12Presenter::DriverPaintAndPresent(bool execute_ui_dra
          D3D12_REQ_TEXTURE2D_U_OR_V_DIMENSION, D3D12_REQ_TEXTURE2D_U_OR_V_DIMENSION,
          guest_output_paint_config);
  
 -    if (guest_output_flow.has_effect &&
 -        !guest_output_paint_pipelines_[static_cast<size_t>(guest_output_flow.effect)]) {
 -      guest_output_flow.has_effect = false;
--    }
--
--    if (guest_output_flow.has_effect) {
 +    // Check if all guest output paint effects are supported by the
 +    // implementation.
 +    if (guest_output_flow.effect_count) {
@@ -392,20 +389,15 @@ index b23476f88762e9d615cd6fd940a83c340a8c15e4..d23a6b0b189b6fae0533fddec59afddb
 +          break;
 +        }
 +      }
-+    }
-+
-+    if (guest_output_flow.effect_count) {
-       ID3D12DescriptorHeap* view_heap = paint_context_.view_heap.Get();
-       D3D12_CPU_DESCRIPTOR_HANDLE view_heap_cpu_start =
-           view_heap->GetCPUDescriptorHandleForHeapStart();
-@@ -370,120 +530,389 @@
+     }
+ 
+     if (guest_output_flow.has_effect) {
+@@ -377,120 +537,389 @@ Presenter::PaintResult D3D12Presenter::DriverPaintAndPresent(bool execute_ui_dra
                                           static_cast<u32>(guest_output_resource_paint_ref_index)));
        }
  
 -      paint_context_.guest_output_resource_paint_refs[guest_output_resource_paint_ref_index].first =
 -          current_paint_submission;
--
--      command_list->SetDescriptorHeaps(1, &view_heap);
 +      // Make sure intermediate textures of the needed size are available, and
 +      // unneeded intermediate textures are destroyed.
 +      for (size_t i = 0; i < kMaxGuestOutputPaintEffects - 1; ++i) {
@@ -491,7 +483,8 @@ index b23476f88762e9d615cd6fd940a83c340a8c15e4..d23a6b0b189b6fae0533fddec59afddb
 +          }
 +        }
 +      }
-+
+ 
+-      command_list->SetDescriptorHeaps(1, &view_heap);
 +      if (guest_output_flow.effect_count) {
 +        paint_context_.guest_output_resource_paint_refs[guest_output_resource_paint_ref_index]
 +            .first = current_paint_submission;
@@ -501,19 +494,6 @@ index b23476f88762e9d615cd6fd940a83c340a8c15e4..d23a6b0b189b6fae0533fddec59afddb
  
        D3D12_GPU_DESCRIPTOR_HANDLE view_heap_gpu_start =
            view_heap->GetGPUDescriptorHandleForHeapStart();
--
--      GuestOutputPaintEffect effect = guest_output_flow.effect;
--
--      if (!back_buffer_acquired) {
--        D3D12_RESOURCE_BARRIER barrier_present_to_rtv;
--        barrier_present_to_rtv.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
--        barrier_present_to_rtv.Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
--        barrier_present_to_rtv.Transition.pResource = back_buffer;
--        barrier_present_to_rtv.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
--        barrier_present_to_rtv.Transition.StateBefore = D3D12_RESOURCE_STATE_PRESENT;
--        barrier_present_to_rtv.Transition.StateAfter = D3D12_RESOURCE_STATE_RENDER_TARGET;
--        command_list->ResourceBarrier(1, &barrier_present_to_rtv);
--        back_buffer_acquired = true;
 +      [[maybe_unused]] bool temporal_effect_selected = false;
 +#if defined(REX_HAS_FIDELITYFX_RUNTIME) && REX_HAS_FIDELITYFX_RUNTIME
 +      temporal_effect_selected =
@@ -537,7 +517,24 @@ index b23476f88762e9d615cd6fd940a83c340a8c15e4..d23a6b0b189b6fae0533fddec59afddb
 +#else
 +        bool use_temporal_upscaler = false;
 +#endif
-+
+ 
+-      GuestOutputPaintEffect effect = guest_output_flow.effect;
+-
+-      if (!back_buffer_acquired) {
+-        D3D12_RESOURCE_BARRIER barrier_present_to_rtv;
+-        barrier_present_to_rtv.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+-        barrier_present_to_rtv.Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
+-        barrier_present_to_rtv.Transition.pResource = back_buffer;
+-        barrier_present_to_rtv.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+-        barrier_present_to_rtv.Transition.StateBefore = D3D12_RESOURCE_STATE_PRESENT;
+-        barrier_present_to_rtv.Transition.StateAfter = D3D12_RESOURCE_STATE_RENDER_TARGET;
+-        command_list->ResourceBarrier(1, &barrier_present_to_rtv);
+-        back_buffer_acquired = true;
+-      }
+-      if (!back_buffer_bound) {
+-        command_list->OMSetRenderTargets(1, &back_buffer_rtv, TRUE, nullptr);
+-        back_buffer_bound = true;
+-      }
 +        ID3D12Resource* effect_dest_resource;
 +        int32_t effect_rect_x, effect_rect_y;
 +        D3D12_RESOURCE_STATES non_final_write_state = use_temporal_upscaler
@@ -579,7 +576,70 @@ index b23476f88762e9d615cd6fd940a83c340a8c15e4..d23a6b0b189b6fae0533fddec59afddb
 +          effect_rect_x = 0;
 +          effect_rect_y = 0;
 +        }
-+
+ 
+-      D3D12_RESOURCE_DESC back_buffer_desc = back_buffer->GetDesc();
+-      D3D12_VIEWPORT viewport;
+-      viewport.TopLeftX = 0.0f;
+-      viewport.TopLeftY = 0.0f;
+-      viewport.Width = static_cast<f32>(back_buffer_desc.Width);
+-      viewport.Height = static_cast<f32>(back_buffer_desc.Height);
+-      viewport.MinDepth = 0.0f;
+-      viewport.MaxDepth = 1.0f;
+-      command_list->RSSetViewports(1, &viewport);
+-      D3D12_RECT scissor;
+-      scissor.left = 0;
+-      scissor.top = 0;
+-      scissor.right = static_cast<LONG>(back_buffer_desc.Width);
+-      scissor.bottom = static_cast<LONG>(back_buffer_desc.Height);
+-      command_list->RSSetScissorRects(1, &scissor);
+-
+-      command_list->SetPipelineState(
+-          guest_output_paint_pipelines_[static_cast<size_t>(effect)].Get());
+-      GuestOutputPaintRootSignatureIndex guest_output_paint_root_signature_index =
+-          GetGuestOutputPaintRootSignatureIndex(effect);
+-      command_list->SetGraphicsRootSignature(
+-          guest_output_paint_root_signatures_[static_cast<size_t>(
+-                                                  guest_output_paint_root_signature_index)]
+-              .Get());
+-
+-      UINT effect_src_view_index = static_cast<UINT>(PaintContext::kViewIndexGuestOutput0SRV +
+-                                                     guest_output_resource_paint_ref_index);
+-      command_list->SetGraphicsRootDescriptorTable(
+-          static_cast<UINT>(GuestOutputPaintRootParameter::kSource),
+-          provider_.OffsetViewDescriptor(view_heap_gpu_start, effect_src_view_index));
+-
+-      GuestOutputPaintRectangleConstants effect_rect_constants;
+-      f32 effect_x_to_ndc = 2.0f / viewport.Width;
+-      f32 effect_y_to_ndc = 2.0f / viewport.Height;
+-      effect_rect_constants.x =
+-          -1.0f + static_cast<f32>(guest_output_flow.output_x) * effect_x_to_ndc;
+-      effect_rect_constants.y =
+-          1.0f - static_cast<f32>(guest_output_flow.output_y) * effect_y_to_ndc;
+-      effect_rect_constants.width =
+-          static_cast<f32>(guest_output_flow.effect_output_size.first) * effect_x_to_ndc;
+-      effect_rect_constants.height =
+-          -static_cast<f32>(guest_output_flow.effect_output_size.second) * effect_y_to_ndc;
+-      command_list->SetGraphicsRoot32BitConstants(
+-          static_cast<UINT>(GuestOutputPaintRootParameter::kRectangle),
+-          sizeof(effect_rect_constants) / sizeof(u32), &effect_rect_constants, 0);
+-
+-      UINT effect_constants_size = 0;
+-      union {
+-        BilinearConstants bilinear;
+-      } effect_constants;
+-      switch (guest_output_paint_root_signature_index) {
+-        case kGuestOutputPaintRootSignatureIndexBilinear: {
+-          effect_constants_size = sizeof(effect_constants.bilinear);
+-          effect_constants.bilinear.Initialize(guest_output_flow);
+-        } break;
+-        default:
+-          break;
+-      }
+-      if (effect_constants_size) {
+-        command_list->SetGraphicsRoot32BitConstants(
+-            static_cast<UINT>(GuestOutputPaintRootParameter::kEffectConstants),
+-            effect_constants_size / sizeof(u32), &effect_constants, 0);
+-      }
 +#if defined(REX_HAS_FIDELITYFX_RUNTIME) && REX_HAS_FIDELITYFX_RUNTIME
 +        bool temporal_dispatch_done = false;
 +        if (use_temporal_upscaler) {
@@ -713,7 +773,24 @@ index b23476f88762e9d615cd6fd940a83c340a8c15e4..d23a6b0b189b6fae0533fddec59afddb
 +                UINT(GuestOutputPaintRootParameter::kEffectConstants),
 +                effect_constants_size / sizeof(uint32_t), &effect_constants, 0);
 +          }
-+
+ 
+-      command_list->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+-      command_list->DrawInstanced(4, 1, 0, 0);
+-
+-      if (guest_output_flow.letterbox_clear_rectangle_count) {
+-        D3D12_RECT letterbox_clear_d3d12_rectangles[GuestOutputPaintFlow::kMaxClearRectangles];
+-        for (size_t i = 0; i < guest_output_flow.letterbox_clear_rectangle_count; ++i) {
+-          D3D12_RECT& letterbox_clear_d3d12_rectangle = letterbox_clear_d3d12_rectangles[i];
+-          const GuestOutputPaintFlow::ClearRectangle& letterbox_clear_rectangle =
+-              guest_output_flow.letterbox_clear_rectangles[i];
+-          letterbox_clear_d3d12_rectangle.left = static_cast<LONG>(letterbox_clear_rectangle.x);
+-          letterbox_clear_d3d12_rectangle.top = static_cast<LONG>(letterbox_clear_rectangle.y);
+-          letterbox_clear_d3d12_rectangle.right =
+-              static_cast<LONG>(letterbox_clear_rectangle.x) +
+-              static_cast<LONG>(letterbox_clear_rectangle.width);
+-          letterbox_clear_d3d12_rectangle.bottom =
+-              static_cast<LONG>(letterbox_clear_rectangle.y) +
+-              static_cast<LONG>(letterbox_clear_rectangle.height);
 +          command_list->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
 +          command_list->DrawInstanced(4, 1, 0, 0);
 +          drew_graphics_effect = true;
@@ -799,105 +876,18 @@ index b23476f88762e9d615cd6fd940a83c340a8c15e4..d23a6b0b189b6fae0533fddec59afddb
 +          if (barrier_count) {
 +            command_list->ResourceBarrier(barrier_count, barriers);
 +          }
-+        }
-       }
--      if (!back_buffer_bound) {
--        command_list->OMSetRenderTargets(1, &back_buffer_rtv, TRUE, nullptr);
--        back_buffer_bound = true;
-       }
--
--      D3D12_RESOURCE_DESC back_buffer_desc = back_buffer->GetDesc();
--      D3D12_VIEWPORT viewport;
--      viewport.TopLeftX = 0.0f;
--      viewport.TopLeftY = 0.0f;
--      viewport.Width = static_cast<f32>(back_buffer_desc.Width);
--      viewport.Height = static_cast<f32>(back_buffer_desc.Height);
--      viewport.MinDepth = 0.0f;
--      viewport.MaxDepth = 1.0f;
--      command_list->RSSetViewports(1, &viewport);
--      D3D12_RECT scissor;
--      scissor.left = 0;
--      scissor.top = 0;
--      scissor.right = static_cast<LONG>(back_buffer_desc.Width);
--      scissor.bottom = static_cast<LONG>(back_buffer_desc.Height);
--      command_list->RSSetScissorRects(1, &scissor);
--
--      command_list->SetPipelineState(
--          guest_output_paint_pipelines_[static_cast<size_t>(effect)].Get());
--      GuestOutputPaintRootSignatureIndex guest_output_paint_root_signature_index =
--          GetGuestOutputPaintRootSignatureIndex(effect);
--      command_list->SetGraphicsRootSignature(
--          guest_output_paint_root_signatures_[static_cast<size_t>(
--                                                  guest_output_paint_root_signature_index)]
--              .Get());
--
--      UINT effect_src_view_index = static_cast<UINT>(PaintContext::kViewIndexGuestOutput0SRV +
--                                                     guest_output_resource_paint_ref_index);
--      command_list->SetGraphicsRootDescriptorTable(
--          static_cast<UINT>(GuestOutputPaintRootParameter::kSource),
--          provider_.OffsetViewDescriptor(view_heap_gpu_start, effect_src_view_index));
--
--      GuestOutputPaintRectangleConstants effect_rect_constants;
--      f32 effect_x_to_ndc = 2.0f / viewport.Width;
--      f32 effect_y_to_ndc = 2.0f / viewport.Height;
--      effect_rect_constants.x =
--          -1.0f + static_cast<f32>(guest_output_flow.output_x) * effect_x_to_ndc;
--      effect_rect_constants.y =
--          1.0f - static_cast<f32>(guest_output_flow.output_y) * effect_y_to_ndc;
--      effect_rect_constants.width =
--          static_cast<f32>(guest_output_flow.effect_output_size.first) * effect_x_to_ndc;
--      effect_rect_constants.height =
--          -static_cast<f32>(guest_output_flow.effect_output_size.second) * effect_y_to_ndc;
--      command_list->SetGraphicsRoot32BitConstants(
--          static_cast<UINT>(GuestOutputPaintRootParameter::kRectangle),
--          sizeof(effect_rect_constants) / sizeof(u32), &effect_rect_constants, 0);
--
--      UINT effect_constants_size = 0;
--      union {
--        BilinearConstants bilinear;
--      } effect_constants;
--      switch (guest_output_paint_root_signature_index) {
--        case kGuestOutputPaintRootSignatureIndexBilinear: {
--          effect_constants_size = sizeof(effect_constants.bilinear);
--          effect_constants.bilinear.Initialize(guest_output_flow);
--        } break;
--        default:
--          break;
--      }
--      if (effect_constants_size) {
--        command_list->SetGraphicsRoot32BitConstants(
--            static_cast<UINT>(GuestOutputPaintRootParameter::kEffectConstants),
--            effect_constants_size / sizeof(u32), &effect_constants, 0);
--      }
--
--      command_list->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
--      command_list->DrawInstanced(4, 1, 0, 0);
--
--      if (guest_output_flow.letterbox_clear_rectangle_count) {
--        D3D12_RECT letterbox_clear_d3d12_rectangles[GuestOutputPaintFlow::kMaxClearRectangles];
--        for (size_t i = 0; i < guest_output_flow.letterbox_clear_rectangle_count; ++i) {
--          D3D12_RECT& letterbox_clear_d3d12_rectangle = letterbox_clear_d3d12_rectangles[i];
--          const GuestOutputPaintFlow::ClearRectangle& letterbox_clear_rectangle =
--              guest_output_flow.letterbox_clear_rectangles[i];
--          letterbox_clear_d3d12_rectangle.left = static_cast<LONG>(letterbox_clear_rectangle.x);
--          letterbox_clear_d3d12_rectangle.top = static_cast<LONG>(letterbox_clear_rectangle.y);
--          letterbox_clear_d3d12_rectangle.right =
--              static_cast<LONG>(letterbox_clear_rectangle.x) +
--              static_cast<LONG>(letterbox_clear_rectangle.width);
--          letterbox_clear_d3d12_rectangle.bottom =
--              static_cast<LONG>(letterbox_clear_rectangle.y) +
--              static_cast<LONG>(letterbox_clear_rectangle.height);
--        }
+         }
 -        command_list->ClearRenderTargetView(
 -            back_buffer_rtv, kBackBufferClearColor,
 -            static_cast<UINT>(guest_output_flow.letterbox_clear_rectangle_count),
 -            letterbox_clear_d3d12_rectangles);
--      }
+       }
 -      back_buffer_clear_needed = false;
++      }
      }
    }
  
-@@ -581,6 +1010,11 @@
+@@ -592,6 +1021,11 @@ bool D3D12Presenter::InitializeSurfaceIndependent() {
  
    ID3D12Device* device = provider_.GetDevice();
  
@@ -909,7 +899,7 @@ index b23476f88762e9d615cd6fd940a83c340a8c15e4..d23a6b0b189b6fae0533fddec59afddb
    D3D12_ROOT_PARAMETER
    guest_output_paint_root_parameters[static_cast<UINT>(GuestOutputPaintRootParameter::kCount)];
    D3D12_DESCRIPTOR_RANGE guest_output_paint_root_descriptor_range_source;
-@@ -655,6 +1089,66 @@
+@@ -666,6 +1100,66 @@ bool D3D12Presenter::InitializeSurfaceIndependent() {
      *(guest_output_paint_root_signatures_[kGuestOutputPaintRootSignatureIndexBilinear]
            .ReleaseAndGetAddressOf()) = guest_output_paint_root_signature;
    }
@@ -976,7 +966,7 @@ index b23476f88762e9d615cd6fd940a83c340a8c15e4..d23a6b0b189b6fae0533fddec59afddb
  
    auto guest_output_paint_pipeline_desc = objects::BuildGraphicsPipelineStateDesc();
    guest_output_paint_pipeline_desc.VS.pShaderBytecode = shaders::kGuestOutputTriangleStripRectVS;
-@@ -682,6 +1176,48 @@
+@@ -693,6 +1187,48 @@ bool D3D12Presenter::InitializeSurfaceIndependent() {
          guest_output_paint_pipeline_desc.PS.BytecodeLength =
              sizeof(shaders::kGuestOutputBilinearDitherPS);
          break;
@@ -1025,7 +1015,7 @@ index b23476f88762e9d615cd6fd940a83c340a8c15e4..d23a6b0b189b6fae0533fddec59afddb
        default:
          continue;
      }
-@@ -689,13 +1225,27 @@
+@@ -700,13 +1236,27 @@ bool D3D12Presenter::InitializeSurfaceIndependent() {
          guest_output_paint_root_signatures_[GetGuestOutputPaintRootSignatureIndex(
                                                  guest_output_paint_effect)]
              .Get();
@@ -1058,10 +1048,10 @@ index b23476f88762e9d615cd6fd940a83c340a8c15e4..d23a6b0b189b6fae0533fddec59afddb
    }
  
 diff --git a/src/gpu/xenos/host/d3d12/d3d12_presenter.h b/src/gpu/xenos/host/d3d12/d3d12_presenter.h
-index 0c42b5db47382b052fcf9e7be12634a52bf6b031..6cb2355eeb0d84c690285d7524c26bc573c43052 100644
+index 173fa78..bb5a330 100644
 --- a/src/gpu/xenos/host/d3d12/d3d12_presenter.h
 +++ b/src/gpu/xenos/host/d3d12/d3d12_presenter.h
-@@ -59,7 +59,9 @@ class D3D12Presenter final : public Presenter {
+@@ -60,7 +60,9 @@ class D3D12Presenter final : public Presenter {
    static constexpr D3D12_RESOURCE_STATES kGuestOutputInternalState =
        D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
  
@@ -1072,7 +1062,7 @@ index 0c42b5db47382b052fcf9e7be12634a52bf6b031..6cb2355eeb0d84c690285d7524c26bc5
    static constexpr DXGI_FORMAT kSwapChainFormat = DXGI_FORMAT_B8G8R8A8_UNORM;
  
    /** Refresh context whose callback must use the main direct queue of the provider. */
-@@ -142,6 +144,12 @@ class D3D12Presenter final : public Presenter {
+@@ -143,6 +145,12 @@ class D3D12Presenter final : public Presenter {
  
    enum GuestOutputPaintRootSignatureIndex : u8 {
      kGuestOutputPaintRootSignatureIndexBilinear,
@@ -1085,7 +1075,7 @@ index 0c42b5db47382b052fcf9e7be12634a52bf6b031..6cb2355eeb0d84c690285d7524c26bc5
  
      kGuestOutputPaintRootSignatureCount,
    };
-@@ -152,6 +160,19 @@ class D3D12Presenter final : public Presenter {
+@@ -153,6 +161,19 @@ class D3D12Presenter final : public Presenter {
        case GuestOutputPaintEffect::kBilinear:
        case GuestOutputPaintEffect::kBilinearDither:
          return kGuestOutputPaintRootSignatureIndexBilinear;
@@ -1105,7 +1095,7 @@ index 0c42b5db47382b052fcf9e7be12634a52bf6b031..6cb2355eeb0d84c690285d7524c26bc5
        default:
          REX_UNHANDLED_CASE(effect);
          return kGuestOutputPaintRootSignatureCount;
-@@ -166,15 +187,25 @@ class D3D12Presenter final : public Presenter {
+@@ -167,15 +188,25 @@ class D3D12Presenter final : public Presenter {
      enum RTVIndex : u8 {
        kRTVIndexSwapChainBuffer0,
  
@@ -1133,7 +1123,7 @@ index 0c42b5db47382b052fcf9e7be12634a52bf6b031..6cb2355eeb0d84c690285d7524c26bc5
      void AwaitSwapChainUsageCompletion() {
        present_submission_tracker.AwaitAllSubmissionsCompletion();
        paint_submission_tracker.AwaitAllSubmissionsCompletion();
-@@ -204,8 +235,17 @@ class D3D12Presenter final : public Presenter {
+@@ -205,8 +236,17 @@ class D3D12Presenter final : public Presenter {
      std::array<std::pair<UINT64, Microsoft::WRL::ComPtr<ID3D12Resource>>, kGuestOutputMailboxSize>
          guest_output_resource_paint_refs;
  
@@ -1153,7 +1143,7 @@ index 0c42b5db47382b052fcf9e7be12634a52bf6b031..6cb2355eeb0d84c690285d7524c26bc5
      bool swap_chain_allows_tearing = false;
      Microsoft::WRL::ComPtr<IDXGISwapChain3> swap_chain;
      std::array<Microsoft::WRL::ComPtr<ID3D12Resource>, kSwapChainBufferCount> swap_chain_buffers;
-@@ -213,6 +253,17 @@ class D3D12Presenter final : public Presenter {
+@@ -214,6 +254,17 @@ class D3D12Presenter final : public Presenter {
  
    bool InitializeSurfaceIndependent();
  
@@ -1171,7 +1161,7 @@ index 0c42b5db47382b052fcf9e7be12634a52bf6b031..6cb2355eeb0d84c690285d7524c26bc5
    const D3D12Provider& provider_;
  
    /** True when DXGI supports DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING, used for variable refresh rate. */
-@@ -221,9 +272,10 @@ class D3D12Presenter final : public Presenter {
+@@ -222,9 +273,10 @@ class D3D12Presenter final : public Presenter {
    /** Destroyed only after awaiting main target usage completion. */
    std::array<Microsoft::WRL::ComPtr<ID3D12RootSignature>, kGuestOutputPaintRootSignatureCount>
        guest_output_paint_root_signatures_;
@@ -1185,27 +1175,11 @@ index 0c42b5db47382b052fcf9e7be12634a52bf6b031..6cb2355eeb0d84c690285d7524c26bc5
  
    /**
     * Pairs of the refresher fence value of the last refresh and the nullable guest output texture.
-@@ -242,6 +294,15 @@ class D3D12Presenter final : public Presenter {
-    * shuts down the presenter.
-    */
-   PaintContext paint_context_;
-+
-+#if defined(REX_HAS_FIDELITYFX_RUNTIME) && REX_HAS_FIDELITYFX_RUNTIME
-+  void* temporal_upscaler_context_ = nullptr;
-+  uint32_t temporal_upscaler_max_render_width_ = 0;
-+  uint32_t temporal_upscaler_max_render_height_ = 0;
-+  uint32_t temporal_upscaler_max_output_width_ = 0;
-+  uint32_t temporal_upscaler_max_output_height_ = 0;
-+  bool temporal_upscaler_provider_logged_ = false;
-+#endif
- };
- 
- }  // namespace rex::gpu::d3d12
 diff --git a/src/gpu/xenos/host/presenter.cpp b/src/gpu/xenos/host/presenter.cpp
-index bbe01cfcf5487a54c5f909f2554c7acb85487dec..34a9800b7d71ba1090305563305d530048fcfb23 100644
+index 9d9ab84..1ef81ea 100644
 --- a/src/gpu/xenos/host/presenter.cpp
 +++ b/src/gpu/xenos/host/presenter.cpp
-@@ -26,13 +26,198 @@
+@@ -30,13 +30,198 @@
  #include "gpu/xenos/host/presenter.h"
  
  #include "gpu/xenos/xenos_graphics_driver_base.h"
@@ -1404,7 +1378,7 @@ index bbe01cfcf5487a54c5f909f2554c7acb85487dec..34a9800b7d71ba1090305563305d5300
    config.SetDither(settings.present_dither.Get());
    return config;
  }
-@@ -456,18 +641,200 @@
+@@ -460,18 +645,200 @@ Presenter::GuestOutputPaintFlow Presenter::GetGuestOutputPaintFlow(
      return flow;
    }
  
@@ -1570,10 +1544,6 @@ index bbe01cfcf5487a54c5f909f2554c7acb85487dec..34a9800b7d71ba1090305563305d5300
 -    if (!properties.is_8bpc || output_width != properties.frontbuffer_width ||
 -        output_height != properties.frontbuffer_height) {
 -      flow.effect = GuestOutputPaintEffect::kBilinearDither;
--    }
--  }
--
--  if (flow.has_effect) {
 +    // Dithering must be applied only to the final effect since resampling and
 +    // sharpening filters may considering the dithering noise features and
 +    // amplify it.
@@ -1600,9 +1570,10 @@ index bbe01cfcf5487a54c5f909f2554c7acb85487dec..34a9800b7d71ba1090305563305d5300
 +#endif
 +      default:
 +        break;
-+    }
-+  }
-+
+     }
+   }
+ 
+-  if (flow.has_effect) {
 +#ifndef NDEBUG
 +  for (size_t i = 0; i + 1 < flow.effect_count; ++i) {
 +    REX_ASSERT(CanGuestOutputPaintEffectBeIntermediate(flow.effects[i]));
@@ -1616,7 +1587,7 @@ index bbe01cfcf5487a54c5f909f2554c7acb85487dec..34a9800b7d71ba1090305563305d5300
      u32 letterbox_mid_top = static_cast<u32>(std::max(flow.output_y, static_cast<i32>(0)));
      if (letterbox_mid_top) {
 diff --git a/src/gpu/xenos/host/presenter.h b/src/gpu/xenos/host/presenter.h
-index fa0ca6cc041a3091f0ae8a5d0c1b5f68c95f2a06..0f389a3d4830334d3d45b53947159587b234e295 100644
+index fa0ca6c..0f389a3 100644
 --- a/src/gpu/xenos/host/presenter.h
 +++ b/src/gpu/xenos/host/presenter.h
 @@ -114,18 +114,116 @@ class REX_GPU_XENOS_API Presenter : public gpu::IPresenter {
@@ -1940,7 +1911,6 @@ index fa0ca6cc041a3091f0ae8a5d0c1b5f68c95f2a06..0f389a3d4830334d3d45b53947159587
                       const XenosGraphicsDriverBase& driver)
 diff --git a/src/gpu/xenos/host/shaders/bytecode/d3d12_5_1/guest_output_ffx_cas_resample_dither_ps.h b/src/gpu/xenos/host/shaders/bytecode/d3d12_5_1/guest_output_ffx_cas_resample_dither_ps.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..fc62404e82fd8d322cd21c666853e19b7dbe6de0
 --- /dev/null
 +++ b/src/gpu/xenos/host/shaders/bytecode/d3d12_5_1/guest_output_ffx_cas_resample_dither_ps.h
 @@ -0,0 +1,1032 @@
@@ -2978,7 +2948,6 @@ index 0000000000000000000000000000000000000000..fc62404e82fd8d322cd21c666853e19b
 +    0,   0,   0,   0,   0,   0};
 diff --git a/src/gpu/xenos/host/shaders/bytecode/d3d12_5_1/guest_output_ffx_cas_resample_ps.h b/src/gpu/xenos/host/shaders/bytecode/d3d12_5_1/guest_output_ffx_cas_resample_ps.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..69d9c3a3d63e494372aab9a4e4c8c4d9c1aedf89
 --- /dev/null
 +++ b/src/gpu/xenos/host/shaders/bytecode/d3d12_5_1/guest_output_ffx_cas_resample_ps.h
 @@ -0,0 +1,550 @@
@@ -3534,7 +3503,6 @@ index 0000000000000000000000000000000000000000..69d9c3a3d63e494372aab9a4e4c8c4d9
 +    0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0};
 diff --git a/src/gpu/xenos/host/shaders/bytecode/d3d12_5_1/guest_output_ffx_cas_sharpen_dither_ps.h b/src/gpu/xenos/host/shaders/bytecode/d3d12_5_1/guest_output_ffx_cas_sharpen_dither_ps.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..b4027453435f04044f7c14f0d4710eefcb3fccc3
 --- /dev/null
 +++ b/src/gpu/xenos/host/shaders/bytecode/d3d12_5_1/guest_output_ffx_cas_sharpen_dither_ps.h
 @@ -0,0 +1,703 @@
@@ -4243,7 +4211,6 @@ index 0000000000000000000000000000000000000000..b4027453435f04044f7c14f0d4710eef
 +    0,   0,   0,   0,   0,   0,   0,   0,   0};
 diff --git a/src/gpu/xenos/host/shaders/bytecode/d3d12_5_1/guest_output_ffx_cas_sharpen_ps.h b/src/gpu/xenos/host/shaders/bytecode/d3d12_5_1/guest_output_ffx_cas_sharpen_ps.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..844064222abcef3b4e77ab92451331b899c45c9f
 --- /dev/null
 +++ b/src/gpu/xenos/host/shaders/bytecode/d3d12_5_1/guest_output_ffx_cas_sharpen_ps.h
 @@ -0,0 +1,222 @@
@@ -4471,7 +4438,6 @@ index 0000000000000000000000000000000000000000..844064222abcef3b4e77ab92451331b8
 +    0,   0,   0};
 diff --git a/src/gpu/xenos/host/shaders/bytecode/d3d12_5_1/guest_output_ffx_fsr_easu_ps.h b/src/gpu/xenos/host/shaders/bytecode/d3d12_5_1/guest_output_ffx_fsr_easu_ps.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..48e64b0ae82b43f2eabd0e4195f174c1e96dd233
 --- /dev/null
 +++ b/src/gpu/xenos/host/shaders/bytecode/d3d12_5_1/guest_output_ffx_fsr_easu_ps.h
 @@ -0,0 +1,902 @@
@@ -5379,7 +5345,6 @@ index 0000000000000000000000000000000000000000..48e64b0ae82b43f2eabd0e4195f174c1
 +    0,   0,   0,   0,   0,   0,   0};
 diff --git a/src/gpu/xenos/host/shaders/bytecode/d3d12_5_1/guest_output_ffx_fsr_rcas_dither_ps.h b/src/gpu/xenos/host/shaders/bytecode/d3d12_5_1/guest_output_ffx_fsr_rcas_dither_ps.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..eb8e447b4f8496e0d1817005dd4ec5f1cbbda9c7
 --- /dev/null
 +++ b/src/gpu/xenos/host/shaders/bytecode/d3d12_5_1/guest_output_ffx_fsr_rcas_dither_ps.h
 @@ -0,0 +1,704 @@
@@ -6089,7 +6054,6 @@ index 0000000000000000000000000000000000000000..eb8e447b4f8496e0d1817005dd4ec5f1
 +    0,   0,   0};
 diff --git a/src/gpu/xenos/host/shaders/bytecode/d3d12_5_1/guest_output_ffx_fsr_rcas_ps.h b/src/gpu/xenos/host/shaders/bytecode/d3d12_5_1/guest_output_ffx_fsr_rcas_ps.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..d4d5bc58d80d37c1b35abd1edd3cf802a40470f0
 --- /dev/null
 +++ b/src/gpu/xenos/host/shaders/bytecode/d3d12_5_1/guest_output_ffx_fsr_rcas_ps.h
 @@ -0,0 +1,224 @@
@@ -6319,7 +6283,6 @@ index 0000000000000000000000000000000000000000..d4d5bc58d80d37c1b35abd1edd3cf802
 +    0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0,   0};
 diff --git a/src/gpu/xenos/host/shaders/vulkan_spirv/guest_output_ffx_cas_resample_dither_ps.h b/src/gpu/xenos/host/shaders/vulkan_spirv/guest_output_ffx_cas_resample_dither_ps.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..05d894b01479b5290766fa268793fc503d7e7c1c
 --- /dev/null
 +++ b/src/gpu/xenos/host/shaders/vulkan_spirv/guest_output_ffx_cas_resample_dither_ps.h
 @@ -0,0 +1,1169 @@
@@ -7494,7 +7457,6 @@ index 0000000000000000000000000000000000000000..05d894b01479b5290766fa268793fc50
 +};
 diff --git a/src/gpu/xenos/host/shaders/vulkan_spirv/guest_output_ffx_cas_resample_ps.h b/src/gpu/xenos/host/shaders/vulkan_spirv/guest_output_ffx_cas_resample_ps.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..138d7f4ea3af15065d977c55d3adec470ef29dd6
 --- /dev/null
 +++ b/src/gpu/xenos/host/shaders/vulkan_spirv/guest_output_ffx_cas_resample_ps.h
 @@ -0,0 +1,705 @@
@@ -8205,7 +8167,6 @@ index 0000000000000000000000000000000000000000..138d7f4ea3af15065d977c55d3adec47
 +};
 diff --git a/src/gpu/xenos/host/shaders/vulkan_spirv/guest_output_ffx_cas_sharpen_dither_ps.h b/src/gpu/xenos/host/shaders/vulkan_spirv/guest_output_ffx_cas_sharpen_dither_ps.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..f0a17790c50f8a2513b1262302f3ab75de8f1a3a
 --- /dev/null
 +++ b/src/gpu/xenos/host/shaders/vulkan_spirv/guest_output_ffx_cas_sharpen_dither_ps.h
 @@ -0,0 +1,748 @@
@@ -8959,7 +8920,6 @@ index 0000000000000000000000000000000000000000..f0a17790c50f8a2513b1262302f3ab75
 +};
 diff --git a/src/gpu/xenos/host/shaders/vulkan_spirv/guest_output_ffx_cas_sharpen_ps.h b/src/gpu/xenos/host/shaders/vulkan_spirv/guest_output_ffx_cas_sharpen_ps.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..5f3c8bf600c29205776deff0b5ab23672815eea8
 --- /dev/null
 +++ b/src/gpu/xenos/host/shaders/vulkan_spirv/guest_output_ffx_cas_sharpen_ps.h
 @@ -0,0 +1,285 @@
@@ -9250,7 +9210,6 @@ index 0000000000000000000000000000000000000000..5f3c8bf600c29205776deff0b5ab2367
 +};
 diff --git a/src/gpu/xenos/host/shaders/vulkan_spirv/guest_output_ffx_fsr_easu_ps.h b/src/gpu/xenos/host/shaders/vulkan_spirv/guest_output_ffx_fsr_easu_ps.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..354c5f34865cd50a48eb3218b7e7b2e1fbdebca3
 --- /dev/null
 +++ b/src/gpu/xenos/host/shaders/vulkan_spirv/guest_output_ffx_fsr_easu_ps.h
 @@ -0,0 +1,1309 @@
@@ -10565,7 +10524,6 @@ index 0000000000000000000000000000000000000000..354c5f34865cd50a48eb3218b7e7b2e1
 +};
 diff --git a/src/gpu/xenos/host/shaders/vulkan_spirv/guest_output_ffx_fsr_rcas_dither_ps.h b/src/gpu/xenos/host/shaders/vulkan_spirv/guest_output_ffx_fsr_rcas_dither_ps.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..6875d3100343f7bdf322f8acc408f72e5244a137
 --- /dev/null
 +++ b/src/gpu/xenos/host/shaders/vulkan_spirv/guest_output_ffx_fsr_rcas_dither_ps.h
 @@ -0,0 +1,768 @@
@@ -11339,7 +11297,6 @@ index 0000000000000000000000000000000000000000..6875d3100343f7bdf322f8acc408f72e
 +};
 diff --git a/src/gpu/xenos/host/shaders/vulkan_spirv/guest_output_ffx_fsr_rcas_ps.h b/src/gpu/xenos/host/shaders/vulkan_spirv/guest_output_ffx_fsr_rcas_ps.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..21fe7802b05860962517788050f38e883915adc4
 --- /dev/null
 +++ b/src/gpu/xenos/host/shaders/vulkan_spirv/guest_output_ffx_fsr_rcas_ps.h
 @@ -0,0 +1,302 @@
@@ -11646,10 +11603,10 @@ index 0000000000000000000000000000000000000000..21fe7802b05860962517788050f38e88
 +    0x000100FD, 0x00010038,
 +};
 diff --git a/src/gpu/xenos/host/vulkan/vulkan_presenter.cpp b/src/gpu/xenos/host/vulkan/vulkan_presenter.cpp
-index 2b1e960e573966e5c6fee2a712f671d42ea7be41..b6cea146ec6db1f8e968a7c8eab55e5232d67d65 100644
+index fe394f2..845493a 100644
 --- a/src/gpu/xenos/host/vulkan/vulkan_presenter.cpp
 +++ b/src/gpu/xenos/host/vulkan/vulkan_presenter.cpp
-@@ -27,6 +27,15 @@
+@@ -29,6 +29,15 @@
  #include "gpu/xenos/host/vulkan/vulkan_presenter.h"
  #include "gpu/xenos/host/vulkan/vulkan_objects.h"
  
@@ -11665,7 +11622,7 @@ index 2b1e960e573966e5c6fee2a712f671d42ea7be41..b6cea146ec6db1f8e968a7c8eab55e52
  #if REX_PLATFORM_GNU_LINUX
  #include <X11/Xlib-xcb.h>
  #endif
-@@ -43,9 +52,62 @@
+@@ -43,6 +52,50 @@ namespace rex {
  namespace gpu {
  namespace vulkan {
  
@@ -11714,21 +11671,9 @@ index 2b1e960e573966e5c6fee2a712f671d42ea7be41..b6cea146ec6db1f8e968a7c8eab55e52
 +
 +// Generated with `xb buildshaders`.
  namespace shaders {
- #include "../shaders/vulkan_spirv/guest_output_bilinear_dither_ps.h"
- #include "../shaders/vulkan_spirv/guest_output_bilinear_ps.h"
-+#if defined(REX_HAS_FIDELITYFX_SDK)
-+#include "../shaders/vulkan_spirv/guest_output_ffx_cas_resample_dither_ps.h"
-+#include "../shaders/vulkan_spirv/guest_output_ffx_cas_resample_ps.h"
-+#include "../shaders/vulkan_spirv/guest_output_ffx_cas_sharpen_dither_ps.h"
-+#include "../shaders/vulkan_spirv/guest_output_ffx_cas_sharpen_ps.h"
-+#include "../shaders/vulkan_spirv/guest_output_ffx_fsr_easu_ps.h"
-+#include "../shaders/vulkan_spirv/guest_output_ffx_fsr_rcas_dither_ps.h"
-+#include "../shaders/vulkan_spirv/guest_output_ffx_fsr_rcas_ps.h"
-+#endif
- #include "../shaders/vulkan_spirv/guest_output_triangle_strip_rect_vs.h"
- }  // namespace shaders
- 
-@@ -109,6 +171,9 @@
+ #include "gpu/xenos/host/shaders/vulkan_spirv/guest_output_bilinear_dither_ps.h"
+ #include "gpu/xenos/host/shaders/vulkan_spirv/guest_output_bilinear_ps.h"
+@@ -112,6 +165,9 @@ VulkanPresenter::~VulkanPresenter() {
  
    ui_submission_tracker_.Shutdown();
    guest_output_image_refresher_submission_tracker_.Shutdown();
@@ -11738,7 +11683,7 @@ index 2b1e960e573966e5c6fee2a712f671d42ea7be41..b6cea146ec6db1f8e968a7c8eab55e52
  
    const VulkanDevice::Functions& dfn = vulkan_device_->GetFunctions();
    const VkDevice device = vulkan_device_->GetDevice();
-@@ -122,14 +187,21 @@
+@@ -125,14 +181,21 @@ VulkanPresenter::~VulkanPresenter() {
      dfn.vkDestroyCommandPool(device, ui_setup_command_buffer.command_pool, nullptr);
    }
  
@@ -11752,23 +11697,20 @@ index 2b1e960e573966e5c6fee2a712f671d42ea7be41..b6cea146ec6db1f8e968a7c8eab55e52
         paint_context_.guest_output_paint_pipelines) {
      objects::DestroyAndNullHandle(dfn.vkDestroyPipeline, device,
 -                                  guest_output_paint_pipeline.swapchain_pipeline);
--  }
--
 +                               guest_output_paint_pipeline.swapchain_pipeline);
 +    objects::DestroyAndNullHandle(dfn.vkDestroyPipeline, device,
 +                               guest_output_paint_pipeline.intermediate_pipeline);
-+  }
-+
+   }
+ 
 +  objects::DestroyAndNullHandle(dfn.vkDestroyRenderPass, device,
 +                             guest_output_intermediate_render_pass_);
    for (VkShaderModule& shader_module : guest_output_paint_fs_) {
      objects::DestroyAndNullHandle(dfn.vkDestroyShaderModule, device, shader_module);
    }
-@@ -140,6 +212,174 @@
-   objects::DestroyAndNullHandle(dfn.vkDestroyDescriptorSetLayout, device,
+@@ -144,6 +207,174 @@ VulkanPresenter::~VulkanPresenter() {
                                  guest_output_paint_image_descriptor_set_layout_);
  }
-+
+ 
 +#if defined(REX_HAS_FIDELITYFX_RUNTIME) && REX_HAS_FIDELITYFX_RUNTIME
 +void VulkanPresenter::DestroyTemporalUpscalerContext() {
 +  if (!temporal_upscaler_context_) {
@@ -11936,22 +11878,11 @@ index 2b1e960e573966e5c6fee2a712f671d42ea7be41..b6cea146ec6db1f8e968a7c8eab55e52
 +  return true;
 +}
 +#endif
- 
++
  gpu::Surface::TypeFlags VulkanPresenter::GetSurfaceTypesSupportedByInstance(
      const VulkanInstance::Extensions& instance_extensions) {
-@@ -1086,7 +1326,10 @@
-         guest_output_properties, paint_context_.swapchain_extent.width,
-         paint_context_.swapchain_extent.height, max_framebuffer_extent.width,
-         max_framebuffer_extent.height, guest_output_paint_config);
--    if (guest_output_flow.has_effect) {
-+    if (guest_output_flow.effect_count) {
-+      // Store the main target reference to the guest output image so it's not
-+      // destroyed while it's still potentially in use by main target painting
-+      // queued on the GPU.
-       size_t guest_output_image_paint_ref_index = SIZE_MAX;
-       size_t guest_output_image_paint_ref_new_index = SIZE_MAX;
-       for (size_t i = 0; i < paint_context_.guest_output_image_paint_refs.size(); ++i) {
-@@ -1141,33 +1384,134 @@
+   if (!instance_extensions.ext_KHR_surface) {
+@@ -1190,33 +1421,134 @@ Presenter::PaintResult VulkanPresenter::DriverPaintAndPresent(bool execute_ui_dr
          dfn.vkUpdateDescriptorSets(device, 1, &guest_output_image_descriptor_write, 0, nullptr);
        }
  
@@ -12107,7 +12038,7 @@ index 2b1e960e573966e5c6fee2a712f671d42ea7be41..b6cea146ec6db1f8e968a7c8eab55e52
          paint_context_.guest_output_image_paint_refs[guest_output_image_paint_ref_index].first =
              current_paint_submission_index;
          paint_context_.guest_output_image_paint_last_submission = current_paint_submission_index;
-@@ -1179,55 +1523,156 @@
+@@ -1228,55 +1560,156 @@ Presenter::PaintResult VulkanPresenter::DriverPaintAndPresent(bool execute_ui_dr
          VkRect2D guest_output_scissor;
          guest_output_scissor.offset.x = 0;
          guest_output_scissor.offset.y = 0;
@@ -12124,10 +12055,43 @@ index 2b1e960e573966e5c6fee2a712f671d42ea7be41..b6cea146ec6db1f8e968a7c8eab55e52
 -                "{}x{} to swapchain {}x{} to avoid output only in the top left",
 -                effect_rect_size.first, effect_rect_size.second,
 -                paint_context_.swapchain_extent.width, paint_context_.swapchain_extent.height);
+-          }
+-          effect_rect_size = std::make_pair(paint_context_.swapchain_extent.width,
+-                                            paint_context_.swapchain_extent.height);
+-          guest_output_flow.effect_output_size = effect_rect_size;
+-          guest_output_flow.output_x = 0;
+-          guest_output_flow.output_y = 0;
+-          guest_output_flow.letterbox_clear_rectangle_count = 0;
 +        if (guest_output_flow.effect_count > 1) {
 +          paint_context_.guest_output_intermediate_image_last_submission =
 +              current_paint_submission_index;
-+        }
+         }
+-        i32 effect_rect_x = guest_output_flow.output_x;
+-        i32 effect_rect_y = guest_output_flow.output_y;
+-        dfn.vkCmdBeginRenderPass(draw_command_buffer, &swapchain_render_pass_begin_info,
+-                                 VK_SUBPASS_CONTENTS_INLINE);
+-        swapchain_image_pass_begun = true;
+-        guest_output_viewport.width = static_cast<f32>(paint_context_.swapchain_extent.width);
+-        guest_output_viewport.height = static_cast<f32>(paint_context_.swapchain_extent.height);
+-        guest_output_scissor.extent.width = paint_context_.swapchain_extent.width;
+-        guest_output_scissor.extent.height = paint_context_.swapchain_extent.height;
+-        dfn.vkCmdSetViewport(draw_command_buffer, 0, 1, &guest_output_viewport);
+-        dfn.vkCmdSetScissor(draw_command_buffer, 0, 1, &guest_output_scissor);
+-
+-        const PaintContext::GuestOutputPaintPipeline& effect_pipeline =
+-            paint_context_.guest_output_paint_pipelines[static_cast<size_t>(effect)];
+-        VkPipeline effect_vulkan_pipeline = effect_pipeline.swapchain_pipeline;
+-        REX_ASSERT(effect_vulkan_pipeline != VK_NULL_HANDLE);
+-        dfn.vkCmdBindPipeline(draw_command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
+-                              effect_vulkan_pipeline);
+-
+-        GuestOutputPaintPipelineLayoutIndex guest_output_paint_pipeline_layout_index =
+-            GetGuestOutputPaintPipelineLayoutIndex(effect);
+-        VkPipelineLayout guest_output_paint_pipeline_layout =
+-            guest_output_paint_pipeline_layouts_[guest_output_paint_pipeline_layout_index];
+-
+-        PaintContext::GuestOutputDescriptorSet effect_src_descriptor_set =
+-            static_cast<PaintContext::GuestOutputDescriptorSet>(
 +        [[maybe_unused]] bool temporal_effect_selected = false;
 +#if defined(REX_HAS_FIDELITYFX_RUNTIME) && REX_HAS_FIDELITYFX_RUNTIME
 +        temporal_effect_selected =
@@ -12159,40 +12123,7 @@ index 2b1e960e573966e5c6fee2a712f671d42ea7be41..b6cea146ec6db1f8e968a7c8eab55e52
 +            guest_output_flow.output_x = 0;
 +            guest_output_flow.output_y = 0;
 +            guest_output_flow.letterbox_clear_rectangle_count = 0;
-           }
--          effect_rect_size = std::make_pair(paint_context_.swapchain_extent.width,
--                                            paint_context_.swapchain_extent.height);
--          guest_output_flow.effect_output_size = effect_rect_size;
--          guest_output_flow.output_x = 0;
--          guest_output_flow.output_y = 0;
--          guest_output_flow.letterbox_clear_rectangle_count = 0;
--        }
--        i32 effect_rect_x = guest_output_flow.output_x;
--        i32 effect_rect_y = guest_output_flow.output_y;
--        dfn.vkCmdBeginRenderPass(draw_command_buffer, &swapchain_render_pass_begin_info,
--                                 VK_SUBPASS_CONTENTS_INLINE);
--        swapchain_image_pass_begun = true;
--        guest_output_viewport.width = static_cast<f32>(paint_context_.swapchain_extent.width);
--        guest_output_viewport.height = static_cast<f32>(paint_context_.swapchain_extent.height);
--        guest_output_scissor.extent.width = paint_context_.swapchain_extent.width;
--        guest_output_scissor.extent.height = paint_context_.swapchain_extent.height;
--        dfn.vkCmdSetViewport(draw_command_buffer, 0, 1, &guest_output_viewport);
--        dfn.vkCmdSetScissor(draw_command_buffer, 0, 1, &guest_output_scissor);
--
--        const PaintContext::GuestOutputPaintPipeline& effect_pipeline =
--            paint_context_.guest_output_paint_pipelines[static_cast<size_t>(effect)];
--        VkPipeline effect_vulkan_pipeline = effect_pipeline.swapchain_pipeline;
--        REX_ASSERT(effect_vulkan_pipeline != VK_NULL_HANDLE);
--        dfn.vkCmdBindPipeline(draw_command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
--                              effect_vulkan_pipeline);
--
--        GuestOutputPaintPipelineLayoutIndex guest_output_paint_pipeline_layout_index =
--            GetGuestOutputPaintPipelineLayoutIndex(effect);
--        VkPipelineLayout guest_output_paint_pipeline_layout =
--            guest_output_paint_pipeline_layouts_[guest_output_paint_pipeline_layout_index];
--
--        PaintContext::GuestOutputDescriptorSet effect_src_descriptor_set =
--            static_cast<PaintContext::GuestOutputDescriptorSet>(
++          }
 +#if defined(REX_HAS_FIDELITYFX_RUNTIME) && REX_HAS_FIDELITYFX_RUNTIME
 +          bool use_temporal_upscaler =
 +              temporal_effect_selected && effect == GuestOutputPaintEffect::kFsrEasu;
@@ -12310,7 +12241,7 @@ index 2b1e960e573966e5c6fee2a712f671d42ea7be41..b6cea146ec6db1f8e968a7c8eab55e52
          dfn.vkCmdBindDescriptorSets(
              draw_command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
              guest_output_paint_pipeline_layout, 0, 1,
-@@ -1244,47 +1689,84 @@
+@@ -1293,47 +1726,84 @@ Presenter::PaintResult VulkanPresenter::DriverPaintAndPresent(bool execute_ui_dr
                                 VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(effect_rect_constants),
                                 &effect_rect_constants);
  
@@ -12325,6 +12256,12 @@ index 2b1e960e573966e5c6fee2a712f671d42ea7be41..b6cea146ec6db1f8e968a7c8eab55e52
 -          } break;
 -          default:
 -            break;
+-        }
+-        if (effect_constants_size) {
+-          dfn.vkCmdPushConstants(draw_command_buffer, guest_output_paint_pipeline_layout,
+-                                 VK_SHADER_STAGE_FRAGMENT_BIT, sizeof(effect_rect_constants),
+-                                 effect_constants_size, &effect_constants);
+-        }
 +          uint32_t effect_constants_size = 0;
 +          union {
 +            BilinearConstants bilinear;
@@ -12368,7 +12305,23 @@ index 2b1e960e573966e5c6fee2a712f671d42ea7be41..b6cea146ec6db1f8e968a7c8eab55e52
 +                                   VK_SHADER_STAGE_FRAGMENT_BIT, sizeof(effect_rect_constants),
 +                                   effect_constants_size, &effect_constants);
 +          }
-+
+ 
+-        dfn.vkCmdDraw(draw_command_buffer, 4, 1, 0, 0);
+-
+-        if (swapchain_image_clear_needed && guest_output_flow.letterbox_clear_rectangle_count) {
+-          VkClearRect letterbox_clear_vulkan_rectangles[GuestOutputPaintFlow::kMaxClearRectangles];
+-          for (size_t i = 0; i < guest_output_flow.letterbox_clear_rectangle_count; ++i) {
+-            VkClearRect& letterbox_clear_vulkan_rectangle = letterbox_clear_vulkan_rectangles[i];
+-            const GuestOutputPaintFlow::ClearRectangle& letterbox_clear_rectangle =
+-                guest_output_flow.letterbox_clear_rectangles[i];
+-            letterbox_clear_vulkan_rectangle.rect.offset.x =
+-                static_cast<i32>(letterbox_clear_rectangle.x);
+-            letterbox_clear_vulkan_rectangle.rect.offset.y =
+-                static_cast<i32>(letterbox_clear_rectangle.y);
+-            letterbox_clear_vulkan_rectangle.rect.extent.width = letterbox_clear_rectangle.width;
+-            letterbox_clear_vulkan_rectangle.rect.extent.height = letterbox_clear_rectangle.height;
+-            letterbox_clear_vulkan_rectangle.baseArrayLayer = 0;
+-            letterbox_clear_vulkan_rectangle.layerCount = 1;
 +          dfn.vkCmdDraw(draw_command_buffer, 4, 1, 0, 0);
 +
 +          if (is_final_effect) {
@@ -12401,41 +12354,17 @@ index 2b1e960e573966e5c6fee2a712f671d42ea7be41..b6cea146ec6db1f8e968a7c8eab55e52
 +          } else {
 +            // Still need the swapchain pass to be open for UI drawing.
 +            dfn.vkCmdEndRenderPass(draw_command_buffer);
-+          }
-         }
--        if (effect_constants_size) {
--          dfn.vkCmdPushConstants(draw_command_buffer, guest_output_paint_pipeline_layout,
--                                 VK_SHADER_STAGE_FRAGMENT_BIT, sizeof(effect_rect_constants),
--                                 effect_constants_size, &effect_constants);
--        }
--
--        dfn.vkCmdDraw(draw_command_buffer, 4, 1, 0, 0);
--
--        if (swapchain_image_clear_needed && guest_output_flow.letterbox_clear_rectangle_count) {
--          VkClearRect letterbox_clear_vulkan_rectangles[GuestOutputPaintFlow::kMaxClearRectangles];
--          for (size_t i = 0; i < guest_output_flow.letterbox_clear_rectangle_count; ++i) {
--            VkClearRect& letterbox_clear_vulkan_rectangle = letterbox_clear_vulkan_rectangles[i];
--            const GuestOutputPaintFlow::ClearRectangle& letterbox_clear_rectangle =
--                guest_output_flow.letterbox_clear_rectangles[i];
--            letterbox_clear_vulkan_rectangle.rect.offset.x =
--                static_cast<i32>(letterbox_clear_rectangle.x);
--            letterbox_clear_vulkan_rectangle.rect.offset.y =
--                static_cast<i32>(letterbox_clear_rectangle.y);
--            letterbox_clear_vulkan_rectangle.rect.extent.width = letterbox_clear_rectangle.width;
--            letterbox_clear_vulkan_rectangle.rect.extent.height = letterbox_clear_rectangle.height;
--            letterbox_clear_vulkan_rectangle.baseArrayLayer = 0;
--            letterbox_clear_vulkan_rectangle.layerCount = 1;
--          }
+           }
 -          dfn.vkCmdClearAttachments(
 -              draw_command_buffer, 1, &swapchain_image_clear_attachment,
 -              static_cast<u32>(guest_output_flow.letterbox_clear_rectangle_count),
 -              letterbox_clear_vulkan_rectangles);
--        }
+         }
 -        swapchain_image_clear_needed = false;
        }
      }
    }
-@@ -1472,10 +1954,10 @@
+@@ -1532,10 +2002,10 @@ bool VulkanPresenter::InitializeSurfaceIndependent() {
    guest_output_paint_push_constant_range_rect.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
    guest_output_paint_push_constant_range_rect.offset = 0;
    guest_output_paint_push_constant_range_rect.size = sizeof(GuestOutputPaintRectangleConstants);
@@ -12449,13 +12378,13 @@ index 2b1e960e573966e5c6fee2a712f671d42ea7be41..b6cea146ec6db1f8e968a7c8eab55e52
        guest_output_paint_push_constant_ranges[0].offset +
        guest_output_paint_push_constant_ranges[0].size;
    VkPipelineLayoutCreateInfo guest_output_paint_pipeline_layout_create_info;
-@@ -1491,21 +1973,35 @@
+@@ -1551,21 +2021,35 @@ bool VulkanPresenter::InitializeSurfaceIndependent() {
    for (size_t i = 0; i < static_cast<size_t>(kGuestOutputPaintPipelineLayoutCount); ++i) {
      switch (static_cast<GuestOutputPaintPipelineLayoutIndex>(i)) {
        case kGuestOutputPaintPipelineLayoutIndexBilinear:
 -        guest_output_paint_push_constant_range.size = sizeof(BilinearConstants);
 +        guest_output_paint_push_constant_range_ffx.size = sizeof(BilinearConstants);
-         break;
++        break;
 +#if defined(REX_HAS_FIDELITYFX_SDK)
 +      case kGuestOutputPaintPipelineLayoutIndexCasSharpen:
 +        guest_output_paint_push_constant_range_ffx.size = sizeof(CasSharpenConstants);
@@ -12465,7 +12394,7 @@ index 2b1e960e573966e5c6fee2a712f671d42ea7be41..b6cea146ec6db1f8e968a7c8eab55e52
 +        break;
 +      case kGuestOutputPaintPipelineLayoutIndexFsrEasu:
 +        guest_output_paint_push_constant_range_ffx.size = sizeof(FsrEasuConstants);
-+        break;
+         break;
 +      case kGuestOutputPaintPipelineLayoutIndexFsrRcas:
 +        guest_output_paint_push_constant_range_ffx.size = sizeof(FsrRcasConstants);
 +        break;
@@ -12491,7 +12420,7 @@ index 2b1e960e573966e5c6fee2a712f671d42ea7be41..b6cea146ec6db1f8e968a7c8eab55e52
      }
    }
  
-@@ -1532,6 +2028,38 @@
+@@ -1592,6 +2076,38 @@ bool VulkanPresenter::InitializeSurfaceIndependent() {
          shader_module_create_info.codeSize = sizeof(shaders::kGuestOutputBilinearDitherPS);
          shader_module_create_info.pCode = shaders::kGuestOutputBilinearDitherPS;
          break;
@@ -12530,7 +12459,7 @@ index 2b1e960e573966e5c6fee2a712f671d42ea7be41..b6cea146ec6db1f8e968a7c8eab55e52
        default:
          continue;
      }
-@@ -1544,13 +2072,85 @@
+@@ -1604,13 +2120,85 @@ bool VulkanPresenter::InitializeSurfaceIndependent() {
      }
    }
  
@@ -12594,10 +12523,10 @@ index 2b1e960e573966e5c6fee2a712f671d42ea7be41..b6cea146ec6db1f8e968a7c8eab55e52
 +  for (size_t i = 0; i < paint_context_.submissions.size(); ++i) {
 +    paint_context_.submissions[i] = PaintContext::Submission::Create(vulkan_device_);
 +    if (!paint_context_.submissions[i]) {
-       return false;
-     }
-   }
- 
++      return false;
++    }
++  }
++
 +  // Guest output paint pipelines drawing to intermediate images, not depending
 +  // on runtime state unlike ones drawing to the swapchain images as those
 +  // depend on the swapchain format.
@@ -12609,21 +12538,21 @@ index 2b1e960e573966e5c6fee2a712f671d42ea7be41..b6cea146ec6db1f8e968a7c8eab55e52
 +    VkPipeline guest_output_paint_intermediate_pipeline = CreateGuestOutputPaintPipeline(
 +        GuestOutputPaintEffect(i), guest_output_intermediate_render_pass_);
 +    if (guest_output_paint_intermediate_pipeline == VK_NULL_HANDLE) {
-+      return false;
-+    }
+       return false;
+     }
 +    paint_context_.guest_output_paint_pipelines[i].intermediate_pipeline =
 +        guest_output_paint_intermediate_pipeline;
-+  }
-+
+   }
+ 
 +  // Guest output painting descriptor sets.
    VkDescriptorPoolSize guest_output_paint_descriptor_pool_sizes[2];
    guest_output_paint_descriptor_pool_sizes[0].type = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
    guest_output_paint_descriptor_pool_sizes[0].descriptorCount =
 diff --git a/src/gpu/xenos/host/vulkan/vulkan_presenter.h b/src/gpu/xenos/host/vulkan/vulkan_presenter.h
-index a7156ec1a2c75826c1e97e0a9c066905ddb584ad..9182c21bb230b36e26474e1f10356d50585526a0 100644
+index 00260e3..baed01e 100644
 --- a/src/gpu/xenos/host/vulkan/vulkan_presenter.h
 +++ b/src/gpu/xenos/host/vulkan/vulkan_presenter.h
-@@ -247,6 +247,12 @@ class VulkanPresenter final : public Presenter {
+@@ -248,6 +248,12 @@ class VulkanPresenter final : public Presenter {
  
    enum GuestOutputPaintPipelineLayoutIndex : u8 {
      kGuestOutputPaintPipelineLayoutIndexBilinear,
@@ -12636,7 +12565,7 @@ index a7156ec1a2c75826c1e97e0a9c066905ddb584ad..9182c21bb230b36e26474e1f10356d50
  
      kGuestOutputPaintPipelineLayoutCount,
    };
-@@ -257,6 +263,19 @@ class VulkanPresenter final : public Presenter {
+@@ -258,6 +264,19 @@ class VulkanPresenter final : public Presenter {
        case GuestOutputPaintEffect::kBilinear:
        case GuestOutputPaintEffect::kBilinearDither:
          return kGuestOutputPaintPipelineLayoutIndexBilinear;
@@ -12656,7 +12585,7 @@ index a7156ec1a2c75826c1e97e0a9c066905ddb584ad..9182c21bb230b36e26474e1f10356d50
        default:
          REX_UNHANDLED_CASE(effect);
          return kGuestOutputPaintPipelineLayoutCount;
-@@ -297,7 +316,12 @@ class VulkanPresenter final : public Presenter {
+@@ -298,7 +317,12 @@ class VulkanPresenter final : public Presenter {
      static constexpr u32 kSubmissionCount = 3;
  
      struct GuestOutputPaintPipeline {
@@ -12670,7 +12599,7 @@ index a7156ec1a2c75826c1e97e0a9c066905ddb584ad..9182c21bb230b36e26474e1f10356d50
        VkPipeline swapchain_pipeline = VK_NULL_HANDLE;
        VkFormat swapchain_format = VK_FORMAT_UNDEFINED;
      };
-@@ -305,8 +329,11 @@ class VulkanPresenter final : public Presenter {
+@@ -306,8 +330,11 @@ class VulkanPresenter final : public Presenter {
      enum GuestOutputDescriptorSet : u8 {
        kGuestOutputDescriptorSetGuestOutput0Sampled,
  
@@ -12683,7 +12612,7 @@ index a7156ec1a2c75826c1e97e0a9c066905ddb584ad..9182c21bb230b36e26474e1f10356d50
      };
  
      struct UISetupCommandBuffer {
-@@ -391,7 +418,17 @@ class VulkanPresenter final : public Presenter {
+@@ -392,7 +419,17 @@ class VulkanPresenter final : public Presenter {
          guest_output_image_paint_refs;
      u64 guest_output_image_paint_last_submission = 0;
  
@@ -12702,7 +12631,7 @@ index a7156ec1a2c75826c1e97e0a9c066905ddb584ad..9182c21bb230b36e26474e1f10356d50
      std::vector<UISetupCommandBuffer> ui_setup_command_buffers;
      size_t ui_setup_command_buffer_current_index = SIZE_MAX;
  
-@@ -415,6 +452,16 @@ class VulkanPresenter final : public Presenter {
+@@ -416,6 +453,16 @@ class VulkanPresenter final : public Presenter {
    [[nodiscard]] VkPipeline CreateGuestOutputPaintPipeline(GuestOutputPaintEffect effect,
                                                            VkRenderPass render_pass);
  
@@ -12719,7 +12648,7 @@ index a7156ec1a2c75826c1e97e0a9c066905ddb584ad..9182c21bb230b36e26474e1f10356d50
    const VulkanSettings& settings_;
    const VulkanDevice* vulkan_device_;
    const UISamplerSet* ui_samplers_;
-@@ -424,8 +471,11 @@ class VulkanPresenter final : public Presenter {
+@@ -425,8 +472,11 @@ class VulkanPresenter final : public Presenter {
    std::array<VkPipelineLayout, kGuestOutputPaintPipelineLayoutCount>
        guest_output_paint_pipeline_layouts_ = {};
    VkShaderModule guest_output_paint_vs_ = VK_NULL_HANDLE;
@@ -12733,27 +12662,11 @@ index a7156ec1a2c75826c1e97e0a9c066905ddb584ad..9182c21bb230b36e26474e1f10356d50
  
    /** Increases whenever a new guest output image is initialized, as a reused handle may differ. */
    u64 guest_output_image_next_version_ = 0;
-@@ -437,6 +487,15 @@ class VulkanPresenter final : public Presenter {
- 
-   /** Touched only by painting, surface connect and disconnect, and presenter init and shutdown. */
-   PaintContext paint_context_;
-+
-+#if defined(REX_HAS_FIDELITYFX_RUNTIME) && REX_HAS_FIDELITYFX_RUNTIME
-+  void* temporal_upscaler_context_ = nullptr;
-+  uint32_t temporal_upscaler_max_render_width_ = 0;
-+  uint32_t temporal_upscaler_max_render_height_ = 0;
-+  uint32_t temporal_upscaler_max_output_width_ = 0;
-+  uint32_t temporal_upscaler_max_output_height_ = 0;
-+  bool temporal_upscaler_provider_logged_ = false;
-+#endif
- };
- 
- }  // namespace vulkan
 diff --git a/src/gpu/xenos/xenos_settings.h b/src/gpu/xenos/xenos_settings.h
-index b88b02f2eca7c977d5ce356a9c55f4fbd3f77ff0..bb05fb45cf8673a96a78fe4a5393a4e069630c07 100644
+index b07f407..6304a33 100644
 --- a/src/gpu/xenos/xenos_settings.h
 +++ b/src/gpu/xenos/xenos_settings.h
-@@ -21,6 +21,18 @@
+@@ -21,6 +21,18 @@ namespace rex::gpu {
  /** The gpu.xenos settings. The Xenos graphics driver derives from it. */
  class XenosSettings : public SettingOwner {
   public:
@@ -12773,10 +12686,10 @@ index b88b02f2eca7c977d5ce356a9c55f4fbd3f77ff0..bb05fb45cf8673a96a78fe4a5393a4e0
    REX_SETTING(std::string, present_aspect, "",
                "Aspect ratio to present at as W:H, such as 16:9. When empty, the image has the "
 diff --git a/thirdparty/CMakeLists.txt b/thirdparty/CMakeLists.txt
-index e90cd21cdad04606fe61d97eef7a0cfa672490e8..b6ed64b89ae50d75deb1e96335bc9e6e5e6cf27c 100644
+index 25bb63f..f5d4fe3 100644
 --- a/thirdparty/CMakeLists.txt
 +++ b/thirdparty/CMakeLists.txt
-@@ -698,3 +698,5 @@ set_target_properties(
+@@ -757,3 +757,5 @@ set_target_properties(
               VISIBILITY_INLINES_HIDDEN ON
               FOLDER "thirdparty/FFmpeg"
  )

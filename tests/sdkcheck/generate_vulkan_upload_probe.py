@@ -48,5 +48,8 @@ parts.append("*copy_regions = {};\ncopy_regions->imageSubresource = {VK_IMAGE_AS
 # replay. The probe supplies just its command processor/device construction.
 deferred = (sdk / "src/gpu/xenos/vulkan/deferred_command_buffer.cpp").read_text()
 deferred = deferred.replace('#include "gpu/xenos/vulkan/command_processor.h"', "")
+# The recorder exposes the same instance accessors without creating a driver.
+deferred = deferred.replace("const gpu::vulkan::VulkanInstance* vulkan_instance =",
+                            "const auto* vulkan_instance =")
 parts.append(deferred)
 output.write_text("".join(parts), encoding="utf-8")

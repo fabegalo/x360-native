@@ -1,5 +1,5 @@
 diff --git a/include/rex/kernel/object/kernel_thread.h b/include/rex/kernel/object/kernel_thread.h
-index 4ae5d84e629ba9fceb15f3f2f000c9242d3c1473..cded17eaa4bd9a62bc6f91088f36ced8600b0f41 100644
+index 4ae5d84..cded17e 100644
 --- a/include/rex/kernel/object/kernel_thread.h
 +++ b/include/rex/kernel/object/kernel_thread.h
 @@ -62,6 +62,7 @@ class ICallingThread {
@@ -20,7 +20,7 @@ index 4ae5d84e629ba9fceb15f3f2f000c9242d3c1473..cded17eaa4bd9a62bc6f91088f36ced8
    u32 GetGuestObject() const { return guest_object_ptr_; }
  
 diff --git a/include/rex/kernel/thread_registry.h b/include/rex/kernel/thread_registry.h
-index 821a8ff5cf36326533fb1037ed4c8ef4b7d26a01..772acd98494efc090d356b3b92e7b15bea0755ed 100644
+index 821a8ff..772acd9 100644
 --- a/include/rex/kernel/thread_registry.h
 +++ b/include/rex/kernel/thread_registry.h
 @@ -132,7 +132,7 @@ struct TaskThreadCallbacks {
@@ -46,7 +46,7 @@ index 821a8ff5cf36326533fb1037ed4c8ef4b7d26a01..772acd98494efc090d356b3b92e7b15b
  
    /**
 diff --git a/src/kernel/dispatcher.cpp b/src/kernel/dispatcher.cpp
-index 98d8504bed470add3981d7c7df6f68c99e02042a..bf6b0013bf69e21b49df712b804a51bc9ea46e66 100644
+index 98d8504..bf6b001 100644
 --- a/src/kernel/dispatcher.cpp
 +++ b/src/kernel/dispatcher.cpp
 @@ -121,7 +121,7 @@ u32 Dispatcher::Observe(rex::MoveOnlyFunction<u32()> observe) {
@@ -59,7 +59,7 @@ index 98d8504bed470add3981d7c7df6f68c99e02042a..bf6b0013bf69e21b49df712b804a51bc
  }
  
 diff --git a/src/xam/app/xam_app.cpp b/src/xam/app/xam_app.cpp
-index ae58b916b56fcd1c011b093994340d759cbb965f..8a0be2341276c6db001ebc0377abd1be1d49b4c8 100644
+index ae58b91..8a0be23 100644
 --- a/src/xam/app/xam_app.cpp
 +++ b/src/xam/app/xam_app.cpp
 @@ -39,6 +39,7 @@ XAMApp::XAMApp(const XAMKernelInterfaces& title, rex::xam::IContentManager& cont
@@ -71,7 +71,7 @@ index ae58b916b56fcd1c011b093994340d759cbb965f..8a0be2341276c6db001ebc0377abd1be
      case 0x00021015:
      case 0x00021001:
 diff --git a/src/xam/xam_msg.cpp b/src/xam/xam_msg.cpp
-index 100236196507a62941bb99bdb2646cedd134f526..49edbf0629c671493593c8d6e33dc3b7017b4c57 100644
+index 1002361..49edbf0 100644
 --- a/src/xam/xam_msg.cpp
 +++ b/src/xam/xam_msg.cpp
 @@ -99,9 +99,12 @@ u32 XMsgCancelIORequest_entry(GuestPtrT<kernel::XOVERLAPPED> overlapped_ptr, u32
@@ -89,7 +89,7 @@ index 100236196507a62941bb99bdb2646cedd134f526..49edbf0629c671493593c8d6e33dc3b7
  }
  
 diff --git a/src/xam/xam_ui.cpp b/src/xam/xam_ui.cpp
-index 744fd185330c7edfa403b0351206ec7ef4cdff26..19c729f2f08ea67e765a03b8b6b4f3c1c3d9300a 100644
+index 8ca9661..138dc43 100644
 --- a/src/xam/xam_ui.cpp
 +++ b/src/xam/xam_ui.cpp
 @@ -201,73 +201,104 @@ u32 XamIsUIActive_entry() {
@@ -251,7 +251,7 @@ index 744fd185330c7edfa403b0351206ec7ef4cdff26..19c729f2f08ea67e765a03b8b6b4f3c1
  }
  
  u32 XamShowKeyboardUI_entry(u32 user_index, u32 flags, MappedWString default_text,
-@@ -353,6 +384,12 @@ u32 XamShowDeviceSelectorUI_entry(u32 user_index, u32 content_type, u32 content_
+@@ -355,6 +386,12 @@ u32 XamShowDeviceSelectorUI_entry(u32 user_index, u32 content_type, u32 content_
                 static_cast<u32>(content_flags), static_cast<u64>(total_requested),
                 device_id_ptr.GetGuestAddress(), overlapped.GetGuestAddress());
    if (!device_id_ptr) return kernel::X_ERROR_INVALID_PARAMETER;
@@ -265,7 +265,7 @@ index 744fd185330c7edfa403b0351206ec7ef4cdff26..19c729f2f08ea67e765a03b8b6b4f3c1
    const auto session = ui.GetSystemUiSession();
    if (session.module && content_type == 0x10000 && content_flags == 0x40200) {
 diff --git a/tests/unit/ui/xam_prompt_test.cpp b/tests/unit/ui/xam_prompt_test.cpp
-index c5c5186014a0470d58fb149d72552f4b28f2b465..239c9ad4a33adc0e16d57a86ba3706adc322708d 100644
+index c5c5186..239c9ad 100644
 --- a/tests/unit/ui/xam_prompt_test.cpp
 +++ b/tests/unit/ui/xam_prompt_test.cpp
 @@ -18,6 +18,7 @@

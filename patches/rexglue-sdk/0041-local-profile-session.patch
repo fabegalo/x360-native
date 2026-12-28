@@ -1,5 +1,5 @@
 diff --git a/include/rex/platform/file.h b/include/rex/platform/file.h
-index 18f8d3a41796915a12596991d7e18b9f80c9f026..310e1ff8be425c2cc0155ee51e741111dfd2f1b0 100644
+index e5617dc..5e673f6 100644
 --- a/include/rex/platform/file.h
 +++ b/include/rex/platform/file.h
 @@ -11,6 +11,7 @@
@@ -21,7 +21,7 @@ index 18f8d3a41796915a12596991d7e18b9f80c9f026..310e1ff8be425c2cc0155ee51e741111
   * Reports whether the application runs from a read only package.
   *
 diff --git a/include/rex/xam/user_profile.h b/include/rex/xam/user_profile.h
-index 5ce75bfa38e2a3fcd156ea7ad060ad1e00cb2b6c..f70471a9c3a735041cd53582110d0a630faed655 100644
+index 5ce75bf..f70471a 100644
 --- a/include/rex/xam/user_profile.h
 +++ b/include/rex/xam/user_profile.h
 @@ -19,6 +19,7 @@
@@ -92,7 +92,7 @@ index 5ce75bfa38e2a3fcd156ea7ad060ad1e00cb2b6c..f70471a9c3a735041cd53582110d0a63
    std::unordered_map<u32, Setting*> settings_;
    IContentManager* content_ = nullptr;
 diff --git a/src/base/platform/file.cpp b/src/base/platform/file.cpp
-index 069a2e4b997aa59c3dcf879533a9b2e21d3abdbd..9f44402bd1c8752f0a8e5fc3f5291fd026832bf1 100644
+index 5a217a1..567f0e7 100644
 --- a/src/base/platform/file.cpp
 +++ b/src/base/platform/file.cpp
 @@ -2,6 +2,8 @@
@@ -104,7 +104,7 @@ index 069a2e4b997aa59c3dcf879533a9b2e21d3abdbd..9f44402bd1c8752f0a8e5fc3f5291fd0
  #include <format>
  #include <fstream>
  #include <ios>
-@@ -15,6 +17,19 @@
+@@ -19,6 +21,19 @@
  
  namespace rex::platform {
  
@@ -125,7 +125,7 @@ index 069a2e4b997aa59c3dcf879533a9b2e21d3abdbd..9f44402bd1c8752f0a8e5fc3f5291fd0
  
  Error IOError(std::string_view what, const std::filesystem::path& path) {
 diff --git a/src/kernel/notification_broadcaster.cpp b/src/kernel/notification_broadcaster.cpp
-index 21c8d320ed366ac9de70687b2e8e1517c3e50ab6..149eac53efc9ba16a6abf3ada6a0aa54ffda975c 100644
+index 21c8d32..149eac5 100644
 --- a/src/kernel/notification_broadcaster.cpp
 +++ b/src/kernel/notification_broadcaster.cpp
 @@ -34,8 +34,7 @@ void NotificationBroadcaster::RegisterNotifyListener(u32 address, NotifyListener
@@ -139,7 +139,7 @@ index 21c8d320ed366ac9de70687b2e8e1517c3e50ab6..149eac53efc9ba16a6abf3ada6a0aa54
      listener.Enqueue(0x00000012, 0);
      listener.Enqueue(0x00000013, 0);
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 98aba378dae68c1d11156a387600fa161eea150d..428035a97dc3e17bafc49e442b7de2c7524ec3f8 100644
+index 98aba37..428035a 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
 @@ -264,3 +264,7 @@ REX_XAM_FORWARD(__imp__XamAllocSize)
@@ -151,10 +151,10 @@ index 98aba378dae68c1d11156a387600fa161eea150d..428035a97dc3e17bafc49e442b7de2c7
 +
 +REX_XAM_FORWARD(__imp__XamUserLogonEx)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index f83a50e8b0053ad9ccd65cfdaeef8c88ba63ac78..9de93732d922d124ca8c39463aac0c467a4f4400 100644
+index f83a50e..9de9373 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1490,8 +1490,8 @@
+@@ -1490,8 +1490,8 @@ REX_EXPORT_STUB(__imp__XamUserIsPartial);
  REX_EXPORT_STUB(__imp__XamUserIsPartialProfile);
  REX_EXPORT_STUB(__imp__XamUserIsUnsafeProgrammingAllowed);
  REX_EXPORT_STUB(__imp__XamUserLockLogonPreviewMode);
@@ -166,7 +166,7 @@ index f83a50e8b0053ad9ccd65cfdaeef8c88ba63ac78..9de93732d922d124ca8c39463aac0c46
  REX_EXPORT_STUB(__imp__XamUserNuiBind);
  REX_EXPORT_STUB(__imp__XamUserNuiEnableBiometric);
 diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
-index bb33b7802ab7bdd078cee9035c9670d6f5debdaa..1489875c6bd8a0eced37fefd3170a86802c32ca9 100644
+index bb33b78..1489875 100644
 --- a/src/xam/user_profile.cpp
 +++ b/src/xam/user_profile.cpp
 @@ -10,6 +10,17 @@
@@ -357,7 +357,7 @@ index bb33b7802ab7bdd078cee9035c9670d6f5debdaa..1489875c6bd8a0eced37fefd3170a868
    Setting* previous_setting = setting.get();
    std::swap(settings_[setting->setting_id], previous_setting);
 diff --git a/src/xam/xam_state.cpp b/src/xam/xam_state.cpp
-index 3a4e42368cb0b617bfdb03ca6d1be9f9d8658410..0d201f52a8fc38cb451e11d03658f6797a78db7f 100644
+index 3a4e423..0d201f5 100644
 --- a/src/xam/xam_state.cpp
 +++ b/src/xam/xam_state.cpp
 @@ -56,6 +56,10 @@ XAMState::XAMState(const XAMKernelInterfaces& title) : title_(title) {
@@ -372,7 +372,7 @@ index 3a4e42368cb0b617bfdb03ca6d1be9f9d8658410..0d201f52a8fc38cb451e11d03658f679
    app_manager_->RegisterApp(std::make_unique<apps::XMPApp>(title_));
    app_manager_->RegisterApp(std::make_unique<apps::XGIApp>(title_, *achievement_manager_));
 diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
-index 9da1adb3e26da99313fe6deb9efd684936661c8b..ba638cc4d974ba0c6b104740c056c0308fa334f5 100644
+index 9da1adb..ba638cc 100644
 --- a/src/xam/xam_user.cpp
 +++ b/src/xam/xam_user.cpp
 @@ -43,21 +43,18 @@ namespace xam {
@@ -564,10 +564,10 @@ index 9da1adb3e26da99313fe6deb9efd684936661c8b..ba638cc4d974ba0c6b104740c056c030
 +
 +REX_XAM_BODY(__imp__XamUserLogonEx, rex::xam::XamUserLogonEx_entry)
 diff --git a/tests/unit/base/host_file_io_test.cpp b/tests/unit/base/host_file_io_test.cpp
-index ee766a282b0f079ca16f3f0633caa0cab588092b..22cc11ebba04f04f45d709bed0c57b6189f99d37 100644
+index 80ed66d..9dc7816 100644
 --- a/tests/unit/base/host_file_io_test.cpp
 +++ b/tests/unit/base/host_file_io_test.cpp
-@@ -181,3 +181,28 @@ REX_TEST_CASE_METHOD(HostFileFixture, "ResolveEntryCase prefers the exact name o
+@@ -203,3 +203,28 @@ REX_TEST_CASE_METHOD(HostFileFixture, "ResolveEntryCase prefers the exact name o
    CHECK(rex::platform::ResolveEntryCase(folder.path, "both").filename() == "both");
    CHECK(rex::platform::ResolveEntryCase(folder.path, "Both").filename() == "Both");
  }
@@ -597,7 +597,7 @@ index ee766a282b0f079ca16f3f0633caa0cab588092b..22cc11ebba04f04f45d709bed0c57b61
 +  CHECK(rex::platform::OpenFile(folder.path / "missing", "rb") == nullptr);
 +}
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index 2e46ad2d3a1747c28a30288db5b0b5c73bd4779e..eab3e5a54220c186392e0d83c8a3dac411b55786 100644
+index ba99b16..95e1f9e 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
 @@ -12,6 +12,9 @@
@@ -751,97 +751,3 @@ index 2e46ad2d3a1747c28a30288db5b0b5c73bd4779e..eab3e5a54220c186392e0d83c8a3dac4
    auto exit_guard = fixture.GetRuntime().OnTitleExit(
        [](rex::kernel::TitleExitReason reason) { g_reported = static_cast<int>(reason); });
    fixture.RunUntilGuestThreadEnds([](Caller& c) {
-@@ -437,3 +454,93 @@ REX_TEST_CASE("XAM: the logon title and age group return what an offline console
-     CHECK(c.Load32(age_group) == 0xFFFFFFFFu);
-   });
- }
-+
-+
-+REX_TEST_CASE("XAM local identity is durable before a local session is published", "[kernel][xam][local-profile-session]") {
-+  KernelFixture fixture;
-+  auto& profile = rex::xam::CurrentXAM().GetUserProfile();
-+  CHECK(profile.identity().xuid == 0);
-+  CHECK(profile.GetSigninState() == 0);
-+  CHECK(profile.GetType() == 0);
-+  for (const char* invalid : {"", " trailing", "trailing ", "0123456789ABCDEF"})
-+    CHECK(profile.CreateLocal(invalid) == rex::kernel::X_ERROR_INVALID_PARAMETER);
-+  REQUIRE(profile.CreateLocal("Local User") == 0);
-+  const auto identity = profile.identity();
-+  CHECK(identity.xuid != 0);
-+  CHECK(profile.GetSigninState() == 0);
-+  rex::xam::UserProfile reopened;
-+  REQUIRE(reopened.InitializeLocal(rex::xam::CurrentTitle().user_data_root));
-+  CHECK(reopened.identity().xuid == identity.xuid);
-+  CHECK(reopened.GetName() == "Local User");
-+  fixture.RunOnGuestThread([&](Caller& caller) {
-+    const auto users = caller.Alloc(4 * 392), output = caller.Alloc(40);
-+    const auto listener = caller.XAM("XamNotifyCreateListener", {1, 0});
-+    REQUIRE(listener != 0);
-+    const auto notification_id = caller.Alloc(4), notification_data = caller.Alloc(4);
-+    const auto take_signin = [&] {
-+      return caller.XAM("XNotifyGetNext", {listener, 0xA, notification_id, notification_data});
-+    };
-+    CHECK(take_signin() == 0);
-+    const auto overlapped = caller.Alloc(sizeof(rex::kernel::XOVERLAPPED));
-+    CHECK(caller.XAM("XamUserGetSigninState", {0}) == 0);
-+    CHECK(caller.XAM("XamUserGetXUID", {0, 1, output}) == rex::kernel::X_E_NO_SUCH_USER);
-+    caller.Store64(users, identity.xuid ^ 2);
-+    CHECK(caller.XAM("XamUserLogon", {users, 0, overlapped}) ==
-+          static_cast<u32>(rex::kernel::XHRESULTFromWin32(rex::kernel::X_ERROR_NO_SUCH_USER)));
-+    CHECK(caller.Load32(overlapped) == rex::kernel::X_ERROR_NO_SUCH_USER);
-+    CHECK(caller.Load32(overlapped + 4) == 0);
-+    CHECK(caller.Load32(overlapped + 24) ==
-+          static_cast<u32>(rex::kernel::XHRESULTFromWin32(rex::kernel::X_ERROR_NO_SUCH_USER)));
-+    CHECK(take_signin() == 0);
-+    caller.Store64(users, identity.xuid);
-+    CHECK(caller.XAM("XamUserLogon", {users, 0, overlapped}) == 0);
-+    CHECK(caller.Load32(overlapped) == 0);
-+    CHECK(caller.Load32(overlapped + 24) == 0);
-+    CHECK(take_signin() == 1);
-+    CHECK(caller.Load32(notification_data) == 1);
-+    CHECK(caller.XAM("XamUserLogon", {users, 0, 0}) == 0);
-+    CHECK(take_signin() == 0);
-+    CHECK(caller.XAM("XamUserGetSigninState", {0}) == 1);
-+    CHECK(caller.XAM("XamUserGetXUID", {0, 1, output}) == 0);
-+    CHECK(caller.Load32(output) == static_cast<u32>(identity.xuid >> 32));
-+    CHECK(caller.Load32(output + 4) == static_cast<u32>(identity.xuid));
-+    CHECK(caller.XAM("XamUserGetXUID", {0, 2, output}) == rex::kernel::X_E_NO_SUCH_USER);
-+    CHECK(caller.XAM("XamUserIsOnlineEnabled", {0}) == 0);
-+    CHECK(caller.XAM("XamUserGetMembershipTier", {0}) == 0);
-+    caller.Store64(users + 392, identity.xuid);
-+    CHECK(caller.XAM("XamUserLogonEx", {users, 0, 0}) == 0x80004001u);
-+    CHECK(profile.GetSigninState() == 1);
-+    CHECK(take_signin() == 0);
-+    caller.Store64(users + 392, 0);
-+    caller.Store64(users, 0);
-+    CHECK(caller.XAM("XamUserLogonEx", {users, 1, 0}) == 0x80004001u);
-+    CHECK(profile.GetSigninState() == 1);
-+    CHECK(caller.XAM("XamUserLogonEx", {users, 0, 0}) == 0);
-+    CHECK(profile.GetSigninState() == 0);
-+    CHECK(take_signin() == 1);
-+    CHECK(take_signin() == 0);
-+    CHECK(caller.Kernel("NtClose", {listener}) == 0);
-+  });
-+  REQUIRE(reopened.InitializeLocal(rex::xam::CurrentTitle().user_data_root));
-+  CHECK(reopened.GetSigninState() == 0);
-+  CHECK(reopened.identity().xuid == identity.xuid);
-+}
-+
-+REX_TEST_CASE("XAM profile corruption and failed publication preserve the original store", "[kernel][xam][local-profile-session]") {
-+  KernelFixture fixture;
-+  auto& profile = rex::xam::CurrentXAM().GetUserProfile();
-+  const auto root = rex::xam::CurrentTitle().user_data_root;
-+  REQUIRE(std::filesystem::equivalent(root.parent_path(), std::filesystem::temp_directory_path()));
-+  REQUIRE(root.filename().string().starts_with("rexglue_kernel_fixture_"));
-+  std::ofstream(root / "profiles", std::ios::binary) << "blocked";
-+  CHECK(profile.CreateLocal("Local User") == rex::kernel::X_ERROR_FUNCTION_FAILED);
-+  CHECK(profile.identity().xuid == 0);
-+  std::filesystem::remove(root / "profiles");
-+  std::filesystem::create_directory(root / "profiles");
-+  std::ofstream(root / "profiles" / "local-v1.dat", std::ios::binary) << "corrupt";
-+  CHECK_FALSE(profile.InitializeLocal(root));
-+  CHECK(profile.CreateLocal("Local User") == rex::kernel::X_ERROR_FUNCTION_FAILED);
-+  CHECK(profile.GetSigninState() == 0);
-+  std::ifstream in(root / "profiles" / "local-v1.dat", std::ios::binary);
-+  CHECK(std::string(std::istreambuf_iterator<char>(in), {}) == "corrupt");
-+}

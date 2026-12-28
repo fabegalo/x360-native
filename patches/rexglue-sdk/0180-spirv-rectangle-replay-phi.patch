@@ -1,37 +1,11 @@
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
-index 1485fc854d0e0ecafe8093abd7201313f5399cc8..ca0df9e5334fdbb0541ea1d701b25d58a11c44f1 100644
+index 96f03dc..c077684 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
-@@ -651,23 +651,7 @@
-       builder_->createBranch(main_loop_merge_);
-     }
- 
--    function_main_->addBlock(main_loop_continue_);
--    builder_->setBuildPoint(main_loop_continue_);
--    if (has_main_switch) {
--      // OpPhi must be first in the block, and program counter -1 selects no switch case.
--      if (main_switch_next_pc_phi_operands_.empty()) {
--        main_switch_next_pc_phi_operands_.push_back(builder_->makeIntConstant(-1));
--      }
--      std::unique_ptr<spv::Instruction> main_loop_pc_next_op = std::make_unique<spv::Instruction>(
--          main_loop_pc_next_, type_int,
--          main_switch_next_pc_phi_operands_.size() >= 2 ? spv::OpPhi : spv::OpCopyObject);
--      for (spv::Id operand : main_switch_next_pc_phi_operands_) {
--        main_loop_pc_next_op->addIdOperand(operand);
--      }
--      builder_->getBuildPoint()->addInstruction(std::move(main_loop_pc_next_op));
--    }
--    builder_->createBranch(main_loop_header_);
--
-+    // Add the main loop merge block and go back to the function.
-     function_main_->addBlock(main_loop_merge_);
-     builder_->setBuildPoint(main_loop_merge_);
-     if (rectangle_vertex_loop) {
-@@ -1107,7 +1091,38 @@
+@@ -1194,8 +1194,39 @@ std::vector<u8> SPIRVShaderTranslator::CompleteTranslation() {
        function_main_->addBlock(main_loop_exit_);
        builder_->setBuildPoint(main_loop_exit_);
      }
--  }
 +
 +    // Rectangle replay adds another continuation predecessor with PC zero.
 +    // Emit its Phi only after all guest jumps and replay edges are known.
@@ -52,7 +26,7 @@ index 1485fc854d0e0ecafe8093abd7201313f5399cc8..ca0df9e5334fdbb0541ea1d701b25d58
 +      }
 +      std::unique_ptr<spv::Instruction> main_loop_pc_next_op = std::make_unique<spv::Instruction>(
 +          main_loop_pc_next_, type_int,
-+          main_switch_next_pc_phi_operands_.size() >= 2 ? spv::OpPhi : spv::OpCopyObject);
++          main_switch_next_pc_phi_operands_.size() >= 2 ? spv::Op::OpPhi : spv::Op::OpCopyObject);
 +      for (spv::Id operand : main_switch_next_pc_phi_operands_) {
 +        main_loop_pc_next_op->addIdOperand(operand);
 +      }
@@ -61,9 +35,10 @@ index 1485fc854d0e0ecafe8093abd7201313f5399cc8..ca0df9e5334fdbb0541ea1d701b25d58
 +    builder_->createBranch(main_loop_header_);
 +
 +    builder_->setBuildPoint(main_after_loop);
-+  }
-+
-+  // Write data for the last memexport.
+   }
  
++  // Write data for the last memexport.
++
    ExportToMemory(GetCurrentShader().GetMemExportEMPotentiallyWrittenBeforeEnd());
  
+   if (IsVertexShader() && !IsSPIRVComputeShader() && !rectangle_vertex_loop) {

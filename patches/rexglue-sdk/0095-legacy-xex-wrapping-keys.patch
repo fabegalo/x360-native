@@ -1,5 +1,5 @@
 diff --git a/src/base/settings/aliases.cpp b/src/base/settings/aliases.cpp
-index 9b4aa6afb6df6d51e489637b5d46165241b020d4..e012acbed2392080cc8ef6d4e87d572868458682 100644
+index bdf34a8..648869a 100644
 --- a/src/base/settings/aliases.cpp
 +++ b/src/base/settings/aliases.cpp
 @@ -16,6 +16,7 @@ namespace rex {
@@ -11,7 +11,7 @@ index 9b4aa6afb6df6d51e489637b5d46165241b020d4..e012acbed2392080cc8ef6d4e87d5728
      {"xenos.readback_memexport", "gpu.xenos.readback_memexport"},
      {"xenos.query_occlusion_fake_sample_count", "gpu.xenos.query_occlusion_fake_sample_count"},
 diff --git a/src/filesystem/filesystem_module.h b/src/filesystem/filesystem_module.h
-index befbd8db57352a3f434ecc26fbdc392dd080c30f..bb54bcf1c5d80383a45e08dd65f6cd475a1bd6be 100644
+index befbd8d..bb54bcf 100644
 --- a/src/filesystem/filesystem_module.h
 +++ b/src/filesystem/filesystem_module.h
 @@ -14,6 +14,7 @@
@@ -22,7 +22,7 @@ index befbd8db57352a3f434ecc26fbdc392dd080c30f..bb54bcf1c5d80383a45e08dd65f6cd47
  
  #include "filesystem/container.h"
  #include "filesystem/file_system.h"
-@@ -27,17 +28,30 @@
+@@ -27,17 +28,30 @@ namespace rex::filesystem {
  
  class FileSystemModule final : public Module, public IFileSystemFactory {
   public:
@@ -57,7 +57,7 @@ index befbd8db57352a3f434ecc26fbdc392dd080c30f..bb54bcf1c5d80383a45e08dd65f6cd47
      logger_->RemoveCategories(log::kFileSystemLog);
      logger_ = nullptr;
    }
-@@ -182,6 +196,7 @@
+@@ -182,6 +196,7 @@ class FileSystemModule final : public Module, public IFileSystemFactory {
    }
  
    ILogger* logger_ = nullptr;
@@ -66,7 +66,7 @@ index befbd8db57352a3f434ecc26fbdc392dd080c30f..bb54bcf1c5d80383a45e08dd65f6cd47
  
  }  // namespace rex::filesystem
 diff --git a/src/filesystem/xex.cpp b/src/filesystem/xex.cpp
-index a905ba8ccac54a1318f5e0a91250a8b2d3534470..ba6afd961d78114271622fa20997473621824579 100644
+index a905ba8..ba6afd9 100644
 --- a/src/filesystem/xex.cpp
 +++ b/src/filesystem/xex.cpp
 @@ -1,6 +1,13 @@
@@ -83,7 +83,7 @@ index a905ba8ccac54a1318f5e0a91250a8b2d3534470..ba6afd961d78114271622fa209974736
  #include <cstring>
  
  #include <rex/logging/log_category.h>
-@@ -34,8 +41,49 @@
+@@ -34,10 +41,51 @@ constexpr std::array<Key, 4> kMasterKeys = {{
       0xD1},
  }};
  
@@ -101,8 +101,8 @@ index a905ba8ccac54a1318f5e0a91250a8b2d3534470..ba6afd961d78114271622fa209974736
 +
  const Key& MasterKey(XEXKey key) {
    return kMasterKeys[static_cast<size_t>(key)];
-+}
-+
+ }
+ 
 +Result<Key> ResolveMasterKey(XEXKey key) {
 +  if (key == XEXKey::kRetail || key == XEXKey::kDevKit) return MasterKey(key);
 +  auto path = XEXOptions().keys_file.Get();
@@ -130,10 +130,12 @@ index a905ba8ccac54a1318f5e0a91250a8b2d3534470..ba6afd961d78114271622fa209974736
 +  }
 +  if (!found) return Err<Key>(ErrorCategory::kCrypto, "Local XEX key file is missing " + wanted);
 +  return selected;
- }
- 
++}
++
  class CBCDecryptor {
-@@ -79,7 +127,9 @@
+  public:
+   explicit CBCDecryptor(const Key& key) { ExCryptAesKey(&state_, key.data()); }
+@@ -79,7 +127,9 @@ template <typename T>
    return Err<T>(ErrorCategory::kFormat, std::move(message));
  }
  
@@ -144,7 +146,7 @@ index a905ba8ccac54a1318f5e0a91250a8b2d3534470..ba6afd961d78114271622fa209974736
  
  std::optional<XEXOptHeaderEntry> FindOptHeaderEntry(std::span<const u8> header,
                                                      kernel::XEXHeaderKey key) {
-@@ -332,7 +382,10 @@
+@@ -332,7 +382,10 @@ Result<void> XEXImage::Decode(std::span<const u8> file, std::span<u8> image) {
    for (const auto key :
         {XEXKey::kRetail, XEXKey::kDevKit, XEXKey::kRetailXEX1, XEXKey::kDevKitXEX1}) {
      std::ranges::fill(image, u8{0});
@@ -156,7 +158,7 @@ index a905ba8ccac54a1318f5e0a91250a8b2d3534470..ba6afd961d78114271622fa209974736
      auto decoded = DecodeWith(*format, data, image);
      if (decoded && (IsExecutable(image) || IsResourceOnly(*this))) {
        key_ = key;
-@@ -453,6 +506,7 @@
+@@ -453,6 +506,7 @@ XEXImage XEXImage::Clone() const {
    copy.security_ = security_;
    copy.imports_ = imports_;
    copy.session_key_ = session_key_;
@@ -164,7 +166,7 @@ index a905ba8ccac54a1318f5e0a91250a8b2d3534470..ba6afd961d78114271622fa209974736
    copy.previous_session_key_ = previous_session_key_;
    copy.xex1_ = xex1_;
    copy.key_ = key_;
-@@ -528,7 +582,7 @@
+@@ -528,7 +582,7 @@ Result<XEXImage> XEXImage::ApplyHeaderDeltaTo(const XEXImage& patch) const {
    }
    REX_TRY_VOID(out.ReadHeader());
    out.previous_session_key_ = session_key_;
@@ -174,7 +176,7 @@ index a905ba8ccac54a1318f5e0a91250a8b2d3534470..ba6afd961d78114271622fa209974736
  }
  
 diff --git a/src/filesystem/xex_image.h b/src/filesystem/xex_image.h
-index 52a72a9d018168b38068cdad741dc83a9ed26d5f..77d3e269b0c6d65ef4b1beacea2d6c7cb75e710c 100644
+index 52a72a9..77d3e26 100644
 --- a/src/filesystem/xex_image.h
 +++ b/src/filesystem/xex_image.h
 @@ -19,12 +19,15 @@

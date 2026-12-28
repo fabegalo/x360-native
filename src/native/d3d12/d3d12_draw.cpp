@@ -1,3 +1,4 @@
+#include "gpu/xenos/texture_fixed_conversion.h"
 #include "../quality/settings.h"
 #include "d3d12_render.h"
 #include "d3d12_hybrid.h"
@@ -472,8 +473,8 @@ void D3D12Render::Draw(const RegisterFile& r, rex::IPhysicalMemory& memory, Shad
     const auto fetch = r.GetTextureFetch(i);
     const auto signs = rex::xenos::SwizzleSigns(fetch);
     c.texture_swizzled_signs[i / 4] |= uint32_t(signs) << ((i % 4) * 8);
-    c.texture_integer_scale_bits[i] = TextureFetchSampled(fetch, settings_.allow_invalid_fetch_constants.Get()) ?
-        rex::xenos::GetTextureIntegerScaleBits(fetch, signs) : 0;
+    c.texture_conversion_bits[i] = TextureFetchSampled(fetch, settings_.allow_invalid_fetch_constants.Get()) ?
+        rex::gpu::GetTextureConversionBits(fetch, signs) : 0;
   }
   auto vte = r.Get<reg::PA_CL_VTE_CNTL>(); auto color = r.Get<reg::RB_COLORCONTROL>();
   c.flags = (vte.vtx_xy_fmt ? T::kSysFlagXYDividedByW : 0) | (vte.vtx_z_fmt ? T::kSysFlagZDividedByW : 0) |

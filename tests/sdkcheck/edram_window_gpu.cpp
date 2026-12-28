@@ -3,7 +3,7 @@
 // Ownership planning is covered separately by edram_window_offsets.cpp; this
 // standalone API probe does not execute complete ROV/FSI command processors.
 #include <SPIRV/GlslangToSpv.h>
-#include <StandAlone/ResourceLimits.h>
+#include <glslang/Public/ResourceLimits.h>
 #include <cstring>
 #include <d3d12.h>
 #include <d3dcompiler.h>
@@ -115,7 +115,7 @@ std::vector<uint32_t> Glsl(const char *source, EShLanguage stage) {
   shader.setEnvClient(glslang::EShClientVulkan, glslang::EShTargetVulkan_1_1);
   shader.setEnvTarget(glslang::EShTargetSpv, glslang::EShTargetSpv_1_3);
   auto messages = EShMessages(EShMsgSpvRules | EShMsgVulkanRules);
-  if (!shader.parse(&glslang::DefaultTBuiltInResource, 450, false, messages))
+  if (!shader.parse(GetDefaultResources(), 450, false, messages))
     throw std::runtime_error(shader.getInfoLog());
   glslang::TProgram program;
   program.addShader(&shader);

@@ -1,8 +1,8 @@
 diff --git a/include/rex/platform/file.h b/include/rex/platform/file.h
-index 310e1ff8be425c2cc0155ee51e741111dfd2f1b0..00b673c421cfe7cf82f7d170197ed8c91d003fce 100644
+index 5e673f6..49d8891 100644
 --- a/include/rex/platform/file.h
 +++ b/include/rex/platform/file.h
-@@ -123,6 +123,10 @@ REX_API std::filesystem::path GetUserFolder();
+@@ -148,6 +148,10 @@ struct HostFileInfo {
  [[nodiscard]] REX_API Result<void> WriteHostFile(const std::filesystem::path& path,
                                                   std::span<const u8> data);
  
@@ -14,10 +14,10 @@ index 310e1ff8be425c2cc0155ee51e741111dfd2f1b0..00b673c421cfe7cf82f7d170197ed8c9
  [[nodiscard]] REX_API Result<void> WriteHostFile(const std::filesystem::path& path,
                                                   std::string_view text);
 diff --git a/src/base/platform/file.cpp b/src/base/platform/file.cpp
-index 9f44402bd1c8752f0a8e5fc3f5291fd026832bf1..34dfd6b7cb28c8f4580b9033a93d54c6e405c99b 100644
+index 567f0e7..ced0aea 100644
 --- a/src/base/platform/file.cpp
 +++ b/src/base/platform/file.cpp
-@@ -167,6 +167,10 @@ Result<void> WriteHostFile(const std::filesystem::path& path, std::span<const u8
+@@ -235,6 +235,10 @@ Result<void> WriteHostFile(const std::filesystem::path& path, std::span<const u8
    return ReplaceWithData(path, data, false);
  }
  
@@ -29,7 +29,7 @@ index 9f44402bd1c8752f0a8e5fc3f5291fd026832bf1..34dfd6b7cb28c8f4580b9033a93d54c6
  
  Result<void> WriteHostFileToDisk(const std::filesystem::path& path, std::string_view text) {
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
-index c388f3cd7c888f2b06444b054f14edcaef148fca..494ba79906b3fe113f3edcfcc56e7ff49853dfcd 100644
+index c388f3c..494ba79 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
 @@ -400,7 +400,7 @@ Result<void> ContentManager::WriteContentHeaderFile(u64 xuid, kernel::XCONTENT_A
@@ -42,7 +42,7 @@ index c388f3cd7c888f2b06444b054f14edcaef148fca..494ba79906b3fe113f3edcfcc56e7ff4
    }
    return Ok();
 diff --git a/tests/unit/filesystem/host_file_test.cpp b/tests/unit/filesystem/host_file_test.cpp
-index 17ab112b6b02ad22588f455ffdc521292f9efc50..ff36386f6bbe6aa03cc2f9da65b4dca07c4d2e12 100644
+index 17ab112..ff36386 100644
 --- a/tests/unit/filesystem/host_file_test.cpp
 +++ b/tests/unit/filesystem/host_file_test.cpp
 @@ -225,3 +225,33 @@ REX_TEST_CASE("OpenExisting of a missing file is kNotFound", "[filesystem][host]

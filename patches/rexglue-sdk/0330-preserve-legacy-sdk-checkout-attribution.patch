@@ -1,8 +1,8 @@
 diff --git a/docs/site/pages/appendix/third-party.md b/docs/site/pages/appendix/third-party.md
-index b9390472ce9e3f478b3d5cf5ebf29d5468e0f4b6..6f9965c1f76d2f1e833d7aaab64fafa4073da2c1 100644
+index d9d9973..b231305 100644
 --- a/docs/site/pages/appendix/third-party.md
 +++ b/docs/site/pages/appendix/third-party.md
-@@ -40,6 +40,18 @@ The license file of a part is in its folder under `thirdparty`. Where the Licens
+@@ -42,6 +42,18 @@ The license file of a part is in its folder under `thirdparty`. Where the Licens
  | renderdoc | vendored | [baldurk/renderdoc](https://github.com/baldurk/renderdoc) `renderdoc_app.h`, API 1.0.1 | MIT, text in `docs/licenses` | Xenos graphics driver modules | attribution |
  | stb | vendored | [nothings/stb](https://github.com/nothings/stb) `stb_image.h` v2.29 | MIT OR Unlicense, text in `docs/licenses` | `rexbase`, `rexui` | none under the Unlicense |
  

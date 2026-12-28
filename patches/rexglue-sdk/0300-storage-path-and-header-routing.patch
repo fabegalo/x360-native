@@ -1,5 +1,5 @@
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
-index 37ac2365dac961074f726ff3535b3d1273ac2854..fa1b5caa9e1c7d0b9ada0d789241e530371bce75 100644
+index 37ac236..fa1b5ca 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
 @@ -129,6 +129,19 @@ bool ContentManager::ValidName(std::string_view name) {
@@ -226,7 +226,7 @@ index 37ac2365dac961074f726ff3535b3d1273ac2854..fa1b5caa9e1c7d0b9ada0d789241e530
  
  std::filesystem::path ContentManager::ResolveGameUserContentPath() {
 diff --git a/src/xam/content_manager.h b/src/xam/content_manager.h
-index 4c3bc45aa48741a12712822bea1d5da2aec94de5..d6266d58aef250d524e7f4078ba4959aa95e867c 100644
+index 4c3bc45..d6266d5 100644
 --- a/src/xam/content_manager.h
 +++ b/src/xam/content_manager.h
 @@ -152,6 +152,8 @@ class ContentManager final : public rex::xam::IContentManager {
@@ -239,7 +239,7 @@ index 4c3bc45aa48741a12712822bea1d5da2aec94de5..d6266d58aef250d524e7f4078ba4959a
                                                   const kernel::XCONTENT_AGGREGATE_DATA& data);
    std::unique_ptr<rex::filesystem::IXDBFTitleData> GetModuleXDBF(
 diff --git a/src/xam/content_package.cpp b/src/xam/content_package.cpp
-index 4f2316c0a4ad1c90a5ade4fa15d591ac69044beb..a328c6f63e241db234e3b52dc12e8e81ab978bf5 100644
+index 4f2316c..a328c6f 100644
 --- a/src/xam/content_package.cpp
 +++ b/src/xam/content_package.cpp
 @@ -203,7 +203,7 @@ Result<PackageInfo> ContentManager::InspectPackage(
@@ -275,10 +275,10 @@ index 4f2316c0a4ad1c90a5ade4fa15d591ac69044beb..a328c6f63e241db234e3b52dc12e8e81
  
  std::vector<InstalledPackage> ContentManager::ListInstalledPackages(u32 title_id) const {
 diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
-index 14ecd25c2ab857c4605d9e8de32b8bd00badf2da..89ae42d1967d78760cba728b00affbbdc4c38595 100644
+index b50da4c..3f947db 100644
 --- a/src/xam/xam_content.cpp
 +++ b/src/xam/xam_content.cpp
-@@ -79,7 +79,7 @@ u32 XamContentResolve_entry([[maybe_unused]] u32 user_index,
+@@ -80,7 +80,7 @@ u32 XamContentResolve_entry([[maybe_unused]] u32 user_index,
  u32 XamContentCreateEnumerator_entry(u32 user_index, u32 device_id,
                                       u32 content_type, [[maybe_unused]] u32 content_flags,
                                       u32 items_per_enumerate, MappedU32 buffer_size_ptr,
@@ -287,7 +287,7 @@ index 14ecd25c2ab857c4605d9e8de32b8bd00badf2da..89ae42d1967d78760cba728b00affbbd
    auto& profile = CurrentXAM().GetUserProfile();
    auto session_lock = profile.LockSettings();
    if (!handle_out || !items_per_enumerate || items_per_enumerate > UINT32_MAX / sizeof(kernel::XCONTENT_DATA))
-@@ -155,6 +155,8 @@ u32 XamContentCreateEnumerator_entry(u32 user_index, u32 device_id,
+@@ -156,6 +156,8 @@ u32 XamContentCreateEnumerator_entry(u32 user_index, u32 device_id,
  
    *handle_out = handle;
    return kernel::X_ERROR_SUCCESS;
@@ -296,15 +296,7 @@ index 14ecd25c2ab857c4605d9e8de32b8bd00badf2da..89ae42d1967d78760cba728b00affbbd
  }
  
  enum class DispositionState : u8 { kUnknown = 0, kCreate = 1, kOpen = 2 };
-@@ -194,6 +196,7 @@ u32 CreateAndMountContent(u32 user_index, MappedString root_name, MappedVoid con
-   auto run = [content_manager, xuid, root_name = root_name.GetValue(), flags, content_data,
-               disposition_ptr, user_index, epoch,
-               license_mask_ptr](u32& extended_error, u32& length) mutable -> kernel::X_RESULT {
-+    try {
-     auto& profile = CurrentXAM().GetUserProfile();
-     auto session_lock = profile.LockSettings();
-     const auto fail = [&](u32 error) {
-@@ -306,6 +309,11 @@ u32 CreateAndMountContent(u32 user_index, MappedString root_name, MappedVoid con
+@@ -292,6 +294,11 @@ u32 CreateAndMountContent(u32 user_index, MappedString root_name, MappedVoid con
      extended_error = kernel::XHRESULTFromWin32(result);
      length = static_cast<u32>(disposition);
      return result;
@@ -316,7 +308,7 @@ index 14ecd25c2ab857c4605d9e8de32b8bd00badf2da..89ae42d1967d78760cba728b00affbbd
    };
  
    if (!overlapped_ptr) {
-@@ -383,7 +391,7 @@ u32 XamContentClose_entry(MappedString root_name, MappedVoid overlapped_ptr) {
+@@ -369,7 +376,7 @@ u32 XamContentClose_entry(MappedString root_name, MappedVoid overlapped_ptr) {
  
  u32 XamContentGetCreator_entry([[maybe_unused]] u32 user_index, MappedVoid content_data_ptr,
                                 MappedU32 is_creator_ptr, MappedU64 creator_xuid_ptr,
@@ -325,7 +317,7 @@ index 14ecd25c2ab857c4605d9e8de32b8bd00badf2da..89ae42d1967d78760cba728b00affbbd
    auto result = kernel::X_ERROR_SUCCESS;
  
    u64 xuid = CurrentXAM().GetUserProfile().GetXUID();
-@@ -414,6 +422,12 @@ u32 XamContentGetCreator_entry([[maybe_unused]] u32 user_index, MappedVoid conte
+@@ -400,6 +407,12 @@ u32 XamContentGetCreator_entry([[maybe_unused]] u32 user_index, MappedVoid conte
    } else {
      return result;
    }
@@ -339,10 +331,10 @@ index 14ecd25c2ab857c4605d9e8de32b8bd00badf2da..89ae42d1967d78760cba728b00affbbd
  
  u32 XamContentGetThumbnail_entry([[maybe_unused]] u32 user_index, MappedVoid content_data_ptr,
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index 5b7760a632be61ce2eef5e9ab6fd85052f644182..cc4b26d704d09534b104e4e90a6f60c20e92c745 100644
+index 2d2538a..506d3de 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1622,3 +1622,38 @@ REX_TEST_CASE("generic save creation requires the connected identity and its enu
+@@ -1557,3 +1557,38 @@ REX_TEST_CASE("generic save creation requires the connected identity and its enu
      CHECK(std::filesystem::is_directory(fixture.GetRoot() / "0000000000000000" / "00000000" / "00000001" / "legacy"));
    });
  }

@@ -1,23 +1,23 @@
 diff --git a/include/rex/apu/audio_system.h b/include/rex/apu/audio_system.h
-index c4ae8f4eb308442190e8e34330f9de1c9e5b5801..8effb8e56c0893c1fc66ff334e58c588907e7d1d 100644
+index c4ae8f4..8effb8e 100644
 --- a/include/rex/apu/audio_system.h
 +++ b/include/rex/apu/audio_system.h
-@@ -84,6 +84,13 @@
+@@ -83,6 +83,13 @@ REX_DECLARE_INTERFACE(IAudioSystem, 4)
+    */
    virtual void CloseStream(AudioStreamID stream) = 0;
  
-   /**
++  /**
 +   * Waits at most two seconds for submitted frames to leave the mixer. The producer must
 +   * already be stopped. This is not a guarantee of audible playback on the host device.
 +   * Returns an error on timeout, stream replacement or a stopped mixer.
 +   */
 +  [[nodiscard]] virtual Result<void> DrainStream(AudioStreamID stream) = 0;
 +
-+  /**
+   /**
     * Queues a copy of a frame. Never waits for the device.
     *
-    * @return Ok, or an error when the stream is unknown or holds max_queued_frames.
 diff --git a/src/apu/audio_system.cpp b/src/apu/audio_system.cpp
-index c90b8cb25b97e47f21a1aff7a5e2be1dea01d188..6a3313fb8232e460ebdd7e893f6cb3a4049211f4 100644
+index c90b8cb..6a3313f 100644
 --- a/src/apu/audio_system.cpp
 +++ b/src/apu/audio_system.cpp
 @@ -33,6 +33,7 @@ struct QueuedFrame {
@@ -167,7 +167,7 @@ index c90b8cb25b97e47f21a1aff7a5e2be1dea01d188..6a3313fb8232e460ebdd7e893f6cb3a4
    state_->driver = nullptr;
    state_->channels = 2;
 diff --git a/src/apu/audio_system.h b/src/apu/audio_system.h
-index 0ace9d18359466a1b025b675fb961248957e7202..53e48ccbd9fbf5e1ced7156ba7470c2358cdbb5c 100644
+index 0ace9d1..53e48cc 100644
 --- a/src/apu/audio_system.h
 +++ b/src/apu/audio_system.h
 @@ -31,6 +31,7 @@ class AudioSystem final : public rex::apu::IAudioSystem {
@@ -179,10 +179,10 @@ index 0ace9d18359466a1b025b675fb961248957e7202..53e48ccbd9fbf5e1ced7156ba7470c23
                                      rex::apu::AudioFrame frame) override;
    u32 GetOutputChannels() const override;
 diff --git a/src/apu/sdl3/sdl3_audio_driver.cpp b/src/apu/sdl3/sdl3_audio_driver.cpp
-index 9dd2ca89e584a9041aa4060dd795a8fc755c4f6b..f3d13568065202f1235cfba53b0454906b6d836f 100644
+index b972bbc..0c93d90 100644
 --- a/src/apu/sdl3/sdl3_audio_driver.cpp
 +++ b/src/apu/sdl3/sdl3_audio_driver.cpp
-@@ -99,6 +99,30 @@
+@@ -109,6 +109,30 @@ Result<u32> SDL3AudioDriver::OpenDevice(u32 channels, AudioFill fill) {
  
  void SDL3AudioDriver::CloseDevice() {
    if (stream_) {
@@ -214,7 +214,7 @@ index 9dd2ca89e584a9041aa4060dd795a8fc755c4f6b..f3d13568065202f1235cfba53b045490
      stream_ = nullptr;
    }
 diff --git a/src/kernel/apu.cpp b/src/kernel/apu.cpp
-index 370d87f3f391050a8acb2d08dced20210b0bc07e..1365613343f41f936e0f3d38c552a105a1e9b8d3 100644
+index 370d87f..1365613 100644
 --- a/src/kernel/apu.cpp
 +++ b/src/kernel/apu.cpp
 @@ -163,6 +163,9 @@ void APU::Shutdown() {
@@ -238,10 +238,10 @@ index 370d87f3f391050a8acb2d08dced20210b0bc07e..1365613343f41f936e0f3d38c552a105
    StateOf(runtime_).GetAddressSpace()->SystemHeapFree(clients_[index].wrapped_callback_arg);
    clients_[index] = {};
 diff --git a/tests/unit/apu/audio_system_test.cpp b/tests/unit/apu/audio_system_test.cpp
-index 3e0b595e923679cd2e07f95c5a90147d7e4f2f42..dab7679388134d1c8c3926d5fd75dc486e24d6c2 100644
+index a3c79c5..c2296d6 100644
 --- a/tests/unit/apu/audio_system_test.cpp
 +++ b/tests/unit/apu/audio_system_test.cpp
-@@ -749,3 +749,76 @@
+@@ -744,3 +744,76 @@ REX_TEST_CASE("the driver setting is frozen and the gain setting is not", "[apu]
      CHECK_FALSE(REX_SETTINGS().Find("apu.gain").value()->IsFrozen());
    });
  }

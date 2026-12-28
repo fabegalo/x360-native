@@ -1,8 +1,8 @@
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
-index d8c4024fe6a28667cf75a71898cdf6218cc78207..5e1ad878b42bc8799caa6149ecce310b9121047f 100644
+index 21bfff8..8a0c323 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
-@@ -59,7 +59,8 @@
+@@ -59,7 +59,8 @@ DXBCShaderTranslator::DXBCShaderTranslator(const XenosSettings& settings,
  }
  DXBCShaderTranslator::~DXBCShaderTranslator() = default;
  
@@ -12,7 +12,7 @@ index d8c4024fe6a28667cf75a71898cdf6218cc78207..5e1ad878b42bc8799caa6149ecce310b
    is_depth_only_pixel_shader_ = true;
    // TODO(Triang3l): Handle in a nicer way (is_depth_only_pixel_shader_ is a
    // leftover from when a Shader object wasn't used during translation).
-@@ -67,6 +68,7 @@
+@@ -67,6 +68,7 @@ std::vector<u8> DXBCShaderTranslator::CreateDepthOnlyPixelShader(bool rov_sample
    shader.AnalyzeUcode(instruction_disassembly_buffer_, settings_.dump_shaders.Get());
    Modification modification;
    modification.pixel.rov_sample_counts = rov_sample_counts;
@@ -21,10 +21,10 @@ index d8c4024fe6a28667cf75a71898cdf6218cc78207..5e1ad878b42bc8799caa6149ecce310b
    TranslateAnalyzedShader(translation);
    is_depth_only_pixel_shader_ = false;
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-index 9c098ae793935e2ab4058b8c7f754a3130e55673..ca8de2a8235efeebd1b03c8c11ea0af4a66160f5 100644
+index fe3c86a..54facac 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-@@ -79,6 +79,11 @@
+@@ -86,6 +86,11 @@ class DXBCShaderTranslator : public ShaderTranslator {
      // synchronize writes when eA is computed rather than a known stream MAD.
      // Bit 63 is outside both stage layouts. Zero preserves existing bytecode.
      static constexpr u64 kMemExportDynamicAddress = static_cast<u64>(1) << 63;
@@ -36,7 +36,7 @@ index 9c098ae793935e2ab4058b8c7f754a3130e55673..ca8de2a8235efeebd1b03c8c11ea0af4
      // Native opt-in for PA_SU_SC_MODE_CNTL.persp_corr_dis.
      static constexpr u64 kInterpolatorNoPerspective = static_cast<u64>(1) << 62;
  
-@@ -542,7 +547,8 @@
+@@ -641,7 +646,8 @@ class DXBCShaderTranslator : public ShaderTranslator {
     */
    // Creates a special pixel shader without color outputs - this resets the
    // state of the translator.
@@ -47,10 +47,10 @@ index 9c098ae793935e2ab4058b8c7f754a3130e55673..ca8de2a8235efeebd1b03c8c11ea0af4
    // Common functions useful not only for the translator, but also for render
    // target reinterpretation.
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_memexport.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator_memexport.cpp
-index d89f7cd86afa998fc44d76f5c0f291318612199d..dc9435684d67b33eea211f83388e82c19692b369 100644
+index 4da14ad..c9be426 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator_memexport.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator_memexport.cpp
-@@ -21,7 +21,7 @@ namespace rex::gpu {
+@@ -25,7 +25,7 @@ namespace rex::gpu {
  using namespace xenos::ucode;
  
  void DXBCShaderTranslator::ExportToMemory(u8 export_em) {
@@ -60,10 +60,10 @@ index d89f7cd86afa998fc44d76f5c0f291318612199d..dc9435684d67b33eea211f83388e82c1
    }
  
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
-index f38cfab0a71add8e30991d9e1eb224867b93b266..837aa294489436ff4cc5a83436de35aa55ecf4f6 100644
+index b4e0193..88bb030 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
-@@ -604,9 +604,12 @@
+@@ -606,9 +606,12 @@ void DXBCShaderTranslator::ROVDepthStencilTest() {
        const auto counter = dxbc::Dest::U(uav_index_edram_, static_cast<u32>(UAVRegister::kEDRAM));
        a_.OpIf(true, dxbc::Src::R(count_temp, dxbc::Src::kXXXX));
        a_.OpIAdd(dxbc::Dest::R(count_temp, 0b0001),
@@ -78,7 +78,7 @@ index f38cfab0a71add8e30991d9e1eb224867b93b266..837aa294489436ff4cc5a83436de35aa
        a_.OpEndIf();
      }
      // Release sample_temp and the optional failure category.
-@@ -1349,8 +1352,14 @@
+@@ -1377,8 +1380,14 @@ void DXBCShaderTranslator::CompletePixelShaderWriteToROV() {
      for (u32 i = 0; i < 4; ++i) {
        a_.OpAnd(temp_x_dest, dxbc::Src::R(system_temp_rov_params_, dxbc::Src::kXXXX), dxbc::Src::LU(1u << i));
        a_.OpIf(true, temp_x_src);
@@ -96,10 +96,10 @@ index f38cfab0a71add8e30991d9e1eb224867b93b266..837aa294489436ff4cc5a83436de35aa
      }
    }
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
-index 0bd844318cf4814671f7c3f2af8c26a3849f3d79..5cd2bef84432a1a053c4bade28df0cc5be2d0e1b 100644
+index 2323c4f..961de7b 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
-@@ -93,7 +93,8 @@
+@@ -122,7 +122,8 @@ u64 SPIRVShaderTranslator::GetDefaultPixelShaderModification(
  }
  
  std::vector<u8> SPIRVShaderTranslator::CreateDepthOnlyFragmentShader(
@@ -109,7 +109,7 @@ index 0bd844318cf4814671f7c3f2af8c26a3849f3d79..5cd2bef84432a1a053c4bade28df0cc5
    is_depth_only_fragment_shader_ = true;
    // TODO(Triang3l): Handle in a nicer way (is_depth_only_fragment_shader_ is a
    // leftover from when a Shader object wasn't used during translation).
-@@ -103,6 +104,7 @@
+@@ -132,6 +133,7 @@ std::vector<u8> SPIRVShaderTranslator::CreateDepthOnlyFragmentShader(
    Modification modification(GetDefaultPixelShaderModification(0));
    modification.pixel.depth_stencil_mode = depth_stencil_mode;
    modification.pixel.fsi_sample_counts = fsi_sample_counts;
@@ -118,10 +118,10 @@ index 0bd844318cf4814671f7c3f2af8c26a3849f3d79..5cd2bef84432a1a053c4bade28df0cc5
    TranslateAnalyzedShader(translation);
    is_depth_only_fragment_shader_ = false;
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-index edd1a800362fbf37efb66c6d493036e4220cfd04..dd8ab024b50db4a1f12f10a588636bdfa810112a 100644
+index 18f9ef0..aaa14ff 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-@@ -44,6 +44,11 @@
+@@ -45,6 +45,11 @@ class SPIRVShaderTranslator : public ShaderTranslator {
      // synchronize writes when eA is computed rather than a known stream MAD.
      // Bit 63 is outside both stage layouts. Zero preserves existing bytecode.
      static constexpr u64 kMemExportDynamicAddress = static_cast<u64>(1) << 63;
@@ -133,7 +133,7 @@ index edd1a800362fbf37efb66c6d493036e4220cfd04..dd8ab024b50db4a1f12f10a588636bdf
      // Native opt-in for PA_SU_SC_MODE_CNTL.persp_corr_dis.
      static constexpr u64 kInterpolatorNoPerspective = static_cast<u64>(1) << 62;
  
-@@ -439,7 +444,8 @@
+@@ -566,7 +571,8 @@ class SPIRVShaderTranslator : public ShaderTranslator {
    // state of the translator.
    std::vector<u8> CreateDepthOnlyFragmentShader(
        Modification::DepthStencilMode depth_stencil_mode =
@@ -144,10 +144,10 @@ index edd1a800362fbf37efb66c6d493036e4220cfd04..dd8ab024b50db4a1f12f10a588636bdf
    // Common functions useful not only for the translator, but also for EDRAM
    // emulation via conventional render targets.
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_memexport.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator_memexport.cpp
-index 718921881d6c34801b5aa213571061ddd27e6947..99b3af3839010095f9db81ab50e4ce00d2c5a120 100644
+index 9643adf..2776a22 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator_memexport.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator_memexport.cpp
-@@ -26,7 +26,7 @@
+@@ -31,7 +31,7 @@
  namespace rex::gpu {
  
  void SPIRVShaderTranslator::ExportToMemory(u8 export_em) {
@@ -155,22 +155,4 @@ index 718921881d6c34801b5aa213571061ddd27e6947..99b3af3839010095f9db81ab50e4ce00
 +  if (!export_em || (GetSPIRVShaderModification().value & Modification::kMemExportDisabled)) {
      return;
    }
- 
-diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
-index 2e6a81984858e9bca19e160ed4c9c8793df2988e..97acd956e4f0ccf42af36813da0c24218394d7cd 100644
---- a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
-+++ b/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
-@@ -1457,7 +1457,12 @@
-     const spv::Id counter = builder_->createAccessChain(storage, buffer_edram_, id_vector_temp_);
-     // Relaxed device atomics aggregate different pixels. Snapshot ordering is
-     // supplied by the backend's shader-write/transfer-read barrier and fence.
--    builder_->CreateQuadOp(spv::OpAtomicIAdd, type_uint, counter, scope, const_uint_0_, count);
-+    if (GetSPIRVShaderModification().value & Modification::kNativeVisibilityQuery) {
-+      builder_->CreateQuadOp(spv::OpAtomicOr, type_uint, counter, scope, const_uint_0_,
-+                             builder_->makeUintConstant(1));
-+    } else {
-+      builder_->CreateQuadOp(spv::OpAtomicIAdd, type_uint, counter, scope, const_uint_0_, count);
-+    }
-   }
- }
  

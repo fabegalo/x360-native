@@ -1,5 +1,5 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 81a9b34cd849f1124eecb2fec4fc5ab267f9ac00..ce7edf64cb1c83f85ac41eece129eac2aa4caf2c 100644
+index 81a9b34..ce7edf6 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
 @@ -382,3 +382,5 @@ REX_XAM_FORWARD(__imp__XamUserReadUserPreference)
@@ -9,10 +9,10 @@ index 81a9b34cd849f1124eecb2fec4fc5ab267f9ac00..ce7edf64cb1c83f85ac41eece129eac2
 +
 +REX_XAM_FORWARD(__imp__XamShowBrandedKeyboardUI)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 28a22fd31e00f580192d2030463632c683796a72..dea4af7de924059b7ebf996f3ff89395c7aa58a0 100644
+index 28a22fd..dea4af7 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1354,7 +1354,7 @@
+@@ -1354,7 +1354,7 @@ REX_EXPORT_STUB(__imp__XamShowAvatarAwardsUI);
  REX_EXPORT_STUB(__imp__XamShowAvatarMiniCreatorUI);
  REX_EXPORT_STUB(__imp__XamShowBadDiscErrorUI);
  REX_EXPORT_STUB(__imp__XamShowBeaconsUI);
@@ -22,7 +22,7 @@ index 28a22fd31e00f580192d2030463632c683796a72..dea4af7de924059b7ebf996f3ff89395
  REX_EXPORT_STUB(__imp__XamShowComplaintUI);
  
 diff --git a/src/xam/app/xam_app.cpp b/src/xam/app/xam_app.cpp
-index 8a0be2341276c6db001ebc0377abd1be1d49b4c8..97ebb94a9fe8ebeb78fe322513b7902eca773f62 100644
+index 8a0be23..97ebb94 100644
 --- a/src/xam/app/xam_app.cpp
 +++ b/src/xam/app/xam_app.cpp
 @@ -39,6 +39,8 @@ XAMApp::XAMApp(const XAMKernelInterfaces& title, rex::xam::IContentManager& cont
@@ -35,10 +35,10 @@ index 8a0be2341276c6db001ebc0377abd1be1d49b4c8..97ebb94a9fe8ebeb78fe322513b7902e
      case 0x0002100E:
      case 0x00021015:
 diff --git a/src/xam/xam_ui.cpp b/src/xam/xam_ui.cpp
-index 19c729f2f08ea67e765a03b8b6b4f3c1c3d9300a..61318253e87eb80ee54f7b8907496db1335ad7e2 100644
+index 138dc43..3a9fb87 100644
 --- a/src/xam/xam_ui.cpp
 +++ b/src/xam/xam_ui.cpp
-@@ -301,79 +301,74 @@ u32 XamShowMessageBoxUIEx_entry(u32 user_index, MappedWString title_ptr, MappedW
+@@ -301,17 +301,57 @@ u32 XamShowMessageBoxUIEx_entry(u32 user_index, MappedWString title_ptr, MappedW
                                     active_button, flags, result_ptr, overlapped);
  }
  
@@ -104,63 +104,11 @@ index 19c729f2f08ea67e765a03b8b6b4f3c1c3d9300a..61318253e87eb80ee54f7b8907496db1
 +  return X_ERROR_IO_PENDING;
 +}
  
--  REX_ASSERT(overlapped.GetGuestAddress() != 0);
--
--  auto buffer_size = static_cast<size_t>(buffer_length) * 2;
--
--  kernel::X_RESULT result;
--  if (GetXAMSettings().headless->Get() || !HasWindow()) {
--    auto run = [default_text, buffer, buffer_length, buffer_size]() -> kernel::X_RESULT {
--      if (!default_text) {
--        std::memset(buffer, 0, buffer_size);
--      } else {
--        rex::string::CopyTruncating(buffer, default_text.GetValue(), buffer_length);
--      }
--      return kernel::X_ERROR_SUCCESS;
--    };
--    result = XAMDispatchHeadless(run, overlapped.GetGuestAddress());
--  } else {
--    auto close = [buffer, buffer_length](const ui::PromptResult& prompt, u32& extended_error,
--                                         u32& length) -> kernel::X_RESULT {
--      length = 0;
--      if (prompt.canceled || prompt.button != 0) {
--        extended_error = kernel::X_ERROR_CANCELLED;
--        return kernel::X_ERROR_SUCCESS;
--      }
--      std::string padded = prompt.text;
--      padded.resize(static_cast<size_t>(buffer_length) + 1, '\0');
--      auto text = rex::string::ToUTF16(padded);
--      rex::string::CopyAndSwapTruncating(buffer, text, buffer_length);
--      extended_error = kernel::X_ERROR_SUCCESS;
--      return kernel::X_ERROR_SUCCESS;
--    };
--
--    std::string title_str =
--        title ? rex::string::ToUTF8(rex::memory::load_and_swap<std::u16string>(
--                    CurrentTitle().membase.TranslateVirtual(title.GetGuestAddress())))
--              : "";
--    std::string desc_str =
--        description ? rex::string::ToUTF8(rex::memory::load_and_swap<std::u16string>(
--                          CurrentTitle().membase.TranslateVirtual(description.GetGuestAddress())))
--                    : "";
--    std::string def_text_str =
--        default_text ? rex::string::ToUTF8(rex::memory::load_and_swap<std::u16string>(
--                           CurrentTitle().membase.TranslateVirtual(default_text.GetGuestAddress())))
--                     : "";
--    if (title_str.empty()) {
--      if (desc_str.empty()) {
--        title_str = "Keyboard Input";
--      } else {
--        title_str = desc_str;
--        desc_str.clear();
--      }
--    }
-+u32 XamShowKeyboardUI_entry(u32 user, u32 flags, MappedWString initial,
-+    MappedWString title, MappedWString description, MappedWString output,
-+    u32 capacity, MappedVoid overlap) {
-+  return SubmitOriginalKeyboard(user, flags, initial.GetGuestAddress(), title.GetGuestAddress(),
-+      description.GetGuestAddress(), output.GetGuestAddress(), capacity, overlap.GetGuestAddress());
-+}
+   REX_ASSERT(overlapped.GetGuestAddress() != 0);
+ 
+@@ -367,15 +407,15 @@ u32 XamShowKeyboardUI_entry(u32 user_index, u32 flags, MappedWString default_tex
+       }
+     }
  
 -    ui::PromptConfig config{.title = title_str,
 -                            .body = desc_str,
@@ -183,14 +131,14 @@ index 19c729f2f08ea67e765a03b8b6b4f3c1c3d9300a..61318253e87eb80ee54f7b8907496db1
  }
  
  u32 XamShowDeviceSelectorUI_entry(u32 user_index, u32 content_type, u32 content_flags,
-@@ -448,3 +443,5 @@ REX_XAM_BODY(__imp__XamShowDirtyDiscErrorUI, rex::xam::XamShowDirtyDiscErrorUI_e
+@@ -450,3 +490,5 @@ REX_XAM_BODY(__imp__XamShowDirtyDiscErrorUI, rex::xam::XamShowDirtyDiscErrorUI_e
  REX_XAM_BODY(__imp__XamShowPartyUI, rex::xam::XamShowPartyUI_entry)
  REX_XAM_BODY(__imp__XamShowCommunitySessionsUI, rex::xam::XamShowCommunitySessionsUI_entry)
  REX_XAM_BODY(__imp__XamShowMessageBoxUIEx, rex::xam::XamShowMessageBoxUIEx_entry)
 +
 +REX_XAM_BODY(__imp__XamShowBrandedKeyboardUI, rex::xam::XamShowBrandedKeyboardUI_entry)
 diff --git a/tests/unit/ui/xam_prompt_test.cpp b/tests/unit/ui/xam_prompt_test.cpp
-index 239c9ad4a33adc0e16d57a86ba3706adc322708d..d76e2276054c1347f0ed50cedf039e6427689591 100644
+index 239c9ad..d76e227 100644
 --- a/tests/unit/ui/xam_prompt_test.cpp
 +++ b/tests/unit/ui/xam_prompt_test.cpp
 @@ -183,15 +183,16 @@ REX_TEST_CASE("XamShowMessageBoxUIEx preserves original-service errors", "[ui][x

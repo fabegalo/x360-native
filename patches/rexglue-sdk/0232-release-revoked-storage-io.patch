@@ -1,5 +1,5 @@
 diff --git a/src/filesystem/host_layer.cpp b/src/filesystem/host_layer.cpp
-index ac82837bd7681016c95ff00e9dce2c1dedbcbdae..c47fc88839853b9bf07df53944ad2a914faa02a1 100644
+index 945c87d..25977aa 100644
 --- a/src/filesystem/host_layer.cpp
 +++ b/src/filesystem/host_layer.cpp
 @@ -94,6 +94,12 @@ class HostStream final : public NodeStream {
@@ -16,7 +16,7 @@ index ac82837bd7681016c95ff00e9dce2c1dedbcbdae..c47fc88839853b9bf07df53944ad2a91
      if (!map_) {
        map_ = memory::MappedMemory::Open(file_->GetPath(), memory::MappedMemory::Mode::kRead);
 diff --git a/src/filesystem/node.h b/src/filesystem/node.h
-index 19be0460c964f11f01c9cc68a00425c9a804a420..053ea0b9957d294453b03f1473358b6fd1cfd6a9 100644
+index 19be046..053ea0b 100644
 --- a/src/filesystem/node.h
 +++ b/src/filesystem/node.h
 @@ -66,6 +66,9 @@ class NodeStream {
@@ -30,7 +30,7 @@ index 19be0460c964f11f01c9cc68a00425c9a804a420..053ea0b9957d294453b03f1473358b6f
     * @param buffer Destination.
     * @return The bytes copied, or the error.
 diff --git a/src/filesystem/node_file.cpp b/src/filesystem/node_file.cpp
-index a96d33e2581b07ae729f305507fafc245711af80..7221ff725884db38279de974187783690a2f94a0 100644
+index a96d33e..7221ff7 100644
 --- a/src/filesystem/node_file.cpp
 +++ b/src/filesystem/node_file.cpp
 @@ -17,10 +17,13 @@ NodeFile::NodeFile(Node& node, Access access, std::unique_ptr<NodeStream> stream
@@ -48,10 +48,10 @@ index a96d33e2581b07ae729f305507fafc245711af80..7221ff725884db38279de97418778369
    node_->ReleaseOpen();
  }
 diff --git a/src/filesystem/provider.cpp b/src/filesystem/provider.cpp
-index 781bf140a49bc4f8fbb957abebe84c07546f4bff..23f44161cb0a50c9969b9d4726de218ada384d01 100644
+index 54baf99..2543d3c 100644
 --- a/src/filesystem/provider.cpp
 +++ b/src/filesystem/provider.cpp
-@@ -405,6 +405,25 @@ VolumeStat Provider::GetVolume() const {
+@@ -403,6 +403,25 @@ VolumeStat Provider::GetVolume() const {
    return volume;
  }
  
@@ -78,7 +78,7 @@ index 781bf140a49bc4f8fbb957abebe84c07546f4bff..23f44161cb0a50c9969b9d4726de218a
    if (Node* resolved = root_->ResolvePath(path)) {
      return resolved;
 diff --git a/src/filesystem/provider.h b/src/filesystem/provider.h
-index bd69bd4363c1880de77e04313f70ffca9a80d9c5..073b84b2377e3255ea44a4a42ea49eea18f36877 100644
+index bd69bd4..073b84b 100644
 --- a/src/filesystem/provider.h
 +++ b/src/filesystem/provider.h
 @@ -83,7 +83,9 @@ class Provider final : public NonCopyable, public std::enable_shared_from_this<P

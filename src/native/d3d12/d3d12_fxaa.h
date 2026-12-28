@@ -7,8 +7,8 @@
 #include <stdexcept>
 namespace x360n::native {
 namespace fxaa_bytecode {
-#include "src/gpu/xenos/shaders/bytecode/d3d12_5_1/fxaa_cs.h"
-#include "src/gpu/xenos/shaders/bytecode/d3d12_5_1/fxaa_extreme_cs.h"
+#include "gpu/xenos/shaders/bytecode/d3d12_5_1/fxaa_cs.h"
+#include "gpu/xenos/shaders/bytecode/d3d12_5_1/fxaa_extreme_cs.h"
 }
 class D3D12Fxaa {
   template<class T> using Ptr=Microsoft::WRL::ComPtr<T>;

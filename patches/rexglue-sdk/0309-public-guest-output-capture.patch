@@ -1,5 +1,5 @@
 diff --git a/include/rex/gpu/graphics_driver.h b/include/rex/gpu/graphics_driver.h
-index 6d6e7c49b688e3e47d5b62cf67af2ca7823dc652..8da3870ff0faaad7c6b3188fc319fd74b6b445c3 100644
+index 18b3df8..bfb52dd 100644
 --- a/include/rex/gpu/graphics_driver.h
 +++ b/include/rex/gpu/graphics_driver.h
 @@ -11,6 +11,7 @@
@@ -10,7 +10,7 @@ index 6d6e7c49b688e3e47d5b62cf67af2ca7823dc652..8da3870ff0faaad7c6b3188fc319fd74
  #include <rex/platform/native_window.h>
  #include <rex/overlay_renderer.h>
  #include <rex/guest.h>
-@@ -91,6 +92,9 @@ class IGraphicsDriver : public IDriver, public IOverlayRenderer {
+@@ -93,6 +94,9 @@ class IGraphicsDriver : public IDriver, public IOverlayRenderer {
  
    /** Finishes the present started by a BeginPresent that returned true. */
    virtual void EndPresent() = 0;
@@ -21,7 +21,7 @@ index 6d6e7c49b688e3e47d5b62cf67af2ca7823dc652..8da3870ff0faaad7c6b3188fc319fd74
  
  }  // namespace rex::gpu
 diff --git a/include/rex/gpu/graphics_system.h b/include/rex/gpu/graphics_system.h
-index 70919b348cabe962ddd0fe181878ac094761a365..7144a54cec5b32c27383f84329a248d26c8d6249 100644
+index 70919b3..7144a54 100644
 --- a/include/rex/gpu/graphics_system.h
 +++ b/include/rex/gpu/graphics_system.h
 @@ -13,6 +13,7 @@
@@ -32,7 +32,7 @@ index 70919b348cabe962ddd0fe181878ac094761a365..7144a54cec5b32c27383f84329a248d2
  #include <rex/platform.h>
  #include <rex/setting.h>
  #include <rex/settings_registry.h>
-@@ -64,6 +65,11 @@
+@@ -64,6 +65,11 @@ REX_DECLARE_INTERFACE(IGraphicsSystem, 10)
    virtual bool WaitForGuestVblank() = 0;
    virtual bool HasDriver() const = 0;
  
@@ -46,7 +46,6 @@ index 70919b348cabe962ddd0fe181878ac094761a365..7144a54cec5b32c27383f84329a248d2
  
 diff --git a/include/rex/gpu/guest_capture.h b/include/rex/gpu/guest_capture.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..0b199dca6252bd53c246828922c00a50fcf105ec
 --- /dev/null
 +++ b/include/rex/gpu/guest_capture.h
 @@ -0,0 +1,16 @@
@@ -67,7 +66,7 @@ index 0000000000000000000000000000000000000000..0b199dca6252bd53c246828922c00a50
 +};
 +}
 diff --git a/src/gpu/graphics_system.cpp b/src/gpu/graphics_system.cpp
-index 2f389a033d39774f0b3b3cd6c14b82b6ca14dd6e..5b9042f13451390794cf5c41dc9bbcd3780efbcc 100644
+index 4cc928e..d28569c 100644
 --- a/src/gpu/graphics_system.cpp
 +++ b/src/gpu/graphics_system.cpp
 @@ -34,6 +34,10 @@ bool GraphicsSystem::WaitForGuestVblank() {
@@ -82,7 +81,7 @@ index 2f389a033d39774f0b3b3cd6c14b82b6ca14dd6e..5b9042f13451390794cf5c41dc9bbcd3
    return state_->driver != nullptr;
  }
 diff --git a/src/gpu/graphics_system.h b/src/gpu/graphics_system.h
-index 3966f36afee030104e6001d8428858067c257d42..2008c011a57c927874131b853238d333d6172735 100644
+index 677038e..35fb0ce 100644
 --- a/src/gpu/graphics_system.h
 +++ b/src/gpu/graphics_system.h
 @@ -37,6 +37,7 @@ class GraphicsSystem final : public rex::gpu::IGraphicsSystem, public IGraphicsC
@@ -94,7 +93,7 @@ index 3966f36afee030104e6001d8428858067c257d42..2008c011a57c927874131b853238d333
    void ReportFrame() override;
    rex::gpu::FrameStats GetFrameStats() const override;
 diff --git a/src/gpu/xenos/host/presenter.h b/src/gpu/xenos/host/presenter.h
-index 0f389a3d4830334d3d45b53947159587b234e295..7119dc0570aec58ac1995424d8c64fa4b3d9b5aa 100644
+index 0f389a3..7119dc0 100644
 --- a/src/gpu/xenos/host/presenter.h
 +++ b/src/gpu/xenos/host/presenter.h
 @@ -11,6 +11,8 @@
@@ -122,10 +121,10 @@ index 0f389a3d4830334d3d45b53947159587b234e295..7119dc0570aec58ac1995424d8c64fa4
   public:
    /** Reads back the composed guest output after its queued work completes. */
 diff --git a/src/gpu/xenos/xenos_graphics_driver_base.cpp b/src/gpu/xenos/xenos_graphics_driver_base.cpp
-index 4d0a2d8e9893b3d27e1439d0bcda7081d2250253..bbab8dd451cbb916fd7bf0949c22ee82e889c8ed 100644
+index ef76d38..769c2d0 100644
 --- a/src/gpu/xenos/xenos_graphics_driver_base.cpp
 +++ b/src/gpu/xenos/xenos_graphics_driver_base.cpp
-@@ -54,6 +54,12 @@ rex::gpu::CommandProcessor::SwapPostEffect ParseSwapPostEffect(const std::string
+@@ -55,6 +55,12 @@ rex::gpu::CommandProcessor::SwapPostEffect ParseSwapPostEffect(const std::string
  
  namespace rex::gpu {
  
@@ -139,7 +138,7 @@ index 4d0a2d8e9893b3d27e1439d0bcda7081d2250253..bbab8dd451cbb916fd7bf0949c22ee82
  
  XenosGraphicsDriverBase::~XenosGraphicsDriverBase() {}
 diff --git a/src/gpu/xenos/xenos_graphics_driver_base.h b/src/gpu/xenos/xenos_graphics_driver_base.h
-index be23d8cfde974fd3da629370e7c469c4badd4e19..4bedeb632e25403bbec380898bd9f06da572c8f3 100644
+index 18b900f..8151caf 100644
 --- a/src/gpu/xenos/xenos_graphics_driver_base.h
 +++ b/src/gpu/xenos/xenos_graphics_driver_base.h
 @@ -79,6 +79,7 @@ class REX_GPU_XENOS_API XenosGraphicsDriverBase : public IXenosGraphicsDriver,
@@ -151,10 +150,10 @@ index be23d8cfde974fd3da629370e7c469c4badd4e19..4bedeb632e25403bbec380898bd9f06d
    bool PresentSystemFrame(const u32* fetch, const u16* gamma) override;
    bool WaitForGuestVblank() override;
 diff --git a/tests/unit/gpu/graphics_system_test.cpp b/tests/unit/gpu/graphics_system_test.cpp
-index 7d8e721abc375122f400427b3527726e48dd67e8..56923a4b705f53fd671c208931778c2b3386753d 100644
+index 5591c15..a40847f 100644
 --- a/tests/unit/gpu/graphics_system_test.cpp
 +++ b/tests/unit/gpu/graphics_system_test.cpp
-@@ -60,6 +60,7 @@
+@@ -62,6 +62,7 @@ struct FakeData {
    std::atomic<bool> every_wait_is_new_frame{true};
    std::atomic<rex::u32> new_frames{0};
    std::atomic<rex::u32> presents{0};
@@ -162,7 +161,7 @@ index 7d8e721abc375122f400427b3527726e48dd67e8..56923a4b705f53fd671c208931778c2b
    std::atomic<rex::u32> ring_calls{0};
    std::atomic<rex::u32> write_back_calls{0};
    std::atomic<rex::u32> last_write_index{0};
-@@ -85,6 +86,7 @@
+@@ -87,6 +88,7 @@ struct FakeData {
      every_wait_is_new_frame = true;
      new_frames = 0;
      presents = 0;
@@ -170,20 +169,20 @@ index 7d8e721abc375122f400427b3527726e48dd67e8..56923a4b705f53fd671c208931778c2b
      ring_calls = 0;
      write_back_calls = 0;
      last_write_index = 0;
-@@ -135,6 +137,12 @@
-   void EndPresent() override {
-     g_fake.Log("end");
+@@ -143,6 +145,12 @@ class FakeDriver final : public rex::gpu::IXenosGraphicsDriver {
      ++g_fake.presents;
-+  }
-+
+   }
+ 
 +  bool CaptureGuestOutput(rex::gpu::RawImage& image) override {
 +    if (!g_fake.capture_available) return false;
 +    image = {2, 1, 12, {1, 2, 3, 255, 4, 5, 6, 255}};
 +    return true;
-   }
- 
++  }
++
    void InitializeRingBuffer(rex::u32, rex::u32) override { ++g_fake.ring_calls; }
-@@ -460,3 +468,26 @@
+   void EnableReadPointerWriteBack(rex::u32, rex::u32) override { ++g_fake.write_back_calls; }
+   rex::u32 ReadRegister(rex::u32) override { return 7; }
+@@ -508,3 +516,26 @@ REX_TEST_CASE("loading a provider adds its scope and unloading removes it", "[gp
  }
  
  }  // namespace settings_scope_tests

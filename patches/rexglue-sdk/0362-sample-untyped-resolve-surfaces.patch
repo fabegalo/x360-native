@@ -36,22 +36,14 @@ new file mode 100644
 +
 +}  // namespace rex::xenos
 diff --git a/src/gpu/xenos/pipeline/texture/cache.cpp b/src/gpu/xenos/pipeline/texture/cache.cpp
+index 527a2f1..2eeb899 100644
 --- a/src/gpu/xenos/pipeline/texture/cache.cpp
 +++ b/src/gpu/xenos/pipeline/texture/cache.cpp
-@@ -19,6 +19,7 @@
- #include <rex/platform/perf.h>
- #include "gpu/xenos/pipeline/texture/cache.h"
+@@ -22,6 +22,7 @@
+ #include "gpu/xenos/texture_fixed_conversion.h"
+ #include "gpu/xenos/texture_lacking_components.h"
  #include <rex/xenos/texture.h>
 +#include <rex/xenos/resolve_surface.h>
  #include <rex/xenos/register.h>
  #include <rex/xenos/fetch.h>
  #include <rex/xenos/format.h>
-@@ -741,7 +742,7 @@
-     case xenos::FetchConstantType::kTexture:
-       break;
-     case xenos::FetchConstantType::kInvalidTexture: {
--      if (settings_.allow_invalid_fetch_constants.Get()) {
-+      if (xenos::IsUntypedResolveSurface(fetch) || settings_.allow_invalid_fetch_constants.Get()) {
-         break;
-       }
-       REXGPU_WARN_FIRST(8,

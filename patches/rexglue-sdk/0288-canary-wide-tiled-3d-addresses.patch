@@ -1,8 +1,8 @@
 diff --git a/include/rex/xenos/texture.h b/include/rex/xenos/texture.h
-index b6445807c4c1007c9418d0272682fe7c9241b07b..90c8307c83419adc18f068a7e1cde533a01905a6 100644
+index 65f1ce9..c3e0018 100644
 --- a/include/rex/xenos/texture.h
 +++ b/include/rex/xenos/texture.h
-@@ -123,7 +123,7 @@ i32 GetTiledOffset2D(i32 x, i32 y, u32 pitch, u32 bytes_per_block_log2);
+@@ -135,7 +135,7 @@ i32 GetTiledOffset2D(i32 x, i32 y, u32 pitch, u32 bytes_per_block_log2);
   * @param height Height in blocks, aligned to 32 internally.
   * @param bytes_per_block_log2 log2_floor of the bytes per block.
   */
@@ -11,7 +11,7 @@ index b6445807c4c1007c9418d0272682fe7c9241b07b..90c8307c83419adc18f068a7e1cde533
  
  /**
   * Returns the lowest address a 2D region can touch, the origin of its first 32x32 tile. The offset
-@@ -150,13 +150,17 @@ inline u32 GetTiledAddressLowerBound2D(u32 left, u32 top, u32 pitch, u32 bytes_p
+@@ -162,13 +162,17 @@ inline u32 GetTiledAddressLowerBound2D(u32 left, u32 top, u32 pitch, u32 bytes_p
   * @param height Height in blocks.
   * @param bytes_per_block_log2 log2_floor of the bytes per block.
   */
@@ -36,7 +36,7 @@ index b6445807c4c1007c9418d0272682fe7c9241b07b..90c8307c83419adc18f068a7e1cde533
  }
  
  /**
-@@ -181,7 +185,7 @@ u32 GetTiledAddressUpperBound2D(u32 right, u32 bottom, u32 pitch, u32 bytes_per_
+@@ -193,7 +197,7 @@ u32 GetTiledAddressUpperBound2D(u32 right, u32 bottom, u32 pitch, u32 bytes_per_
   * @param height Height in blocks.
   * @param bytes_per_block_log2 log2_floor of the bytes per block.
   */
@@ -46,10 +46,10 @@ index b6445807c4c1007c9418d0272682fe7c9241b07b..90c8307c83419adc18f068a7e1cde533
  
  /**
 diff --git a/src/gpu/xenos/draw_state.cpp b/src/gpu/xenos/draw_state.cpp
-index ec87cb5b04be856c887f2ca031f741bed3e30235..97ea4eb2a747510300b1611cc89724db0a5a0afe 100644
+index 4942adb..dd24ee4 100644
 --- a/src/gpu/xenos/draw_state.cpp
 +++ b/src/gpu/xenos/draw_state.cpp
-@@ -835,19 +835,19 @@
+@@ -1113,19 +1113,19 @@ bool GetResolveInfo(const XenosSettings& settings, const xenos::RegisterFile& re
      u32 dest_base_x = dest_addr_x0 & ~dest_base_relative_x_mask;
      u32 dest_base_y = dest_addr_y0 & ~dest_base_relative_y_mask;
      if (rb_copy_dest_info.copy_dest_array) {
@@ -76,10 +76,10 @@ index ec87cb5b04be856c887f2ca031f741bed3e30235..97ea4eb2a747510300b1611cc89724db
        copy_dest_base_adjusted +=
            xenos::GetTiledOffset2D(static_cast<i32>(dest_base_x), static_cast<i32>(dest_base_y),
 diff --git a/src/xenos/texture_layout.cpp b/src/xenos/texture_layout.cpp
-index 5c8a43c2d01a6eadf8a104d53370e74d14959aaf..4428952ec232ed251183b00b5dcf1c3326fa1431 100644
+index d7a2d4d..b1b2ce2 100644
 --- a/src/xenos/texture_layout.cpp
 +++ b/src/xenos/texture_layout.cpp
-@@ -317,9 +317,9 @@ GuestTextureLayout GetGuestTextureLayout(xenos::DataDimension dimension,
+@@ -327,9 +327,9 @@ GuestTextureLayout GetGuestTextureLayout(xenos::DataDimension dimension,
      if (is_tiled) {
        u32 bytes_per_block_log2 = rex::log2_floor(bytes_per_block);
        if (dimension == xenos::DataDimension::k3D) {
@@ -91,7 +91,7 @@ index 5c8a43c2d01a6eadf8a104d53370e74d14959aaf..4428952ec232ed251183b00b5dcf1c33
        } else {
          level_layout.array_layer_data_extent_bytes =
              GetTiledAddressUpperBound2D(level_layout.x_extent_blocks, level_layout.y_extent_blocks,
-@@ -355,26 +355,27 @@ i32 GetTiledOffset2D(i32 x, i32 y, u32 pitch, u32 bytes_per_block_log2) {
+@@ -365,26 +365,27 @@ i32 GetTiledOffset2D(i32 x, i32 y, u32 pitch, u32 bytes_per_block_log2) {
           (((((y & 8) >> 2) + (x >> 3)) & 3) << 6) + (offset & 0x3F);
  }
  
@@ -137,7 +137,7 @@ index 5c8a43c2d01a6eadf8a104d53370e74d14959aaf..4428952ec232ed251183b00b5dcf1c33
  }
  
  u32 GetTiledAddressUpperBound2D(u32 right, u32 bottom, u32 pitch, u32 bytes_per_block_log2) {
-@@ -401,29 +402,42 @@ u32 GetTiledAddressUpperBound2D(u32 right, u32 bottom, u32 pitch, u32 bytes_per_
+@@ -411,29 +412,42 @@ u32 GetTiledAddressUpperBound2D(u32 right, u32 bottom, u32 pitch, u32 bytes_per_
    return upper_bound;
  }
  
@@ -197,4 +197,4 @@ index 5c8a43c2d01a6eadf8a104d53370e74d14959aaf..4428952ec232ed251183b00b5dcf1c33
 +  return u64(upper_bound) + (u64(1) << bytes_per_block_log2);
  }
  
- u8 SwizzleSigns(const xenos::TextureFetch& fetch) {
+ /** The console reads the components of these formats as they are with any sign. */

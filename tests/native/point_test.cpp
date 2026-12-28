@@ -174,6 +174,8 @@ TEST_CASE("Native depth textures preserve float24 denormals and ignore stencil")
   CHECK(DecodeDepthTexture(0x00000100, true) == std::bit_cast<float>(uint32_t(93u << 23)));
   CHECK(DecodeDepthTexture(0xF0000000, true) == 1.f);
   CHECK(DecodeDepthTexture(0xF80000FF, true) == 1.5f);
+  CHECK(DecodeDepthTexture(0x800000FF, false) == 0.5f);
+  CHECK(DecodeDepthTexture(0x80000100, false) == 0.5f + 0x1p-24f);
   CHECK(DecodeDepthTexture(0xFFFFFF00, false) == 1.f);
   CHECK(DecodeDepthTexture(0x000000FF, false) == 0.f);
   CHECK(IsFloatTexture(xenos::TextureFormat::k_32_FLOAT));

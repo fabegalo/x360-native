@@ -30,9 +30,14 @@ constexpr float PackedSnorm(unsigned value, unsigned bits) {
 // bias 15, with denormals (no infinity encoding); preserve exact f32 bits.
 inline float DecodeDepthTexture(uint32_t packed, bool floating) {
   uint32_t depth = packed >> 8;
-  // As the pinned texture_load_depth_unorm shader: (d + d/2^23) / 2^24, exact
-  // at 0 and at 0xFFFFFF (1.0).
-  if (!floating) return float(depth + (depth >> 23)) * 0x1p-24f;
+  if (!floating) {
+    // XeComponentToFloat in texture_load_32_float.hlsli rounds the unsigned
+    // fraction to 32 bits, then truncates to the float significand.
+    const uint32_t magnitude = depth << 8;
+    const uint32_t rounded = magnitude + (((magnitude >> 23) + 1u) >> 1);
+    if (rounded < magnitude) return 1.f;
+    return float(rounded & ~(rounded >> 24)) * 0x1p-32f;
+  }
   if (!depth) return 0.f;
   uint32_t mantissa = depth & 0xFFFFF, exponent = depth >> 20;
   if (!exponent) {
@@ -132,12 +137,6 @@ inline std::array<float,4> ExpandTextureBlockPixel(const uint8_t* data,
     else result.fill(component(nibble,4));
   }
   return result;
-}
-// Endian swap the pinned texture_load_* shaders apply per block size: none
-// for 8-bit blocks, only 8in16 for 16-bit blocks, every mode from 32 bits.
-constexpr rex::xenos::Endian TextureBlockEndian(unsigned block_bytes, rex::xenos::Endian endian) {
-  using E = rex::xenos::Endian;
-  return block_bytes == 1 ? E::kNone : block_bytes == 2 && endian != E::k8in16 ? E::kNone : endian;
 }
 // API-independent description; this is also the boundary for a future Vulkan backend.
 struct ScanoutTexture {

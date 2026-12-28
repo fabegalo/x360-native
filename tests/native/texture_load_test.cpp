@@ -148,10 +148,17 @@ void Compare(Gpu& gpu, TextureFormat format, DataDimension dimension, bool tiled
   REQUIRE(SUCCEEDED(gpu.device->CreateCommittedResource(&heap_props, D3D12_HEAP_FLAG_NONE, &d, D3D12_RESOURCE_STATE_COPY_DEST, nullptr, IID_PPV_ARGS(&texture))));
   const UINT increment = gpu.device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
   auto cpu = gpu.heap->GetCPUDescriptorHandleForHeapStart(); auto gpu_handle = gpu.heap->GetGPUDescriptorHandleForHeapStart();
-  D3D12_SHADER_RESOURCE_VIEW_DESC srv{}; srv.Format = UintPow2Format(plan.source_bpe_log2); srv.ViewDimension = D3D12_SRV_DIMENSION_BUFFER;
+  const bool raw = plan.shader == LoadShader::kDepthUnorm;
+  D3D12_SHADER_RESOURCE_VIEW_DESC srv{};
+  srv.Format = raw ? DXGI_FORMAT_R32_TYPELESS : UintPow2Format(plan.source_bpe_log2);
+  if (raw) srv.Buffer.Flags = D3D12_BUFFER_SRV_FLAG_RAW;
+  srv.ViewDimension = D3D12_SRV_DIMENSION_BUFFER;
   srv.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING; srv.Buffer.NumElements = UINT(memory_size >> plan.source_bpe_log2);
   gpu.device->CreateShaderResourceView(mirror.Get(), &srv, cpu);
-  D3D12_UNORDERED_ACCESS_VIEW_DESC uav{}; uav.Format = UintPow2Format(plan.dest_bpe_log2); uav.ViewDimension = D3D12_UAV_DIMENSION_BUFFER;
+  D3D12_UNORDERED_ACCESS_VIEW_DESC uav{};
+  uav.Format = raw ? DXGI_FORMAT_R32_TYPELESS : UintPow2Format(plan.dest_bpe_log2);
+  if (raw) uav.Buffer.Flags = D3D12_BUFFER_UAV_FLAG_RAW;
+  uav.ViewDimension = D3D12_UAV_DIMENSION_BUFFER;
   uav.Buffer.NumElements = UINT((scratch_offset + plan.scratch_bytes + 4096) >> plan.dest_bpe_log2);
   cpu.ptr += increment; gpu.device->CreateUnorderedAccessView(scratch.Get(), nullptr, &uav, cpu);
   auto pipeline = CreateTextureLoadPipeline(gpu.device.Get(), gpu.root.Get(), shader);
@@ -250,6 +257,20 @@ TEST_CASE("Native Vulkan load regions read the D3D12 copy blocks") {
     const auto shader = GpuLoadShader(t);
     REQUIRE(shader != LoadShader::kUnknown);
     const auto plan = PlanGpuTextureLoad(t, shader);
+    if (format == TextureFormat::k_8) {
+      CHECK(plan.source_bpe_log2 == 3);
+      CHECK(plan.dest_bpe_log2 == 3);
+    }
+    if (format == TextureFormat::k_24_8) {
+      REQUIRE(shader == LoadShader::kDepthUnorm);
+      CHECK(plan.source_bpe_log2 == 2);
+      CHECK(plan.dest_bpe_log2 == 2);
+      REQUIRE_FALSE(plan.dispatches.empty());
+      for (const auto& dispatch : plan.dispatches) {
+        CHECK(dispatch.constants.conversion == (1u << 5));
+        CHECK(dispatch.groups[0] == (dispatch.constants.size_blocks[0] + 15) / 16);
+      }
+    }
     const uint32_t bw = info->block_width, bytes = info->GetBytesPerBlock(), levels = high + 1;
     const auto regions = PlanBufferImageRegions(plan, levels, bytes, bw, {width, height, volume ? depth : 1u});
     REQUIRE(regions.size() == plan.copies.size());

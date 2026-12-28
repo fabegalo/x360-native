@@ -1,5 +1,5 @@
 diff --git a/include/rex/filesystem/file.h b/include/rex/filesystem/file.h
-index 21bf0ad79207a254c3d32c3e7e26a3e95a6aba3b..76494f03a770eb63a5f5cb31b7f2a46e980cb35e 100644
+index 21bf0ad..76494f0 100644
 --- a/include/rex/filesystem/file.h
 +++ b/include/rex/filesystem/file.h
 @@ -28,6 +28,9 @@ class IFile : public NonCopyable {
@@ -13,10 +13,10 @@ index 21bf0ad79207a254c3d32c3e7e26a3e95a6aba3b..76494f03a770eb63a5f5cb31b7f2a46e
  
    /** Reads the node size again from its provider. */
 diff --git a/include/rex/filesystem/file_system_factory.h b/include/rex/filesystem/file_system_factory.h
-index 865b8464c2294e6dab5149994811a6055cf1705d..19d8024103a3062c2f2d6f91dc57c01ac17428a1 100644
+index 865b846..19d8024 100644
 --- a/include/rex/filesystem/file_system_factory.h
 +++ b/include/rex/filesystem/file_system_factory.h
-@@ -31,7 +31,7 @@
+@@ -31,7 +31,7 @@ class IContainerImage;
  struct XContentPackageHeader;
  
  /** Creates file systems and parsers. Its objects must be destroyed before the module unloads. */
@@ -26,7 +26,7 @@ index 865b8464c2294e6dab5149994811a6055cf1705d..19d8024103a3062c2f2d6f91dc57c01a
   * Creates an empty mount table.
   *
 diff --git a/include/rex/filesystem/mount.h b/include/rex/filesystem/mount.h
-index e83b221af40de97ddee98f4ee45a98a93d36e47c..817f0a8d85f362a13c5cb02066302511fe560314 100644
+index e83b221..817f0a8 100644
 --- a/include/rex/filesystem/mount.h
 +++ b/include/rex/filesystem/mount.h
 @@ -47,6 +47,7 @@ enum class MountFlags : u8 {
@@ -38,7 +38,7 @@ index e83b221af40de97ddee98f4ee45a98a93d36e47c..817f0a8d85f362a13c5cb02066302511
  
  /**
 diff --git a/src/filesystem/file_system.cpp b/src/filesystem/file_system.cpp
-index f560e1469914e90d62fadbccc34b9ff07f752727..3750b6a1cf6a9dad83bf4f9400182df3360dd416 100644
+index 5a41873..e459f54 100644
 --- a/src/filesystem/file_system.cpp
 +++ b/src/filesystem/file_system.cpp
 @@ -167,6 +167,8 @@ Result<Opened> FileSystem::OpenFrom(Node* root, std::string_view requested,
@@ -62,7 +62,7 @@ index f560e1469914e90d62fadbccc34b9ff07f752727..3750b6a1cf6a9dad83bf4f9400182df3
    providers_.erase(it);
    return Ok();
  }
-@@ -526,6 +531,8 @@ void FileSystem::Clear() {
+@@ -524,6 +529,8 @@ void FileSystem::Clear() {
    std::lock_guard lock(mutex_);
    for (const std::shared_ptr<Provider>& provider : providers_) {
      provider->ReleaseLocks();
@@ -71,7 +71,7 @@ index f560e1469914e90d62fadbccc34b9ff07f752727..3750b6a1cf6a9dad83bf4f9400182df3
    }
    providers_.clear();
    links_.clear();
-@@ -616,6 +623,8 @@ Result<void> FileSystem::Rename(IFile& file, std::string_view to, bool replace_e
+@@ -614,6 +621,8 @@ Result<void> FileSystem::Rename(IFile& file, std::string_view to, bool replace_e
  }
  
  Result<void> FileSystem::Move(Node& node, std::string_view to, bool replace_existing, Node* root) {
@@ -81,7 +81,7 @@ index f560e1469914e90d62fadbccc34b9ff07f752727..3750b6a1cf6a9dad83bf4f9400182df3
    const std::string base = string::utf8_find_base_guest_path(target);
    const std::string name(string::utf8_find_name_from_guest_path(target));
 diff --git a/src/filesystem/node.cpp b/src/filesystem/node.cpp
-index a87d1ee6d6f50b9f22d5baa32b1d3ab017917532..a8735341b4b4eb76e413cbe8016baa7ade66564a 100644
+index a87d1ee..a873534 100644
 --- a/src/filesystem/node.cpp
 +++ b/src/filesystem/node.cpp
 @@ -232,7 +232,7 @@ void Node::ReleaseOpen() {
@@ -94,7 +94,7 @@ index a87d1ee6d6f50b9f22d5baa32b1d3ab017917532..a8735341b4b4eb76e413cbe8016baa7a
        REXFS_WARN("delete on close of '{}' failed, {}", info_.absolute_path,
                   deleted.error().message);
 diff --git a/src/filesystem/node_file.cpp b/src/filesystem/node_file.cpp
-index 9aadb9a6930f71d96883c02623060c365121c4a5..282e3b8c92c396f87ab81457e828abbe8fb85d91 100644
+index 9aadb9a..282e3b8 100644
 --- a/src/filesystem/node_file.cpp
 +++ b/src/filesystem/node_file.cpp
 @@ -25,6 +25,8 @@ NodeFile::~NodeFile() {
@@ -193,7 +193,7 @@ index 9aadb9a6930f71d96883c02623060c365121c4a5..282e3b8c92c396f87ab81457e828abbe
    if (!child) {
      return std::nullopt;
 diff --git a/src/filesystem/node_file.h b/src/filesystem/node_file.h
-index 57fbdc1417f39769d681f86f8d9f2a5957a8a5ad..fc08e6b7a38cd2a046865cd4fa648a4e91b5e666 100644
+index 57fbdc1..fc08e6b 100644
 --- a/src/filesystem/node_file.h
 +++ b/src/filesystem/node_file.h
 @@ -42,6 +42,7 @@ class NodeFile final : public IFile {
@@ -205,7 +205,7 @@ index 57fbdc1417f39769d681f86f8d9f2a5957a8a5ad..fc08e6b7a38cd2a046865cd4fa648a4e
    [[nodiscard]] FileStat GetInfo() const override;
    void Refresh() override;
 diff --git a/src/filesystem/provider.h b/src/filesystem/provider.h
-index fd6e749137cf1368dce4c900c266ac5d5e43f790..142af0a832fec2c26dfc912c1cdfdbf3405e7618 100644
+index fd6e749..142af0a 100644
 --- a/src/filesystem/provider.h
 +++ b/src/filesystem/provider.h
 @@ -16,6 +16,7 @@
@@ -238,7 +238,7 @@ index fd6e749137cf1368dce4c900c266ac5d5e43f790..142af0a832fec2c26dfc912c1cdfdbf3
    std::vector<std::unique_ptr<Layer>> layers_; /**< Top first. */
    u32 write_layer_ = kNoLayer;
 diff --git a/src/kernel/object/file_object.cpp b/src/kernel/object/file_object.cpp
-index 337f68e52248746072d2fc87d8e14efe0e0e882d..6a22a56f295f1f60a69056f579a31f2cfa65e44b 100644
+index 337f68e..6a22a56 100644
 --- a/src/kernel/object/file_object.cpp
 +++ b/src/kernel/object/file_object.cpp
 @@ -146,6 +146,7 @@ FileObject::~FileObject() {
@@ -250,7 +250,7 @@ index 337f68e52248746072d2fc87d8e14efe0e0e882d..6a22a56f295f1f60a69056f579a31f2c
    REX_ASSERT(out_info != nullptr);
  
 diff --git a/src/kernel/xboxkrnl/xboxkrnl_io.cpp b/src/kernel/xboxkrnl/xboxkrnl_io.cpp
-index b670ad676ce9512e7e512982b65ace7d90581f74..5593951578e258925bf369f36abcb4c150007ba8 100644
+index b670ad6..5593951 100644
 --- a/src/kernel/xboxkrnl/xboxkrnl_io.cpp
 +++ b/src/kernel/xboxkrnl/xboxkrnl_io.cpp
 @@ -191,7 +191,7 @@ u32 NtCreateFile_entry(MappedU32 handle_out, u32 desired_access,
@@ -272,7 +272,7 @@ index b670ad676ce9512e7e512982b65ace7d90581f74..5593951578e258925bf369f36abcb4c1
      }
    }
 diff --git a/src/kernel/xboxkrnl/xboxkrnl_io_info.cpp b/src/kernel/xboxkrnl/xboxkrnl_io_info.cpp
-index ed26790671e7c69e60f95d48bb28119ef85aab55..4fe4876ec478f4c41f79419e1a439ffe08d3fccb 100644
+index ed26790..4fe4876 100644
 --- a/src/kernel/xboxkrnl/xboxkrnl_io_info.cpp
 +++ b/src/kernel/xboxkrnl/xboxkrnl_io_info.cpp
 @@ -72,6 +72,7 @@ u32 NtQueryInformationFile_entry(u32 file_handle, GuestPtrT<X_IO_STATUS_BLOCK> i
@@ -300,7 +300,7 @@ index ed26790671e7c69e60f95d48bb28119ef85aab55..4fe4876ec478f4c41f79419e1a439ffe
    info_ptr.Zero(info_length);
  
 diff --git a/tests/unit/filesystem/file_system_test.cpp b/tests/unit/filesystem/file_system_test.cpp
-index 7bcaace30c30e4576bd3998a7fe0d6372f02bba4..3f1680e9a35054f1c56a458b1b65219ab1b02bf0 100644
+index 7bcaace..3f1680e 100644
 --- a/tests/unit/filesystem/file_system_test.cpp
 +++ b/tests/unit/filesystem/file_system_test.cpp
 @@ -693,3 +693,35 @@ REX_TEST_CASE("Standard mounts refuse a game file that is not a container",
@@ -340,10 +340,10 @@ index 7bcaace30c30e4576bd3998a7fe0d6372f02bba4..3f1680e9a35054f1c56a458b1b65219a
 +  CHECK(fresh.file->IsAccessible()); CHECK(ReadText(*fresh.file) == "original");
 +}
 diff --git a/tests/unit/kernel/files_test.cpp b/tests/unit/kernel/files_test.cpp
-index b8d64613d6daf7dff95e5e558d0ec4a3ef6ec96f..b410c338617cfbaec65a20c667b81a339e57128f 100644
+index 6c2459b..52ea64f 100644
 --- a/tests/unit/kernel/files_test.cpp
 +++ b/tests/unit/kernel/files_test.cpp
-@@ -76,14 +76,14 @@ bool ObjectAlive(Caller& c, u32 address) {
+@@ -77,14 +77,14 @@ bool ObjectAlive(Caller& c, u32 address) {
    return static_cast<bool>(c.GetRuntime().GetObjectTable().GetByAddress(address));
  }
  
@@ -360,7 +360,7 @@ index b8d64613d6daf7dff95e5e558d0ec4a3ef6ec96f..b410c338617cfbaec65a20c667b81a33
                                {},
                                {},
                                {},
-@@ -2223,3 +2223,43 @@ REX_TEST_CASE("files: MoveFileA and RemoveDirectoryA set the last error when the
+@@ -2280,3 +2280,43 @@ REX_TEST_CASE("files: MoveFileA and RemoveDirectoryA set the last error when the
    });
    CHECK(std::filesystem::exists(fixture.GetRoot() / "scratch" / "n.bin"));
  }

@@ -1,5 +1,5 @@
 diff --git a/src/ui/overlay/achievement_toast.cpp b/src/ui/overlay/achievement_toast.cpp
-index f2923be240d72adea0b24278e0b59e5dbaa8ac5c..c3012c02d5389f0f7ba2b288ef93cac8306393f0 100644
+index f2923be..c3012c0 100644
 --- a/src/ui/overlay/achievement_toast.cpp
 +++ b/src/ui/overlay/achievement_toast.cpp
 @@ -8,43 +8,66 @@
@@ -83,7 +83,7 @@ index f2923be240d72adea0b24278e0b59e5dbaa8ac5c..c3012c02d5389f0f7ba2b288ef93cac8
  
    f32 alpha = 1.0f;
 diff --git a/src/ui/overlay/achievement_toast.h b/src/ui/overlay/achievement_toast.h
-index b2a5b71f9b24243bebda3da37fbe6552d05c1b9b..4a6fba159ad9ad9084a12bbe44914c59a53fbea4 100644
+index b2a5b71..4a6fba1 100644
 --- a/src/ui/overlay/achievement_toast.h
 +++ b/src/ui/overlay/achievement_toast.h
 @@ -13,6 +13,7 @@
@@ -122,10 +122,10 @@ index b2a5b71f9b24243bebda3da37fbe6552d05c1b9b..4a6fba159ad9ad9084a12bbe44914c59
  };
  
 diff --git a/src/ui/ui_event.cpp b/src/ui/ui_event.cpp
-index d05824c8071c08443803b39c4d34702686638790..785938ac46034446d73c347e5358210f357f641e 100644
+index 815fe87..8719d5e 100644
 --- a/src/ui/ui_event.cpp
 +++ b/src/ui/ui_event.cpp
-@@ -361,7 +361,6 @@
+@@ -381,7 +381,6 @@ void UISystem::State::CreateToast() {
      return;
    }
    toast = std::make_unique<ui::AchievementToastDialog>(*overlay_context);
@@ -134,7 +134,7 @@ index d05824c8071c08443803b39c4d34702686638790..785938ac46034446d73c347e5358210f
      std::lock_guard callback_lock(toast_mutex);
      if (toast) {
 diff --git a/tests/unit/ui/ui_system_test.cpp b/tests/unit/ui/ui_system_test.cpp
-index b6660a31414d3202e66925208a207827b73a5951..60167a1bf1570deb0cfac22fad9c49f667ad9236 100644
+index b6660a3..60167a1 100644
 --- a/tests/unit/ui/ui_system_test.cpp
 +++ b/tests/unit/ui/ui_system_test.cpp
 @@ -38,6 +38,9 @@
@@ -147,7 +147,7 @@ index b6660a31414d3202e66925208a207827b73a5951..60167a1bf1570deb0cfac22fad9c49f6
  
  using rex::test_ui::g_ui;
  using rex::test_ui::UIApp;
-@@ -1047,3 +1050,47 @@
+@@ -1047,3 +1050,47 @@ REX_TEST_CASE("embedded fullscreen shortcuts notify the persistent host without
    app.Shutdown();
  }
  #endif

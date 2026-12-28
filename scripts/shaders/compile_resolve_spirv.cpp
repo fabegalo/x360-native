@@ -1,7 +1,7 @@
 // Maintenance-only compiler. Release uses checked-in bytecode, not this tool.
 #include <SPIRV/GlslangToSpv.h>
 #include <StandAlone/DirStackFileIncluder.h>
-#include <StandAlone/ResourceLimits.h>
+#include <glslang/Public/ResourceLimits.h>
 #include <filesystem>
 #include <fstream>
 #include <glslang/Public/ShaderLang.h>
@@ -34,7 +34,7 @@ int main(int argc, char **argv) {
     DirStackFileIncluder includer;
     includer.pushExternalLocalDirectory(input.parent_path().string());
     glslang::TProgram program;
-    if (!shader.parse(&glslang::DefaultTBuiltInResource, 460, false, messages,
+    if (!shader.parse(GetDefaultResources(), 460, false, messages,
                       includer)) {
       std::cerr << shader.getInfoLog();
       result = 1;

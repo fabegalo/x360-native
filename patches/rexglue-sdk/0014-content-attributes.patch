@@ -1,5 +1,5 @@
 diff --git a/include/rex/filesystem/file_stat.h b/include/rex/filesystem/file_stat.h
-index 86e361bada43fef7f467ed08f565124004b004aa..46dd6c48e500650460021d50f47add79f6db0c88 100644
+index 86e361b..46dd6c4 100644
 --- a/include/rex/filesystem/file_stat.h
 +++ b/include/rex/filesystem/file_stat.h
 @@ -11,6 +11,7 @@
@@ -31,21 +31,21 @@ index 86e361bada43fef7f467ed08f565124004b004aa..46dd6c48e500650460021d50f47add79
    std::string name;          /**< Last path component. */
    std::string path;          /**< Path relative to the mount. */
 diff --git a/include/rex/filesystem/file_system_factory.h b/include/rex/filesystem/file_system_factory.h
-index ef32c9ec21946d6d6eb9146db2b032745af2fb77..865b8464c2294e6dab5149994811a6055cf1705d 100644
+index ef32c9e..865b846 100644
 --- a/include/rex/filesystem/file_system_factory.h
 +++ b/include/rex/filesystem/file_system_factory.h
-@@ -38,6 +38,9 @@
-  * @return The file system, which must be destroyed before the module unloads.
+@@ -39,6 +39,9 @@ REX_DECLARE_INTERFACE(IFileSystemFactory, 4)
   */
    [[nodiscard]] virtual std::unique_ptr<IFileSystem> Create() = 0;
-+
+ 
 +  /** Native metadata, empty when unreadable. Does not mount, copy or mutate the path. */
 +  [[nodiscard]] virtual std::optional<HostFileStat> StatHostPath(const std::filesystem::path& path) = 0;
- 
++
    /**
     * Parses the header of an XEX1 or XEX2 file.
+    *
 diff --git a/src/filesystem/filesystem_module.h b/src/filesystem/filesystem_module.h
-index bb54bcf1c5d80383a45e08dd65f6cd475a1bd6be..0d56556ef15fb78407dca6fe072fe56552a95322 100644
+index bb54bcf..0d56556 100644
 --- a/src/filesystem/filesystem_module.h
 +++ b/src/filesystem/filesystem_module.h
 @@ -18,6 +18,7 @@
@@ -56,7 +56,7 @@ index bb54bcf1c5d80383a45e08dd65f6cd475a1bd6be..0d56556ef15fb78407dca6fe072fe565
  #include "filesystem/xdbf_title_data.h"
  #include "filesystem/xex_image.h"
  #include <rex/kernel/types/xex.h>
-@@ -57,6 +58,7 @@
+@@ -57,6 +58,7 @@ class FileSystemModule final : public Module, public IFileSystemFactory {
    }
  
    std::unique_ptr<IFileSystem> Create() override { return std::make_unique<FileSystem>(); }
@@ -65,7 +65,7 @@ index bb54bcf1c5d80383a45e08dd65f6cd475a1bd6be..0d56556ef15fb78407dca6fe072fe565
    Result<std::unique_ptr<IXEXImage>> ParseXEX(std::span<const u8> file) override {
      auto image = XEXImage::Parse(file);
 diff --git a/src/filesystem/host_file.h b/src/filesystem/host_file.h
-index fcacf387683b41052fe18d43373675ef89a2a683..84d7de38825a49298c212e28e229cc12e8138fa2 100644
+index fcacf38..84d7de3 100644
 --- a/src/filesystem/host_file.h
 +++ b/src/filesystem/host_file.h
 @@ -21,6 +21,7 @@
@@ -96,7 +96,7 @@ index fcacf387683b41052fe18d43373675ef89a2a683..84d7de38825a49298c212e28e229cc12
  class HostFile : public NonCopyable {
    struct Key {};
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 5e31f18b9277c6ce2675b4dbe1bc8657e31e5cbb..e4e62f06586a51b9dbe0df44c0e4e95ea2f538c9 100644
+index 5e31f18..e4e62f0 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
 @@ -358,3 +358,5 @@ REX_XAM_FORWARD(__imp__XamHudGetUserIndex)
@@ -106,10 +106,10 @@ index 5e31f18b9277c6ce2675b4dbe1bc8657e31e5cbb..e4e62f06586a51b9dbe0df44c0e4e95e
 +
 +REX_XAM_FORWARD(__imp__XamContentGetAttributesInternal)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index ef9befc861c44307b55be94e02f2dfd425571a8c..582638560cf21addb511212c741ae6c0f20e4da5 100644
+index ef9befc..5826385 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1057,7 +1057,7 @@
+@@ -1057,7 +1057,7 @@ REX_EXPORT_STUB(__imp__XamContentDuplicateFileHandle);
  REX_EXPORT_STUB(__imp__XamContentExistsOnDeviceInternal);
  REX_EXPORT_STUB(__imp__XamContentFlushPackage);
  REX_EXPORT_STUB(__imp__XamContentGetAttributes);
@@ -119,7 +119,7 @@ index ef9befc861c44307b55be94e02f2dfd425571a8c..582638560cf21addb511212c741ae6c0
  REX_EXPORT_STUB(__imp__XamContentGetLocalizedString);
  REX_EXPORT_STUB(__imp__XamContentGetMetaDataInternal);
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
-index 1cb7f1529578005183afc2476d38d8f194e5e2b5..e44920dc759287bf2f634318eea4a63319bd42a1 100644
+index 1cb7f15..e44920d 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
 @@ -289,6 +289,43 @@ std::unique_ptr<ContentPackage> ContentManager::ResolvePackage(
@@ -167,7 +167,7 @@ index 1cb7f1529578005183afc2476d38d8f194e5e2b5..e44920dc759287bf2f634318eea4a633
    WaitForInstall(ResolvePackagePath(xuid, data));
    const u32 title_id =
 diff --git a/src/xam/content_manager.h b/src/xam/content_manager.h
-index e7772082689b1466382edb068e4b5798c5d6a6ff..f28ad6942110a61b27efdef57b25b60780779fd5 100644
+index e777208..f28ad69 100644
 --- a/src/xam/content_manager.h
 +++ b/src/xam/content_manager.h
 @@ -96,6 +96,7 @@ class ContentManager final : public rex::xam::IContentManager {
@@ -179,10 +179,10 @@ index e7772082689b1466382edb068e4b5798c5d6a6ff..f28ad6942110a61b27efdef57b25b607
    [[nodiscard]] Result<void> CreateContent(std::string_view root_name, u64 xuid,
                                             const kernel::XCONTENT_AGGREGATE_DATA& data) override;
 diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
-index 5f7d19b5fa0ed19eb6401c2ae4e803f1b2d90232..a836245cc55a47976b667455f4f17c939d0ffa38 100644
+index a80cac7..d0473d4 100644
 --- a/src/xam/xam_content.cpp
 +++ b/src/xam/xam_content.cpp
-@@ -37,6 +37,22 @@ namespace xam {
+@@ -38,6 +38,22 @@ namespace xam {
  
  using namespace rex::kernel;
  
@@ -205,14 +205,14 @@ index 5f7d19b5fa0ed19eb6401c2ae4e803f1b2d90232..a836245cc55a47976b667455f4f17c93
  u32 XamContentGetLicenseMask_entry(MappedU32 mask_ptr, MappedVoid overlapped_ptr) {
    // Bits of the licenses applicable to the title, combined with OR.
    *mask_ptr = GetXAMSettings().license_mask->Get();
-@@ -469,3 +485,5 @@ REX_XAM_BODY(__imp__XamContentGetThumbnail, rex::xam::XamContentGetThumbnail_ent
+@@ -470,3 +486,5 @@ REX_XAM_BODY(__imp__XamContentGetThumbnail, rex::xam::XamContentGetThumbnail_ent
  REX_XAM_BODY(__imp__XamContentSetThumbnail, rex::xam::XamContentSetThumbnail_entry)
  REX_XAM_BODY(__imp__XamContentDelete, rex::xam::XamContentDelete_entry)
  REX_XAM_BODY(__imp__XamContentDeleteInternal, rex::xam::XamContentDeleteInternal_entry)
 +
 +REX_XAM_BODY(__imp__XamContentGetAttributesInternal, rex::xam::XamContentGetAttributesInternal_entry)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index 4e9a5e9c7d4f5461728a8b8b00f42336802c75a8..abbd865d633fd9a5a043bb7f3615718e19bce78f 100644
+index 2b82144..c92c47e 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
 @@ -30,6 +30,7 @@
@@ -223,7 +223,7 @@ index 4e9a5e9c7d4f5461728a8b8b00f42336802c75a8..abbd865d633fd9a5a043bb7f3615718e
  #include <set>
  #include <atomic>
  #include <string>
-@@ -1090,3 +1091,51 @@ REX_TEST_CASE("all-type content enumeration filters canonical directories and pr
+@@ -1025,3 +1026,51 @@ REX_TEST_CASE("all-type content enumeration filters canonical directories and pr
      CHECK(query(0, 0, 2).empty());
    });
  }

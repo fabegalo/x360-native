@@ -8,6 +8,9 @@
 #include "gpu/xenos/pipeline/render_target/cache.h"
 #include "gpu/xenos/xenos_settings.h"
 #include "gpu/fake_title_context.h"
+#ifndef X360N_EDRAM_WINDOW_LEGACY
+#include "gpu/gpu_test_double.h"
+#endif
 #ifdef X360N_EDRAM_WINDOW_CATCH
 #include <catch2/catch_test_macros.hpp>
 #endif
@@ -30,8 +33,14 @@ struct Cache final : RenderTargetCache {
   using RenderTargetCache::PixelShaderInterlockFullEDRAMBarrierPlaced;
   Path path;
   unsigned creates = 0, barriers = 0;
+#ifdef X360N_EDRAM_WINDOW_LEGACY
   Cache(RegisterFile &r, const XenosSettings& settings, rex::test::FakeTitleContext &m, Path p)
       : RenderTargetCache(r, settings, m, 1, 1), path(p) {
+#else
+  Cache(RegisterFile &r, const XenosSettings& settings, rex::test::FakeTitleContext &m,
+        const rex::gpu::SharedMemory& shared, Path p)
+      : RenderTargetCache(r, settings, m, shared, 1, 1), path(p) {
+#endif
     InitializeCommon();
   }
   Path GetPath() const override { return path; }
@@ -127,6 +136,9 @@ int RunEDRAMChecks(int argc) {
   rex::kernel::GuestAddressSpace address_space;
   if (!address_space.Initialize()) return 1;
   rex::test::FakeTitleContext memory(address_space);
+#ifndef X360N_EDRAM_WINDOW_LEGACY
+  rex::test::TestSharedMemory shared(memory);
+#endif
   Shader shader(xenos::ShaderType::kVertex, 0, nullptr, 0, std::endian::native);
   rex::string::StringBuffer dis;
   shader.AnalyzeUcode(dis, "");
@@ -150,12 +162,12 @@ int RunEDRAMChecks(int argc) {
                   !kept,
               "vertical whole tile");
         auto original_color = r[reg::RB_COLOR_INFO::kRegisterIndex];
-        Cache cache(r, settings, memory,
+        Cache cache(r, settings, memory, shared,
                     host ? Cache::Path::kHostRenderTargets
                          : Cache::Path::kPixelShaderInterlock);
         check(cache.GetWindowOffsetTiles(r, depth, 15, 1) == -pitch,
               "cache offset decision");
-        check(cache.Update(true, depth, 15, shader, -pitch),
+        check(cache.Update(true, depth, 15, shader, nullptr, -pitch),
               "real cache update");
         check(r[reg::RB_COLOR_INFO::kRegisterIndex] == original_color,
               "guest base preserved");
@@ -167,19 +179,19 @@ int RunEDRAMChecks(int argc) {
                 "32/64bpp host base");
           check(cache.Transfers() == 0, "first ownership has no copies");
           const unsigned creates = cache.creates;
-          check(cache.Update(true, depth, 15, shader, -pitch) &&
+          check(cache.Update(true, depth, 15, shader, nullptr, -pitch) &&
                     cache.Transfers() == 0 && cache.creates == creates,
                 "stable pass reuses targets without transfer");
           cache.BeginFrame();
-          check(cache.Update(true, depth, 15, shader, 0) &&
+          check(cache.Update(true, depth, 15, shader, nullptr, 0) &&
                     cache.Transfers() > 0,
                 "switch to no offset transfers ownership");
         } else {
           unsigned barriers = cache.barriers;
-          check(cache.Update(true, depth, 15, shader, -pitch) &&
+          check(cache.Update(true, depth, 15, shader, nullptr, -pitch) &&
                     cache.barriers == barriers,
                 "stable interlock mapping needs no extra barrier");
-          check(cache.Update(true, depth, 15, shader, 0) &&
+          check(cache.Update(true, depth, 15, shader, nullptr, 0) &&
                     cache.barriers > barriers,
                 "interlock mapping transition emits barrier");
         }
@@ -218,7 +230,7 @@ int RunEDRAMChecks(int argc) {
       }
     RegisterFile r;
     Setup(r, msaa, 0, -th);
-    Cache cache(r, settings, memory, Cache::Path::kHostRenderTargets);
+    Cache cache(r, settings, memory, shared, Cache::Path::kHostRenderTargets);
     auto br = r.Get<reg::PA_SC_WINDOW_SCISSOR_BR>();
     br.br_y = 4096;
     Set(r, br);
@@ -226,7 +238,7 @@ int RunEDRAMChecks(int argc) {
           "full-screen depth prepass refuses oversized host period");
     F(r, std::to_underlying(xenos::Register::PA_CL_VPORT_YOFFSET), 2048.f);
     F(r, std::to_underlying(xenos::Register::PA_CL_VPORT_YSCALE), -2048.f);
-    check(cache.Update(true, depth, 0, shader, 0),
+    check(cache.Update(true, depth, 0, shader, nullptr, 0),
           "full depth/stencil prepass updates ownership");
     br.br_y = 128;
     Set(r, br);
@@ -235,7 +247,7 @@ int RunEDRAMChecks(int argc) {
     check(cache.GetWindowOffsetTiles(r, depth, 15, 1) == 0 &&
               cache.GetWindowOffsetTiles(r, depth, 15, 2) == 0,
           "tile keeps prepass decision across passes and frames");
-    check(cache.Update(true, depth, 15, shader, 0) && cache.Transfers() > 0,
+    check(cache.Update(true, depth, 15, shader, nullptr, 0) && cache.Transfers() > 0,
           "subsequent color pass transfers actual prepass ownership");
     check(cache.GetWindowOffsetTiles(r, depth, 15, 4) == -pitch,
           "decision expires after unused frame");
@@ -274,14 +286,14 @@ int RunEDRAMChecks(int argc) {
     auto c = r.Get<reg::RB_COLOR_INFO>();
     c.color_base = 132;
     Set(r, c);
-    Cache cache(r, settings, memory, Cache::Path::kHostRenderTargets);
-    check(cache.Update(true, depth, 15, shader, -32) &&
+    Cache cache(r, settings, memory, shared, Cache::Path::kHostRenderTargets);
+    check(cache.Update(true, depth, 15, shader, nullptr, -32) &&
               cache.GetLastUpdateBoundRenderTargets() == 3,
           "different guest bases survive an adjusted 32/64bpp base collision");
     c.color_base = 100;
     Set(r, c);
     cache.BeginFrame();
-    check(cache.Update(true, depth, 15, shader, -32) &&
+    check(cache.Update(true, depth, 15, shader, nullptr, -32) &&
               cache.GetLastUpdateBoundRenderTargets() == 2,
           "original guest color/depth alias keeps existing precedence");
   }
@@ -299,8 +311,8 @@ int RunEDRAMChecks(int argc) {
     bool kept = false;
     check(draw_util::GetWindowOffsetTiles(r, depth, 15, true, kept) == -32,
           "64bpp scissor wholly in next period is eligible");
-    Cache cache(r, settings, memory, Cache::Path::kHostRenderTargets);
-    check(cache.Update(true, depth, 15, shader, -32) &&
+    Cache cache(r, settings, memory, shared, Cache::Path::kHostRenderTargets);
+    check(cache.Update(true, depth, 15, shader, nullptr, -32) &&
               cache.Bound(1).next_period == 1,
           "real host ownership key selects the second 64bpp period");
     tl.tl_y = 248;
@@ -326,7 +338,7 @@ int RunEDRAMChecks(int argc) {
       const unsigned tiles = mode == std::string_view("extended") ? 8192 : 2048;
       RegisterFile r;
       Setup(r, xenos::MSAASamples::k1X, 0, 0);
-      Cache cache(r, settings, memory, Cache::Path::kHostRenderTargets);
+      Cache cache(r, settings, memory, shared, Cache::Path::kHostRenderTargets);
       check(cache.edram_tile_count() == tiles &&
                 cache.edram_size_bytes() == tiles * 5120,
             "capacity is captured when creating the render target cache");
@@ -345,7 +357,7 @@ int RunEDRAMChecks(int argc) {
       color.color_base = 4096;
       color.color_format = xenos::ColorRenderTargetFormat::k_8_8_8_8;
       Set(r, color);
-      check(cache.Update(true, depth, 15, shader, 0) &&
+      check(cache.Update(true, depth, 15, shader, nullptr, 0) &&
                 cache.Bound(1).base_tiles == (4096 & (tiles - 1)),
             "ownership keys wrap high guest bases at the configured boundary");
     }
@@ -360,30 +372,30 @@ int RunEDRAMChecks(int argc) {
     reg::RB_COLOR_INFO color{};
     color.color_format = xenos::ColorRenderTargetFormat::k_8_8_8_8;
     Set(r, color);
-    Cache cache(r, settings, memory, Cache::Path::kHostRenderTargets);
+    Cache cache(r, settings, memory, shared, Cache::Path::kHostRenderTargets);
     reg::RB_DEPTHCONTROL state{};
     state.z_enable = state.z_write_enable = 1;
-    check(cache.Update(true, state, 0, shader, 0), "seed aliased depth ownership");
+    check(cache.Update(true, state, 0, shader, nullptr, 0), "seed aliased depth ownership");
     state.z_write_enable = 0;
-    check(cache.Update(true, state, 1, shader, 0) && cache.Bound(0).is_depth &&
+    check(cache.Update(true, state, 1, shader, nullptr, 0) && cache.Bound(0).is_depth &&
               !cache.Bound(1).IsEmpty(),
           "stencil-byte color alias retains read-only depth");
-    check(cache.Update(true, state, 1, shader, 0) && cache.Bound(0).is_depth,
+    check(cache.Update(true, state, 1, shader, nullptr, 0) && cache.Bound(0).is_depth,
           "subsequent stencil-byte write retains current depth bits");
     const auto resources = cache.creates;
     cache.ClearCache();
-    check(cache.Update(true, state, 1, shader, 0) && cache.Bound(0).is_depth &&
+    check(cache.Update(true, state, 1, shader, nullptr, 0) && cache.Bound(0).is_depth &&
               cache.creates == resources,
           "cache trimming retains the current aliased depth resource");
     cache.BeginFrame();
-    check(cache.Update(true, state, 15, shader, 0) && cache.Bound(0).IsEmpty(),
+    check(cache.Update(true, state, 15, shader, nullptr, 0) && cache.Bound(0).IsEmpty(),
           "color writes overlapping depth cannot use aliased depth");
-    check(cache.Update(true, state, 1, shader, 0) && cache.Bound(0).IsEmpty(),
+    check(cache.Update(true, state, 1, shader, nullptr, 0) && cache.Bound(0).IsEmpty(),
           "stale depth is not reused after overlapping color writes");
     state.z_write_enable = 1;
-    check(cache.Update(true, state, 0, shader, 0), "rewrite invalidated depth ownership");
+    check(cache.Update(true, state, 0, shader, nullptr, 0), "rewrite invalidated depth ownership");
     state.z_write_enable = 0;
-    check(cache.Update(true, state, 1, shader, 0) && cache.Bound(0).is_depth,
+    check(cache.Update(true, state, 1, shader, nullptr, 0) && cache.Bound(0).is_depth,
           "rewritten depth becomes eligible for disjoint color aliases");
   }
 #endif
@@ -401,6 +413,9 @@ int RunEDRAMChecks(int argc) {
 #endif
         Setup(r, xenos::MSAASamples::k4X, 0, scenario ? -8 : 0);
         Cache c(r, settings, memory,
+#ifndef X360N_EDRAM_WINDOW_LEGACY
+                shared,
+#endif
                 host ? Cache::Path::kHostRenderTargets
                      : Cache::Path::kPixelShaderInterlock);
         std::vector<double> samples;
@@ -423,7 +438,7 @@ int RunEDRAMChecks(int argc) {
 #ifdef X360N_EDRAM_WINDOW_LEGACY
             c.Update(true, depth, 15, shader);
 #else
-            c.Update(true, depth, 15, shader, offset);
+            c.Update(true, depth, 15, shader, nullptr, offset);
 #endif
             if (host)
               transfers += c.Transfers();

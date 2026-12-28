@@ -1,8 +1,8 @@
 diff --git a/src/hid/sdl3/sdl3_input_driver.cpp b/src/hid/sdl3/sdl3_input_driver.cpp
-index 56d7a2e8f1927ca9bd70a5b58fae7fd3d9361365..cce7678723fd349070cd41f9327b4047255c3c49 100644
+index b1e710b..37a819f 100644
 --- a/src/hid/sdl3/sdl3_input_driver.cpp
 +++ b/src/hid/sdl3/sdl3_input_driver.cpp
-@@ -163,6 +163,7 @@
+@@ -163,6 +163,7 @@ i32 GetXInputSlot([[maybe_unused]] SDL_Gamepad* gamepad) {
  struct SDL3InputDriver::State {
    struct Controller {
      SDL_Gamepad* sdl = nullptr;
@@ -10,7 +10,7 @@ index 56d7a2e8f1927ca9bd70a5b58fae7fd3d9361365..cce7678723fd349070cd41f9327b4047
      PadDeviceID id = kInvalidPadDeviceID;
      PadState state;
      u16 presses = 0;
-@@ -224,12 +225,13 @@
+@@ -224,12 +225,13 @@ void SDL3InputDriver::State::HandleEvent(const SDL_Event& event) {
  }
  
  std::unique_lock<std::mutex> SDL3InputDriver::State::DrainAndLock() {
@@ -26,7 +26,7 @@ index 56d7a2e8f1927ca9bd70a5b58fae7fd3d9361365..cce7678723fd349070cd41f9327b4047
    for (const SDL_Event& event : events) {
      ProcessEventLocked(event);
    }
-@@ -275,6 +277,7 @@
+@@ -275,6 +277,7 @@ void SDL3InputDriver::State::OnJoystickAddedLocked(const SDL_Event& event) {
  }
  
  void SDL3InputDriver::State::OnGamepadAddedLocked(const SDL_Event& event) {
@@ -34,7 +34,7 @@ index 56d7a2e8f1927ca9bd70a5b58fae7fd3d9361365..cce7678723fd349070cd41f9327b4047
    SDL_Gamepad* gamepad = SDL_OpenGamepad(event.gdevice.which);
    if (!gamepad) {
      REXHID_WARN("SDL: cannot open gamepad: {}", SDL_GetError());
-@@ -282,6 +285,7 @@
+@@ -282,6 +285,7 @@ void SDL3InputDriver::State::OnGamepadAddedLocked(const SDL_Event& event) {
    }
    Controller controller;
    controller.sdl = gamepad;
@@ -42,7 +42,7 @@ index 56d7a2e8f1927ca9bd70a5b58fae7fd3d9361365..cce7678723fd349070cd41f9327b4047
    controller.id = PadDeviceID{next_id++};
    controller.xinput_slot = GetXInputSlot(gamepad);
    REXHID_DEBUG("SDL GamepadAdded: \"{}\", VendorID(0x{:04X}), ProductID(0x{:04X}), slot {}",
-@@ -382,7 +386,7 @@
+@@ -382,7 +386,7 @@ void SDL3InputDriver::State::OnButtonLocked(const SDL_Event& event) {
  SDL3InputDriver::State::Controller* SDL3InputDriver::State::FindByInstance(
      SDL_JoystickID instance) {
    for (Controller& controller : controllers) {
@@ -51,18 +51,7 @@ index 56d7a2e8f1927ca9bd70a5b58fae7fd3d9361365..cce7678723fd349070cd41f9327b4047
        return &controller;
      }
    }
-@@ -402,7 +406,9 @@
-   if (!running || !events_up) {
-     return;
-   }
--  std::ignore = context->RunOnUIThread([] { SDL_PumpEvents(); });
-+  std::ignore = context->RunOnUIThread([this] {
-+    if (running && events_up) SDL_PumpEvents();
-+  });
- }
- 
- SDL3InputDriver::SDL3InputDriver() : SettingOwner("hid.sdl") {}
-@@ -479,19 +485,22 @@
+@@ -487,19 +491,22 @@ void SDL3InputDriver::Shutdown() {
    state_->context->GetSettingsRegistry().Unregister(*this);
    std::shared_ptr<State> state = std::move(state_);
    const Result<void> ran = state->context->RunOnUIThread([state]() {
@@ -86,119 +75,17 @@ index 56d7a2e8f1927ca9bd70a5b58fae7fd3d9361365..cce7678723fd349070cd41f9327b4047
        SDL_QuitSubSystem(SDL_INIT_EVENTS);
        state->events_up = false;
      }
-diff --git a/tests/unit/app/app_test.cpp b/tests/unit/app/app_test.cpp
-index 1f99de71c1ad41e43d52ac31389282d67b03e2d7..47eeb55077832059f16ec453aaedaa59ed8101e0 100644
---- a/tests/unit/app/app_test.cpp
-+++ b/tests/unit/app/app_test.cpp
-@@ -580,6 +580,7 @@
-                      "[app][app][restart]") {
-   rex::log::LogCaptureSink sink;
-   auto sink_guard = REX_LOGGER().AddSink(sink);
-+  const auto capture_begin = sink.GetLatestSequence(); // AddSink replays earlier sessions.
-   RestartApp app(RequestIn::kConfigure);
-   REQUIRE(app.Init(Args()));
-   CHECK(rex::app::IsShutdownRequested());
-@@ -587,7 +588,7 @@
-   REQUIRE(app.Shutdown() == 0);
-   sink_guard.Reset();
-   std::vector<rex::log::CapturedMessage> entries;
--  sink.CopySince(0, entries);
-+  sink.CopySince(capture_begin, entries);
-   CHECK(std::ranges::none_of(entries, [](const rex::log::CapturedMessage& entry) {
-     return entry.level >= rex::log::Level::kWarn;
-   }));
-@@ -603,6 +604,7 @@
-                      "[app][app][restart]") {
-   rex::log::LogCaptureSink sink;
-   auto sink_guard = REX_LOGGER().AddSink(sink);
-+  const auto capture_begin = sink.GetLatestSequence(); // AddSink replays earlier sessions.
-   RestartApp app(RequestIn::kAction);
-   REQUIRE(app.Init(Args({"--repair"})));
-   CHECK(rex::app::IsShutdownRequested());
-@@ -610,7 +612,7 @@
-   REQUIRE(app.Shutdown() == 0);
-   sink_guard.Reset();
-   std::vector<rex::log::CapturedMessage> entries;
--  sink.CopySince(0, entries);
-+  sink.CopySince(capture_begin, entries);
-   CHECK(std::ranges::none_of(entries, [](const rex::log::CapturedMessage& entry) {
-     return entry.level >= rex::log::Level::kWarn;
-   }));
 diff --git a/tests/unit/hid/sdl3_input_test.cpp b/tests/unit/hid/sdl3_input_test.cpp
-index 82347405fd73f79785a9f577e4f74033ae8c7c43..51e8d82ff0b33f290716f124231f9f79cf040007 100644
+index e0c2e13..54b44dc 100644
 --- a/tests/unit/hid/sdl3_input_test.cpp
 +++ b/tests/unit/hid/sdl3_input_test.cpp
-@@ -11,6 +11,9 @@
- #include "rex_test.h"
- 
+@@ -15,6 +15,9 @@
+ #include <format>
+ #include <string>
  #include <vector>
 +#include <algorithm>
 +#include <thread>
 +#include <SDL3/SDL.h>
  
  #include <SDL3/SDL_gamepad.h>
- #include <SDL3/SDL_joystick.h>
-@@ -194,3 +197,63 @@ REX_TEST_CASE_METHOD(Fixture, "sdl3 a press and release between two reads is a p
-   driver->Shutdown();
-   context.RunPosted();
- }
-+
-+REX_TEST_CASE_METHOD(Fixture, "SDL virtual hotplug ignores duplicate arrivals and retires detached state", "[hid][sdl3][sdl-lifetime]") {
-+  auto driver = Create();
-+  REQUIRE(driver);
-+  TrackingContext context;
-+  REQUIRE(driver->Initialize(context));
-+  rex::ScopeGuard shutdown([&] { driver->Shutdown(); context.RunPosted(); });
-+  SDL_VirtualJoystickDesc desc{};
-+  SDL_INIT_INTERFACE(&desc);
-+  desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
-+  desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
-+  desc.nbuttons = SDL_GAMEPAD_BUTTON_COUNT;
-+  desc.button_mask = (1u << SDL_GAMEPAD_BUTTON_COUNT) - 1;
-+  desc.axis_mask = (1u << SDL_GAMEPAD_AXIS_COUNT) - 1;
-+  desc.vendor_id = 0x1234; desc.product_id = 0x5678;
-+  desc.name = "ReXGlue migration virtual pad";
-+  const auto instance = SDL_AttachVirtualJoystick(&desc);
-+  REQUIRE(instance != 0);
-+  bool attached = true;
-+  rex::ScopeGuard detach([&] { if (attached) SDL_DetachVirtualJoystick(instance); });
-+  context.RunPosted();
-+  std::vector<rex::hid::PadDevice> devices;
-+  driver->EnumerateDevices(devices);
-+  auto ours = [](const auto& d) { return d.info.vendor == 0x1234 && d.info.product == 0x5678; };
-+  REQUIRE(std::ranges::count_if(devices, ours) == 1);
-+  const auto id = std::ranges::find_if(devices, ours)->id;
-+  SDL_Event duplicate{};
-+  duplicate.type = SDL_EVENT_GAMEPAD_ADDED;
-+  duplicate.gdevice.which = instance;
-+  REQUIRE(SDL_PushEvent(&duplicate));
-+  driver->EnumerateDevices(devices);
-+  CHECK(std::ranges::count_if(devices, ours) == 1);
-+  REQUIRE(driver->GetDeviceState(id));
-+  // The pending pump is coalesced before guest threads start polling.
-+  driver->GetDeviceRevision();
-+  std::thread first([&] { for (int i = 0; i < 64; ++i) (void)driver->GetDeviceState(id); });
-+  std::thread second([&] { for (int i = 0; i < 64; ++i) (void)driver->GetDeviceState(id); });
-+  const bool removed = SDL_DetachVirtualJoystick(instance);
-+  first.join(); second.join();
-+  REQUIRE(removed); attached = false;
-+  driver->EnumerateDevices(devices);
-+  CHECK(std::ranges::count_if(devices, ours) == 0);
-+  CHECK_FALSE(driver->GetDeviceState(id));
-+  CHECK_FALSE(driver->GetDeviceCapabilities(id));
-+  CHECK_FALSE(driver->SetDeviceVibration(id, {}));
-+}
-+
-+REX_TEST_CASE_METHOD(Fixture, "SDL synchronous polling leaves no queued work and shutdown is repeatable", "[hid][sdl3][sdl-lifetime]") {
-+  TrackingContext context;
-+  auto driver = Create();
-+  REQUIRE(driver->Initialize(context));
-+  CHECK(driver->GetDeviceRevision() != 0);
-+  CHECK(context.posted.empty());
-+  driver->Shutdown(); driver->Shutdown();
-+  CHECK(driver->GetDeviceRevision() == 0);
-+  CHECK_FALSE(driver->GetDeviceState(rex::hid::PadDeviceID{1}));
-+  driver.reset();
-+  context.RunPosted();
-+  CHECK(context.posted.empty());
-+}
+ #include <SDL3/SDL_guid.h>

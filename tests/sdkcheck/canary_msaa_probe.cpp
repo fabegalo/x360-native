@@ -22,12 +22,19 @@ TEST_CASE("Title Xenos options resolve through the SDK settings registry", "[sdk
   auto& registry = REX_SETTINGS();
   REQUIRE(registry.Register(settings));
   rex::ScopeGuard unregister([&] { registry.Unregister(settings); });
-  unsigned checked = 0;
+  // Titles can use the defaults without any per-title fetch override.
+  REQUIRE_FALSE(settings.allow_invalid_fetch_constants.Get());
+  REQUIRE(registry.SetText("xenos.allow_invalid_fetch_constants", "true"));
+  CHECK(settings.allow_invalid_fetch_constants.Get());
+  REQUIRE(registry.SetText("gpu.xenos.allow_invalid_fetch_constants", "false"));
+  CHECK_FALSE(settings.allow_invalid_fetch_constants.Get());
+  unsigned profiles = 0;
   for (const auto& title : std::filesystem::directory_iterator(std::filesystem::path(X360N_SOURCE_ROOT) / "titles")) {
     if (!title.is_directory()) continue;
     const auto manifest = title.path() / (title.path().filename().string() + "_manifest.toml");
     if (!std::filesystem::is_regular_file(manifest)) continue;
     const auto profile = toml::parse_file(manifest.string());
+    ++profiles;
     if (const auto args = profile["x360n"]["args"].as_array()) for (const auto& value : *args) {
       const auto arg = value.value_or(std::string{});
       if ((!arg.starts_with("--gpu_") && !arg.starts_with("--gpu.xenos.")) || arg.starts_with("--gpu_plugin=")) continue;
@@ -36,10 +43,9 @@ TEST_CASE("Title Xenos options resolve through the SDK settings registry", "[sdk
       REQUIRE(equal != std::string::npos);
       REQUIRE(registry.SetText(arg.substr(2, equal - 2), arg.substr(equal + 1)));
       if (arg.ends_with("allow_invalid_fetch_constants=true")) CHECK(settings.allow_invalid_fetch_constants.Get());
-      ++checked;
     }
   }
-  CHECK(checked > 0);
+  CHECK(profiles > 0);
 }
 
 TEST_CASE("Legacy MSAA settings reach the single Xenos setting owner", "[sdk][gpu][msaa-positions]") {

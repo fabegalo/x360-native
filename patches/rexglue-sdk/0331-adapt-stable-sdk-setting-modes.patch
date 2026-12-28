@@ -1,25 +1,10 @@
 diff --git a/src/gpu/xenos/xenos_settings.h b/src/gpu/xenos/xenos_settings.h
-index bb05fb45cf8673a96a78fe4a5393a4e069630c07..e9543440dff3f75302280b2d3b5bd542a1001b3f 100644
+index 6304a33..c7c42db 100644
 --- a/src/gpu/xenos/xenos_settings.h
 +++ b/src/gpu/xenos/xenos_settings.h
-@@ -60,12 +60,12 @@
-               "Keep current read-only depth when aliased color writes preserve its depth bits");
-   REX_SETTING(std::string, edram_tile_count, "standard",
-               "EDRAM capacity: standard 10 MiB or explicit extended 40 MiB",
--              Allowed("standard", "extended"), kRestart);
-+              Allowed("standard", "extended"), kRequiresRestart);
-   u32 GetEDRAMTileCount() const {
-     return edram_tile_count.Get() == "extended" ? xenos::kEDRAMTileCountMax : xenos::kEDRAMTileCount;
-   }
-   REX_SETTING(bool, mulsc_round_toward_zero, false,
--              "Opt-in mulsc rounding toward zero; hardware behavior remains unconfirmed", kRestart);
-+              "Opt-in mulsc rounding toward zero; hardware behavior remains unconfirmed", kRequiresRestart);
-   REX_SETTING(bool, draw_resolution_scaled_texture_offsets, true,
-               "Scale texture offsets with draw resolution");
-   REX_SETTING(std::string, dump_shaders, "", "Path to dump shaders to");
-@@ -112,11 +112,11 @@
-               "Fewer texture reloads, more write faults",
-               kRequiresRestart);
+@@ -98,11 +98,11 @@ class XenosSettings : public SettingOwner {
+       "the nearest loaded texture of 16 pages or more",
+       kRequiresRestart);
    REX_SETTING(bool, occlusion_query_enable, true, "Enable host occlusion query handling");
 -  REX_SETTING(std::string, occlusion_query, "strict", "ZPD report mode", Allowed("fake", "fast", "fast-alt", "strict"), kRestart);
 -  REX_SETTING(bool, occlusion_query_viz, true, "Enable real visibility surveys and predication", kRestart);

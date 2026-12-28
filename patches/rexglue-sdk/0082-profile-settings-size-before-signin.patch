@@ -1,5 +1,5 @@
 diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
-index 34bddaf741a5343b913d3628f8dc5870987b8981..834fae6f5cfc1536bf429def4a646b64f10d18fe 100644
+index 34bddaf..834fae6 100644
 --- a/src/xam/xam_user.cpp
 +++ b/src/xam/xam_user.cpp
 @@ -198,7 +198,6 @@ u32 XamUserReadProfileSettingsEx([[maybe_unused]] u32 title_id, u32 user_index,
@@ -21,10 +21,10 @@ index 34bddaf741a5343b913d3628f8dc5870987b8981..834fae6f5cfc1536bf429def4a646b64
      if (overlapped) {
        CurrentTitle().overlapped_dispatcher.Complete(
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index 87f97a894cf8e00db2dcc513187062514ddda720..8213947dad2985204a4fc800e3b5f8055beb04cc 100644
+index 6f0ce98..06af7fa 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1254,3 +1254,34 @@ REX_TEST_CASE("system notification exports preserve private IDs and official wai
+@@ -1189,3 +1189,34 @@ REX_TEST_CASE("system notification exports preserve private IDs and official wai
      for (const auto handle : {matching, filtered, version1}) CHECK(caller.Kernel("NtClose", {handle}) == 0);
    });
  }

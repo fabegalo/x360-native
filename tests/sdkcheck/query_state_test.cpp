@@ -2,7 +2,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include "gpu/xenos/command_processor.h"
 #include "gpu/xenos/xenos_graphics_driver_base.h"
-#include "gpu/xenos/pipeline/shader/shader.h"
+#include "xenos/shader/shader.h"
 #include <rex/kernel/heap.h>
 #include "kernel/title_context.h"
 #include "kernel/title_state.h"

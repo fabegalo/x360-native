@@ -1,5 +1,5 @@
 diff --git a/src/codegen/builder/system.cpp b/src/codegen/builder/system.cpp
-index 8fc078486df23b42420668ad13d21a6c6e326eeb..3153f2a6dd90cb18439cd9bb610e907ddf3b76a6 100644
+index 8d8b456..74733b7 100644
 --- a/src/codegen/builder/system.cpp
 +++ b/src/codegen/builder/system.cpp
 @@ -270,8 +270,9 @@ bool Build<PPC_INST_MFLR>(BuilderContext& ctx) {
@@ -14,7 +14,7 @@ index 8fc078486df23b42420668ad13d21a6c6e326eeb..3153f2a6dd90cb18439cd9bb610e907d
    }
    return true;
  }
-@@ -337,9 +338,10 @@ bool Build<PPC_INST_MTLR>(BuilderContext& ctx) {
+@@ -340,9 +341,10 @@ bool Build<PPC_INST_MTLR>(BuilderContext& ctx) {
  template <>
  bool Build<PPC_INST_MTMSRD>(BuilderContext& ctx) {
    if (!ctx.GetConfig().skip_msr) {

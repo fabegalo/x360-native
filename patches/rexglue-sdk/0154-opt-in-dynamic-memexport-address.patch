@@ -1,8 +1,8 @@
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
-index 2afbdf9fe441714396080c36794faff45b47fd7d..c7da142bf20e6db7581f122eb07f1462e73191e5 100644
+index 8267dc0..21bfff8 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
-@@ -1167,7 +1167,8 @@
+@@ -1347,7 +1347,8 @@ void DXBCShaderTranslator::StoreResult(const InstructionResult& result, const dx
        dest = dxbc::Dest::R(system_temp_point_size_edge_flag_kill_vertex_);
        break;
      case InstructionStorageTarget::kExportAddress:
@@ -13,11 +13,11 @@ index 2afbdf9fe441714396080c36794faff45b47fd7d..c7da142bf20e6db7581f122eb07f1462
        }
        if (!GetCurrentShader().GetMemExportEMWritten()) {
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-index 3ec4da6915d0c4b5a3295c22fcb7c71c8b59acef..daaabb3703e32019399ef344f1a761cc9f3ef0a3 100644
+index e7e2db3..157589e 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-@@ -75,6 +75,11 @@
-     static constexpr u32 kVersion = 0x20261212;
+@@ -82,6 +82,11 @@ class DXBCShaderTranslator : public ShaderTranslator {
+     static constexpr u32 kVersion = 0x20261222;
  
      // NOLINTNEXTLINE(performance-enum-size): packed key bit field, MSVC packs per type
 +    // Opt-in for backends that make every possible destination resident and
@@ -29,10 +29,10 @@ index 3ec4da6915d0c4b5a3295c22fcb7c71c8b59acef..daaabb3703e32019399ef344f1a761cc
        kNoModifiers,
        /**
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
-index 76acf7c7056ce673a0d500d218709436b03f6091..41e7bb78249987f27a43866187dd18a698956ea1 100644
+index ae7c885..cf2e6db 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
-@@ -3474,7 +3474,8 @@
+@@ -3915,7 +3915,8 @@ void SPIRVShaderTranslator::StoreResult(const InstructionResult& result, spv::Id
        is_clamped = true;
      } break;
      case InstructionStorageTarget::kExportAddress: {
@@ -42,34 +42,34 @@ index 76acf7c7056ce673a0d500d218709436b03f6091..41e7bb78249987f27a43866187dd18a6
          return;
        }
        if (!GetCurrentShader().GetMemExportEMWritten()) {
-@@ -3881,9 +3882,20 @@
+@@ -4325,9 +4326,20 @@ void SPIRVShaderTranslator::StoreUint32ToSharedMemory(spv::Id value, spv::Id add
  
    if (!binding_count_log2) {
      id_vector_temp_.clear();
 +    // The only SSBO struct member.
      id_vector_temp_.push_back(const_int_0_);
      id_vector_temp_.push_back(address_dwords_int);
--    store(builder_->createAccessChain(storage_class, buffers_shared_memory_, id_vector_temp_));
+-    store(builder_->CreateAccessChain(storage_class, buffers_shared_memory_, id_vector_temp_));
 +    if (GetSPIRVShaderModification().value & Modification::kMemExportDynamicAddress) {
 +      SPIRVBuilder::IfBuilder if_in_physical_memory(
-+          builder_->createBinOp(spv::OpULessThan, type_bool,
-+              builder_->createUnaryOp(spv::OpBitcast, type_uint, address_dwords_int),
++          builder_->createBinOp(spv::Op::OpULessThan, type_bool,
++              builder_->createUnaryOp(spv::Op::OpBitcast, type_uint, address_dwords_int),
 +              builder_->makeUintConstant(static_cast<u32>(1) << 27)),
-+          spv::SelectionControlDontFlattenMask, *builder_);
-+      store(builder_->createAccessChain(storage_class, buffers_shared_memory_, id_vector_temp_));
++          spv::SelectionControl::DontFlattenMask, *builder_);
++      store(builder_->CreateAccessChain(storage_class, buffers_shared_memory_, id_vector_temp_));
 +      if_in_physical_memory.MakeEndIf();
 +    } else {
-+      store(builder_->createAccessChain(storage_class, buffers_shared_memory_, id_vector_temp_));
++      store(builder_->CreateAccessChain(storage_class, buffers_shared_memory_, id_vector_temp_));
 +    }
      return;
    }
  
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-index 8409d925063740ba97b6fb22db4f153875952fe2..a4c17d4a1a74e34064835e1ed8432150e83660e5 100644
+index eb1ff32..ed57f54 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-@@ -40,6 +40,11 @@
-     static constexpr u32 kVersion = 0x20261212;
+@@ -41,6 +41,11 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+     static constexpr u32 kVersion = 17;
  
      // NOLINTNEXTLINE(performance-enum-size): packed key bit field, MSVC packs per type
 +    // Opt-in for backends that make every possible destination resident and

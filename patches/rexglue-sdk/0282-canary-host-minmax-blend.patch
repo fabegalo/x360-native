@@ -1,62 +1,8 @@
-diff --git a/src/gpu/xenos/d3d12/pipeline_cache.cpp b/src/gpu/xenos/d3d12/pipeline_cache.cpp
-index eefd43e3d4f8d13fe2d8dbdfeb90ce3cc9857a8f..b330a22536fbb32c2186d2c499c216d6b3f31d3e 100644
---- a/src/gpu/xenos/d3d12/pipeline_cache.cpp
-+++ b/src/gpu/xenos/d3d12/pipeline_cache.cpp
-@@ -868,23 +868,32 @@
-       modification.pixel.rt0_premultiply_color_by_source_alpha = premultiply.color;
-       modification.pixel.rt0_premultiply_alpha_by_source_alpha = premultiply.alpha;
-     }
--  } else if (render_target_cache_.GetPath() == RenderTargetCache::Path::kPixelShaderInterlock) {
--    // The command processor computes the same mask after the modification.
--    const draw_state::InterlockPixelShaderSpecialization specialization =
--        draw_state::GetInterlockPixelShaderSpecialization(
--            regs, normalized_depth_control,
--            draw_state::GetNormalizedColorMask(regs, shader.GetWritesColorTargets()));
--    modification.pixel.rov_depth_stencil_disabled =
--        static_cast<u32>(specialization.depth_stencil_disabled);
--    if (specialization.msaa_samples) {
--      modification.SetROVMSAASamples(*specialization.msaa_samples);
--    }
--    for (u32 i = 0; i < DXBCShaderTranslator::Modification::kROVColorFormatRenderTargets; ++i) {
--      if (specialization.color_formats[i]) {
--        modification.SetROVColorFormat(i, *specialization.color_formats[i]);
--      }
--    }
--    modification.pixel.rov_no_blend = static_cast<u32>(specialization.no_blend);
-+    modification.pixel.rt0_blend_rgb_factor_for_premult =
-+        xenos::BlendFactor::kOne;
-+    modification.pixel.rt0_blend_a_factor_for_premult =
-+        xenos::BlendFactor::kOne;
-+
-+    if (shader.IsColorTargetWritten(0)) {
-+      auto blendcontrol = regs.Get<xenos::reg::RB_BLENDCONTROL>(
-+          xenos::reg::RB_BLENDCONTROL::kRTRegisterIndices[0]);
-+
-+      // Pre-multiply by kSrcAlpha for MIN/MAX blend ops when dstFactor is ONE.
-+      if ((blendcontrol.color_comb_fcn == xenos::BlendOp::kMin ||
-+           blendcontrol.color_comb_fcn == xenos::BlendOp::kMax) &&
-+          blendcontrol.color_srcblend == xenos::BlendFactor::kSrcAlpha &&
-+          blendcontrol.color_destblend == xenos::BlendFactor::kOne) {
-+        modification.pixel.rt0_blend_rgb_factor_for_premult =
-+            xenos::BlendFactor::kSrcAlpha;
-+      }
-+
-+      if ((blendcontrol.alpha_comb_fcn == xenos::BlendOp::kMin ||
-+           blendcontrol.alpha_comb_fcn == xenos::BlendOp::kMax) &&
-+          blendcontrol.alpha_srcblend == xenos::BlendFactor::kSrcAlpha &&
-+          blendcontrol.alpha_destblend == xenos::BlendFactor::kOne) {
-+        modification.pixel.rt0_blend_a_factor_for_premult =
-+            xenos::BlendFactor::kSrcAlpha;
-+      }
-+    }
-   }
- 
-   return modification;
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
-index 511e2cd7ca9637febd3012083a9a5ff5c0c108f2..6525440eedb03d0734a99334a8e8db0f65a4d3ea 100644
+index b16de86..1995532 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
-@@ -99,6 +99,8 @@
+@@ -99,6 +99,8 @@ ShaderModificationKey DXBCShaderTranslator::GetDefaultPixelShaderModification(
    if (options_.unorm8_fixed16)
      shader_modification.value |= Modification::kUnorm8Fixed16;
    if (!options_.scaled_texture_offsets) shader_modification.value |= Modification::kScaledTextureOffsetsDisabled;
@@ -66,10 +12,10 @@ index 511e2cd7ca9637febd3012083a9a5ff5c0c108f2..6525440eedb03d0734a99334a8e8db0f
  }
  
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-index 8798fcf2e90b6a4f6809dbe18222bb95498d6c10..158dc0c35b01e90567945a9e344fd8b75b4cece1 100644
+index 6f9e404..c1d1a09 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-@@ -131,13 +131,22 @@
+@@ -137,9 +137,18 @@ class DXBCShaderTranslator : public ShaderTranslator {
        u32 user_clip_plane_cull : 1;
        u32 vertex_kill_and : 1;
        u32 output_point_size : 1;
@@ -88,49 +34,21 @@ index 8798fcf2e90b6a4f6809dbe18222bb95498d6c10..158dc0c35b01e90567945a9e344fd8b7
 +      // Local point clip mode occupies high-word bits 10:11.
 +      u32 : 10;
        u32 point_ps_ucp_mode : 2;
--      Shader::HostVertexShaderType host_vertex_shader_type : Shader::kHostVertexShaderTypeBitCount;
+       Shader::HostVertexShaderType host_vertex_shader_type : Shader::kHostVertexShaderTypeBitCount;
+       /** Writes a vertex serial number to r2.x, draw_state::IsVertexGenIndexWritten. */
+@@ -151,6 +160,7 @@ class DXBCShaderTranslator : public ShaderTranslator {
+       u32 persp_corr_dis : 1;
      } vertex;
      struct PixelShaderModification {
 +      // uint32_t 0.
        u32 interpolator_mask : xenos::kMaxInterpolators;
        u32 interpolators_centroid : xenos::kMaxInterpolators;
        u32 param_gen_enable : 1;
-@@ -149,13 +158,26 @@
-       u32 param_gen_point : 1;
-       u32 dynamic_addressable_register_count : 8;
-       // Non-ROV - depth / stencil output mode.
--      DepthStencilMode depth_stencil_mode : 2;
--      /** Without ROV, from draw_state::GetMinMaxSourceAlphaPremultiply. */
-+      DepthStencilMode depth_stencil_mode : 3;
-       u32 rt0_premultiply_color_by_source_alpha : 1;
-       u32 rt0_premultiply_alpha_by_source_alpha : 1;
-+      // For host render targets with MIN/MAX blend op - the source blend factor
-+      // to pre-multiply the shader output by (since D3D12 MIN/MAX ignores blend
-+      // factors, but Xbox 360 applies them). kOne means no pre-multiply.
-+      // Only RT0 is supported for now.
-+      xenos::BlendFactor rt0_blend_rgb_factor_for_premult : 5;
-+      xenos::BlendFactor rt0_blend_a_factor_for_premult : 5;
-+      // PsParamGen and the memexport dedup must act like there's no resolution
-+      // scaling. Doesn't affect fetch offsets, those follow texture scale, not
-+      // from the draw. This is only set when the draw is native because of a
-+      // set scale threshold (RTV only).
-+      u32 resolution_scale_native : 1;
-+      // For draws inside a hybrid occlusion query
-+      // (RTV + occlusion_query_full_counters)
-+      // Count coverage before the depth/stencil test in the ZPD counter.
-       u32 zpd_total : 1;
--      u32 : 13;
--      // Local counters occupy high-word bit 16, independently of Canary fields.
-+      u32 : 1;
-+      // Local counters are independent of the complete Canary low word.
-       u32 : 16;
-       u32 rov_sample_counts : 1;
-     } pixel;
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
-index 6f024ac425ec6f0728de876423172a42482ac21c..1e47e2b2c56e28c10bfb50a79fe3129f040a1856 100644
+index 6a94b84..1759b5c 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
-@@ -1202,7 +1202,8 @@
+@@ -1162,7 +1162,8 @@ void DXBCShaderTranslator::ROVHandleAlphaBlendFactorCases(u32 src_temp, u32 dst_
  }
  
  void DXBCShaderTranslator::CompletePixelShaderWriteToRTVs() {
@@ -140,7 +58,7 @@ index 6f024ac425ec6f0728de876423172a42482ac21c..1e47e2b2c56e28c10bfb50a79fe3129f
    if (!shader_writes_color_targets) {
      return;
    }
-@@ -1213,34 +1214,171 @@
+@@ -1173,17 +1174,25 @@ void DXBCShaderTranslator::CompletePixelShaderWriteToRTVs() {
        continue;
      }
      u32 system_temp_color = system_temps_color_[i];
@@ -171,429 +89,19 @@ index 6f024ac425ec6f0728de876423172a42482ac21c..1e47e2b2c56e28c10bfb50a79fe3129f
                                       gamma_temp, 1);
        }
        a_.OpEndIf();
+@@ -1253,6 +1262,7 @@ void DXBCShaderTranslator::CompletePixelShaderWriteToRTVs() {
+       a_.OpMul(dxbc::Dest::R(system_temp_color, 0b1000),
+                dxbc::Src::R(system_temp_color, dxbc::Src::kWWWW), source_alpha);
      }
--    if (i == 0) {
--      const Modification::PixelShaderModification pixel_modification =
--          GetDXBCShaderModification().pixel;
--      if (pixel_modification.rt0_premultiply_color_by_source_alpha) {
--        a_.OpMul(dxbc::Dest::R(system_temp_color, 0b0111), dxbc::Src::R(system_temp_color),
--                 dxbc::Src::R(system_temp_color, dxbc::Src::kWWWW));
--      }
--      if (pixel_modification.rt0_premultiply_alpha_by_source_alpha) {
--        a_.OpMul(dxbc::Dest::R(system_temp_color, 0b1000),
--                 dxbc::Src::R(system_temp_color, dxbc::Src::kWWWW),
--                 dxbc::Src::R(system_temp_color, dxbc::Src::kWWWW));
--      }
--    }
-+    // For RT0 with MIN/MAX blend op, pre-multiply by the source blend factor
-+    // (since D3D12 MIN/MAX ignores blend factors, but Xbox 360 applies them).
-+    if (i == 0 && !edram_rov_used_) {
-+      xenos::BlendFactor rgb_factor_for_premult =
-+          GetDXBCShaderModification().pixel.rt0_premultiply_color_by_source_alpha
-+              ? xenos::BlendFactor::kSrcAlpha
-+              : GetDXBCShaderModification().pixel.rt0_blend_rgb_factor_for_premult;
-+      xenos::BlendFactor a_factor_for_premult =
-+          GetDXBCShaderModification().pixel.rt0_premultiply_alpha_by_source_alpha
-+              ? xenos::BlendFactor::kSrcAlpha
-+              : GetDXBCShaderModification().pixel.rt0_blend_a_factor_for_premult;
-+      bool premult_rgb = rgb_factor_for_premult != xenos::BlendFactor::kOne;
-+      bool premult_a = a_factor_for_premult != xenos::BlendFactor::kOne;
-+      if (premult_rgb || premult_a) {
-+        u32 premult_temp = PushSystemTemp();
-+        // Compute and apply RGB factor.
-+        if (premult_rgb) {
-+          switch (rgb_factor_for_premult) {
-+            case xenos::BlendFactor::kZero:
-+              a_.OpMov(dxbc::Dest::R(system_temp_color, 0b0111),
-+                       dxbc::Src::LF(0.0f));
-+              break;
-+            case xenos::BlendFactor::kSrcColor:
-+              // Multiply by itself (square).
-+              a_.OpMul(dxbc::Dest::R(system_temp_color, 0b0111),
-+                       dxbc::Src::R(system_temp_color),
-+                       dxbc::Src::R(system_temp_color));
-+              break;
-+            case xenos::BlendFactor::kOneMinusSrcColor:
-+              a_.OpAdd(dxbc::Dest::R(premult_temp, 0b0111), dxbc::Src::LF(1.0f),
-+                       -dxbc::Src::R(system_temp_color));
-+              a_.OpMul(dxbc::Dest::R(system_temp_color, 0b0111),
-+                       dxbc::Src::R(system_temp_color),
-+                       dxbc::Src::R(premult_temp));
-+              break;
-+            case xenos::BlendFactor::kSrcAlpha:
-+              a_.OpMul(dxbc::Dest::R(system_temp_color, 0b0111),
-+                       dxbc::Src::R(system_temp_color),
-+                       dxbc::Src::R(system_temp_color, dxbc::Src::kWWWW));
-+              break;
-+            case xenos::BlendFactor::kOneMinusSrcAlpha:
-+              a_.OpAdd(dxbc::Dest::R(premult_temp, 0b0001), dxbc::Src::LF(1.0f),
-+                       -dxbc::Src::R(system_temp_color, dxbc::Src::kWWWW));
-+              a_.OpMul(dxbc::Dest::R(system_temp_color, 0b0111),
-+                       dxbc::Src::R(system_temp_color),
-+                       dxbc::Src::R(premult_temp, dxbc::Src::kXXXX));
-+              break;
-+            case xenos::BlendFactor::kConstantColor:
-+              a_.OpMul(dxbc::Dest::R(system_temp_color, 0b0111),
-+                       dxbc::Src::R(system_temp_color),
-+                       LoadSystemConstant(
-+                           SystemConstants::Index::kEDRAMBlendConstant,
-+                           offsetof(SystemConstants, edram_blend_constant),
-+                           dxbc::Src::kXYZW));
-+              break;
-+            case xenos::BlendFactor::kOneMinusConstantColor:
-+              a_.OpAdd(dxbc::Dest::R(premult_temp, 0b0111), dxbc::Src::LF(1.0f),
-+                       -LoadSystemConstant(
-+                           SystemConstants::Index::kEDRAMBlendConstant,
-+                           offsetof(SystemConstants, edram_blend_constant),
-+                           dxbc::Src::kXYZW));
-+              a_.OpMul(dxbc::Dest::R(system_temp_color, 0b0111),
-+                       dxbc::Src::R(system_temp_color),
-+                       dxbc::Src::R(premult_temp));
-+              break;
-+            case xenos::BlendFactor::kConstantAlpha:
-+              a_.OpMul(dxbc::Dest::R(system_temp_color, 0b0111),
-+                       dxbc::Src::R(system_temp_color),
-+                       LoadSystemConstant(
-+                           SystemConstants::Index::kEDRAMBlendConstant,
-+                           offsetof(SystemConstants, edram_blend_constant),
-+                           dxbc::Src::kWWWW));
-+              break;
-+            case xenos::BlendFactor::kOneMinusConstantAlpha:
-+              a_.OpAdd(dxbc::Dest::R(premult_temp, 0b0001), dxbc::Src::LF(1.0f),
-+                       -LoadSystemConstant(
-+                           SystemConstants::Index::kEDRAMBlendConstant,
-+                           offsetof(SystemConstants, edram_blend_constant),
-+                           dxbc::Src::kWWWW));
-+              a_.OpMul(dxbc::Dest::R(system_temp_color, 0b0111),
-+                       dxbc::Src::R(system_temp_color),
-+                       dxbc::Src::R(premult_temp, dxbc::Src::kXXXX));
-+              break;
-+            default:
-+              // kOne or unsupported - no pre-multiply.
-+              break;
-+          }
-+        }
-+        // Compute and apply alpha factor.
-+        if (premult_a) {
-+          switch (a_factor_for_premult) {
-+            case xenos::BlendFactor::kZero:
-+              a_.OpMov(dxbc::Dest::R(system_temp_color, 0b1000),
-+                       dxbc::Src::LF(0.0f));
-+              break;
-+            case xenos::BlendFactor::kSrcColor:
-+            case xenos::BlendFactor::kSrcAlpha:
-+              // Alpha * Alpha.
-+              a_.OpMul(dxbc::Dest::R(system_temp_color, 0b1000),
-+                       dxbc::Src::R(system_temp_color, dxbc::Src::kWWWW),
-+                       dxbc::Src::R(system_temp_color, dxbc::Src::kWWWW));
-+              break;
-+            case xenos::BlendFactor::kOneMinusSrcColor:
-+            case xenos::BlendFactor::kOneMinusSrcAlpha:
-+              a_.OpAdd(dxbc::Dest::R(premult_temp, 0b0001), dxbc::Src::LF(1.0f),
-+                       -dxbc::Src::R(system_temp_color, dxbc::Src::kWWWW));
-+              a_.OpMul(dxbc::Dest::R(system_temp_color, 0b1000),
-+                       dxbc::Src::R(system_temp_color, dxbc::Src::kWWWW),
-+                       dxbc::Src::R(premult_temp, dxbc::Src::kXXXX));
-+              break;
-+            case xenos::BlendFactor::kConstantColor:
-+            case xenos::BlendFactor::kConstantAlpha:
-+              a_.OpMul(dxbc::Dest::R(system_temp_color, 0b1000),
-+                       dxbc::Src::R(system_temp_color, dxbc::Src::kWWWW),
-+                       LoadSystemConstant(
-+                           SystemConstants::Index::kEDRAMBlendConstant,
-+                           offsetof(SystemConstants, edram_blend_constant),
-+                           dxbc::Src::kWWWW));
-+              break;
-+            case xenos::BlendFactor::kOneMinusConstantColor:
-+            case xenos::BlendFactor::kOneMinusConstantAlpha:
-+              a_.OpAdd(dxbc::Dest::R(premult_temp, 0b0001), dxbc::Src::LF(1.0f),
-+                       -LoadSystemConstant(
-+                           SystemConstants::Index::kEDRAMBlendConstant,
-+                           offsetof(SystemConstants, edram_blend_constant),
-+                           dxbc::Src::kWWWW));
-+              a_.OpMul(dxbc::Dest::R(system_temp_color, 0b1000),
-+                       dxbc::Src::R(system_temp_color, dxbc::Src::kWWWW),
-+                       dxbc::Src::R(premult_temp, dxbc::Src::kXXXX));
-+              break;
-+            case xenos::BlendFactor::kSrcAlphaSaturate:
-+              // For alpha, SrcAlphaSaturate is 1.0, so no pre-multiply needed.
-+              break;
-+            default:
-+              // kOne or unsupported - no pre-multiply.
-+              break;
-+          }
-+        }
-+        PopSystemTemp();  // premult_temp
-+      }
-+    }
 +    // Copy the color from a readable temp register to an output register.
      a_.OpMov(dxbc::Dest::O(i), dxbc::Src::R(system_temp_color));
    }
    PopSystemTemp();
-@@ -1830,8 +1968,136 @@
-             }
-             a_.OpEndIf();
- 
--            a_.OpAnd(temp_x_dest, rt_blend_factors_ops_src, dxbc::Src::LU(1 << (21 + 1)));
--            a_.OpIf(false, temp_x_src);
-+            PopSystemTemp();
-+
-+            a_.OpMax(color_temp_rgb_dest, color_temp_src, rt_clamp_vec_src.Select(0));
-+            a_.OpMin(color_temp_rgb_dest, color_temp_src, rt_clamp_vec_src.Select(2));
-+          }
-+          // Need to do min/max for color.
-+          a_.OpElse();
-+          {
-+            u32 blend_src_temp = PushSystemTemp();
-+            dxbc::Dest blend_src_temp_rgb_dest(
-+                dxbc::Dest::R(blend_src_temp, 0b0111));
-+            dxbc::Src blend_src_temp_src(dxbc::Src::R(blend_src_temp));
-+
-+            // Apply source color factor for min/max.
-+            // Extract the source color factor to temp.x.
-+            a_.OpAnd(temp_x_dest, rt_blend_factors_ops_src,
-+                     dxbc::Src::LU((1 << 5) - 1));
-+            a_.OpIf(true, temp_x_src);
-+            {
-+              a_.OpSwitch(temp_x_src);
-+              ROVHandleColorBlendFactorCases(system_temps_color_[i],
-+                                              color_temp, blend_src_temp);
-+              a_.OpEndSwitch();
-+              // Check if fixed-point and needs clamping.
-+              a_.OpAnd(
-+                  temp_x_dest, rt_format_flags_src,
-+                  dxbc::Src::LU(
-+                      RenderTargetCache::kPSIColorFormatFlagFixedPointColor));
-+              a_.OpIf(true, temp_x_src);
-+              {
-+                a_.OpMax(blend_src_temp_rgb_dest, blend_src_temp_src,
-+                         rt_clamp_vec_src.Select(0));
-+                a_.OpMin(blend_src_temp_rgb_dest, blend_src_temp_src,
-+                         rt_clamp_vec_src.Select(2));
-+              }
-+              a_.OpEndIf();
-+              // Multiply source by factor.
-+              a_.OpMul(blend_src_temp_rgb_dest,
-+                       dxbc::Src::R(system_temps_color_[i]),
-+                       blend_src_temp_src);
-+              // Clamp result if fixed-point.
-+              a_.OpIf(true, temp_x_src);
-+              {
-+                a_.OpMax(blend_src_temp_rgb_dest, blend_src_temp_src,
-+                         rt_clamp_vec_src.Select(0));
-+                a_.OpMin(blend_src_temp_rgb_dest, blend_src_temp_src,
-+                         rt_clamp_vec_src.Select(2));
-+              }
-+              a_.OpEndIf();
-+            }
-+            a_.OpElse();
-+            {
-+              a_.OpMov(blend_src_temp_rgb_dest, dxbc::Src::LF(0.0f));
-+            }
-+            a_.OpEndIf();
-+            // Apply destination color factor for min/max.
-+            u32 blend_dest_temp = PushSystemTemp();
-+            dxbc::Dest blend_dest_temp_rgb_dest(
-+                dxbc::Dest::R(blend_dest_temp, 0b0111));
-+            dxbc::Src blend_dest_temp_src(dxbc::Src::R(blend_dest_temp));
-+
-+            // Extract the destination color factor to temp.x.
-+            a_.OpUBFE(temp_x_dest, dxbc::Src::LU(5), dxbc::Src::LU(8),
-+                      rt_blend_factors_ops_src);
-+            a_.OpIf(true, temp_x_src);
-+            {
-+              a_.OpSwitch(temp_x_src);
-+              ROVHandleColorBlendFactorCases(system_temps_color_[i],
-+                                              color_temp, blend_dest_temp);
-+              a_.OpEndSwitch();
-+              // Check if fixed-point and needs clamping.
-+              a_.OpAnd(
-+                  temp_x_dest, rt_format_flags_src,
-+                  dxbc::Src::LU(
-+                      RenderTargetCache::kPSIColorFormatFlagFixedPointColor));
-+              a_.OpIf(true, temp_x_src);
-+              {
-+                a_.OpMax(blend_dest_temp_rgb_dest, blend_dest_temp_src,
-+                         rt_clamp_vec_src.Select(0));
-+                a_.OpMin(blend_dest_temp_rgb_dest, blend_dest_temp_src,
-+                         rt_clamp_vec_src.Select(2));
-+              }
-+              a_.OpEndIf();
-+              // Multiply destination by factor.
-+              a_.OpMul(blend_dest_temp_rgb_dest, color_temp_src,
-+                       blend_dest_temp_src);
-+              // Clamp result if fixed-point.
-+              a_.OpIf(true, temp_x_src);
-+              {
-+                a_.OpMax(blend_dest_temp_rgb_dest, blend_dest_temp_src,
-+                         rt_clamp_vec_src.Select(0));
-+                a_.OpMin(blend_dest_temp_rgb_dest, blend_dest_temp_src,
-+                         rt_clamp_vec_src.Select(2));
-+              }
-+              a_.OpEndIf();
-+            }
-+            a_.OpElse();
-+            {
-+              a_.OpMov(blend_dest_temp_rgb_dest, dxbc::Src::LF(0.0f));
-+            }
-+            a_.OpEndIf();
-+
-+            // Now do min or max on the factored values.
-+            // Extract the color min (0) or max (1) bit to temp.x.
-+            a_.OpAnd(temp_x_dest, rt_blend_factors_ops_src,
-+                     dxbc::Src::LU(1 << 5));
-+            a_.OpIf(true, temp_x_src);
-+            {
-+              // MAX: color_temp.xyz = max(src * srcFactor, dst * dstFactor)
-+              a_.OpMax(color_temp_rgb_dest, blend_src_temp_src,
-+                       blend_dest_temp_src);
-+            }
-+            a_.OpElse();
-+            {
-+              // MIN: color_temp.xyz = min(src * srcFactor, dst * dstFactor)
-+              a_.OpMin(color_temp_rgb_dest, blend_src_temp_src,
-+                       blend_dest_temp_src);
-+            }
-+            a_.OpEndIf();
-+
-+            PopSystemTemp();  // blend_dest_temp
-+            PopSystemTemp();  // blend_src_temp
-+          }
-+          a_.OpEndIf();
-+
-+          a_.OpAnd(temp_x_dest, rt_blend_factors_ops_src, dxbc::Src::LU(1 << (21 + 1)));
-+          a_.OpIf(false, temp_x_src);
-+          {
-+            a_.OpUBFE(temp_x_dest, dxbc::Src::LU(5), dxbc::Src::LU(16), rt_blend_factors_ops_src);
-+            a_.OpIf(true, temp_x_src);
-             {
-               a_.OpUBFE(temp_x_dest, dxbc::Src::LU(5), dxbc::Src::LU(16), rt_blend_factors_ops_src);
-               a_.OpIf(true, temp_x_src);
-@@ -1915,9 +2181,116 @@
-             }
-             a_.OpEndIf();
- 
--            u32 color_pack_temp = PushSystemTemp();
--            ROVPackPreClampedColor(i, color_temp, temp, 0, color_pack_temp, 0, color_pack_temp, 1);
--            PopSystemTemp();
-+            a_.OpMax(color_temp_a_dest, color_temp_a_src, rt_clamp_vec_src.Select(1));
-+            a_.OpMin(color_temp_a_dest, color_temp_a_src, rt_clamp_vec_src.Select(3));
-+          }
-+          // Need to do min/max for alpha.
-+          a_.OpElse();
-+          {
-+            // We'll use temp.x for source alpha (factored) and temp.y for
-+            // destination alpha (factored).
-+
-+            // Apply source alpha factor for min/max.
-+            // Extract the source alpha factor to temp.x (bits 16-20).
-+            a_.OpUBFE(temp_x_dest, dxbc::Src::LU(5), dxbc::Src::LU(16),
-+                      rt_blend_factors_ops_src);
-+            a_.OpIf(true, temp_x_src);
-+            {
-+              a_.OpSwitch(temp_x_src);
-+              ROVHandleAlphaBlendFactorCases(system_temps_color_[i],
-+                                              color_temp, temp, 0);
-+              a_.OpEndSwitch();
-+              // Check if fixed-point and needs clamping.
-+              u32 alpha_is_fixed_temp = PushSystemTemp();
-+              a_.OpAnd(
-+                  dxbc::Dest::R(alpha_is_fixed_temp, 0b0001),
-+                  rt_format_flags_src,
-+                  dxbc::Src::LU(
-+                      RenderTargetCache::kPSIColorFormatFlagFixedPointAlpha));
-+              a_.OpIf(true,
-+                      dxbc::Src::R(alpha_is_fixed_temp, dxbc::Src::kXXXX));
-+              {
-+                a_.OpMax(temp_x_dest, temp_x_src, rt_clamp_vec_src.Select(1));
-+                a_.OpMin(temp_x_dest, temp_x_src, rt_clamp_vec_src.Select(3));
-+              }
-+              a_.OpEndIf();
-+              // Multiply source alpha by factor.
-+              a_.OpMul(temp_x_dest,
-+                       dxbc::Src::R(system_temps_color_[i], dxbc::Src::kWWWW),
-+                       temp_x_src);
-+              // Clamp result if fixed-point.
-+              a_.OpIf(true,
-+                      dxbc::Src::R(alpha_is_fixed_temp, dxbc::Src::kXXXX));
-+              PopSystemTemp();  // alpha_is_fixed_temp
-+              {
-+                a_.OpMax(temp_x_dest, temp_x_src, rt_clamp_vec_src.Select(1));
-+                a_.OpMin(temp_x_dest, temp_x_src, rt_clamp_vec_src.Select(3));
-+              }
-+              a_.OpEndIf();
-+            }
-+            a_.OpElse();
-+            {
-+              a_.OpMov(temp_x_dest, dxbc::Src::LF(0.0f));
-+            }
-+            a_.OpEndIf();
-+
-+            // Apply destination alpha factor for min/max.
-+            // Extract the destination alpha factor to temp.y (bits 24-28).
-+            a_.OpUBFE(temp_y_dest, dxbc::Src::LU(5), dxbc::Src::LU(24),
-+                      rt_blend_factors_ops_src);
-+            a_.OpIf(true, temp_y_src);
-+            {
-+              a_.OpSwitch(temp_y_src);
-+              ROVHandleAlphaBlendFactorCases(system_temps_color_[i],
-+                                              color_temp, temp, 1);
-+              a_.OpEndSwitch();
-+              // Check if fixed-point and needs clamping.
-+              u32 alpha_is_fixed_temp2 = PushSystemTemp();
-+              a_.OpAnd(
-+                  dxbc::Dest::R(alpha_is_fixed_temp2, 0b0001),
-+                  rt_format_flags_src,
-+                  dxbc::Src::LU(
-+                      RenderTargetCache::kPSIColorFormatFlagFixedPointAlpha));
-+              a_.OpIf(true,
-+                      dxbc::Src::R(alpha_is_fixed_temp2, dxbc::Src::kXXXX));
-+              {
-+                a_.OpMax(temp_y_dest, temp_y_src, rt_clamp_vec_src.Select(1));
-+                a_.OpMin(temp_y_dest, temp_y_src, rt_clamp_vec_src.Select(3));
-+              }
-+              a_.OpEndIf();
-+              // Multiply destination alpha by factor.
-+              a_.OpMul(temp_y_dest, color_temp_a_src, temp_y_src);
-+              // Clamp result if fixed-point.
-+              a_.OpIf(true,
-+                      dxbc::Src::R(alpha_is_fixed_temp2, dxbc::Src::kXXXX));
-+              PopSystemTemp();  // alpha_is_fixed_temp2
-+              {
-+                a_.OpMax(temp_y_dest, temp_y_src, rt_clamp_vec_src.Select(1));
-+                a_.OpMin(temp_y_dest, temp_y_src, rt_clamp_vec_src.Select(3));
-+              }
-+              a_.OpEndIf();
-+            }
-+            a_.OpElse();
-+            {
-+              a_.OpMov(temp_y_dest, dxbc::Src::LF(0.0f));
-+            }
-+            a_.OpEndIf();
-+
-+            // Now do min or max on the factored alpha values.
-+            // Extract the alpha min (0) or max (1) bit to color_temp.w.
-+            a_.OpAnd(color_temp_a_dest, rt_blend_factors_ops_src,
-+                     dxbc::Src::LU(1 << 21));
-+            a_.OpIf(true, color_temp_a_src);
-+            {
-+              // MAX: color_temp.w = max(src * srcFactor, dst * dstFactor)
-+              a_.OpMax(color_temp_a_dest, temp_x_src, temp_y_src);
-+            }
-+            a_.OpElse();
-+            {
-+              // MIN: color_temp.w = min(src * srcFactor, dst * dstFactor)
-+              a_.OpMin(color_temp_a_dest, temp_x_src, temp_y_src);
-+            }
-+            a_.OpEndIf();
-           }
-           a_.OpEndIf();
-         }
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
-index 981b15a0e3a422f2ec5ba8ed43e95c6ca2b078b1..a688517a454e4a577b726b386e910115dc3f3377 100644
+index fc5baf6..a654207 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.cpp
-@@ -91,6 +91,8 @@
+@@ -120,6 +120,8 @@ ShaderModificationKey SPIRVShaderTranslator::GetDefaultPixelShaderModification(
    Modification shader_modification;
    shader_modification.pixel.dynamic_addressable_register_count = dynamic_addressable_register_count;
    if (!scaled_texture_offsets_) shader_modification.value |= Modification::kScaledTextureOffsetsDisabled;
@@ -603,10 +111,10 @@ index 981b15a0e3a422f2ec5ba8ed43e95c6ca2b078b1..a688517a454e4a577b726b386e910115
  }
  
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-index 3b67bd28829f0f2da6a7b1a7faaf0ed5d0c847cb..4bb3de44e730838909274ace646eca7e5471ee7f 100644
+index 59f9713..f2c9fa4 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-@@ -80,18 +80,33 @@
+@@ -81,15 +81,25 @@ class SPIRVShaderTranslator : public ShaderTranslator {
         * host vertex shader types.
         */
        u32 output_point_parameters : 1;
@@ -627,260 +135,37 @@ index 3b67bd28829f0f2da6a7b1a7faaf0ed5d0c847cb..4bb3de44e730838909274ace646eca7e
 +      // "or" operator sets the position to NaN instead and needs no bit here.
        u32 vertex_kill_and : 1;
 -      /** PA_CL_CLIP_CNTL::ps_ucp_mode for point primitives. */
+-      u32 point_ps_ucp_mode : 2;
+-      Shader::HostVertexShaderType host_vertex_shader_type : Shader::kHostVertexShaderTypeBitCount;
+-      /** Domain host vertex shader types only. */
 +      // The tessellation mode for domain shaders, selecting the tessellation
 +      // evaluation shader spacing (Direct3D 12 sets it in the hull shaders, but
 +      // in SPIR-V the spacing lives in the domain shader). Discrete uses equal
 +      // spacing, continuous and adaptive use fractional even.
-+      u32 tessellation_mode : 2;
-+      u32 : 28;
-+      // Local point clip mode occupies high-word bits 10:11.
-+      u32 : 10;
-       u32 point_ps_ucp_mode : 2;
--      Shader::HostVertexShaderType host_vertex_shader_type : Shader::kHostVertexShaderTypeBitCount;
--      /** Domain host vertex shader types only. */
--      u32 tessellation_mode : 2;
+       u32 tessellation_mode : 2;
+       /**
+        * Writes the cull distances as clip distances after the user clip plane ones, -1 for outside
+@@ -114,6 +124,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+       u32 persp_corr_dis : 1;
      } vertex;
      struct PixelShaderModification {
 +      // uint32_t 0.
        u32 interpolator_mask : xenos::kMaxInterpolators;
        u32 interpolators_centroid : xenos::kMaxInterpolators;
        /** From SQ_PROGRAM_CNTL. */
-@@ -105,9 +120,23 @@
-       /** Host render targets, from draw_state::GetMinMaxSourceAlphaPremultiply. */
-       u32 rt0_premultiply_color_by_source_alpha : 1;
-       u32 rt0_premultiply_alpha_by_source_alpha : 1;
-+      // For host render targets with MIN/MAX blend op - the source blend factor
-+      // to pre-multiply the shader output by (since Vulkan/D3D12 MIN/MAX
-+      // ignores blend factors, but Xbox 360 applies them). kOne means no
-+      // pre-multiply. Only RT0 is supported for now.
-+      xenos::BlendFactor rt0_blend_rgb_factor_for_premult : 5;
-+      xenos::BlendFactor rt0_blend_a_factor_for_premult : 5;
-+      // PsParamGen and the memexport dedup must act like there's no resolution
-+      // scaling. Doesn't affect fetch offsets, those follow texture scale, not
-+      // from the draw. This is only set when the draw is native because of a
-+      // set scale threshold (FBO only).
-+      u32 resolution_scale_native : 1;
-+      // For draws inside a hybrid occlusion query
-+      // (FBO + occlusion_query_full_counters)
-+      // Count coverage before the depth/stencil test in the ZPD counter.
-       u32 zpd_total : 1;
--      u32 : 12;
--      // Local counters occupy high-word bit 16, independently of Canary fields.
-+      u32 : 1;
-+      // Local counters are independent of the complete Canary low word.
-       u32 : 16;
-       u32 fsi_sample_counts : 1;
-     } pixel;
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
-index ad6ff38c2e35e574a0ff60170be441f6a4c5133b..db3c41d3c21c8b7c540c629ea5c3a5c8499157c5 100644
+index d9475a1..d5a5e35 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
-@@ -1337,35 +1337,178 @@
-           builder_->getBuildPoint()->addInstruction(std::move(color_rgba_shuffle_op));
-         }
- 
--        if (color_target_index == 0) {
--          const Modification::PixelShaderModification pixel_modification =
--              GetSPIRVShaderModification().pixel;
--          spv::Id source_alpha = builder_->createCompositeExtract(color, type_float, 3);
--          if (pixel_modification.rt0_premultiply_color_by_source_alpha) {
--            color = builder_->createCompositeInsert(
--                builder_->CreateNoContractionBinOp(
--                    spv::OpFMul, type_float, builder_->createCompositeExtract(color, type_float, 0),
--                    source_alpha),
--                color, type_float4, 0);
--            color = builder_->createCompositeInsert(
--                builder_->CreateNoContractionBinOp(
--                    spv::OpFMul, type_float, builder_->createCompositeExtract(color, type_float, 1),
--                    source_alpha),
--                color, type_float4, 1);
--            color = builder_->createCompositeInsert(
--                builder_->CreateNoContractionBinOp(
--                    spv::OpFMul, type_float, builder_->createCompositeExtract(color, type_float, 2),
--                    source_alpha),
--                color, type_float4, 2);
-+        Modification shader_modification = GetSPIRVShaderModification();
-+        xenos::BlendFactor rt0_rgb_premult_factor =
-+            shader_modification.pixel.rt0_premultiply_color_by_source_alpha
-+                ? xenos::BlendFactor::kSrcAlpha
-+                : shader_modification.pixel.rt0_blend_rgb_factor_for_premult;
-+        xenos::BlendFactor rt0_a_premult_factor =
-+            shader_modification.pixel.rt0_premultiply_alpha_by_source_alpha
-+                ? xenos::BlendFactor::kSrcAlpha
-+                : shader_modification.pixel.rt0_blend_a_factor_for_premult;
-+
-+        if (color_target_index == 0 &&
-+            (rt0_rgb_premult_factor != xenos::BlendFactor::kOne ||
-+             rt0_a_premult_factor != xenos::BlendFactor::kOne)) {
-+          // Helper to extract RGB (xyz) from a float4.
-+          auto extract_rgb = [&](spv::Id vec4) -> spv::Id {
-+            uint_vector_temp_.clear();
-+            uint_vector_temp_.push_back(0);
-+            uint_vector_temp_.push_back(1);
-+            uint_vector_temp_.push_back(2);
-+            return builder_->createRvalueSwizzle(spv::NoPrecision, type_float3,
-+                                                 vec4, uint_vector_temp_);
-+          };
-+
-+          // Get blend factor values.
-+          auto get_factor_value = [&](xenos::BlendFactor factor,
-+                                      bool for_alpha) -> spv::Id {
-+            spv::Id src_color = color;
-+            switch (factor) {
-+              case xenos::BlendFactor::kZero:
-+                return for_alpha ? const_float_0 : const_float3_0;
-+              case xenos::BlendFactor::kOne:
-+                return for_alpha ? const_float_1 : const_float3_1;
-+              case xenos::BlendFactor::kSrcColor:
-+                return for_alpha ? builder_->createCompositeExtract(
-+                                       src_color, type_float, 3)
-+                                 : extract_rgb(src_color);
-+              case xenos::BlendFactor::kOneMinusSrcColor: {
-+                spv::Id src = for_alpha ? builder_->createCompositeExtract(
-+                                              src_color, type_float, 3)
-+                                        : extract_rgb(src_color);
-+                spv::Id one = for_alpha ? const_float_1 : const_float3_1;
-+                return builder_->createBinOp(
-+                    spv::OpFSub, for_alpha ? type_float : type_float3, one,
-+                    src);
-+              }
-+              case xenos::BlendFactor::kSrcAlpha: {
-+                spv::Id alpha =
-+                    builder_->createCompositeExtract(src_color, type_float, 3);
-+                if (for_alpha) {
-+                  return alpha;
-+                }
-+                return builder_->smearScalar(spv::NoPrecision, alpha,
-+                                             type_float3);
-+              }
-+              case xenos::BlendFactor::kOneMinusSrcAlpha: {
-+                spv::Id alpha =
-+                    builder_->createCompositeExtract(src_color, type_float, 3);
-+                spv::Id one_minus_alpha = builder_->createBinOp(
-+                    spv::OpFSub, type_float, const_float_1, alpha);
-+                if (for_alpha) {
-+                  return one_minus_alpha;
-+                }
-+                return builder_->smearScalar(spv::NoPrecision, one_minus_alpha,
-+                                             type_float3);
-+              }
-+              case xenos::BlendFactor::kConstantColor:
-+              case xenos::BlendFactor::kConstantAlpha: {
-+                // Load blend constant from system constants.
-+                id_vector_temp_.clear();
-+                id_vector_temp_.push_back(builder_->makeIntConstant(
-+                    kSystemConstantEDRAMBlendConstant));
-+                spv::Id blend_constant = builder_->createLoad(
-+                    builder_->createAccessChain(spv::StorageClassUniform,
-+                                                uniform_system_constants_,
-+                                                id_vector_temp_),
-+                    spv::NoPrecision);
-+                if (factor == xenos::BlendFactor::kConstantAlpha) {
-+                  spv::Id alpha = builder_->createCompositeExtract(
-+                      blend_constant, type_float, 3);
-+                  if (for_alpha) {
-+                    return alpha;
-+                  }
-+                  return builder_->smearScalar(spv::NoPrecision, alpha,
-+                                               type_float3);
-+                }
-+                if (for_alpha) {
-+                  return builder_->createCompositeExtract(blend_constant,
-+                                                          type_float, 3);
-+                }
-+                return extract_rgb(blend_constant);
-+              }
-+              case xenos::BlendFactor::kOneMinusConstantColor:
-+              case xenos::BlendFactor::kOneMinusConstantAlpha: {
-+                id_vector_temp_.clear();
-+                id_vector_temp_.push_back(builder_->makeIntConstant(
-+                    kSystemConstantEDRAMBlendConstant));
-+                spv::Id blend_constant = builder_->createLoad(
-+                    builder_->createAccessChain(spv::StorageClassUniform,
-+                                                uniform_system_constants_,
-+                                                id_vector_temp_),
-+                    spv::NoPrecision);
-+                spv::Id constant_value;
-+                if (factor == xenos::BlendFactor::kOneMinusConstantAlpha) {
-+                  spv::Id alpha = builder_->createCompositeExtract(
-+                      blend_constant, type_float, 3);
-+                  if (for_alpha) {
-+                    constant_value = alpha;
-+                  } else {
-+                    constant_value = builder_->smearScalar(spv::NoPrecision,
-+                                                           alpha, type_float3);
-+                  }
-+                } else {
-+                  if (for_alpha) {
-+                    constant_value = builder_->createCompositeExtract(
-+                        blend_constant, type_float, 3);
-+                  } else {
-+                    constant_value = extract_rgb(blend_constant);
-+                  }
-+                }
-+                spv::Id one = for_alpha ? const_float_1 : const_float3_1;
-+                return builder_->createBinOp(
-+                    spv::OpFSub, for_alpha ? type_float : type_float3, one,
-+                    constant_value);
-+              }
-+              default:
-+                // Unsupported factors - return 1 (no multiply).
-+                return for_alpha ? const_float_1 : const_float3_1;
-+            }
-+          };
-+
-+          // Apply RGB pre-multiply.
-+          if (rt0_rgb_premult_factor != xenos::BlendFactor::kOne) {
-+            spv::Id rgb_factor =
-+                get_factor_value(rt0_rgb_premult_factor, false);
-+            spv::Id rgb = extract_rgb(color);
-+            rgb = builder_->CreateNoContractionBinOp(spv::OpFMul, type_float3, rgb,
-+                                        rgb_factor);
-+            // Reconstruct float4 with new RGB and original alpha.
-+            spv::Id alpha =
-+                builder_->createCompositeExtract(color, type_float, 3);
-+            id_vector_temp_.clear();
-+            id_vector_temp_.push_back(
-+                builder_->createCompositeExtract(rgb, type_float, 0));
-+            id_vector_temp_.push_back(
-+                builder_->createCompositeExtract(rgb, type_float, 1));
-+            id_vector_temp_.push_back(
-+                builder_->createCompositeExtract(rgb, type_float, 2));
-+            id_vector_temp_.push_back(alpha);
-+            color = builder_->createCompositeConstruct(type_float4,
-+                                                       id_vector_temp_);
-           }
--          if (pixel_modification.rt0_premultiply_alpha_by_source_alpha) {
--            color = builder_->createCompositeInsert(
--                builder_->CreateNoContractionBinOp(spv::OpFMul, type_float, source_alpha,
--                                                   source_alpha),
--                color, type_float4, 3);
-+
-+          // Apply alpha pre-multiply.
-+          if (rt0_a_premult_factor != xenos::BlendFactor::kOne) {
-+            spv::Id a_factor = get_factor_value(rt0_a_premult_factor, true);
-+            spv::Id alpha =
-+                builder_->createCompositeExtract(color, type_float, 3);
-+            alpha = builder_->CreateNoContractionBinOp(spv::OpFMul, type_float, alpha,
-+                                          a_factor);
-+            // Replace alpha in color (extract RGB, reconstruct with new alpha).
-+            id_vector_temp_.clear();
-+            id_vector_temp_.push_back(
-+                builder_->createCompositeExtract(color, type_float, 0));
-+            id_vector_temp_.push_back(
-+                builder_->createCompositeExtract(color, type_float, 1));
-+            id_vector_temp_.push_back(
-+                builder_->createCompositeExtract(color, type_float, 2));
-+            id_vector_temp_.push_back(alpha);
-+            color = builder_->createCompositeConstruct(type_float4,
-+                                                       id_vector_temp_);
+@@ -1450,7 +1450,6 @@ void SPIRVShaderTranslator::CompleteFragmentShaderInMain() {
+                 color, type_float4, 3);
            }
          }
 -
          builder_->createStore(color, color_variable);
        }
      }
-@@ -3404,9 +3547,10 @@
+@@ -3429,9 +3428,10 @@ spv::Id SPIRVShaderTranslator::FSIApplyAlphaBlendFactor(spv::Id value, spv::Id i
  
  spv::Id SPIRVShaderTranslator::FSIBlendColorOrAlphaWithUnclampedResult(
      spv::Id is_fixed_point, spv::Id clamp_min_value, spv::Id clamp_max_value,
@@ -894,57 +179,14 @@ index ad6ff38c2e35e574a0ff60170be441f6a4c5133b..db3c41d3c21c8b7c540c629ea5c3a5c8
    bool is_alpha = source_color_clamped == spv::NoResult;
    REX_ASSERT(
        !(!is_alpha && (dest_color == spv::NoResult || constant_color_clamped == spv::NoResult)));
-@@ -3501,7 +3645,9 @@
+@@ -3526,7 +3526,9 @@ spv::Id SPIRVShaderTranslator::FSIBlendColorOrAlphaWithUnclampedResult(
    id_vector_temp_.push_back(block_equation_min.getId());
    id_vector_temp_.push_back(result_max);
    id_vector_temp_.push_back(block_equation_max.getId());
--  return builder_->createOp(spv::OpPhi, value_type, id_vector_temp_);
-+  spv::Id result_unclamped = builder_->createOp(spv::OpPhi, value_type, id_vector_temp_);
+-  return builder_->createOp(spv::Op::OpPhi, value_type, id_vector_temp_);
++  spv::Id result_unclamped = builder_->createOp(spv::Op::OpPhi, value_type, id_vector_temp_);
 +  return FSIFlushNaNAndClampForBlending(result_unclamped, is_fixed_point,
 +                                     clamp_min_value, clamp_max_value);
  }
  
  }  // namespace rex::gpu
-diff --git a/src/gpu/xenos/vulkan/pipeline_cache.cpp b/src/gpu/xenos/vulkan/pipeline_cache.cpp
-index 411798bea4146dd25888a024a53295ca2a3da644..01e9203f875f337ed2fddfee057e30f0fd6f5721 100644
---- a/src/gpu/xenos/vulkan/pipeline_cache.cpp
-+++ b/src/gpu/xenos/vulkan/pipeline_cache.cpp
-@@ -836,12 +836,32 @@
-       modification.pixel.rt0_premultiply_color_by_source_alpha = premultiply.color;
-       modification.pixel.rt0_premultiply_alpha_by_source_alpha = premultiply.alpha;
-     }
--  } else {
--    SPIRVShaderTranslator::SetInterlockPixelModification(
--        modification,
--        draw_state::GetInterlockPixelShaderSpecialization(
--            regs, normalized_depth_control,
--            draw_state::GetNormalizedColorMask(regs, shader.GetWritesColorTargets())));
-+    modification.pixel.rt0_blend_rgb_factor_for_premult =
-+        xenos::BlendFactor::kOne;
-+    modification.pixel.rt0_blend_a_factor_for_premult =
-+        xenos::BlendFactor::kOne;
-+
-+    if (shader.IsColorTargetWritten(0)) {
-+      auto blend_control = regs.Get<xenos::reg::RB_BLENDCONTROL>(
-+          xenos::reg::RB_BLENDCONTROL::kRTRegisterIndices[0]);
-+
-+      // Pre-multiply by kSrcAlpha for MIN/MAX blend ops when dstFactor is ONE.
-+      if ((blend_control.color_comb_fcn == xenos::BlendOp::kMin ||
-+           blend_control.color_comb_fcn == xenos::BlendOp::kMax) &&
-+          blend_control.color_srcblend == xenos::BlendFactor::kSrcAlpha &&
-+          blend_control.color_destblend == xenos::BlendFactor::kOne) {
-+        modification.pixel.rt0_blend_rgb_factor_for_premult =
-+            xenos::BlendFactor::kSrcAlpha;
-+      }
-+
-+      if ((blend_control.alpha_comb_fcn == xenos::BlendOp::kMin ||
-+           blend_control.alpha_comb_fcn == xenos::BlendOp::kMax) &&
-+          blend_control.alpha_srcblend == xenos::BlendFactor::kSrcAlpha &&
-+          blend_control.alpha_destblend == xenos::BlendFactor::kOne) {
-+        modification.pixel.rt0_blend_a_factor_for_premult =
-+            xenos::BlendFactor::kSrcAlpha;
-+      }
-+    }
-   }
- 
-   return modification;

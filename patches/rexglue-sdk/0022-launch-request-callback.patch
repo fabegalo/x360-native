@@ -1,5 +1,5 @@
 diff --git a/include/rex/kernel/object/kernel_thread.h b/include/rex/kernel/object/kernel_thread.h
-index cded17eaa4bd9a62bc6f91088f36ced8600b0f41..1f84a5282b51293b9f4d416c5f36fc16499580df 100644
+index cded17e..1f84a52 100644
 --- a/include/rex/kernel/object/kernel_thread.h
 +++ b/include/rex/kernel/object/kernel_thread.h
 @@ -21,6 +21,7 @@
@@ -32,7 +32,7 @@ index cded17eaa4bd9a62bc6f91088f36ced8600b0f41..1f84a5282b51293b9f4d416c5f36fc16
  
    void SetLastError(u32 error_code) override;
 diff --git a/include/rex/kernel/thread_registry.h b/include/rex/kernel/thread_registry.h
-index 772acd98494efc090d356b3b92e7b15bea0755ed..579c3d1fe3a56d9f03d316d6d09e4387750f415a 100644
+index 772acd9..579c3d1 100644
 --- a/include/rex/kernel/thread_registry.h
 +++ b/include/rex/kernel/thread_registry.h
 @@ -132,7 +132,7 @@ struct TaskThreadCallbacks {
@@ -45,7 +45,7 @@ index 772acd98494efc090d356b3b92e7b15bea0755ed..579c3d1fe3a56d9f03d316d6d09e4387
  
    /**
 diff --git a/include/rex/xam/system_ui.h b/include/rex/xam/system_ui.h
-index 419f2c254c5b1578bdab7724aa9a8debc59fe1c6..99f0ecc8dfb3c877b10ab7b51fe7bbd19fec334a 100644
+index 419f2c2..99f0ecc 100644
 --- a/include/rex/xam/system_ui.h
 +++ b/include/rex/xam/system_ui.h
 @@ -21,6 +21,7 @@
@@ -65,7 +65,7 @@ index 419f2c254c5b1578bdab7724aa9a8debc59fe1c6..99f0ecc8dfb3c877b10ab7b51fe7bbd1
    std::function<void(u32)> capture_opening, capture_closing;
    // The original-system host selects and renders the original module.
 diff --git a/src/kernel/kernel_thread.cpp b/src/kernel/kernel_thread.cpp
-index 6e5e5ec98216591bb165c16b9fcccd9abe650635..7b1314885be72c601e75b38ad755a234d0baa19a 100644
+index 6e5e5ec..7b13148 100644
 --- a/src/kernel/kernel_thread.cpp
 +++ b/src/kernel/kernel_thread.cpp
 @@ -230,6 +230,23 @@ u32 KernelThread::GetCurrentThreadHandle() {
@@ -93,7 +93,7 @@ index 6e5e5ec98216591bb165c16b9fcccd9abe650635..7b1314885be72c601e75b38ad755a234
    return GetGuestObject<X_KTHREAD>()->last_error;
  }
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 38a15213fbe934f927bd90a471e34796f96f9655..cb6895019a44e1655a08c480b63fb0a174d3da9d 100644
+index 38a1521..cb68950 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
 @@ -424,3 +424,5 @@ REX_XAM_FORWARD(__imp__XamReadTile)
@@ -103,10 +103,10 @@ index 38a15213fbe934f927bd90a471e34796f96f9655..cb6895019a44e1655a08c480b63fb0a1
 +
 +REX_XAM_FORWARD(__imp__XamLoaderRegisterLaunchRequestCallback)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 834540cb875be20e2d23d33f33feeca6f1856c6c..1c25ed1c51e92493f471ce9999a9c07c25f980f9 100644
+index 834540c..1c25ed1 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -534,7 +534,6 @@
+@@ -534,7 +534,6 @@ REX_EXPORT_STUB(__imp__XamLoaderLaunchTitleForReason);
  REX_EXPORT_STUB(__imp__XamLoaderLaunchTitleOnDvd);
  
  REX_EXPORT_STUB(__imp__XamLoaderRebootToServerDash);
@@ -115,12 +115,12 @@ index 834540cb875be20e2d23d33f33feeca6f1856c6c..1c25ed1c51e92493f471ce9999a9c07c
  REX_EXPORT_STUB(__imp__XamLoaderSetGameInfo);
  REX_EXPORT_STUB(__imp__XamLoaderSetSpindleSpeed);
 diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
-index 683f3d685d76185c81e2b847514fb9bdfeb4c4d6..8da5d15104b05bae17e535b754681221ded18cd2 100644
+index 8a28c74..81c5e46 100644
 --- a/src/xam/xam_content.cpp
 +++ b/src/xam/xam_content.cpp
-@@ -13,6 +13,9 @@
- #include <rex/filesystem/stfs.h>
+@@ -14,6 +14,9 @@
  #include <cstring>
+ #include <string>
  #include <vector>
 +#include <array>
 +#include <rex/filesystem/file.h>
@@ -128,7 +128,7 @@ index 683f3d685d76185c81e2b847514fb9bdfeb4c4d6..8da5d15104b05bae17e535b754681221
  #include <rex/filesystem/file_system.h>
  
  #include <rex/kernel/types/content.h>
-@@ -549,6 +552,55 @@ u32 XamContentDeleteInternal_entry(MappedVoid content_data_ptr, MappedVoid overl
+@@ -539,6 +542,55 @@ u32 XamContentDeleteInternal_entry(MappedVoid content_data_ptr, MappedVoid overl
    }
  }
  
@@ -184,7 +184,7 @@ index 683f3d685d76185c81e2b847514fb9bdfeb4c4d6..8da5d15104b05bae17e535b754681221
  u32 XamContentLaunchImageInternalEx_entry(MappedVoid content, MappedString image, u32 flags) {
    if (!content) return kernel::X_ERROR_INVALID_PARAMETER;
    const auto& data = *content.As<const kernel::XCONTENT_AGGREGATE_DATA*>();
-@@ -571,6 +623,12 @@ u32 XamContentLaunchImageInternalEx_entry(MappedVoid content, MappedString image
+@@ -561,6 +613,12 @@ u32 XamContentLaunchImageInternalEx_entry(MappedVoid content, MappedString image
        REXXAM_WARN("Failed to close rejected content launch: {}", closed.error().message);
      return kernel::X_ERROR_FILE_NOT_FOUND;
    }
@@ -197,7 +197,7 @@ index 683f3d685d76185c81e2b847514fb9bdfeb4c4d6..8da5d15104b05bae17e535b754681221
    auto& loader = CurrentXAM().GetLoaderState();
    loader.launch_path = path;
    loader.launch_flags = flags;
-@@ -603,3 +661,5 @@ REX_XAM_BODY(__imp__XamContentGetAttributesInternal, rex::xam::XamContentGetAttr
+@@ -593,3 +651,5 @@ REX_XAM_BODY(__imp__XamContentGetAttributesInternal, rex::xam::XamContentGetAttr
  REX_XAM_BODY(__imp__XamContentLaunchImageInternalEx, rex::xam::XamContentLaunchImageInternalEx_entry)
  
  REX_XAM_BODY(__imp__XamContentGetMetaDataInternal, rex::xam::XamContentGetMetaDataInternal_entry)

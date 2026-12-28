@@ -1,5 +1,5 @@
 diff --git a/include/rex/driver_module.h b/include/rex/driver_module.h
-index 79ba9937634df4939f3d13db41df008833b8dbf5..9de224ffb96d924f647fb7e61bf63a168360d622 100644
+index 79ba993..9de224f 100644
 --- a/include/rex/driver_module.h
 +++ b/include/rex/driver_module.h
 @@ -29,7 +29,7 @@ class IDriverContext;
@@ -12,10 +12,10 @@ index 79ba9937634df4939f3d13db41df008833b8dbf5..9de224ffb96d924f647fb7e61bf63a16
  };
  
 diff --git a/include/rex/guest.h b/include/rex/guest.h
-index ce786b560da8e1133858e0b384b0b5273d30d238..eb17a3a37e7fb2ec5470b1300fa36217350b60cc 100644
+index ce786b5..eb17a3a 100644
 --- a/include/rex/guest.h
 +++ b/include/rex/guest.h
-@@ -97,6 +97,9 @@
+@@ -97,6 +97,9 @@ class IPhysicalMemory {
     * @return The value, or an error when the address is outside physical memory.
     */
    [[nodiscard]] virtual Result<u32> LoadAcquire32(u32 address) = 0;
@@ -25,22 +25,8 @@ index ce786b560da8e1133858e0b384b0b5273d30d238..eb17a3a37e7fb2ec5470b1300fa36217
  };
  
  class IPhysicalWriteWatch {
-diff --git a/src/gpu/xenos/command_processor.cpp b/src/gpu/xenos/command_processor.cpp
-index dd3c95c8cccdf5dcc6efc2ec5ae83293d6d1f037..d3403926ab01f805389baa73c02c461d65650b6c 100644
---- a/src/gpu/xenos/command_processor.cpp
-+++ b/src/gpu/xenos/command_processor.cpp
-@@ -1331,6 +1331,9 @@
-     return true;
-   }
-   memory::copy_and_swap_16_unaligned(extents_destination, extents, rex::CountOf(extents));
-+  if (auto notified = physical_memory_.NotifyPhysicalWrite({address, sizeof(extents)}); !notified) {
-+    REXGPU_FAIL(false, "Cannot publish GPU extent write: {}", notified.error().message);
-+  }
-   return true;
- }
- 
 diff --git a/src/kernel/title_context.cpp b/src/kernel/title_context.cpp
-index b3a519c0f1f98de455d4356b76ea00e77b72f0e1..278a29f74537aa25e78deddaea2d9fd1411365b8 100644
+index b3a519c..278a29f 100644
 --- a/src/kernel/title_context.cpp
 +++ b/src/kernel/title_context.cpp
 @@ -1,5 +1,6 @@
@@ -50,7 +36,7 @@ index b3a519c0f1f98de455d4356b76ea00e77b72f0e1..278a29f74537aa25e78deddaea2d9fd1
  #include <array>
  #include <atomic>
  #include <cstring>
-@@ -24,8 +25,6 @@
+@@ -24,8 +25,6 @@ namespace {
  
  constexpr u64 kPhysicalSize = 0x20000000;
  constexpr std::array<u32, 3> kPhysicalViewBases = {0xA0000000, 0xC0000000, 0xE0000000};
@@ -59,7 +45,7 @@ index b3a519c0f1f98de455d4356b76ea00e77b72f0e1..278a29f74537aa25e78deddaea2d9fd1
  constexpr u32 kHostThreadStackSize = 128 * 1024;
  
  thread_local bool t_host_thread = false;
-@@ -98,31 +97,23 @@
+@@ -98,31 +97,23 @@ Result<void> TitleContext::CopyToPhysical(u32 address, std::span<const std::byte
    }
    kernel::GuestAddressSpace& memory = *StateOf(runtime_).GetAddressSpace();
    std::memcpy(memory.TranslatePhysical<u8*>(address), data.data(), data.size());
@@ -108,7 +94,7 @@ index b3a519c0f1f98de455d4356b76ea00e77b72f0e1..278a29f74537aa25e78deddaea2d9fd1
      }
    }
    return {};
-@@ -155,7 +146,7 @@
+@@ -155,7 +146,7 @@ Result<void> TitleContext::StoreRelease32(u32 address, u32 value) {
    }
    StateOf(runtime_).GetAddressSpace()->TranslatePhysical<be_u32*>(address)->Store(
        value, std::memory_order_release);
@@ -118,7 +104,7 @@ index b3a519c0f1f98de455d4356b76ea00e77b72f0e1..278a29f74537aa25e78deddaea2d9fd1
  
  Result<u32> TitleContext::LoadAcquire32(u32 address) {
 diff --git a/src/kernel/title_context.h b/src/kernel/title_context.h
-index cf11c1796e11538efc89ef21592d32feb7173d83..a0c2d1927613af03f5e7d4f1e5b1b9b77f118123 100644
+index cf11c17..a0c2d19 100644
 --- a/src/kernel/title_context.h
 +++ b/src/kernel/title_context.h
 @@ -45,6 +45,7 @@ class TitleContext final : public IPhysicalMemory,
@@ -130,7 +116,7 @@ index cf11c1796e11538efc89ef21592d32feb7173d83..a0c2d1927613af03f5e7d4f1e5b1b9b7
    void WatchPhysicalWrites(PhysicalRange range) override;
    [[nodiscard]] ScopeGuard LockWriteWatches() override;
 diff --git a/tests/unit/gpu/fake_title_context.h b/tests/unit/gpu/fake_title_context.h
-index 48458023d9c4522a04946c4da1d2cc8a92f9888c..9918f809dc62de00ca39573d20be00085dd40bd4 100644
+index 4845802..9918f80 100644
 --- a/tests/unit/gpu/fake_title_context.h
 +++ b/tests/unit/gpu/fake_title_context.h
 @@ -10,7 +10,7 @@
@@ -142,7 +128,7 @@ index 48458023d9c4522a04946c4da1d2cc8a92f9888c..9918f809dc62de00ca39573d20be0008
  #include <cstring>
  #include <memory>
  #include <mutex>
-@@ -38,7 +38,7 @@
+@@ -38,7 +38,7 @@ class FakeTitleContext final : public IPhysicalMemory,
    }
    Result<void> CopyToPhysical(u32 address, std::span<const std::byte> data) override {
      std::memcpy(memory_.TranslatePhysical<u8*>(address), data.data(), data.size());
@@ -151,7 +137,7 @@ index 48458023d9c4522a04946c4da1d2cc8a92f9888c..9918f809dc62de00ca39573d20be0008
    }
    Result<std::span<const std::byte>> GetReadOnlyPhysicalSpan(PhysicalRange range) override {
      return std::span<const std::byte>(memory_.TranslatePhysical<const std::byte*>(range.address),
-@@ -53,14 +53,20 @@
+@@ -53,14 +53,20 @@ class FakeTitleContext final : public IPhysicalMemory,
        stores_.push_back({address, value});
      }
      memory_.TranslatePhysical<be_u32*>(address)->Store(value, std::memory_order_release);

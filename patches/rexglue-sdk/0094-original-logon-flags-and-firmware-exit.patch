@@ -1,5 +1,5 @@
 diff --git a/include/rex/xam/loader_state.h b/include/rex/xam/loader_state.h
-index 96346b019433b01ca1f914f6246d5040cc535103..ce86e207cbf5c9e7f0ccdffb32655ed1e2745a22 100644
+index 96346b0..ce86e20 100644
 --- a/include/rex/xam/loader_state.h
 +++ b/include/rex/xam/loader_state.h
 @@ -13,8 +13,9 @@ namespace rex::xam {
@@ -14,7 +14,7 @@ index 96346b019433b01ca1f914f6246d5040cc535103..ce86e207cbf5c9e7f0ccdffb32655ed1
    std::vector<u8> launch_data;
    u32 launch_flags = 0;
 diff --git a/src/kernel/xboxkrnl/xboxkrnl_hal.cpp b/src/kernel/xboxkrnl/xboxkrnl_hal.cpp
-index b4f56f1185f5c5052c7175788169319e56528ebb..8d0f52556937495897511e88ce31c96286766d93 100644
+index b4f56f1..8d0f525 100644
 --- a/src/kernel/xboxkrnl/xboxkrnl_hal.cpp
 +++ b/src/kernel/xboxkrnl/xboxkrnl_hal.cpp
 @@ -18,17 +18,28 @@
@@ -50,7 +50,7 @@ index b4f56f1185f5c5052c7175788169319e56528ebb..8d0f52556937495897511e88ce31c962
  }
  
 diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
-index 0b136759ead9e27264819e6bb288cfe5a631ecf1..05ca81ad2db398610b39af300cb738d4efd46f19 100644
+index 0b13675..05ca81a 100644
 --- a/src/xam/xam_user.cpp
 +++ b/src/xam/xam_user.cpp
 @@ -70,8 +70,10 @@ static u32 LocalLogon(MappedVoid users, u32 flags, u32 overlapped, u32 stride) {
@@ -66,10 +66,10 @@ index 0b136759ead9e27264819e6bb288cfe5a631ecf1..05ca81ad2db398610b39af300cb738d4
    for (unsigned i = 1; i < 4; ++i)
      if (memory::load_and_swap<u64>(bytes + i * stride)) return 0x80004001u;
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index 26b419fee5a394dd46c1524d10e5b98d67abd7c5..7f78488f7c912c73c9024e30c27c597842cccfb3 100644
+index 74753d6..b7f4b7a 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1354,3 +1354,51 @@ REX_TEST_CASE("profile options request the original Guide page and propagate dis
+@@ -1289,3 +1289,51 @@ REX_TEST_CASE("profile options request the original Guide page and propagate dis
      CHECK_FALSE(ui.GetSystemUiSession().visible);
    });
  }

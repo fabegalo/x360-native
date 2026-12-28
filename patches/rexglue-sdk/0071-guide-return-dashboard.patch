@@ -1,5 +1,5 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 6d08352dc09ab0d69eb5d0769a8839c6b613626b..a19ee8119c6e287935e48be989a432156905682d 100644
+index 6d08352..a19ee81 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
 @@ -386,3 +386,5 @@ REX_XAM_FORWARD(__imp__XamNetworkStorageDeviceHasCacheFile)
@@ -9,10 +9,10 @@ index 6d08352dc09ab0d69eb5d0769a8839c6b613626b..a19ee8119c6e287935e48be989a43215
 +
 +REX_XAM_FORWARD(__imp__XamLoaderRebootToDash)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 0b5cea18b3ff622b605624989dec7106608e0159..8a951efac16a5452aea4a683a9400bfc7330e0bc 100644
+index 0b5cea1..8a951ef 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -532,7 +532,7 @@
+@@ -532,7 +532,7 @@ REX_EXPORT_STUB(__imp__XamLoaderIsTitleTerminatePending);
  REX_EXPORT_STUB(__imp__XamLoaderLaunchTitleEx);
  REX_EXPORT_STUB(__imp__XamLoaderLaunchTitleForReason);
  REX_EXPORT_STUB(__imp__XamLoaderLaunchTitleOnDvd);
@@ -22,7 +22,7 @@ index 0b5cea18b3ff622b605624989dec7106608e0159..8a951efac16a5452aea4a683a9400bfc
  REX_EXPORT_STUB(__imp__XamLoaderRegisterLaunchRequestCallback);
  REX_EXPORT_STUB(__imp__XamLoaderSetClearCache);
 diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
-index a866f28d5d0bc241266f8419c344b5c53a4b3371..0d2813e9c996a0830d1b00e8c28f76685c4641d8 100644
+index a866f28..0d2813e 100644
 --- a/src/xam/xam_info.cpp
 +++ b/src/xam/xam_info.cpp
 @@ -323,6 +323,26 @@ void XamLoaderLaunchTitle_entry(MappedString raw_name_ptr, u32 flags) {
@@ -59,10 +59,10 @@ index a866f28d5d0bc241266f8419c344b5c53a4b3371..0d2813e9c996a0830d1b00e8c28f7668
 +
 +REX_XAM_BODY(__imp__XamLoaderRebootToDash, rex::xam::XamLoaderRebootToDash_entry)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index 541510adeedf9170cd752925d0c213bf76a1f17b..898a5571abcd61bd23967f459c79b6b17bcf2d0f 100644
+index 604494b..9fa6833 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1901,3 +1901,35 @@ REX_TEST_CASE("profile write validates the entire request and read preserves cor
+@@ -1836,3 +1836,35 @@ REX_TEST_CASE("profile write validates the entire request and read preserves cor
      CHECK(profile.GetSetting(0x10040118)->load_failed);
    });
  }

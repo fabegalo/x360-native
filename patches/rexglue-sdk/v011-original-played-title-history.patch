@@ -1,5 +1,5 @@
 diff --git a/include/rex/xam/user_profile.h b/include/rex/xam/user_profile.h
-index f424dd9f55949f10e193b5b1740520ec56e51104..f4d038acef2f610c77fee105b17c86ac2629e341 100644
+index f424dd9..f4d038a 100644
 --- a/include/rex/xam/user_profile.h
 +++ b/include/rex/xam/user_profile.h
 @@ -280,6 +280,8 @@ class UserProfile {
@@ -12,7 +12,7 @@ index f424dd9f55949f10e193b5b1740520ec56e51104..f4d038acef2f610c77fee105b17c86ac
    REX_XAM_API std::vector<Identity> local_profiles() const;
    REX_XAM_API Identity FindLocal(u64 xuid) const;
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 59325ade8fec04f81428babdea2b9ae80c643067..3acf515931ce3c3e7eb4b195f31c1dca35368d71 100644
+index 59325ad..3acf515 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
 @@ -414,3 +414,7 @@ REX_XAM_FORWARD(__imp__XNotifyQueueUIEx)
@@ -24,10 +24,10 @@ index 59325ade8fec04f81428babdea2b9ae80c643067..3acf515931ce3c3e7eb4b195f31c1dca
 +
 +REX_XAM_FORWARD(__imp__XamUserGetCachedUserFlags)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 3f63222f8e3fdac3620f3d9001fe9ccb7006ae68..2f60f94803ad8ed81ea2f79e90819425d35df60b 100644
+index 3f63222..2f60f94 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1466,7 +1466,6 @@
+@@ -1466,7 +1466,6 @@ REX_EXPORT_STUB(__imp__XamUserCreateTitlesPlayedEnumerator);
  
  REX_EXPORT_STUB(__imp__XamUserGetAge);
  REX_EXPORT_STUB_RETURN(__imp__XamUserGetAgeGroup, rex::kernel::X_ERROR_FUNCTION_FAILED);
@@ -35,7 +35,7 @@ index 3f63222f8e3fdac3620f3d9001fe9ccb7006ae68..2f60f94803ad8ed81ea2f79e90819425
  
  
  REX_EXPORT_STUB(__imp__XamUserGetMembershipTierFromXUID);
-@@ -1483,7 +1482,6 @@
+@@ -1483,7 +1482,6 @@ REX_EXPORT_STUB(__imp__XamUserGetUserTenure);
  REX_EXPORT_STUB(__imp__XamUserGetUsersMissingAvatars);
  REX_EXPORT_STUB(__imp__XamUserGetXUIDForTFA);
  REX_EXPORT_STUB(__imp__XamUserInvalidateProfileSetting);
@@ -44,7 +44,7 @@ index 3f63222f8e3fdac3620f3d9001fe9ccb7006ae68..2f60f94803ad8ed81ea2f79e90819425
  REX_EXPORT_STUB(__imp__XamUserIsParentalControlled);
  REX_EXPORT_STUB(__imp__XamUserIsPartial);
 diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
-index 32991943415593499a76c413ce5b43695afeba95..06bb8eae3735c15ee32a67db77e5f712da2a5e40 100644
+index 3299194..06bb8ea 100644
 --- a/src/xam/user_profile.cpp
 +++ b/src/xam/user_profile.cpp
 @@ -348,6 +348,96 @@ bool UserProfile::PersistProfiles(const std::vector<Identity>& next, const Ident
@@ -161,7 +161,7 @@ index 32991943415593499a76c413ce5b43695afeba95..06bb8eae3735c15ee32a67db77e5f712
    return setting;
  }
 diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
-index 5ec36b0f2e61f56efbbe220b9f5164e05c901d0d..aeef88c636d356167cc4bec7a7362cf6de5e6845 100644
+index 5ec36b0..aeef88c 100644
 --- a/src/xam/xam_user.cpp
 +++ b/src/xam/xam_user.cpp
 @@ -1057,6 +1057,10 @@ u32 XamReadTileToTexture_entry([[maybe_unused]] u32 unknown, [[maybe_unused]] u3
@@ -184,10 +184,10 @@ index 5ec36b0f2e61f56efbbe220b9f5164e05c901d0d..aeef88c636d356167cc4bec7a7362cf6
 +
 +REX_XAM_BODY(__imp__XamUserGetCachedUserFlags, rex::xam::XamUserGetCachedUserFlags_entry)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index d2d3981831994a9c58ee57e0d26a77029fbb6da6..57fb7f8845019484bc6d210bf52e741b9f96bdfb 100644
+index 666c089..998574c 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -2158,3 +2158,68 @@ REX_TEST_CASE("profile Ex uses original flags in r9 and size pointer in r10", "[
+@@ -2093,3 +2093,68 @@ REX_TEST_CASE("profile Ex uses original flags in r9 and size pointer in r10", "[
      CHECK(c.Load32(size) == kHeaderSize + kEntrySize);
    });
  }

@@ -1,6 +1,6 @@
 #pragma once
 #include <rex/xenos/register.h>
-#include <gpu/xenos/pipeline/shader/shader.h>
+#include <xenos/shader/shader.h>
 #include <stdexcept>
 namespace x360n::native {
 struct Tessellation {

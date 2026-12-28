@@ -1,5 +1,5 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index bbddd1b50a871f2dc45334723907a2b5bb07f34e..a2f7e333e706eadef0a1a3167816ffed4cb1d731 100644
+index bbddd1b..a2f7e33 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
 @@ -378,3 +378,5 @@ REX_XAM_FORWARD(__imp__XamAppLoad)
@@ -9,10 +9,10 @@ index bbddd1b50a871f2dc45334723907a2b5bb07f34e..a2f7e333e706eadef0a1a3167816ffed
 +
 +REX_XAM_FORWARD(__imp__XamContentGetMetaDataInternal)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 5af00331d2e38e4bd4c1641a9743ca89e87d44e7..1ebc6a4225f4139b5ba911b0fc8401342e8a1b8f 100644
+index 5af0033..1ebc6a4 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1060,7 +1060,7 @@
+@@ -1060,7 +1060,7 @@ REX_EXPORT_STUB(__imp__XamContentGetAttributes);
  
  REX_EXPORT_STUB(__imp__XamContentGetHeaderInternal);
  REX_EXPORT_STUB(__imp__XamContentGetLocalizedString);
@@ -22,7 +22,7 @@ index 5af00331d2e38e4bd4c1641a9743ca89e87d44e7..1ebc6a4225f4139b5ba911b0fc840134
  REX_EXPORT_STUB(__imp__XamContentGetOnlineCreator);
  REX_EXPORT_STUB(__imp__XamContentInstall);
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
-index 27dce3058af9da0e813460381976708fdd3a8018..79c9bcf4f542049d533d3b248492f682e21e6c0a 100644
+index 27dce30..79c9bcf 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
 @@ -43,6 +43,7 @@
@@ -84,7 +84,7 @@ index 27dce3058af9da0e813460381976708fdd3a8018..79c9bcf4f542049d533d3b248492f682
    WaitForInstall(ResolvePackagePath(xuid, data));
    const u32 title_id =
 diff --git a/src/xam/content_manager.h b/src/xam/content_manager.h
-index 9c5fdcd95ec6fe8ac8ee56552ae86587abc0d70f..fb438076d973ed2c3068db64d355b616f4b86ff2 100644
+index 9c5fdcd..fb43807 100644
 --- a/src/xam/content_manager.h
 +++ b/src/xam/content_manager.h
 @@ -104,6 +104,7 @@ class ContentManager final : public rex::xam::IContentManager {
@@ -96,7 +96,7 @@ index 9c5fdcd95ec6fe8ac8ee56552ae86587abc0d70f..fb438076d973ed2c3068db64d355b616
    [[nodiscard]] Result<void> CreateContent(std::string_view root_name, u64 xuid,
                                             const kernel::XCONTENT_AGGREGATE_DATA& data) override;
 diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
-index 188c7e424bd26520a426eba6714cd51541400c22..683f3d685d76185c81e2b847514fb9bdfeb4c4d6 100644
+index 992cec8..8a28c74 100644
 --- a/src/xam/xam_content.cpp
 +++ b/src/xam/xam_content.cpp
 @@ -10,6 +10,7 @@
@@ -105,9 +105,9 @@ index 188c7e424bd26520a426eba6714cd51541400c22..683f3d685d76185c81e2b847514fb9bd
  #include "xam/xam_state.h"
 +#include <rex/filesystem/stfs.h>
  #include <cstring>
+ #include <string>
  #include <vector>
- #include <rex/filesystem/file_system.h>
-@@ -54,6 +55,24 @@ u32 XamContentGetAttributesInternal_entry(MappedVoid content, MappedVoid attribu
+@@ -55,6 +56,24 @@ u32 XamContentGetAttributesInternal_entry(MappedVoid content, MappedVoid attribu
    return result;
  }
  
@@ -132,14 +132,14 @@ index 188c7e424bd26520a426eba6714cd51541400c22..683f3d685d76185c81e2b847514fb9bd
  u32 XamContentGetLicenseMask_entry(MappedU32 mask_ptr, MappedVoid overlapped_ptr) {
    // Bits of the licenses applicable to the title, combined with OR.
    *mask_ptr = GetXAMSettings().license_mask->Get();
-@@ -582,3 +601,5 @@ REX_XAM_BODY(__imp__XamContentDeleteInternal, rex::xam::XamContentDeleteInternal
+@@ -572,3 +591,5 @@ REX_XAM_BODY(__imp__XamContentDeleteInternal, rex::xam::XamContentDeleteInternal
  REX_XAM_BODY(__imp__XamContentGetAttributesInternal, rex::xam::XamContentGetAttributesInternal_entry)
  
  REX_XAM_BODY(__imp__XamContentLaunchImageInternalEx, rex::xam::XamContentLaunchImageInternalEx_entry)
 +
 +REX_XAM_BODY(__imp__XamContentGetMetaDataInternal, rex::xam::XamContentGetMetaDataInternal_entry)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index c233b80ad5f95d51e1b9335d05ae9ee8b7f7c70b..4338312de4432a41fb239835f1fdbfe5e12affca 100644
+index aa8a235..75b32d6 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
 @@ -13,6 +13,8 @@
@@ -151,7 +151,7 @@ index c233b80ad5f95d51e1b9335d05ae9ee8b7f7c70b..4338312de4432a41fb239835f1fdbfe5
  #include <iterator>
  #include <rex/kernel/types/io.h>
  
-@@ -1714,3 +1716,39 @@ REX_TEST_CASE("storage path validation preserves official UTF8 package names wit
+@@ -1649,3 +1651,39 @@ REX_TEST_CASE("storage path validation preserves official UTF8 package names wit
    CHECK(manager.HasContent(data.xuid, data));
    REQUIRE(manager.CloseContent("UNICODE"));
  }

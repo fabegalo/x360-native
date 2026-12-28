@@ -34,9 +34,9 @@ enum class LoadShader { k8bpb, k16bpb, k32bpb, k64bpb, k128bpb, kDepthUnorm, kDe
 struct LoadConstants {
   uint32_t is_tiled_3d_endian_scale, guest_offset, guest_pitch_aligned, guest_z_stride_block_rows_aligned;
   uint32_t size_blocks[3], host_offset;
-  uint32_t host_pitch, height_texels;
+  uint32_t host_pitch, height_texels, conversion;
 };
-static_assert(sizeof(LoadConstants) == 40);
+static_assert(sizeof(LoadConstants) == 44);
 constexpr uint32_t kLoadGuestXThreadsPerGroupLog2 = 2, kLoadGuestYBlocksPerGroupLog2 = 5;
 // RGBA4, signed RGB10A2 and integer 16-bit textures keep Native's CPU conversion.
 bool NeedsCpuConversion(rex::xenos::TextureFormat, bool is_signed, bool num_format);

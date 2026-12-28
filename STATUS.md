@@ -1211,10 +1211,9 @@ pela My Games e gameplay continuam pendentes. [Evidência histórica](docs/repor
 ## Plataforma e dependências
 
 Windows x64/D3D12 é o ambiente demonstrado. Linux, macOS, ARM64 e Windows limpo
-continuam sem aceite funcional completo. O pin atual é ReXGlue estável v0.15.0
-(`0a5135fa`). Foram preservados os 303 patches da v0.14.0 e acrescentada a
-integração 0360. A reaplicação a partir do índice limpo verificou os hashes
-dos 304 patches e de 539 arquivos. As revisões estão no [lock](deps.lock.json) e em
+continuam sem aceite funcional completo. O pin atual é ReXGlue estável v0.16.1
+(`62ca06cd`). A cadeia reaplicada a partir do índice limpo contém 308 patches
+e verifica 504 arquivos. As revisões estão no [lock](deps.lock.json) e em
 [D1/D8](docs/architecture.md#6-decisões), preservando a arquitetura aprovada.
 O submódulo modificado pelos patches/materialização do libmspack é esperado.
 Nunca substituir módulos ou fontes originais entre versões de dashboard.

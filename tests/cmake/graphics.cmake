@@ -28,9 +28,9 @@ add_executable(x360n_inactive_fetch_checks sdkcheck/inactive_vertex_fetch_probe.
     ${X360_REXGLUE_DIR}/src/gpu/xenos/../../xenos/register.cpp
     ${X360_REXGLUE_DIR}/src/gpu/xenos/xenos_settings.h
     ${X360_REXGLUE_DIR}/src/gpu/xenos/../../xenos/ucode.cpp
-    ${X360_REXGLUE_DIR}/src/gpu/xenos/pipeline/shader/shader.cpp
-    ${X360_REXGLUE_DIR}/src/gpu/xenos/pipeline/shader/translator.cpp
-    ${X360_REXGLUE_DIR}/src/gpu/xenos/pipeline/shader/translator_disasm.cpp)
+    ${X360_REXGLUE_DIR}/src/xenos/shader/shader.cpp
+    ${X360_REXGLUE_DIR}/src/xenos/shader/translator.cpp
+    ${X360_REXGLUE_DIR}/src/xenos/shader/translator_disasm.cpp)
 target_link_libraries(x360n_inactive_fetch_checks PRIVATE ${X360N_SDK_LIBRARIES})
 target_include_directories(x360n_inactive_fetch_checks PRIVATE ${X360_REXGLUE_DIR}/thirdparty/renderdoc)
 x360n_stage_runtime_dlls(x360n_inactive_fetch_checks)

@@ -1,8 +1,8 @@
 diff --git a/src/gpu/xenos/d3d12/render_target_cache.cpp b/src/gpu/xenos/d3d12/render_target_cache.cpp
-index 8008613bcd4447d9fde8719e0f7c1079e6565a87..26b1fda0d04e52cae348975b4f54a434550c3157 100644
+index 5edfd13..528869d 100644
 --- a/src/gpu/xenos/d3d12/render_target_cache.cpp
 +++ b/src/gpu/xenos/d3d12/render_target_cache.cpp
-@@ -1785,6 +1785,150 @@
+@@ -1781,6 +1781,150 @@ void D3D12RenderTargetCache::CommitEDRAMBufferUAVWrites(
    edram_buffer_modification_status_ = EDRAMBufferModificationStatus::kUnmodified;
    PixelShaderInterlockFullEDRAMBarrierPlaced();
  }
@@ -153,7 +153,7 @@ index 8008613bcd4447d9fde8719e0f7c1079e6565a87..26b1fda0d04e52cae348975b4f54a434
  
  ID3D12PipelineState* const* D3D12RenderTargetCache::GetOrCreateTransferPipelines(
      TransferShaderKey key) {
-@@ -2415,178 +2559,49 @@
+@@ -2411,178 +2555,49 @@ ID3D12PipelineState* const* D3D12RenderTargetCache::GetOrCreateTransferPipelines
    u32 source_tile_pixel_x_reg = 0;
    u32 source_tile_pixel_y_reg = 0;
  
@@ -328,7 +328,6 @@ index 8008613bcd4447d9fde8719e0f7c1079e6565a87..26b1fda0d04e52cae348975b4f54a434
 -        }
 -        source_tile_pixel_y_reg = 1;
 -      }
--    }
 +  // - Native 2x: top is 1 in Direct3D 10.1+, bottom is 0.
 +  // - 2x as 4x: top is 0, bottom is 3.
 +
@@ -356,7 +355,7 @@ index 8008613bcd4447d9fde8719e0f7c1079e6565a87..26b1fda0d04e52cae348975b4f54a434
 +      a.OpAnd(dxbc::Dest::R(0, 0b1000), canonical_u, dxbc::Src::LU(1));
 +      a.OpUShR(dxbc::Dest::R(1, 0b0001), canonical_u, dxbc::Src::LU(1));
 +      canonical_u = dxbc::Src::R(1, dxbc::Src::kXXXX);
-+    }
+     }
 +    dxbc::Src source_pixel_x(canonical_u);
 +    dxbc::Src source_pixel_y(canonical_v);
 +    DecanonicalizeSample(a, key.source_msaa_samples, canonical_u, canonical_v, canonical_scaled,
@@ -375,7 +374,7 @@ index 8008613bcd4447d9fde8719e0f7c1079e6565a87..26b1fda0d04e52cae348975b4f54a434
    }
  
    u32 source_pixel_width_dwords_log2 =
-@@ -2665,12 +2680,13 @@
+@@ -2661,12 +2676,13 @@ ID3D12PipelineState* const* D3D12RenderTargetCache::GetOrCreateTransferPipelines
                   source_sample);
        }
        if (source_load_is_two_dwords && !i) {
@@ -395,7 +394,7 @@ index 8008613bcd4447d9fde8719e0f7c1079e6565a87..26b1fda0d04e52cae348975b4f54a434
        }
      }
    } else {
-@@ -2691,7 +2707,10 @@
+@@ -2687,7 +2703,10 @@ ID3D12PipelineState* const* D3D12RenderTargetCache::GetOrCreateTransferPipelines
                 dxbc::Src::T(srv_index_color, kTransferSRVRegisterColor));
        }
        if (source_load_is_two_dwords && !i) {
@@ -407,7 +406,7 @@ index 8008613bcd4447d9fde8719e0f7c1079e6565a87..26b1fda0d04e52cae348975b4f54a434
        }
      }
    }
-@@ -3136,89 +3155,28 @@
+@@ -3134,89 +3153,28 @@ ID3D12PipelineState* const* D3D12RenderTargetCache::GetOrCreateTransferPipelines
                // tile to within the host depth source tile, like for the guest
                // render target, but for 32bpp -> 32bpp only.
                // Same conversion as for the guest source, for 32bpp to 32bpp only.
@@ -517,115 +516,11 @@ index 8008613bcd4447d9fde8719e0f7c1079e6565a87..26b1fda0d04e52cae348975b4f54a434
                }
                // r1.x = host depth source pitch in tiles
                a.OpUBFE(dxbc::Dest::R(1, 0b0001), dxbc::Src::LU(RenderTargetKey::kPitchTilesBits),
-@@ -4765,23 +4723,95 @@
-            dxbc::Src::LU(xenos::kEDRAMTileHeightSamples * draw_resolution_scale_y),
-            dxbc::Src::R(0, dxbc::Src::kYYYY));
-   // The source coordinates are r0.xy, and r0.w is the LOD for a single sampled source.
-+  // single-sampled source, LOD from r0.w.
-   dxbc::Src source_address_src(dxbc::Src::R(0, 0b11000100));
-   if (key.msaa_samples >= xenos::MSAASamples::k2X) {
-+    // r0.xy holds the canonical sample coordinates within the EDRAM layout.
-+    // Convert them into the pixel and the sample of the multisampled view
-+    // using the canonical layout formulas, at guest pixel granularity when the
-+    // layout is scaled.
-+    u32 layout_scale_x = this->GetDrawResolutionScaleX();
-+    u32 layout_scale_y = this->GetDrawResolutionScaleY();
-+    bool layout_scaled = layout_scale_x > 1 || layout_scale_y > 1;
-+    if (layout_scaled) {
-+      // r0.xy = guest canonical sample coordinates
-+      // r1.xy = subpixel within the guest sample
-+      a.OpUDiv(dxbc::Dest::R(0, 0b0011), dxbc::Dest::R(1, 0b0011), dxbc::Src::R(0),
-+               dxbc::Src::LU(layout_scale_x, layout_scale_y, 1, 1));
-+    }
-     if (key.msaa_samples >= xenos::MSAASamples::k4X) {
--      // 4x sample index in r0.w, bit 0 horizontal and bit 1 vertical.
--      a.OpAnd(dxbc::Dest::R(0, 0b1000), dxbc::Src::R(0, dxbc::Src::kXXXX), dxbc::Src::LU(1));
-+      // The 4x sample index has bit 0 horizontal and bit 1 vertical, same as
-+      // the canonical layout.
-+      // r0.w = horizontal sample index = (u >> 1) & 1
-+      a.OpUBFE(dxbc::Dest::R(0, 0b1000), dxbc::Src::LU(1), dxbc::Src::LU(1),
-+               dxbc::Src::R(0, dxbc::Src::kXXXX));
-+      // r1.z = vertical sample index = (v >> 1) & 1
-+      a.OpUBFE(dxbc::Dest::R(1, 0b0100), dxbc::Src::LU(1), dxbc::Src::LU(1),
-+               dxbc::Src::R(0, dxbc::Src::kYYYY));
-+      // r0.w = sample index within the source pixel
-+      // r0.w = sample index within the source pixel
-       a.OpBFI(dxbc::Dest::R(0, 0b1000), dxbc::Src::LU(1), dxbc::Src::LU(1),
--              dxbc::Src::R(0, dxbc::Src::kYYYY), dxbc::Src::R(0, dxbc::Src::kWWWW));
--      // r0.xy = pixel XY in the source texture.
--      a.OpUShR(dxbc::Dest::R(0, 0b0011), dxbc::Src::R(0), dxbc::Src::LU(1));
-+              dxbc::Src::R(1, dxbc::Src::kZZZZ), dxbc::Src::R(0, dxbc::Src::kWWWW));
-+      // Guest pixel per axis = ((c >> 2) << 1) | (c & 1).
-+      // r1.z = u >> 2
-+      a.OpUShR(dxbc::Dest::R(1, 0b0100), dxbc::Src::R(0, dxbc::Src::kXXXX), dxbc::Src::LU(2));
-+      // r0.x = X guest pixel position
-+      a.OpBFI(dxbc::Dest::R(0, 0b0001), dxbc::Src::LU(31), dxbc::Src::LU(1),
-+              dxbc::Src::R(1, dxbc::Src::kZZZZ), dxbc::Src::R(0, dxbc::Src::kXXXX));
-+      // r1.z = v >> 2
-+      a.OpUShR(dxbc::Dest::R(1, 0b0100), dxbc::Src::R(0, dxbc::Src::kYYYY), dxbc::Src::LU(2));
-+      // r0.y = Y guest pixel position
-+      a.OpBFI(dxbc::Dest::R(0, 0b0010), dxbc::Src::LU(31), dxbc::Src::LU(1),
-+              dxbc::Src::R(1, dxbc::Src::kZZZZ), dxbc::Src::R(0, dxbc::Src::kYYYY));
-     } else {
-+      // 2x MSAA source texture sample index.
-+      // Extract the vertical sample index to r0.w.
-       // 2x sample index in r0.w is the vertical sample, converted from the guest to Direct3D 10.1+.
--      a.OpAnd(dxbc::Dest::R(0, 0b1000), dxbc::Src::R(0, dxbc::Src::kYYYY), dxbc::Src::LU(1));
-+      // r0.x = X pixel position within the source texture
-+      // r0.y = Y sample position within the source texture
-+      // r0.z = sample offset in the EDRAM
-+      // r0.w = guest vertical sample index = (u >> 1) & 1
-+      a.OpUBFE(dxbc::Dest::R(0, 0b1000), dxbc::Src::LU(1), dxbc::Src::LU(1),
-+               dxbc::Src::R(0, dxbc::Src::kXXXX));
-+      // Guest pixel X = (u & ~2) | (v & 2).
-+      // r1.z = v & 2
-+      a.OpAnd(dxbc::Dest::R(1, 0b0100), dxbc::Src::R(0, dxbc::Src::kYYYY), dxbc::Src::LU(2));
-+      // r0.x = (u & ~2)
-+      a.OpAnd(dxbc::Dest::R(0, 0b0001), dxbc::Src::R(0, dxbc::Src::kXXXX),
-+              dxbc::Src::LU(~static_cast<u32>(2)));
-+      // r0.x = X guest pixel position
-+      a.OpOr(dxbc::Dest::R(0, 0b0001), dxbc::Src::R(0, dxbc::Src::kXXXX),
-+             dxbc::Src::R(1, dxbc::Src::kZZZZ));
-+      // Guest pixel Y = ((v & ~3) >> 1) | (v & 1).
-+      // r1.z = v & 1
-+      a.OpAnd(dxbc::Dest::R(1, 0b0100), dxbc::Src::R(0, dxbc::Src::kYYYY), dxbc::Src::LU(1));
-+      // r0.y = v & ~3
-+      a.OpAnd(dxbc::Dest::R(0, 0b0010), dxbc::Src::R(0, dxbc::Src::kYYYY),
-+              dxbc::Src::LU(~static_cast<u32>(3)));
-+      // r0.y = (v & ~3) >> 1
-+      a.OpUShR(dxbc::Dest::R(0, 0b0010), dxbc::Src::R(0, dxbc::Src::kYYYY), dxbc::Src::LU(1));
-+      // r0.y = Y guest pixel position
-+      a.OpOr(dxbc::Dest::R(0, 0b0010), dxbc::Src::R(0, dxbc::Src::kYYYY),
-+             dxbc::Src::R(1, dxbc::Src::kZZZZ));
-+      // Convert the 2x MSAA sample index from the guest to Direct3D 10.1+.
-+      // Convert the 2x MSAA sample index from the guest to Direct3D 10.1+.
-+      // r0.w = sample index within the source pixel
-       a.OpMovC(dxbc::Dest::R(0, 0b1000), dxbc::Src::R(0, dxbc::Src::kWWWW),
-                dxbc::Src::LU(draw_state::GetD3D10SampleIndexForGuest2xMSAA(1, msaa_2x_supported_)),
-                dxbc::Src::LU(draw_state::GetD3D10SampleIndexForGuest2xMSAA(0, msaa_2x_supported_)));
--      a.OpUShR(dxbc::Dest::R(0, 0b0010), dxbc::Src::R(0, dxbc::Src::kYYYY), dxbc::Src::LU(1));
--    }
-+    }
-+    if (layout_scaled) {
-+      // Scaled source in the scaled layout. Restore the subpixel position.
-+      // r0.xy = XY pixel position within the source texture
-+      a.OpUMAd(dxbc::Dest::R(0, 0b0011), dxbc::Src::R(0),
-+               dxbc::Src::LU(layout_scale_x, layout_scale_y, 1, 1), dxbc::Src::R(1));
-+    }
-+    // With a native source and a scaled layout, the guest pixel position comes
-+    // directly from the source texture position, and all the scaled sample
-+    // slots covering one guest sample receive its value.
-+    // Load the source to r1.
-+    // r0.x = X pixel position within the source texture if stencil is needed
-+    // r0.y = Y pixel position within the source texture if stencil is needed
-     a.OpLdMS(dxbc::Dest::R(1, (1 << source_component_count) - 1), source_address_src, 0b0011,
-              dxbc::Src::T(0, 0), dxbc::Src::R(0, dxbc::Src::kWWWW));
-     if (key.is_depth) {
 diff --git a/src/gpu/xenos/format/dxbc.h b/src/gpu/xenos/format/dxbc.h
-index 35cd596193f8e0c0a1eda772e7181d778e51eeaa..2b21b83743a7d725b87b5e57e51af55355f9ae0d 100644
+index 47c1d64..8e8a915 100644
 --- a/src/gpu/xenos/format/dxbc.h
 +++ b/src/gpu/xenos/format/dxbc.h
-@@ -898,6 +898,7 @@ struct Dest : OperandAddress {
+@@ -900,6 +900,7 @@ struct Dest : OperandAddress {
  struct Src : OperandAddress {
    enum : u8 {
      kXYZW = 0b11100100,
@@ -634,10 +529,10 @@ index 35cd596193f8e0c0a1eda772e7181d778e51eeaa..2b21b83743a7d725b87b5e57e51af553
      kYYYY = 0b01010101,
      kZZZZ = 0b10101010,
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
-index 789c99334e4a8d3e2850672cadc4a8a20f26bcb7..6b2a5c5f3988aff057809f786ece9bb75d3a2c5b 100644
+index 6799675..8984237 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
-@@ -33,15 +33,97 @@
+@@ -35,15 +35,97 @@ void DXBCShaderTranslator::StartPixelShaderLoadROVParameters() {
  
    in_position_used_ |= 0b0011;
    a_.OpFToU(dxbc::Dest::R(system_temp_rov_params_, 0b0011), dxbc::Src::V1D(in_reg_ps_position_));
@@ -710,7 +605,6 @@ index 789c99334e4a8d3e2850672cadc4a8a20f26bcb7..6b2a5c5f3988aff057809f786ece9bb7
 -    // 2x doubles Y, 4x doubles X and Y.
 -    a_.OpIShL(dxbc::Dest::R(system_temp_rov_params_, sample_count == 4 ? 0b0011 : 0b0010),
 -              dxbc::Src::R(system_temp_rov_params_), dxbc::Src::LU(1));
--  }
 +                                 offsetof(SystemConstants, sample_count_log2), dxbc::Src::kYYYY));
 +      {
 +        emit_guest_pixel_split();
@@ -736,14 +630,14 @@ index 789c99334e4a8d3e2850672cadc4a8a20f26bcb7..6b2a5c5f3988aff057809f786ece9bb7
 +    if (resolution_scaled) {
 +      PopSystemTemp();
 +    }
-+  }
+   }
 +  // For cases of both color and depth:
 +  //   Get 40 x 16 x resolution scale 32bpp half-tile or 40x16 64bpp tile index
 +  //   to system_temp_rov_params_.zw, and put the sample index within such a
    // Depth only uses full 80x16 tiles instead of 40x16 half tiles.
    u32 tile_width = xenos::kEDRAMTileWidthSamples * draw_resolution_scale_x_;
    u32 tile_or_tile_half_width = tile_width >> static_cast<u32>(any_color_targets_written);
-@@ -659,20 +741,28 @@
+@@ -661,21 +743,29 @@ void DXBCShaderTranslator::ROVDepthStencilTest() {
      a_.OpEndIf();
  
      // Sample offsets are +0, +(80*scale_x), +1 and +(80*scale_x+1).
@@ -772,19 +666,19 @@ index 789c99334e4a8d3e2850672cadc4a8a20f26bcb7..6b2a5c5f3988aff057809f786ece9bb7
                  dxbc::Src::R(system_temp_rov_params_, dxbc::Src::kYYYY),
 -                dxbc::Src::LI(sample_address_step));
 -      sample_address_offset += sample_address_step;
--    }
--  }
++                dxbc::Src::LI(sample_delta));
+     }
+   }
 -  // The deferred stores start from the first sample.
 -  if (sample_address_offset) {
 -    a_.OpIAdd(dxbc::Dest::R(system_temp_rov_params_, 0b0010),
 -              dxbc::Src::R(system_temp_rov_params_, dxbc::Src::kYYYY),
 -              dxbc::Src::LI(-sample_address_offset));
-+                dxbc::Src::LI(sample_delta));
-+    }
-   }
+-  }
  
    if (IsROVDepthStencilEarly()) {
-@@ -1602,11 +1692,14 @@
+     // Rejection must be at 2x2 quad granularity because texture fetches need derivatives.
+@@ -1494,11 +1584,14 @@ void DXBCShaderTranslator::CompletePixelShaderWriteToROV() {
        }
        a_.OpEndIf();
        // Samples are at +0, +(80*scale_x), +1 and +(80*scale_x+1).
@@ -804,7 +698,7 @@ index 789c99334e4a8d3e2850672cadc4a8a20f26bcb7..6b2a5c5f3988aff057809f786ece9bb7
        }
      }
    } else if (IsROVDepthStencilUsed()) {
-@@ -2329,25 +2422,24 @@
+@@ -1996,25 +2089,24 @@ void DXBCShaderTranslator::CompletePixelShaderWriteToROV() {
        a_.OpEndIf();
  
        // Samples are at +0, +(80*scale_x), +dwpp and +(80*scale_x+dwpp).
@@ -849,10 +743,10 @@ index 789c99334e4a8d3e2850672cadc4a8a20f26bcb7..6b2a5c5f3988aff057809f786ece9bb7
      }
  
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
-index 1316ff3d576cac1f732138bd169d3aa66e9a9ab3..66882501e1c81c9528e896beaa28b20f3c54368b 100644
+index 0d36eea..4fd65f3 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp
-@@ -1874,32 +1874,77 @@
+@@ -1700,32 +1700,77 @@ void SPIRVShaderTranslator::FSILoadSampleMask(spv::Id msaa_samples) {
  }
  
  void SPIRVShaderTranslator::FSILoadEDRAMOffsets(spv::Id msaa_samples) {
@@ -865,10 +759,10 @@ index 1316ff3d576cac1f732138bd169d3aa66e9a9ab3..66882501e1c81c9528e896beaa28b20f
    spv::Id const_uint_1 = builder_->makeUintConstant(1);
 +  spv::Id const_uint_2 = builder_->makeUintConstant(2);
 +  spv::Id msaa_is_4x =
-+      builder_->createBinOp(spv::OpUGreaterThanEqual, type_bool, msaa_samples,
++      builder_->createBinOp(spv::Op::OpUGreaterThanEqual, type_bool, msaa_samples,
 +                            builder_->makeUintConstant(std::to_underlying(xenos::MSAASamples::k4X)));
 +  spv::Id msaa_is_2x_or_4x =
-+      builder_->createBinOp(spv::OpUGreaterThanEqual, type_bool, msaa_samples,
++      builder_->createBinOp(spv::Op::OpUGreaterThanEqual, type_bool, msaa_samples,
 +                            builder_->makeUintConstant(std::to_underlying(xenos::MSAASamples::k2X)));
 +  const u32 resolution_scale[2] = {draw_resolution_scale_x_, draw_resolution_scale_y_};
 +  spv::Id guest_pixel[2], guest_subpixel[2];
@@ -878,70 +772,69 @@ index 1316ff3d576cac1f732138bd169d3aa66e9a9ab3..66882501e1c81c9528e896beaa28b20f
 -    spv::Id axis_has_two_msaa_samples =
 -        baked_msaa_samples ? builder_->makeBoolConstant(*baked_msaa_samples >= two_samples_min)
 -                           : builder_->createBinOp(
--                                 spv::OpUGreaterThanEqual, type_bool, msaa_samples,
+-                                 spv::Op::OpUGreaterThanEqual, type_bool, msaa_samples,
 -                                 builder_->makeUintConstant(std::to_underlying(two_samples_min)));
 -    axes_have_two_msaa_samples[i] = axis_has_two_msaa_samples;
      id_vector_temp_.clear();
      id_vector_temp_.push_back(builder_->makeIntConstant(static_cast<i32>(i)));
 -    sample_coordinates[i] = builder_->createBinOp(
--        spv::OpShiftLeftLogical, type_uint,
+-        spv::Op::OpShiftLeftLogical, type_uint,
 -        builder_->createUnaryOp(
--            spv::OpConvertFToU, type_uint,
+-            spv::Op::OpConvertFToU, type_uint,
 -            builder_->createLoad(
--                builder_->createAccessChain(spv::StorageClassInput, input_fragment_coordinates_,
+-                builder_->CreateAccessChain(spv::StorageClass::Input, input_fragment_coordinates_,
 -                                            id_vector_temp_),
 -                spv::NoPrecision)),
--        builder_->createTriOp(spv::OpSelect, type_uint, axis_has_two_msaa_samples, const_uint_1,
+-        builder_->createTriOp(spv::Op::OpSelect, type_uint, axis_has_two_msaa_samples, const_uint_1,
 -                              const_uint_0_));
--  }
 +    spv::Id host_pixel = builder_->createUnaryOp(
-+        spv::OpConvertFToU, type_uint,
++        spv::Op::OpConvertFToU, type_uint,
 +        builder_->createLoad(
-+            builder_->createAccessChain(spv::StorageClassInput, input_fragment_coordinates_,
++            builder_->CreateAccessChain(spv::StorageClass::Input, input_fragment_coordinates_,
 +                                        id_vector_temp_),
 +            spv::NoPrecision));
 +    if (resolution_scale[i] > 1) {
 +      spv::Id const_scale = builder_->makeUintConstant(resolution_scale[i]);
-+      guest_pixel[i] = builder_->createBinOp(spv::OpUDiv, type_uint, host_pixel, const_scale);
-+      guest_subpixel[i] = builder_->createBinOp(spv::OpUMod, type_uint, host_pixel, const_scale);
++      guest_pixel[i] = builder_->createBinOp(spv::Op::OpUDiv, type_uint, host_pixel, const_scale);
++      guest_subpixel[i] = builder_->createBinOp(spv::Op::OpUMod, type_uint, host_pixel, const_scale);
 +    } else {
 +      guest_pixel[i] = host_pixel;
 +      guest_subpixel[i] = spv::NoResult;
 +    }
-+  }
+   }
 +  // (((x or y) >> 1) << 2) | ((x or y) & 1), the sample 0 part of the
 +  // rearrangement shared by the 4x u and v and the 2x v.
 +  auto expand_pixel_low_bit = [&](spv::Id pixel_x_or_y) {
 +    return builder_->CreateQuadOp(
-+        spv::OpBitFieldInsert, type_uint,
-+        builder_->createBinOp(spv::OpBitwiseAnd, type_uint, pixel_x_or_y, const_uint_1),
-+        builder_->createBinOp(spv::OpShiftRightLogical, type_uint, pixel_x_or_y, const_uint_1),
++        spv::Op::OpBitFieldInsert, type_uint,
++        builder_->createBinOp(spv::Op::OpBitwiseAnd, type_uint, pixel_x_or_y, const_uint_1),
++        builder_->createBinOp(spv::Op::OpShiftRightLogical, type_uint, pixel_x_or_y, const_uint_1),
 +        const_uint_2, builder_->makeUintConstant(30));
 +  };
 +  // u0 is ((x >> 1) << 2) | (x & 1) at 4x, x & ~2 at 2x and plain x at 1x.
 +  spv::Id sample_u = builder_->createTriOp(
-+      spv::OpSelect, type_uint, msaa_is_4x, expand_pixel_low_bit(guest_pixel[0]),
-+      builder_->createTriOp(spv::OpSelect, type_uint, msaa_is_2x_or_4x,
-+                            builder_->createBinOp(spv::OpBitwiseAnd, type_uint, guest_pixel[0],
++      spv::Op::OpSelect, type_uint, msaa_is_4x, expand_pixel_low_bit(guest_pixel[0]),
++      builder_->createTriOp(spv::Op::OpSelect, type_uint, msaa_is_2x_or_4x,
++                            builder_->createBinOp(spv::Op::OpBitwiseAnd, type_uint, guest_pixel[0],
 +                                                  builder_->makeUintConstant(~static_cast<u32>(2))),
 +                            guest_pixel[0]));
 +  // v0 is ((y >> 1) << 2) | (y & 1) at 2x and 4x, with x bit 1 in bit 1 at
 +  // 2x only. At 1x it's plain y.
 +  spv::Id sample_v = builder_->createTriOp(
-+      spv::OpSelect, type_uint, msaa_is_2x_or_4x,
++      spv::Op::OpSelect, type_uint, msaa_is_2x_or_4x,
 +      builder_->createBinOp(
-+          spv::OpBitwiseOr, type_uint, expand_pixel_low_bit(guest_pixel[1]),
++          spv::Op::OpBitwiseOr, type_uint, expand_pixel_low_bit(guest_pixel[1]),
 +          builder_->createTriOp(
-+              spv::OpSelect, type_uint, msaa_is_4x, const_uint_0_,
-+              builder_->createBinOp(spv::OpBitwiseAnd, type_uint, guest_pixel[0], const_uint_2))),
++              spv::Op::OpSelect, type_uint, msaa_is_4x, const_uint_0_,
++              builder_->createBinOp(spv::Op::OpBitwiseAnd, type_uint, guest_pixel[0], const_uint_2))),
 +      guest_pixel[1]);
 +  // Restore the host pixel granularity.
 +  spv::Id sample_coordinates[2] = {sample_u, sample_v};
 +  for (u32 i = 0; i < 2; ++i) {
 +    if (resolution_scale[i] > 1) {
 +      sample_coordinates[i] = builder_->createBinOp(
-+          spv::OpIAdd, type_uint,
-+          builder_->createBinOp(spv::OpIMul, type_uint, sample_coordinates[i],
++          spv::Op::OpIAdd, type_uint,
++          builder_->createBinOp(spv::Op::OpIMul, type_uint, sample_coordinates[i],
 +                                builder_->makeUintConstant(resolution_scale[i])),
 +          guest_subpixel[i]);
 +    }
@@ -951,23 +844,23 @@ index 1316ff3d576cac1f732138bd169d3aa66e9a9ab3..66882501e1c81c9528e896beaa28b20f
  
    u32 tile_width = xenos::kEDRAMTileWidthSamples * draw_resolution_scale_x_;
    spv::Id const_tile_half_width = builder_->makeUintConstant(tile_width >> 1);
-@@ -1991,22 +2036,21 @@
+@@ -1817,22 +1862,21 @@ spv::Id SPIRVShaderTranslator::FSIAddSampleOffset(spv::Id sample_0_address, u32
    if (!sample_index) {
      return sample_0_address;
    }
+-  spv::Id sample_offset;
 +  // In the canonical layout, the horizontal (or the only 2x) sample bit is
 +  // +2 sample columns from sample 0, 2 dwords wide each for 64bpp, and the
 +  // vertical sample bit is +2 sample rows, all at the guest scale.
-+  u32 tile_width = xenos::kEDRAMTileWidthSamples * draw_resolution_scale_x_;
-+  u32 sample_row_offset = 2 * draw_resolution_scale_y_ * tile_width * (sample_index >> 1);
-+  u32 sample_column_offset_32bpp = 2 * draw_resolution_scale_x_ * (sample_index & 1);
-   spv::Id sample_offset;
--  u32 tile_width = xenos::kEDRAMTileWidthSamples * draw_resolution_scale_x_;
+   u32 tile_width = xenos::kEDRAMTileWidthSamples * draw_resolution_scale_x_;
 -  if (sample_index == 1) {
 -    sample_offset = builder_->makeIntConstant(static_cast<int>(tile_width));
++  u32 sample_row_offset = 2 * draw_resolution_scale_y_ * tile_width * (sample_index >> 1);
++  u32 sample_column_offset_32bpp = 2 * draw_resolution_scale_x_ * (sample_index & 1);
++  spv::Id sample_offset;
 +  if ((sample_index & 1) && is_64bpp != spv::NoResult) {
 +    sample_offset = builder_->createTriOp(
-+        spv::OpSelect, type_int, is_64bpp,
++        spv::Op::OpSelect, type_int, is_64bpp,
 +        builder_->makeIntConstant(static_cast<i32>(sample_row_offset + 2 * sample_column_offset_32bpp)),
 +        builder_->makeIntConstant(static_cast<i32>(sample_row_offset + sample_column_offset_32bpp)));
    } else {
@@ -975,7 +868,7 @@ index 1316ff3d576cac1f732138bd169d3aa66e9a9ab3..66882501e1c81c9528e896beaa28b20f
 -        static_cast<int>(tile_width * (sample_index & 1) + (sample_index >> 1)));
 -    if (is_64bpp != spv::NoResult) {
 -      sample_offset = builder_->createTriOp(
--          spv::OpSelect, type_int, is_64bpp,
+-          spv::Op::OpSelect, type_int, is_64bpp,
 -          builder_->makeIntConstant(
 -              static_cast<int>(tile_width * (sample_index & 1) + 2 * (sample_index >> 1))),
 -          sample_offset_32bpp);
@@ -985,13 +878,13 @@ index 1316ff3d576cac1f732138bd169d3aa66e9a9ab3..66882501e1c81c9528e896beaa28b20f
 +    sample_offset =
 +        builder_->makeIntConstant(static_cast<i32>(sample_row_offset + sample_column_offset_32bpp));
    }
-   return builder_->createBinOp(spv::OpIAdd, type_int, sample_0_address, sample_offset);
+   return builder_->createBinOp(spv::Op::OpIAdd, type_int, sample_0_address, sample_offset);
  }
 diff --git a/src/gpu/xenos/vulkan/render_target_cache.cpp b/src/gpu/xenos/vulkan/render_target_cache.cpp
-index 90cc169c5a0fff93a74491e4b82ea025b24c5b6f..f46cd93472503929d695fe7b16e44ffb25a41a78 100644
+index fa82a35..6ecb1cd 100644
 --- a/src/gpu/xenos/vulkan/render_target_cache.cpp
 +++ b/src/gpu/xenos/vulkan/render_target_cache.cpp
-@@ -2365,6 +2365,174 @@
+@@ -2309,6 +2309,174 @@ VulkanRenderTargetCache::GetHostRenderTargetsFramebuffer(
                .first->second;
  }
  
@@ -1027,13 +920,13 @@ index 90cc169c5a0fff93a74491e4b82ea025b24c5b6f..f46cd93472503929d695fe7b16e44ffb
 +  spv::Id guest_y = pixel_y;
 +  if (scale_x > 1) {
 +    spv::Id const_scale_x = builder.makeUintConstant(scale_x);
-+    guest_x = builder.createBinOp(spv::OpUDiv, type_uint, pixel_x, const_scale_x);
-+    result.sub_x = builder.createBinOp(spv::OpUMod, type_uint, pixel_x, const_scale_x);
++    guest_x = builder.createBinOp(spv::Op::OpUDiv, type_uint, pixel_x, const_scale_x);
++    result.sub_x = builder.createBinOp(spv::Op::OpUMod, type_uint, pixel_x, const_scale_x);
 +  }
 +  if (scale_y > 1) {
 +    spv::Id const_scale_y = builder.makeUintConstant(scale_y);
-+    guest_y = builder.createBinOp(spv::OpUDiv, type_uint, pixel_y, const_scale_y);
-+    result.sub_y = builder.createBinOp(spv::OpUMod, type_uint, pixel_y, const_scale_y);
++    guest_y = builder.createBinOp(spv::Op::OpUDiv, type_uint, pixel_y, const_scale_y);
++    result.sub_y = builder.createBinOp(spv::Op::OpUMod, type_uint, pixel_y, const_scale_y);
 +  }
 +  spv::Id const_uint_1 = builder.makeUintConstant(1);
 +  spv::Id const_uint_2 = builder.makeUintConstant(2);
@@ -1043,19 +936,19 @@ index 90cc169c5a0fff93a74491e4b82ea025b24c5b6f..f46cd93472503929d695fe7b16e44ffb
 +    // and bit 1 vertical for both.
 +    // u = ((x >> 1) << 2) | ((sample & 1) << 1) | (x & 1)
 +    result.u_guest = builder.CreateQuadOp(
-+        spv::OpBitFieldInsert, type_uint,
-+        builder.CreateQuadOp(spv::OpBitFieldInsert, type_uint, guest_x, host_sample_id,
++        spv::Op::OpBitFieldInsert, type_uint,
++        builder.CreateQuadOp(spv::Op::OpBitFieldInsert, type_uint, guest_x, host_sample_id,
 +                             const_uint_1, const_uint_1),
-+        builder.createBinOp(spv::OpShiftRightLogical, type_uint, guest_x, const_uint_1),
++        builder.createBinOp(spv::Op::OpShiftRightLogical, type_uint, guest_x, const_uint_1),
 +        const_uint_2, const_uint_30);
 +    // v = ((y >> 1) << 2) | ((sample >> 1) << 1) | (y & 1)
 +    result.v_guest = builder.CreateQuadOp(
-+        spv::OpBitFieldInsert, type_uint,
++        spv::Op::OpBitFieldInsert, type_uint,
 +        builder.CreateQuadOp(
-+            spv::OpBitFieldInsert, type_uint, guest_y,
-+            builder.createBinOp(spv::OpShiftRightLogical, type_uint, host_sample_id, const_uint_1),
++            spv::Op::OpBitFieldInsert, type_uint, guest_y,
++            builder.createBinOp(spv::Op::OpShiftRightLogical, type_uint, host_sample_id, const_uint_1),
 +            const_uint_1, const_uint_1),
-+        builder.createBinOp(spv::OpShiftRightLogical, type_uint, guest_y, const_uint_1),
++        builder.createBinOp(spv::Op::OpShiftRightLogical, type_uint, guest_y, const_uint_1),
 +        const_uint_2, const_uint_30);
 +  } else if (msaa_samples == xenos::MSAASamples::k2X) {
 +    // Guest sample 0 is the top one. Native 2x has the top at host sample
@@ -1063,22 +956,22 @@ index 90cc169c5a0fff93a74491e4b82ea025b24c5b6f..f46cd93472503929d695fe7b16e44ffb
 +    spv::Id guest_sample;
 +    if (msaa_2x_attachments_supported_) {
 +      guest_sample =
-+          builder.createBinOp(spv::OpBitwiseXor, type_uint, host_sample_id, const_uint_1);
++          builder.createBinOp(spv::Op::OpBitwiseXor, type_uint, host_sample_id, const_uint_1);
 +    } else {
 +      guest_sample =
-+          builder.createBinOp(spv::OpShiftRightLogical, type_uint, host_sample_id, const_uint_1);
++          builder.createBinOp(spv::Op::OpShiftRightLogical, type_uint, host_sample_id, const_uint_1);
 +    }
 +    // u = (x & ~2) | (sample << 1)
-+    result.u_guest = builder.CreateQuadOp(spv::OpBitFieldInsert, type_uint, guest_x, guest_sample,
++    result.u_guest = builder.CreateQuadOp(spv::Op::OpBitFieldInsert, type_uint, guest_x, guest_sample,
 +                                          const_uint_1, const_uint_1);
 +    // v = ((y >> 1) << 2) | (x & 2) | (y & 1)
 +    result.v_guest = builder.CreateQuadOp(
-+        spv::OpBitFieldInsert, type_uint,
++        spv::Op::OpBitFieldInsert, type_uint,
 +        builder.CreateQuadOp(
-+            spv::OpBitFieldInsert, type_uint, guest_y,
-+            builder.createBinOp(spv::OpShiftRightLogical, type_uint, guest_x, const_uint_1),
++            spv::Op::OpBitFieldInsert, type_uint, guest_y,
++            builder.createBinOp(spv::Op::OpShiftRightLogical, type_uint, guest_x, const_uint_1),
 +            const_uint_1, const_uint_1),
-+        builder.createBinOp(spv::OpShiftRightLogical, type_uint, guest_y, const_uint_1),
++        builder.createBinOp(spv::Op::OpShiftRightLogical, type_uint, guest_y, const_uint_1),
 +        const_uint_2, const_uint_30);
 +  } else {
 +    result.u_guest = guest_x;
@@ -1104,42 +997,42 @@ index 90cc169c5a0fff93a74491e4b82ea025b24c5b6f..f46cd93472503929d695fe7b16e44ffb
 +  if (msaa_samples >= xenos::MSAASamples::k4X) {
 +    // x = ((u >> 2) << 1) | (u & 1)
 +    guest_x = builder.CreateQuadOp(
-+        spv::OpBitFieldInsert, type_uint, coords.u_guest,
-+        builder.createBinOp(spv::OpShiftRightLogical, type_uint, coords.u_guest, const_uint_2),
++        spv::Op::OpBitFieldInsert, type_uint, coords.u_guest,
++        builder.createBinOp(spv::Op::OpShiftRightLogical, type_uint, coords.u_guest, const_uint_2),
 +        const_uint_1, const_uint_31);
 +    // y = ((v >> 2) << 1) | (v & 1)
 +    guest_y = builder.CreateQuadOp(
-+        spv::OpBitFieldInsert, type_uint, coords.v_guest,
-+        builder.createBinOp(spv::OpShiftRightLogical, type_uint, coords.v_guest, const_uint_2),
++        spv::Op::OpBitFieldInsert, type_uint, coords.v_guest,
++        builder.createBinOp(spv::Op::OpShiftRightLogical, type_uint, coords.v_guest, const_uint_2),
 +        const_uint_1, const_uint_31);
 +    // The host sample index is the guest sample index.
 +    // sample = ((u >> 1) & 1) | (v & 2)
 +    host_sample_id_out = builder.createBinOp(
-+        spv::OpBitwiseOr, type_uint,
-+        builder.createTriOp(spv::OpBitFieldUExtract, type_uint, coords.u_guest, const_uint_1,
++        spv::Op::OpBitwiseOr, type_uint,
++        builder.createTriOp(spv::Op::OpBitFieldUExtract, type_uint, coords.u_guest, const_uint_1,
 +                            const_uint_1),
-+        builder.createBinOp(spv::OpBitwiseAnd, type_uint, coords.v_guest, const_uint_2));
++        builder.createBinOp(spv::Op::OpBitwiseAnd, type_uint, coords.v_guest, const_uint_2));
 +  } else if (msaa_samples == xenos::MSAASamples::k2X) {
 +    // x = (u & ~3) | (v & 2) | (u & 1)
 +    guest_x = builder.CreateQuadOp(
-+        spv::OpBitFieldInsert, type_uint, coords.u_guest,
-+        builder.createBinOp(spv::OpShiftRightLogical, type_uint, coords.v_guest, const_uint_1),
++        spv::Op::OpBitFieldInsert, type_uint, coords.u_guest,
++        builder.createBinOp(spv::Op::OpShiftRightLogical, type_uint, coords.v_guest, const_uint_1),
 +        const_uint_1, const_uint_1);
 +    // y = ((v >> 2) << 1) | (v & 1)
 +    guest_y = builder.CreateQuadOp(
-+        spv::OpBitFieldInsert, type_uint, coords.v_guest,
-+        builder.createBinOp(spv::OpShiftRightLogical, type_uint, coords.v_guest, const_uint_2),
++        spv::Op::OpBitFieldInsert, type_uint, coords.v_guest,
++        builder.createBinOp(spv::Op::OpShiftRightLogical, type_uint, coords.v_guest, const_uint_2),
 +        const_uint_1, const_uint_31);
 +    // Guest sample 0 is the top one.
 +    // sample = (u >> 1) & 1
-+    spv::Id guest_sample = builder.createTriOp(spv::OpBitFieldUExtract, type_uint, coords.u_guest,
++    spv::Id guest_sample = builder.createTriOp(spv::Op::OpBitFieldUExtract, type_uint, coords.u_guest,
 +                                               const_uint_1, const_uint_1);
 +    if (msaa_2x_attachments_supported_) {
 +      host_sample_id_out =
-+          builder.createBinOp(spv::OpBitwiseXor, type_uint, guest_sample, const_uint_1);
++          builder.createBinOp(spv::Op::OpBitwiseXor, type_uint, guest_sample, const_uint_1);
 +    } else {
 +      // The guest sample 1 is the host sample 3 when 2x is emulated as 4x.
-+      host_sample_id_out = builder.CreateQuadOp(spv::OpBitFieldInsert, type_uint, guest_sample,
++      host_sample_id_out = builder.CreateQuadOp(spv::Op::OpBitFieldInsert, type_uint, guest_sample,
 +                                                guest_sample, const_uint_1, const_uint_1);
 +    }
 +  } else {
@@ -1150,262 +1043,69 @@ index 90cc169c5a0fff93a74491e4b82ea025b24c5b6f..f46cd93472503929d695fe7b16e44ffb
 +  if (scale_x > 1) {
 +    REX_ASSERT(coords.sub_x != spv::NoResult);
 +    pixel_x_out = builder.createBinOp(
-+        spv::OpIAdd, type_uint,
-+        builder.createBinOp(spv::OpIMul, type_uint, guest_x, builder.makeUintConstant(scale_x)),
++        spv::Op::OpIAdd, type_uint,
++        builder.createBinOp(spv::Op::OpIMul, type_uint, guest_x, builder.makeUintConstant(scale_x)),
 +        coords.sub_x);
 +  }
 +  pixel_y_out = guest_y;
 +  if (scale_y > 1) {
 +    REX_ASSERT(coords.sub_y != spv::NoResult);
 +    pixel_y_out = builder.createBinOp(
-+        spv::OpIAdd, type_uint,
-+        builder.createBinOp(spv::OpIMul, type_uint, guest_y, builder.makeUintConstant(scale_y)),
++        spv::Op::OpIAdd, type_uint,
++        builder.createBinOp(spv::Op::OpIMul, type_uint, guest_y, builder.makeUintConstant(scale_y)),
 +        coords.sub_y);
 +  }
 +}
  
  VkShaderModule VulkanRenderTargetCache::GetTransferShader(TransferShaderKey key) {
    auto shader_it = transfer_shaders_.find(key);
-@@ -2730,177 +2898,35 @@
-   spv::Id source_tile_pixel_x = dest_tile_pixel_x;
-   spv::Id source_tile_pixel_y = dest_tile_pixel_y;
-   spv::Id source_color_half = spv::NoResult;
--  if (!source_is_64bpp && dest_is_64bpp) {
--    if (key.source_msaa_samples >= xenos::MSAASamples::k4X) {
--      if (key.dest_msaa_samples >= xenos::MSAASamples::k4X) {
--        source_sample_id = builder.createBinOp(spv::OpBitwiseAnd, type_uint, dest_sample_id,
--                                               builder.makeUintConstant(1 << 1));
--        source_tile_pixel_x = builder.CreateQuadOp(spv::OpBitFieldInsert, type_uint, dest_sample_id,
--                                                   dest_tile_pixel_x, builder.makeUintConstant(1),
--                                                   builder.makeUintConstant(31));
--      } else if (key.dest_msaa_samples == xenos::MSAASamples::k2X) {
--        if (msaa_2x_attachments_supported_) {
--          source_sample_id =
--              builder.createBinOp(spv::OpShiftLeftLogical, type_uint,
--                                  builder.createBinOp(spv::OpBitwiseXor, type_uint, dest_sample_id,
--                                                      builder.makeUintConstant(1)),
--                                  builder.makeUintConstant(1));
--        } else {
--          source_sample_id = builder.createBinOp(spv::OpBitwiseAnd, type_uint, dest_sample_id,
--                                                 builder.makeUintConstant(1 << 1));
--        }
--      } else {
--        source_sample_id = builder.CreateQuadOp(
--            spv::OpBitFieldInsert, type_uint, builder.makeUintConstant(0), dest_tile_pixel_y,
--            builder.makeUintConstant(1), builder.makeUintConstant(1));
--        source_tile_pixel_y = builder.createBinOp(spv::OpShiftRightLogical, type_uint,
--                                                  dest_tile_pixel_y, builder.makeUintConstant(1));
--      }
--    } else {
--      if (key.dest_msaa_samples >= xenos::MSAASamples::k4X) {
--        source_tile_pixel_x = builder.CreateQuadOp(
--            spv::OpBitFieldInsert, type_uint,
--            builder.createBinOp(spv::OpShiftLeftLogical, type_uint, dest_tile_pixel_x,
--                                builder.makeUintConstant(2)),
--            dest_sample_id, builder.makeUintConstant(1), builder.makeUintConstant(1));
--      } else {
--        source_tile_pixel_x = builder.createBinOp(spv::OpShiftLeftLogical, type_uint,
--                                                  dest_tile_pixel_x, builder.makeUintConstant(1));
--      }
--    }
--  } else if (source_is_64bpp && !dest_is_64bpp) {
--    if (key.dest_msaa_samples >= xenos::MSAASamples::k4X) {
--      if (key.source_msaa_samples >= xenos::MSAASamples::k4X) {
--        source_sample_id = builder.CreateQuadOp(spv::OpBitFieldInsert, type_uint, dest_sample_id,
--                                                dest_tile_pixel_x, builder.makeUintConstant(0),
--                                                builder.makeUintConstant(1));
--        source_tile_pixel_x = builder.createBinOp(spv::OpShiftRightLogical, type_uint,
--                                                  dest_tile_pixel_x, builder.makeUintConstant(1));
--      } else {
--      }
--      source_color_half = builder.createBinOp(spv::OpBitwiseAnd, type_uint, dest_sample_id,
-+  if (key.source_msaa_samples != key.dest_msaa_samples || source_is_64bpp != dest_is_64bpp) {
-+    // Remap the destination view sample to the source view using the canonical
-+    // coordinates (both views are in the source scale space here).
-+    CanonicalSampleCoords canonical =
-+        CanonicalizeSample(builder, type_uint, key.dest_msaa_samples,
-+                           msaa_2x_attachments_supported_, dest_tile_pixel_x, dest_tile_pixel_y,
-+                           dest_sample_id, GetDrawResolutionScaleX(), GetDrawResolutionScaleY());
-+    if (dest_is_64bpp && !source_is_64bpp) {
-+      // The low 32bpp half of the 64bpp destination sample is obtained from
-+      // the source pixel at u = 2 * u_64bpp, and the high half comes from the
-+      // horizontally adjacent source pixel later.
-+      canonical.u_guest = builder.createBinOp(spv::OpShiftLeftLogical, type_uint, canonical.u_guest,
+@@ -2730,38 +2898,14 @@ VkShaderModule VulkanRenderTargetCache::GetTransferShader(TransferShaderKey key)
+       }
+       source_color_half = builder.createBinOp(spv::Op::OpBitwiseAnd, type_uint, dest_sample_id,
                                                builder.makeUintConstant(1));
 -    } else {
 -      if (key.source_msaa_samples >= xenos::MSAASamples::k4X) {
 -        source_sample_id =
--            builder.createTriOp(spv::OpBitFieldUExtract, type_uint, dest_tile_pixel_x,
+-            builder.createTriOp(spv::Op::OpBitFieldUExtract, type_uint, dest_tile_pixel_x,
 -                                builder.makeUintConstant(1), builder.makeUintConstant(1));
 -        if (key.dest_msaa_samples == xenos::MSAASamples::k2X) {
 -          if (msaa_2x_attachments_supported_) {
 -            source_sample_id = builder.CreateQuadOp(
--                spv::OpBitFieldInsert, type_uint, source_sample_id,
--                builder.createBinOp(spv::OpBitwiseXor, type_uint, dest_sample_id,
+-                spv::Op::OpBitFieldInsert, type_uint, source_sample_id,
+-                builder.createBinOp(spv::Op::OpBitwiseXor, type_uint, dest_sample_id,
 -                                    builder.makeUintConstant(1)),
 -                builder.makeUintConstant(1), builder.makeUintConstant(1));
 -          } else {
 -            source_sample_id = builder.CreateQuadOp(
--                spv::OpBitFieldInsert, type_uint, dest_sample_id, source_sample_id,
+-                spv::Op::OpBitFieldInsert, type_uint, dest_sample_id, source_sample_id,
 -                builder.makeUintConstant(0), builder.makeUintConstant(1));
 -          }
 -        } else {
 -          source_sample_id = builder.CreateQuadOp(
--              spv::OpBitFieldInsert, type_uint, source_sample_id, source_tile_pixel_y,
+-              spv::Op::OpBitFieldInsert, type_uint, source_sample_id, source_tile_pixel_y,
 -              builder.makeUintConstant(1), builder.makeUintConstant(1));
--          source_tile_pixel_y = builder.createBinOp(spv::OpShiftRightLogical, type_uint,
+-          source_tile_pixel_y = builder.createBinOp(spv::Op::OpShiftRightLogical, type_uint,
 -                                                    dest_tile_pixel_y, builder.makeUintConstant(1));
 -        }
--        source_tile_pixel_x = builder.createBinOp(spv::OpShiftRightLogical, type_uint,
+-        source_tile_pixel_x = builder.createBinOp(spv::Op::OpShiftRightLogical, type_uint,
 -                                                  dest_tile_pixel_x, builder.makeUintConstant(2));
 -      } else {
--        source_tile_pixel_x = builder.createBinOp(spv::OpShiftRightLogical, type_uint,
+-        source_tile_pixel_x = builder.createBinOp(spv::Op::OpShiftRightLogical, type_uint,
 -                                                  dest_tile_pixel_x, builder.makeUintConstant(1));
 -      }
--      source_color_half = builder.createBinOp(spv::OpBitwiseAnd, type_uint, dest_tile_pixel_x,
+-      source_color_half = builder.createBinOp(spv::Op::OpBitwiseAnd, type_uint, dest_tile_pixel_x,
 +    } else if (!dest_is_64bpp && source_is_64bpp) {
 +      // The 32bpp destination sample is one half of the 64bpp source sample
 +      // at u = u_32bpp >> 1.
 +      // Half from the destination horizontal sample index.
-+      source_color_half = builder.createBinOp(spv::OpBitwiseAnd, type_uint, canonical.u_guest,
++      source_color_half = builder.createBinOp(spv::Op::OpBitwiseAnd, type_uint, canonical.u_guest,
                                                builder.makeUintConstant(1));
--    }
--    REX_ASSERT(source_color_half != spv::NoResult);
--  } else {
--    if (key.source_msaa_samples != key.dest_msaa_samples) {
--      if (key.source_msaa_samples >= xenos::MSAASamples::k4X) {
--        if (key.dest_msaa_samples == xenos::MSAASamples::k2X) {
--          if (msaa_2x_attachments_supported_) {
--            source_sample_id = builder.CreateQuadOp(
--                spv::OpBitFieldInsert, type_uint, dest_tile_pixel_x,
--                builder.createBinOp(spv::OpBitwiseXor, type_uint, dest_sample_id,
--                                    builder.makeUintConstant(1)),
--                builder.makeUintConstant(1), builder.makeUintConstant(31));
--          } else {
--            source_sample_id = builder.CreateQuadOp(
--                spv::OpBitFieldInsert, type_uint, dest_sample_id, dest_tile_pixel_x,
--                builder.makeUintConstant(0), builder.makeUintConstant(1));
--          }
--          source_tile_pixel_x = builder.createBinOp(spv::OpShiftRightLogical, type_uint,
--                                                    dest_tile_pixel_x, builder.makeUintConstant(1));
--        } else {
--          source_sample_id = builder.CreateQuadOp(
--              spv::OpBitFieldInsert, type_uint,
--              builder.createBinOp(spv::OpBitwiseAnd, type_uint, dest_tile_pixel_x,
--                                  builder.makeUintConstant(1)),
--              dest_tile_pixel_y, builder.makeUintConstant(1), builder.makeUintConstant(1));
--          source_tile_pixel_x = builder.createBinOp(spv::OpShiftRightLogical, type_uint,
--                                                    dest_tile_pixel_x, builder.makeUintConstant(1));
--          source_tile_pixel_y = builder.createBinOp(spv::OpShiftRightLogical, type_uint,
--                                                    dest_tile_pixel_y, builder.makeUintConstant(1));
--        }
--      } else {
--        if (key.dest_msaa_samples >= xenos::MSAASamples::k4X) {
--          source_tile_pixel_x = builder.CreateQuadOp(
--              spv::OpBitFieldInsert, type_uint, dest_sample_id, dest_tile_pixel_x,
--              builder.makeUintConstant(1), builder.makeUintConstant(31));
--        }
--      }
--    }
--  }
--  if (key.source_msaa_samples < xenos::MSAASamples::k4X &&
--      key.source_msaa_samples != key.dest_msaa_samples) {
--    if (key.dest_msaa_samples >= xenos::MSAASamples::k4X) {
--      if (key.source_msaa_samples == xenos::MSAASamples::k2X) {
--        source_sample_id = builder.createBinOp(spv::OpShiftRightLogical, type_uint, dest_sample_id,
--                                               builder.makeUintConstant(1));
--        if (msaa_2x_attachments_supported_) {
--          source_sample_id = builder.createBinOp(spv::OpBitwiseXor, type_uint, source_sample_id,
--                                                 builder.makeUintConstant(1));
--        } else {
--          source_sample_id = builder.CreateQuadOp(
--              spv::OpBitFieldInsert, type_uint, source_sample_id, source_sample_id,
--              builder.makeUintConstant(1), builder.makeUintConstant(1));
--        }
--      } else {
--        source_tile_pixel_y = builder.CreateQuadOp(
--            spv::OpBitFieldInsert, type_uint,
--            builder.createBinOp(spv::OpShiftRightLogical, type_uint, dest_sample_id,
--                                builder.makeUintConstant(1)),
--            dest_tile_pixel_y, builder.makeUintConstant(1), builder.makeUintConstant(31));
--      }
--    } else {
--      if (key.source_msaa_samples == xenos::MSAASamples::k2X) {
--        source_sample_id = builder.createBinOp(spv::OpBitwiseAnd, type_uint, dest_tile_pixel_y,
--                                               builder.makeUintConstant(1));
--        if (msaa_2x_attachments_supported_) {
--          source_sample_id = builder.createBinOp(spv::OpBitwiseXor, type_uint, source_sample_id,
--                                                 builder.makeUintConstant(1));
--        } else {
--          source_sample_id = builder.CreateQuadOp(
--              spv::OpBitFieldInsert, type_uint, source_sample_id, source_sample_id,
--              builder.makeUintConstant(1), builder.makeUintConstant(1));
--        }
--        source_tile_pixel_y = builder.createBinOp(spv::OpShiftRightLogical, type_uint,
--                                                  dest_tile_pixel_y, builder.makeUintConstant(1));
--      } else {
--        if (msaa_2x_attachments_supported_) {
--          source_tile_pixel_y = builder.CreateQuadOp(
--              spv::OpBitFieldInsert, type_uint,
--              builder.createBinOp(spv::OpBitwiseXor, type_uint, dest_sample_id,
--                                  builder.makeUintConstant(1)),
--              dest_tile_pixel_y, builder.makeUintConstant(1), builder.makeUintConstant(31));
--        } else {
--          source_tile_pixel_y = builder.CreateQuadOp(
--              spv::OpBitFieldInsert, type_uint,
--              builder.createBinOp(spv::OpShiftRightLogical, type_uint, dest_sample_id,
--                                  builder.makeUintConstant(1)),
--              dest_tile_pixel_y, builder.makeUintConstant(1), builder.makeUintConstant(31));
--        }
--      }
-+      canonical.u_guest = builder.createBinOp(spv::OpShiftRightLogical, type_uint,
++      canonical.u_guest = builder.createBinOp(spv::Op::OpShiftRightLogical, type_uint,
 +                                              canonical.u_guest, builder.makeUintConstant(1));
-+    }
-+    spv::Id source_host_sample_id;
-+    DecanonicalizeSample(builder, type_uint, key.source_msaa_samples,
-+                         msaa_2x_attachments_supported_, canonical, GetDrawResolutionScaleX(),
-+                         GetDrawResolutionScaleY(), source_tile_pixel_x, source_tile_pixel_y,
-+                         source_host_sample_id);
-+    if (source_host_sample_id != spv::NoResult) {
-+      source_sample_id = source_host_sample_id;
      }
-   }
- 
-@@ -2993,27 +3019,27 @@
+     REX_ASSERT(source_color_half != spv::NoResult);
    } else {
-     source_texture_parameters.lod = builder.makeIntConstant(0);
-   }
--  bool source_load_is_two_32bpp_samples = !source_is_64bpp && dest_is_64bpp;
--  if (source_load_is_two_32bpp_samples) {
--    if (key.source_msaa_samples >= xenos::MSAASamples::k4X) {
--      source_coordinates[1] = source_coordinates[0];
--      source_sample_ids_int[1] = builder.createBinOp(
--          spv::OpBitwiseOr, type_int, source_sample_ids_int[0], builder.makeIntConstant(1));
--    } else {
--      id_vector_temp.clear();
--      id_vector_temp.push_back(builder.createBinOp(spv::OpBitwiseOr, type_int, source_pixel_x_int,
--                                                   builder.makeIntConstant(1)));
--      id_vector_temp.push_back(source_pixel_y_int);
--      source_coordinates[1] = builder.createCompositeConstruct(type_int2, id_vector_temp);
--      source_sample_ids_int[1] = source_sample_ids_int[0];
--    }
-+  // Go to the next sample or pixel along X if need to load two dwords.
-+  // The high 32bpp half of a 64bpp destination sample is identical to the
-+  // sample of the horizontally adjacent source pixel since each canonical
-+  // sample column of a single 64bpp value decodes to the same sample of two
-+  // horizontally adjacent pixels, regardless of sample count.
-+  bool source_load_is_two_32bpp_halves = !source_is_64bpp && dest_is_64bpp;
-+  if (source_load_is_two_32bpp_halves) {
-+    id_vector_temp.clear();
-+    id_vector_temp.push_back(
-+        builder.createBinOp(spv::OpIAdd, type_int, source_pixel_x_int,
-+                            builder.makeIntConstant(static_cast<i32>(GetDrawResolutionScaleX()))));
-+    id_vector_temp.push_back(source_pixel_y_int);
-+    source_coordinates[1] = builder.createCompositeConstruct(type_int2, id_vector_temp);
-+    source_sample_ids_int[1] = source_sample_ids_int[0];
-   }
-   spv::Id source_color[2][4] = {};
-   if (source_color_texture != spv::NoResult) {
+@@ -2955,7 +3099,7 @@ VkShaderModule VulkanRenderTargetCache::GetTransferShader(TransferShaderKey key)
      source_texture_parameters.sampler = builder.createLoad(source_color_texture, spv::NoPrecision);
      REX_ASSERT(source_color_component_type != spv::NoType);
      spv::Id source_color_vec4_type = builder.makeVectorType(source_color_component_type, 4);
@@ -1414,7 +1114,7 @@ index 90cc169c5a0fff93a74491e4b82ea025b24c5b6f..f46cd93472503929d695fe7b16e44ffb
        source_texture_parameters.coords = source_coordinates[i];
        source_texture_parameters.sample = source_sample_ids_int[i];
        spv::Id source_color_vec4 = builder.createTextureCall(
-@@ -3032,7 +3058,7 @@
+@@ -2974,7 +3118,7 @@ VkShaderModule VulkanRenderTargetCache::GetTransferShader(TransferShaderKey key)
    spv::Id source_depth_float[2] = {};
    if (source_depth_texture != spv::NoResult) {
      source_texture_parameters.sampler = builder.createLoad(source_depth_texture, spv::NoPrecision);
@@ -1423,7 +1123,7 @@ index 90cc169c5a0fff93a74491e4b82ea025b24c5b6f..f46cd93472503929d695fe7b16e44ffb
        source_texture_parameters.coords = source_coordinates[i];
        source_texture_parameters.sample = source_sample_ids_int[i];
        source_depth_float[i] = builder.createCompositeExtract(
-@@ -3045,7 +3071,7 @@
+@@ -2987,7 +3131,7 @@ VkShaderModule VulkanRenderTargetCache::GetTransferShader(TransferShaderKey key)
    if (source_stencil_texture != spv::NoResult) {
      source_texture_parameters.sampler =
          builder.createLoad(source_stencil_texture, spv::NoPrecision);
@@ -1432,231 +1132,3 @@ index 90cc169c5a0fff93a74491e4b82ea025b24c5b6f..f46cd93472503929d695fe7b16e44ffb
        source_texture_parameters.coords = source_coordinates[i];
        source_texture_parameters.sample = source_sample_ids_int[i];
        source_stencil[i] = builder.createCompositeExtract(
-@@ -3754,102 +3780,18 @@
-             spv::Id host_depth_source_tile_pixel_x = dest_tile_pixel_x;
-             spv::Id host_depth_source_tile_pixel_y = dest_tile_pixel_y;
-             if (key.host_depth_source_msaa_samples != key.dest_msaa_samples) {
--              if (key.host_depth_source_msaa_samples >= xenos::MSAASamples::k4X) {
--                if (key.dest_msaa_samples == xenos::MSAASamples::k2X) {
--                  if (msaa_2x_attachments_supported_) {
--                    host_depth_source_sample_id = builder.CreateQuadOp(
--                        spv::OpBitFieldInsert, type_uint, dest_tile_pixel_x,
--                        builder.createBinOp(spv::OpBitwiseXor, type_uint, dest_sample_id,
--                                            builder.makeUintConstant(1)),
--                        builder.makeUintConstant(1), builder.makeUintConstant(31));
--                  } else {
--                    host_depth_source_sample_id = builder.CreateQuadOp(
--                        spv::OpBitFieldInsert, type_uint, dest_sample_id, dest_tile_pixel_x,
--                        builder.makeUintConstant(0), builder.makeUintConstant(1));
--                  }
--                  host_depth_source_tile_pixel_x =
--                      builder.createBinOp(spv::OpShiftRightLogical, type_uint, dest_tile_pixel_x,
--                                          builder.makeUintConstant(1));
--                } else {
--                  host_depth_source_sample_id = builder.CreateQuadOp(
--                      spv::OpBitFieldInsert, type_uint,
--                      builder.createBinOp(spv::OpBitwiseAnd, type_uint, dest_tile_pixel_x,
--                                          builder.makeUintConstant(1)),
--                      dest_tile_pixel_y, builder.makeUintConstant(1), builder.makeUintConstant(1));
--                  host_depth_source_tile_pixel_x =
--                      builder.createBinOp(spv::OpShiftRightLogical, type_uint, dest_tile_pixel_x,
--                                          builder.makeUintConstant(1));
--                  host_depth_source_tile_pixel_y =
--                      builder.createBinOp(spv::OpShiftRightLogical, type_uint, dest_tile_pixel_y,
--                                          builder.makeUintConstant(1));
--                }
--              } else {
--                if (key.dest_msaa_samples >= xenos::MSAASamples::k4X) {
--                  host_depth_source_tile_pixel_x = builder.CreateQuadOp(
--                      spv::OpBitFieldInsert, type_uint, dest_sample_id, dest_tile_pixel_x,
--                      builder.makeUintConstant(1), builder.makeUintConstant(31));
--                }
--              }
--              if (key.host_depth_source_msaa_samples < xenos::MSAASamples::k4X) {
--                if (key.dest_msaa_samples >= xenos::MSAASamples::k4X) {
--                  if (key.host_depth_source_msaa_samples == xenos::MSAASamples::k2X) {
--                    host_depth_source_sample_id =
--                        builder.createBinOp(spv::OpShiftRightLogical, type_uint, dest_sample_id,
--                                            builder.makeUintConstant(1));
--                    if (msaa_2x_attachments_supported_) {
--                      host_depth_source_sample_id = builder.createBinOp(
--                          spv::OpBitwiseXor, type_uint, host_depth_source_sample_id,
--                          builder.makeUintConstant(1));
--                    } else {
--                      host_depth_source_sample_id = builder.CreateQuadOp(
--                          spv::OpBitFieldInsert, type_uint, host_depth_source_sample_id,
--                          host_depth_source_sample_id, builder.makeUintConstant(1),
--                          builder.makeUintConstant(1));
--                    }
--                  } else {
--                    host_depth_source_tile_pixel_y = builder.CreateQuadOp(
--                        spv::OpBitFieldInsert, type_uint,
--                        builder.createBinOp(spv::OpShiftRightLogical, type_uint, dest_sample_id,
--                                            builder.makeUintConstant(1)),
--                        dest_tile_pixel_y, builder.makeUintConstant(1),
--                        builder.makeUintConstant(31));
--                  }
--                } else {
--                  if (key.host_depth_source_msaa_samples == xenos::MSAASamples::k2X) {
--                    host_depth_source_sample_id =
--                        builder.createBinOp(spv::OpBitwiseAnd, type_uint, dest_tile_pixel_y,
--                                            builder.makeUintConstant(1));
--                    if (msaa_2x_attachments_supported_) {
--                      host_depth_source_sample_id = builder.createBinOp(
--                          spv::OpBitwiseXor, type_uint, host_depth_source_sample_id,
--                          builder.makeUintConstant(1));
--                    } else {
--                      host_depth_source_sample_id = builder.CreateQuadOp(
--                          spv::OpBitFieldInsert, type_uint, host_depth_source_sample_id,
--                          host_depth_source_sample_id, builder.makeUintConstant(1),
--                          builder.makeUintConstant(1));
--                    }
--                    host_depth_source_tile_pixel_y =
--                        builder.createBinOp(spv::OpShiftRightLogical, type_uint, dest_tile_pixel_y,
--                                            builder.makeUintConstant(1));
--                  } else {
--                    if (msaa_2x_attachments_supported_) {
--                      host_depth_source_tile_pixel_y = builder.CreateQuadOp(
--                          spv::OpBitFieldInsert, type_uint,
--                          builder.createBinOp(spv::OpBitwiseXor, type_uint, dest_sample_id,
--                                              builder.makeUintConstant(1)),
--                          dest_tile_pixel_y, builder.makeUintConstant(1),
--                          builder.makeUintConstant(31));
--                    } else {
--                      host_depth_source_tile_pixel_y = builder.CreateQuadOp(
--                          spv::OpBitFieldInsert, type_uint,
--                          builder.createBinOp(spv::OpShiftRightLogical, type_uint, dest_sample_id,
--                                              builder.makeUintConstant(1)),
--                          dest_tile_pixel_y, builder.makeUintConstant(1),
--                          builder.makeUintConstant(31));
--                    }
--                  }
--                }
-+              CanonicalSampleCoords host_depth_canonical = CanonicalizeSample(
-+                  builder, type_uint, key.dest_msaa_samples, msaa_2x_attachments_supported_,
-+                  dest_tile_pixel_x, dest_tile_pixel_y, dest_sample_id, GetDrawResolutionScaleX(),
-+                  GetDrawResolutionScaleY());
-+              spv::Id host_depth_remapped_sample_id;
-+              DecanonicalizeSample(builder, type_uint, key.host_depth_source_msaa_samples,
-+                                   msaa_2x_attachments_supported_, host_depth_canonical,
-+                                   GetDrawResolutionScaleX(), GetDrawResolutionScaleY(),
-+                                   host_depth_source_tile_pixel_x, host_depth_source_tile_pixel_y,
-+                                   host_depth_remapped_sample_id);
-+              if (host_depth_remapped_sample_id != spv::NoResult) {
-+                host_depth_source_sample_id = host_depth_remapped_sample_id;
-               }
-             }
-             REX_ASSERT(push_constants_member_host_depth_address != UINT32_MAX);
-@@ -5365,31 +5307,100 @@
-   spv::Id source_pixel_x = source_sample_x, source_pixel_y = source_sample_y;
-   spv::Id source_sample_id = spv::NoResult;
-   if (source_is_multisampled) {
-+    // source_sample_x/y hold the canonical sample coordinates within the
-+    // EDRAM layout. Convert them into the pixel and the sample of the
-+    // multisampled view using the canonical layout formulas, at guest pixel
-+    // granularity when the layout is scaled.
-+    u32 layout_scale_x = GetDrawResolutionScaleX();
-+    u32 layout_scale_y = GetDrawResolutionScaleY();
-+    bool layout_scaled = layout_scale_x > 1 || layout_scale_y > 1;
-     spv::Id const_uint_1 = builder.makeUintConstant(1);
--    source_pixel_y =
--        builder.createBinOp(spv::OpShiftRightLogical, type_uint, source_sample_y, const_uint_1);
-+    spv::Id const_uint_2 = builder.makeUintConstant(2);
-+    spv::Id canonical_u = source_sample_x;
-+    spv::Id canonical_v = source_sample_y;
-+    spv::Id subpixel_x = spv::NoResult, subpixel_y = spv::NoResult;
-+    spv::Id const_layout_scale_x = spv::NoResult;
-+    spv::Id const_layout_scale_y = spv::NoResult;
-+    if (layout_scaled) {
-+      const_layout_scale_x = builder.makeUintConstant(layout_scale_x);
-+      const_layout_scale_y = builder.makeUintConstant(layout_scale_y);
-+      canonical_u =
-+          builder.createBinOp(spv::OpUDiv, type_uint, source_sample_x, const_layout_scale_x);
-+      subpixel_x =
-+          builder.createBinOp(spv::OpUMod, type_uint, source_sample_x, const_layout_scale_x);
-+      canonical_v =
-+          builder.createBinOp(spv::OpUDiv, type_uint, source_sample_y, const_layout_scale_y);
-+      subpixel_y =
-+          builder.createBinOp(spv::OpUMod, type_uint, source_sample_y, const_layout_scale_y);
-+    }
-     if (key.msaa_samples >= xenos::MSAASamples::k4X) {
--      source_pixel_x =
--          builder.createBinOp(spv::OpShiftRightLogical, type_uint, source_sample_x, const_uint_1);
-+      // 4x MSAA source texture sample index - bit 0 for horizontal, bit 1 for
-       // The 4x sample index has the horizontal sample in bit 0 and the vertical one in bit 1.
--      source_sample_id = builder.CreateQuadOp(
--          spv::OpBitFieldInsert, type_uint,
--          builder.createBinOp(spv::OpBitwiseAnd, type_uint, source_sample_x, const_uint_1),
--          source_sample_y, const_uint_1, const_uint_1);
-+      // 4x MSAA source texture sample index - bit 0 for horizontal, bit 1 for
-+      // vertical, same as the canonical layout.
-+      // sample = ((u >> 1) & 1) | (((v >> 1) & 1) << 1)
-+      source_sample_id =
-+          builder.CreateQuadOp(spv::OpBitFieldInsert, type_uint,
-+                               builder.createTriOp(spv::OpBitFieldUExtract, type_uint, canonical_u,
-+                                                   const_uint_1, const_uint_1),
-+                               builder.createTriOp(spv::OpBitFieldUExtract, type_uint, canonical_v,
-+                                                   const_uint_1, const_uint_1),
-+                               const_uint_1, const_uint_1);
-+      // Guest pixel per axis = ((c >> 2) << 1) | (c & 1).
-+      source_pixel_x = builder.CreateQuadOp(
-+          spv::OpBitFieldInsert, type_uint, canonical_u,
-+          builder.createBinOp(spv::OpShiftRightLogical, type_uint, canonical_u, const_uint_2),
-+          const_uint_1, builder.makeUintConstant(31));
-+      source_pixel_y = builder.CreateQuadOp(
-+          spv::OpBitFieldInsert, type_uint, canonical_v,
-+          builder.createBinOp(spv::OpShiftRightLogical, type_uint, canonical_v, const_uint_2),
-+          const_uint_1, builder.makeUintConstant(31));
-     } else {
--      // The 2x sample index is converted from the guest to Vulkan standard sample locations.
-+      // At 2x the guest sample sits in canonical U bit 1 and one guest pixel
-+      // X bit sits in canonical V bit 1. Convert the guest sample index to
-+      // the Vulkan standard sample order.
-       source_sample_id = builder.createTriOp(
-           spv::OpSelect, type_uint,
-           builder.createBinOp(
-               spv::OpINotEqual, builder.makeBoolType(),
--              builder.createBinOp(spv::OpBitwiseAnd, type_uint, source_sample_y, const_uint_1),
-+              builder.createBinOp(spv::OpBitwiseAnd, type_uint, canonical_u, const_uint_2),
-               const_uint_0),
-           builder.makeUintConstant(
-               draw_state::GetD3D10SampleIndexForGuest2xMSAA(1, msaa_2x_attachments_supported_)),
-           builder.makeUintConstant(
-               draw_state::GetD3D10SampleIndexForGuest2xMSAA(0, msaa_2x_attachments_supported_)));
--    }
--  }
-+      // Guest pixel X = (u & ~2) | (v & 2).
-+      source_pixel_x = builder.createBinOp(
-+          spv::OpBitwiseOr, type_uint,
-+          builder.createBinOp(spv::OpBitwiseAnd, type_uint, canonical_u,
-+                              builder.makeUintConstant(~static_cast<u32>(2))),
-+          builder.createBinOp(spv::OpBitwiseAnd, type_uint, canonical_v, const_uint_2));
-+      // Guest pixel Y = ((v & ~3) >> 1) | (v & 1).
-+      source_pixel_y = builder.createBinOp(
-+          spv::OpBitwiseOr, type_uint,
-+          builder.createBinOp(spv::OpShiftRightLogical, type_uint,
-+                              builder.createBinOp(spv::OpBitwiseAnd, type_uint, canonical_v,
-+                                                  builder.makeUintConstant(~static_cast<u32>(3))),
-+                              const_uint_1),
-+          builder.createBinOp(spv::OpBitwiseAnd, type_uint, canonical_v, const_uint_1));
-+    }
-+    if (layout_scaled) {
-+      // Scaled source in the scaled layout. Restore the subpixel position.
-+      source_pixel_x = builder.createBinOp(
-+          spv::OpIAdd, type_uint,
-+          builder.createBinOp(spv::OpIMul, type_uint, source_pixel_x, const_layout_scale_x),
-+          subpixel_x);
-+      source_pixel_y = builder.createBinOp(
-+          spv::OpIAdd, type_uint,
-+          builder.createBinOp(spv::OpIMul, type_uint, source_pixel_y, const_layout_scale_y),
-+          subpixel_y);
-+    }
-+    // With a native source and a scaled layout, the guest pixel position comes
-+    // directly from the source texture position, and all the scaled sample
-+    // slots covering one guest sample receive its value.
-+  }
-+
-+  // Load the source, and pack the value into one or two 32-bit integers.
- 
-   spv::Id packed[2] = {};
-   spv::Builder::TextureParameters source_texture_parameters = {};

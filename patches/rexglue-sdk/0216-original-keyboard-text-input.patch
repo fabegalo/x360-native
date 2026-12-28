@@ -1,8 +1,8 @@
 diff --git a/include/rex/hid/input_system.h b/include/rex/hid/input_system.h
-index 6a34d27b23f878d769846c30e35d9e6699aef1ea..2811aac109fb9d1df504547fc47cd7e96452e013 100644
+index 6a34d27..2811aac 100644
 --- a/include/rex/hid/input_system.h
 +++ b/include/rex/hid/input_system.h
-@@ -56,6 +56,8 @@
+@@ -56,6 +56,8 @@ class REX_HID_API InputSettings final : public SettingOwner {
   */
  REX_DECLARE_INTERFACE(IInputSystem, 9)
    static constexpr u32 kMaxUsers = 4;
@@ -12,10 +12,10 @@ index 6a34d27b23f878d769846c30e35d9e6699aef1ea..2811aac109fb9d1df504547fc47cd7e9
    /** The user value for GetKeystroke that takes a keystroke from any user. */
    static constexpr u32 kAnyUser = 0xFF;
 diff --git a/include/rex/ui/ui_system.h b/include/rex/ui/ui_system.h
-index 352aa0ec0768af0de6db1ec757dbc57d0c7970ee..75c4a61db107ba8ea3d3669bcebbb18a06be2b9f 100644
+index d78d1a9..1610208 100644
 --- a/include/rex/ui/ui_system.h
 +++ b/include/rex/ui/ui_system.h
-@@ -156,6 +156,8 @@
+@@ -156,6 +156,8 @@ class REX_UI_API UISettings final : public SettingOwner {
  REX_DECLARE_INTERFACE(IUISystem, 6)
  /** Returns the player's UI settings. */
    virtual UISettings& GetSettings() = 0;
@@ -25,7 +25,7 @@ index 352aa0ec0768af0de6db1ec757dbc57d0c7970ee..75c4a61db107ba8ea3d3669bcebbb18a
    /**
     * Reports whether there is no display. Any thread.
 diff --git a/src/hid/input_internal.h b/src/hid/input_internal.h
-index 2c5125329c9428c070582d1630a57b500477b15d..1c91e53d5a8dfba9686bd83fbb7e4f040bda33a8 100644
+index 2c51253..1c91e53 100644
 --- a/src/hid/input_internal.h
 +++ b/src/hid/input_internal.h
 @@ -225,6 +225,7 @@ class KeyboardMousePad final : public rex::hid::IInputDriver {
@@ -47,7 +47,7 @@ index 2c5125329c9428c070582d1630a57b500477b15d..1c91e53d5a8dfba9686bd83fbb7e4f04
    f32 mouse_dy_ = 0.0f;
    std::deque<rex::hid::PadKeystroke> queue_;
 diff --git a/src/hid/input_system.cpp b/src/hid/input_system.cpp
-index ca8e1de517cde076865e55ebfa15232271edd4f6..b729025c398992f64fcf615ee0b62ac776c63b0b 100644
+index b29f8fa..81a8392 100644
 --- a/src/hid/input_system.cpp
 +++ b/src/hid/input_system.cpp
 @@ -390,6 +390,14 @@ Result<void> InputSystem::Start(std::span<rex::hid::IInputDriver* const> selecte
@@ -66,7 +66,7 @@ index ca8e1de517cde076865e55ebfa15232271edd4f6..b729025c398992f64fcf615ee0b62ac7
    State& state = *state_;
    std::lock_guard lock(state.mutex);
 diff --git a/src/hid/input_system.h b/src/hid/input_system.h
-index 0ea23209d6de643e8893367a53ed5f2a59f1b3f6..a6a9825d92bf3ed7a5b3d9977a315081df477d9c 100644
+index 0ea2320..a6a9825 100644
 --- a/src/hid/input_system.h
 +++ b/src/hid/input_system.h
 @@ -29,6 +29,7 @@ namespace rex::hid {
@@ -78,10 +78,10 @@ index 0ea23209d6de643e8893367a53ed5f2a59f1b3f6..a6a9825d92bf3ed7a5b3d9977a315081
  
    rex::hid::InputSettings& GetSettings() override { return settings_; }
 diff --git a/src/hid/keyboard_mouse_pad.cpp b/src/hid/keyboard_mouse_pad.cpp
-index d47f643ad8aa9b4d9cb938697bbef6e087a4deb5..92e5a8d19f3711a200d2f4c5461ba4a604cdee65 100644
+index 5f2d762..5530c4f 100644
 --- a/src/hid/keyboard_mouse_pad.cpp
 +++ b/src/hid/keyboard_mouse_pad.cpp
-@@ -242,11 +242,11 @@ void KeyboardMousePad::RefreshBinds() {
+@@ -282,11 +282,11 @@ void KeyboardMousePad::RefreshBinds() {
  }
  
  bool KeyboardMousePad::IsEnabled() const {
@@ -95,7 +95,7 @@ index d47f643ad8aa9b4d9cb938697bbef6e087a4deb5..92e5a8d19f3711a200d2f4c5461ba4a6
  }
  
  u64 KeyboardMousePad::GetDeviceRevision() const {
-@@ -458,7 +458,27 @@ void KeyboardMousePad::OnKey(const InputEvent& event, bool down) {
+@@ -499,7 +499,27 @@ void KeyboardMousePad::OnKey(const InputEvent& event, bool down) {
      return;
    }
    std::lock_guard lock(mutex_);
@@ -121,9 +121,9 @@ index d47f643ad8aa9b4d9cb938697bbef6e087a4deb5..92e5a8d19f3711a200d2f4c5461ba4a6
    if (IsPassthrough()) {
 +    if (key < 256) key_down_[key] = down;
      rex::hid::PadKeystroke keystroke;
-     keystroke.virtual_key = static_cast<u16>(event.key);
+     keystroke.virtual_key = std::to_underlying(ToKeystrokeKey(event.key));
      keystroke.hid_code = VirtualKeyToHIDUsage(event.key);
-@@ -490,6 +510,27 @@ void KeyboardMousePad::OnChar(const InputEvent& event) {
+@@ -531,6 +551,27 @@ void KeyboardMousePad::OnChar(const InputEvent& event) {
      return;
    }
    std::lock_guard lock(mutex_);
@@ -151,7 +151,7 @@ index d47f643ad8aa9b4d9cb938697bbef6e087a4deb5..92e5a8d19f3711a200d2f4c5461ba4a6
    if (queue_.empty()) {
      return;
    }
-@@ -541,17 +582,33 @@ void KeyboardMousePad::OnMotion(const InputEvent& event) {
+@@ -582,17 +623,33 @@ void KeyboardMousePad::OnMotion(const InputEvent& event) {
    mouse_dy_ += event.dy;
  }
  
@@ -186,7 +186,7 @@ index d47f643ad8aa9b4d9cb938697bbef6e087a4deb5..92e5a8d19f3711a200d2f4c5461ba4a6
    pressed_ = 0;
    mouse_dx_ = 0.0f;
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index ce7edf64cb1c83f85ac41eece129eac2aa4caf2c..6d08352dc09ab0d69eb5d0769a8839c6b613626b 100644
+index ce7edf6..6d08352 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
 @@ -384,3 +384,5 @@ REX_XAM_FORWARD(__imp__XamContentGetMetaDataInternal)
@@ -196,10 +196,10 @@ index ce7edf64cb1c83f85ac41eece129eac2aa4caf2c..6d08352dc09ab0d69eb5d0769a8839c6
 +
 +REX_XAM_FORWARD(__imp__XamInputSetKeyboardTranslationHud)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index dea4af7de924059b7ebf996f3ff89395c7aa58a0..0b5cea18b3ff622b605624989dec7106608e0159 100644
+index dea4af7..0b5cea1 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1107,7 +1107,7 @@
+@@ -1107,7 +1107,7 @@ REX_EXPORT_STUB(__imp__XamInputResetLayoutKeyboard);
  REX_EXPORT_STUB(__imp__XamInputSendStayAliveRequest);
  REX_EXPORT_STUB(__imp__XamInputSendXenonButtonPress);
  REX_EXPORT_STUB(__imp__XamInputSetKeyLocks);
@@ -209,10 +209,10 @@ index dea4af7de924059b7ebf996f3ff89395c7aa58a0..0b5cea18b3ff622b605624989dec7106
  REX_EXPORT_STUB(__imp__XamInputSetMinMaxAuthDelay);
  REX_EXPORT_STUB(__imp__XamInputSetTextMessengerIndicator);
 diff --git a/src/ui/ui_event.cpp b/src/ui/ui_event.cpp
-index fca8042744c732f55f31d532027c6ec4b5ea018e..51e457ea24be0501380f501fe4ef2cd6789ba65f 100644
+index a2d5b7f..fcaec33 100644
 --- a/src/ui/ui_event.cpp
 +++ b/src/ui/ui_event.cpp
-@@ -56,13 +56,13 @@
+@@ -56,13 +56,13 @@ void UISystem::State::RefreshCapture() {
    if (!input || !window_open.load()) {
      return;
    }
@@ -229,7 +229,7 @@ index fca8042744c732f55f31d532027c6ec4b5ea018e..51e457ea24be0501380f501fe4ef2cd6
        applied_pointer_mode != PointerMode::kFree) {
      return;
    }
-@@ -90,6 +90,13 @@
+@@ -90,6 +90,13 @@ bool UISystem::State::IsHeldByOverlay(const InputEvent& event) const {
  
  void UISystem::State::OnInputEvent(InputEvent& event) {
    using Type = InputEvent::Type;
@@ -244,10 +244,10 @@ index fca8042744c732f55f31d532027c6ec4b5ea018e..51e457ea24be0501380f501fe4ef2cd6
      std::lock_guard delivery(delivery_mutex);
      std::vector<rex::ui::IUIEventListener*> snapshot;
 diff --git a/src/ui/ui_state.h b/src/ui/ui_state.h
-index 28dc8cc3e8d4c617a861ff0b46ed01f66fbff33b..badbe3a875370c425460b1cd12192a7221f8bb9a 100644
+index 66ebff3..0bdb40c 100644
 --- a/src/ui/ui_state.h
 +++ b/src/ui/ui_state.h
-@@ -98,6 +98,8 @@
+@@ -102,6 +102,8 @@ struct UISystem::State {
    std::atomic<bool> stopped{false};
    std::atomic<bool> quit{false};
    std::atomic<u32> dialog_count{0};
@@ -257,15 +257,13 @@ index 28dc8cc3e8d4c617a861ff0b46ed01f66fbff33b..badbe3a875370c425460b1cd12192a72
  
    std::mutex post_mutex;
 diff --git a/src/ui/ui_system.cpp b/src/ui/ui_system.cpp
-index 0664bbddbf777371eb2ba0e6c9b50c316ff06dc4..9f5f42ca41d766814bbe545cb1840ece2cebcc0b 100644
+index f5978c9..28e4440 100644
 --- a/src/ui/ui_system.cpp
 +++ b/src/ui/ui_system.cpp
-@@ -136,6 +136,21 @@
-       REXUI_ERROR("posted work failed, {}", error.what());
-     }
+@@ -138,6 +138,21 @@ void UISystem::State::ExecutePosts() {
    }
-+}
-+
+ }
+ 
 +void UISystem::SetSystemTextInputActive(bool active) {
 +  PostTask([this, active] {
 +    State& s = *state_;
@@ -279,10 +277,12 @@ index 0664bbddbf777371eb2ba0e6c9b50c316ff06dc4..9f5f42ca41d766814bbe545cb1840ece
 +      s.RefreshCapture();
 +    }
 +  });
- }
- 
++}
++
  void UISystem::PostTask(MoveOnlyFunction<void()> fn) {
-@@ -274,7 +289,10 @@
+   {
+     std::lock_guard lock(state_->post_mutex);
+@@ -274,7 +289,10 @@ ui::Style& UISystem::GetStyle() {
  
  void UISystem::State::CreateImGui() {
    ui::ImGuiHost::Hooks hooks;
@@ -294,7 +294,7 @@ index 0664bbddbf777371eb2ba0e6c9b50c316ff06dc4..9f5f42ca41d766814bbe545cb1840ece
    hooks.set_mouse_capture = [this](bool captured) { driver->CaptureMouse(captured); };
    hooks.get_clipboard = [this] { return driver->GetClipboardText(); };
    hooks.set_clipboard = [this](std::string_view text) { driver->SetClipboardText(text); };
-@@ -378,6 +396,8 @@
+@@ -380,6 +398,8 @@ void UISystem::State::OpenWindow() {
  }
  
  void UISystem::State::CloseWindow() {
@@ -304,10 +304,10 @@ index 0664bbddbf777371eb2ba0e6c9b50c316ff06dc4..9f5f42ca41d766814bbe545cb1840ece
      return;
    }
 diff --git a/src/ui/ui_system.h b/src/ui/ui_system.h
-index 75f2e7d4fb9ea4d538521f42088d5e1e4dcc06d0..2acc37a7c77a0ef91e60e45682d73e4175241a56 100644
+index 55313d3..62362bc 100644
 --- a/src/ui/ui_system.h
 +++ b/src/ui/ui_system.h
-@@ -62,6 +62,7 @@
+@@ -62,6 +62,7 @@ class UISystem final : public rex::ui::IUISystem, public IUIControl, public IUIT
    void ApplyWindowSize() override;
    bool IsUIThread() const override;
    void PostTask(MoveOnlyFunction<void()> fn) override;
@@ -316,7 +316,7 @@ index 75f2e7d4fb9ea4d538521f42088d5e1e4dcc06d0..2acc37a7c77a0ef91e60e45682d73e41
    [[nodiscard]] ScopeGuard AddEventListener(rex::ui::IUIEventListener& listener) override;
    ImFontAtlas& GetFonts() override;
 diff --git a/src/xam/xam_input.cpp b/src/xam/xam_input.cpp
-index 3b59392c929e490366c5ad29b2c1622040dcae19..519b81e4feb29778a2f12467fcf35c338eaa82e5 100644
+index 3b59392..519b81e 100644
 --- a/src/xam/xam_input.cpp
 +++ b/src/xam/xam_input.cpp
 @@ -23,6 +23,7 @@
@@ -366,7 +366,7 @@ index 3b59392c929e490366c5ad29b2c1622040dcae19..519b81e4feb29778a2f12467fcf35c33
 +
 +REX_XAM_BODY(__imp__XamInputSetKeyboardTranslationHud, rex::xam::XamInputSetKeyboardTranslationHud_entry)
 diff --git a/src/xam/xam_state.cpp b/src/xam/xam_state.cpp
-index 40fd3eeab67e3de2d1c9e35a1caf7ee0877985fa..d2202d6bfec06e2936247dbb9f354253f0e46902 100644
+index 40fd3ee..d2202d6 100644
 --- a/src/xam/xam_state.cpp
 +++ b/src/xam/xam_state.cpp
 @@ -1,4 +1,5 @@
@@ -385,11 +385,11 @@ index 40fd3eeab67e3de2d1c9e35a1caf7ee0877985fa..d2202d6bfec06e2936247dbb9f354253
  }
  
 diff --git a/tests/unit/hid/input_system_test.cpp b/tests/unit/hid/input_system_test.cpp
-index 40f0bb8dfff48b4e979bf0830b94b12a450c6df9..dc3aee568aaf894f01db32909207277cd428370f 100644
+index 2595771..1db40a5 100644
 --- a/tests/unit/hid/input_system_test.cpp
 +++ b/tests/unit/hid/input_system_test.cpp
-@@ -880,3 +880,110 @@ REX_TEST_CASE("capturing MNK button edges preserves unpolled mouse motion", "[hi
-   CHECK(second->state.thumb_ry == 0);
+@@ -817,3 +817,110 @@ REX_TEST_CASE("left and right modifier bindings stay distinct while generic bind
+   CHECK(*input.TakePadPresses(0) == (rex::hid::kPadA | rex::hid::kPadB));
    app.Shutdown();
  }
 +
@@ -500,10 +500,10 @@ index 40f0bb8dfff48b4e979bf0830b94b12a450c6df9..dc3aee568aaf894f01db32909207277c
 +  app.Shutdown();
 +}
 diff --git a/tests/unit/kernel/xam_input_test.cpp b/tests/unit/kernel/xam_input_test.cpp
-index 4a983f6f0d8c26bdabda5516ed2860eef04d5fa5..1fc605ada18c1e86d2bd2a42421ccd72eb11737e 100644
+index 4a983f6..1fc605a 100644
 --- a/tests/unit/kernel/xam_input_test.cpp
 +++ b/tests/unit/kernel/xam_input_test.cpp
-@@ -247,3 +247,31 @@
+@@ -247,3 +247,31 @@ REX_TEST_CASE("original system UI owns only its session controller and privilege
      CHECK(static_cast<rex::u32>(caller.XAM("GetTickCount") - tick) < 10000);
    });
  }

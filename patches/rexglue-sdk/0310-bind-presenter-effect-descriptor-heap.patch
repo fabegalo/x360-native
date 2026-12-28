@@ -1,8 +1,8 @@
 diff --git a/src/gpu/xenos/host/d3d12/d3d12_presenter.cpp b/src/gpu/xenos/host/d3d12/d3d12_presenter.cpp
-index d23a6b0b189b6fae0533fddec59afddbb5824117..a592733aa23fdcf87d766f03f496183af28d67e0 100644
+index 89438da..e789e1a 100644
 --- a/src/gpu/xenos/host/d3d12/d3d12_presenter.cpp
 +++ b/src/gpu/xenos/host/d3d12/d3d12_presenter.cpp
-@@ -750,6 +750,8 @@
+@@ -757,6 +757,8 @@ Presenter::PaintResult D3D12Presenter::DriverPaintAndPresent(bool execute_ui_dra
            scissor.bottom = LONG(effect_dest_resource_desc.Height);
            command_list->RSSetScissorRects(1, &scissor);
  

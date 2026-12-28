@@ -1,5 +1,5 @@
 diff --git a/include/rex/filesystem/file.h b/include/rex/filesystem/file.h
-index 76494f03a770eb63a5f5cb31b7f2a46e980cb35e..150b6ab0938a9e186430bcd78125a2adb7b051ac 100644
+index 76494f0..150b6ab 100644
 --- a/include/rex/filesystem/file.h
 +++ b/include/rex/filesystem/file.h
 @@ -40,6 +40,8 @@ class IFile : public NonCopyable {
@@ -12,7 +12,7 @@ index 76494f03a770eb63a5f5cb31b7f2a46e980cb35e..150b6ab0938a9e186430bcd78125a2ad
    /**
     * Copies bytes of the file.
 diff --git a/include/rex/filesystem/file_stat.h b/include/rex/filesystem/file_stat.h
-index 46dd6c48e500650460021d50f47add79f6db0c88..5e4406c41cb300281490c9906543bc5a6146bfb1 100644
+index 46dd6c4..5e4406c 100644
 --- a/include/rex/filesystem/file_stat.h
 +++ b/include/rex/filesystem/file_stat.h
 @@ -83,8 +83,8 @@ struct VolumeStat {
@@ -27,10 +27,10 @@ index 46dd6c48e500650460021d50f47add79f6db0c88..5e4406c41cb300281490c9906543bc5a
    u32 bytes_per_sector = 0;
  };
 diff --git a/include/rex/filesystem/file_system_factory.h b/include/rex/filesystem/file_system_factory.h
-index 19d8024103a3062c2f2d6f91dc57c01ac17428a1..89020a0a8df5b24f52649188a5b60a619148809b 100644
+index 19d8024..89020a0 100644
 --- a/include/rex/filesystem/file_system_factory.h
 +++ b/include/rex/filesystem/file_system_factory.h
-@@ -31,7 +31,7 @@
+@@ -31,7 +31,7 @@ class IContainerImage;
  struct XContentPackageHeader;
  
  /** Creates file systems and parsers. Its objects must be destroyed before the module unloads. */
@@ -40,7 +40,7 @@ index 19d8024103a3062c2f2d6f91dc57c01ac17428a1..89020a0a8df5b24f52649188a5b60a61
   * Creates an empty mount table.
   *
 diff --git a/include/rex/filesystem/mount.h b/include/rex/filesystem/mount.h
-index 817f0a8d85f362a13c5cb02066302511fe560314..fc7df2dbeb940dcdf59de9d7b09df05d77de4b3d 100644
+index 817f0a8..fc7df2d 100644
 --- a/include/rex/filesystem/mount.h
 +++ b/include/rex/filesystem/mount.h
 @@ -14,6 +14,11 @@
@@ -68,7 +68,7 @@ index 817f0a8d85f362a13c5cb02066302511fe560314..fc7df2dbeb940dcdf59de9d7b09df05d
  
  }  // namespace rex::filesystem
 diff --git a/include/rex/xam/content_manager.h b/include/rex/xam/content_manager.h
-index 7922bcb396bb8e355d7a02e198628c3148a71bf7..a075c527d13d753617401090920677355ad5777f 100644
+index 7922bcb..a075c52 100644
 --- a/include/rex/xam/content_manager.h
 +++ b/include/rex/xam/content_manager.h
 @@ -154,7 +154,7 @@ class IContentManager : public NonCopyable {
@@ -81,10 +81,10 @@ index 7922bcb396bb8e355d7a02e198628c3148a71bf7..a075c527d13d75361740109092067735
    /** Returns the folder of the running title's user content for the signed in profile. */
    [[nodiscard]] virtual std::filesystem::path ResolveGameUserContentPath() = 0;
 diff --git a/src/filesystem/file_system.cpp b/src/filesystem/file_system.cpp
-index 3750b6a1cf6a9dad83bf4f9400182df3360dd416..e8664409e42dd2607205be6a7092a675f5185887 100644
+index e459f54..5d177ad 100644
 --- a/src/filesystem/file_system.cpp
 +++ b/src/filesystem/file_system.cpp
-@@ -665,7 +665,7 @@ Result<VolumeStat> FileSystem::GetVolume(std::string_view path) {
+@@ -663,7 +663,7 @@ Result<VolumeStat> FileSystem::GetVolume(std::string_view path) {
    std::lock_guard lock(mutex_);
    REX_TRY_VOID(CheckMounted(operation, path));
    REX_TRY(Resolved resolved, ResolveMount(path));
@@ -94,7 +94,7 @@ index 3750b6a1cf6a9dad83bf4f9400182df3360dd416..e8664409e42dd2607205be6a7092a675
  
  }  // namespace rex::filesystem
 diff --git a/src/filesystem/host_layer.cpp b/src/filesystem/host_layer.cpp
-index 500fa7c8ee9a5fcf5b895e3a47c55cda1643d18d..ac82837bd7681016c95ff00e9dce2c1dedbcbdae 100644
+index 0ee5b6f..945c87d 100644
 --- a/src/filesystem/host_layer.cpp
 +++ b/src/filesystem/host_layer.cpp
 @@ -53,6 +53,17 @@ class HostStream final : public NodeStream {
@@ -133,7 +133,7 @@ index 500fa7c8ee9a5fcf5b895e3a47c55cda1643d18d..ac82837bd7681016c95ff00e9dce2c1d
      if (node_) {
        node_->SetSize(length);
 diff --git a/src/filesystem/node_file.cpp b/src/filesystem/node_file.cpp
-index 282e3b8c92c396f87ab81457e828abbe8fb85d91..a96d33e2581b07ae729f305507fafc245711af80 100644
+index 282e3b8..a96d33e 100644
 --- a/src/filesystem/node_file.cpp
 +++ b/src/filesystem/node_file.cpp
 @@ -38,9 +38,11 @@ void NodeFile::Refresh() {
@@ -150,7 +150,7 @@ index 282e3b8c92c396f87ab81457e828abbe8fb85d91..a96d33e2581b07ae729f305507fafc24
  
  Result<size_t> NodeFile::Read(std::span<u8> buffer, u64 offset) {
 diff --git a/src/filesystem/node_file.h b/src/filesystem/node_file.h
-index fc08e6b7a38cd2a046865cd4fa648a4e91b5e666..23975565efa9c5046773688a78785be5d030fd47 100644
+index fc08e6b..2397556 100644
 --- a/src/filesystem/node_file.h
 +++ b/src/filesystem/node_file.h
 @@ -48,6 +48,7 @@ class NodeFile final : public IFile {
@@ -162,7 +162,7 @@ index fc08e6b7a38cd2a046865cd4fa648a4e91b5e666..23975565efa9c5046773688a78785be5
    [[nodiscard]] Result<size_t> Write(std::span<const u8> buffer, u64 offset) override;
    [[nodiscard]] Result<void> SetLength(u64 length) override;
 diff --git a/src/filesystem/provider.h b/src/filesystem/provider.h
-index 142af0a832fec2c26dfc912c1cdfdbf3405e7618..bd69bd4363c1880de77e04313f70ffca9a80d9c5 100644
+index 142af0a..bd69bd4 100644
 --- a/src/filesystem/provider.h
 +++ b/src/filesystem/provider.h
 @@ -29,6 +29,7 @@
@@ -199,7 +199,7 @@ index 142af0a832fec2c26dfc912c1cdfdbf3405e7618..bd69bd4363c1880de77e04313f70ffca
    /**
     * Returns the node at a path relative to the mount, or null. A path the tree lacks is looked up
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index cb6895019a44e1655a08c480b63fb0a174d3da9d..860d5fd1a60f0d6c19e86227de11f906df0badd8 100644
+index cb68950..860d5fd 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
 @@ -426,3 +426,6 @@ REX_XAM_FORWARD(__imp__XamReadTileEx)
@@ -210,10 +210,10 @@ index cb6895019a44e1655a08c480b63fb0a174d3da9d..860d5fd1a60f0d6c19e86227de11f906
 +REX_XAM_FORWARD(__imp__XamContentGetDefaultDevice)
 +REX_XAM_FORWARD(__imp__XamContentGetLocalizedDeviceData)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 1c25ed1c51e92493f471ce9999a9c07c25f980f9..3bf06fdbcd31a63cf1d7ff02dd55796cb51c0824 100644
+index 1c25ed1..3bf06fd 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1082,10 +1082,10 @@
+@@ -1082,10 +1082,10 @@ REX_EXPORT_STUB(__imp__XamContentSetThumbnailInternal);
  REX_EXPORT_STUB(__imp__XamContentWritePackageHeader);
  REX_EXPORT_STUB(__imp__XamContentAddCacheDevice);
  REX_EXPORT_STUB(__imp__XamContentDeviceCheckUpdates);
@@ -227,7 +227,7 @@ index 1c25ed1c51e92493f471ce9999a9c07c25f980f9..3bf06fdbcd31a63cf1d7ff02dd55796c
  REX_EXPORT_STUB(__imp__XamInputControl);
  REX_EXPORT_STUB(__imp__XamInputEnableAutobind);
 diff --git a/src/kernel/xboxkrnl/xboxkrnl_io_info.cpp b/src/kernel/xboxkrnl/xboxkrnl_io_info.cpp
-index 4fe4876ec478f4c41f79419e1a439ffe08d3fccb..61463cb77379b95c95b1b8b4170b117f9ca07aa4 100644
+index 4fe4876..61463cb 100644
 --- a/src/kernel/xboxkrnl/xboxkrnl_io_info.cpp
 +++ b/src/kernel/xboxkrnl/xboxkrnl_io_info.cpp
 @@ -364,7 +364,9 @@ u32 NtQueryVolumeInformationFile_entry(u32 file_handle,
@@ -253,7 +253,7 @@ index 4fe4876ec478f4c41f79419e1a439ffe08d3fccb..61463cb77379b95c95b1b8b4170b117f
        auto info = info_ptr.As<X_FILE_FS_ATTRIBUTE_INFORMATION*>();
        info->attributes = volume.attributes;
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
-index 4106e3208131000b37b00ee6dd799367e5e728f0..804e2de7789081a5991c8ebdbba5a2bcbbce359c 100644
+index 4106e32..804e2de 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
 @@ -106,7 +106,8 @@ u32 QueryContentDeviceSpace(ContentDeviceInfo& device) {
@@ -453,7 +453,7 @@ index 4106e3208131000b37b00ee6dd799367e5e728f0..804e2de7789081a5991c8ebdbba5a2bc
    const u32 title_id =
        data.title_id == kernel::kRunningTitleID ? GetTitleID() : static_cast<u32>(data.title_id);
 diff --git a/src/xam/content_manager.h b/src/xam/content_manager.h
-index c0808ca0384e8798c15fb1e5b6d4c2ce8b0983dd..45c45bde3780f48168b3c4226239027454d59ba8 100644
+index c0808ca..45c45bd 100644
 --- a/src/xam/content_manager.h
 +++ b/src/xam/content_manager.h
 @@ -62,7 +62,8 @@ class ContentPackage {
@@ -501,10 +501,10 @@ index c0808ca0384e8798c15fb1e5b6d4c2ce8b0983dd..45c45bde3780f48168b3c42262390274
  
    mutable rex::platform::RankedMutex mutex_{rex::platform::LockRank::kLeaf};
 diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
-index 735059b11c90de8ba14168e1f0b0bc43915f1663..0c0eb0005e366203b7174ca0957353eee0cae029 100644
+index e2e1612..b42586a 100644
 --- a/src/xam/xam_content.cpp
 +++ b/src/xam/xam_content.cpp
-@@ -48,7 +48,7 @@ u32 XamContentGetAttributesInternal_entry(MappedVoid content, MappedVoid attribu
+@@ -49,7 +49,7 @@ u32 XamContentGetAttributesInternal_entry(MappedVoid content, MappedVoid attribu
      const auto& data = *content.As<const kernel::XCONTENT_AGGREGATE_DATA*>();
      const auto device = rex::xam::GetContentDeviceInfo(data.device_id);
      if (!device) result = kernel::X_ERROR_DEVICE_NOT_CONNECTED;
@@ -513,7 +513,7 @@ index 735059b11c90de8ba14168e1f0b0bc43915f1663..0c0eb0005e366203b7174ca0957353ee
      else result = CurrentXAM().GetContentManager().GetContentAttributes(data, attributes.As<u8*>());
    }
    if (overlapped) {
-@@ -66,7 +66,7 @@ u32 XamContentGetMetaDataInternal_entry(MappedVoid content, MappedVoid metadata,
+@@ -67,7 +67,7 @@ u32 XamContentGetMetaDataInternal_entry(MappedVoid content, MappedVoid metadata,
      const auto& data = *content.As<const kernel::XCONTENT_AGGREGATE_DATA*>();
      const auto device = GetContentDeviceInfo(data.device_id);
      if (!device) result = kernel::X_ERROR_DEVICE_NOT_CONNECTED;
@@ -522,7 +522,7 @@ index 735059b11c90de8ba14168e1f0b0bc43915f1663..0c0eb0005e366203b7174ca0957353ee
      else result = CurrentXAM().GetContentManager().GetContentMetadata(data, metadata.As<u8*>());
    }
    if (overlapped) {
-@@ -120,7 +120,7 @@ u32 XamContentCreateEnumerator_entry(u32 user_index, u32 device_id,
+@@ -121,7 +121,7 @@ u32 XamContentCreateEnumerator_entry(u32 user_index, u32 device_id,
      return kernel::X_E_INVALIDARG;
    }
  
@@ -531,7 +531,7 @@ index 735059b11c90de8ba14168e1f0b0bc43915f1663..0c0eb0005e366203b7174ca0957353ee
      return kernel::X_ERROR_DEVICE_NOT_CONNECTED;
  
    if (buffer_size_ptr) {
-@@ -131,9 +131,10 @@ u32 XamContentCreateEnumerator_entry(u32 user_index, u32 device_id,
+@@ -132,9 +132,10 @@ u32 XamContentCreateEnumerator_entry(u32 user_index, u32 device_id,
  
    StaticItemList items(items_per_enumerate, sizeof(kernel::XCONTENT_DATA));
  
@@ -544,7 +544,7 @@ index 735059b11c90de8ba14168e1f0b0bc43915f1663..0c0eb0005e366203b7174ca0957353ee
          static_cast<rex::kernel::XContentType>(content_type));
      for (const auto& content_data : contents) {
        auto item = items.Append<kernel::XCONTENT_DATA>();
-@@ -142,7 +143,7 @@ u32 XamContentCreateEnumerator_entry(u32 user_index, u32 device_id,
+@@ -143,7 +144,7 @@ u32 XamContentCreateEnumerator_entry(u32 user_index, u32 device_id,
  
      if (!saved && xuid != 0) {
        auto common_datas = CurrentXAM().GetContentManager().ListContent(
@@ -553,7 +553,7 @@ index 735059b11c90de8ba14168e1f0b0bc43915f1663..0c0eb0005e366203b7174ca0957353ee
            static_cast<rex::kernel::XContentType>(content_type));
        for (const auto& content_data : common_datas) {
          auto item = items.Append<kernel::XCONTENT_DATA>();
-@@ -151,8 +152,6 @@ u32 XamContentCreateEnumerator_entry(u32 user_index, u32 device_id,
+@@ -152,8 +153,6 @@ u32 XamContentCreateEnumerator_entry(u32 user_index, u32 device_id,
      }
    }
  
@@ -562,7 +562,7 @@ index 735059b11c90de8ba14168e1f0b0bc43915f1663..0c0eb0005e366203b7174ca0957353ee
    REXXAM_DEBUG("XamContentCreateEnumerator: added {} items to enumerator", items.GetItemCount());
  
    kernel::X_HANDLE handle = kernel::kXInvalidHandleValue;
-@@ -184,7 +183,7 @@ u32 XamContentCreateEnumerator_entry(u32 user_index, u32 device_id,
+@@ -185,7 +184,7 @@ u32 XamContentCreateEnumerator_entry(u32 user_index, u32 device_id,
  static kernel::X_RESULT ContentUser(u32 index, kernel::XCONTENT_AGGREGATE_DATA& data, u64& xuid) {
    if (!ContentManager::ValidName(data.GetFileName())) return kernel::X_ERROR_INVALID_PARAMETER;
    const auto device = GetContentDeviceInfo(data.device_id);
@@ -571,7 +571,7 @@ index 735059b11c90de8ba14168e1f0b0bc43915f1663..0c0eb0005e366203b7174ca0957353ee
    if (data.content_type == kernel::XContentType::kSavedGame) {
      const auto identity = CurrentXAM().GetUserProfile().identity();
      if (index != 0 || !identity.signin_state) return kernel::X_ERROR_NO_SUCH_USER;
-@@ -606,7 +605,7 @@ u32 XamContentLaunchImageInternalEx_entry(MappedVoid content, MappedString image
+@@ -596,7 +595,7 @@ u32 XamContentLaunchImageInternalEx_entry(MappedVoid content, MappedString image
    const auto& data = *content.As<const kernel::XCONTENT_AGGREGATE_DATA*>();
    const auto device = rex::xam::GetContentDeviceInfo(data.device_id);
    if (!device) return kernel::X_ERROR_DEVICE_NOT_CONNECTED;
@@ -581,7 +581,7 @@ index 735059b11c90de8ba14168e1f0b0bc43915f1663..0c0eb0005e366203b7174ca0957353ee
    if (package.empty() || package == "." || package == ".." || package.find_first_of("/\\:") != std::string::npos)
      return kernel::X_ERROR_INVALID_PARAMETER;
 diff --git a/src/xam/xam_content_aggregate.cpp b/src/xam/xam_content_aggregate.cpp
-index 0bfc02a59e1bf75aac104519dc1fa5ace71f631e..653842d3c2cab7ba51d68f0657fafefe5ba98290 100644
+index 0bfc02a..653842d 100644
 --- a/src/xam/xam_content_aggregate.cpp
 +++ b/src/xam/xam_content_aggregate.cpp
 @@ -107,19 +107,22 @@ u32 XamContentAggregateCreateEnumerator_entry(u64 xuid, u32 device_id, u32 conte
@@ -632,7 +632,7 @@ index 0bfc02a59e1bf75aac104519dc1fa5ace71f631e..653842d3c2cab7ba51d68f0657fafefe
            AppendAggregate(items, content_data);
          }
 diff --git a/src/xam/xam_content_device.cpp b/src/xam/xam_content_device.cpp
-index e9012d1cd2539fdaa105723d44b064d1f71b2dcc..15864788fd70068d00fcbddf5c8277e77f2d26aa 100644
+index e9012d1..1586478 100644
 --- a/src/xam/xam_content_device.cpp
 +++ b/src/xam/xam_content_device.cpp
 @@ -64,6 +64,16 @@ std::optional<ContentDeviceInfo> GetContentDeviceInfo(u32 id) {
@@ -660,7 +660,7 @@ index e9012d1cd2539fdaa105723d44b064d1f71b2dcc..15864788fd70068d00fcbddf5c8277e7
 +REX_XAM_BODY(__imp__XamContentGetDefaultDevice, rex::xam::XamContentGetDefaultDevice_entry)
 +REX_XAM_BODY(__imp__XamContentGetLocalizedDeviceData, rex::xam::XamContentGetDeviceData_entry)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index 57fb7f8845019484bc6d210bf52e741b9f96bdfb..c99022bcc729a704cc5ee7221e97d73a497617b1 100644
+index 998574c..5766c59 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
 @@ -33,6 +33,7 @@
@@ -671,7 +671,7 @@ index 57fb7f8845019484bc6d210bf52e741b9f96bdfb..c99022bcc729a704cc5ee7221e97d73a
  #include <set>
  #include <atomic>
  #include <string>
-@@ -1063,6 +1064,9 @@ REX_TEST_CASE("all-type content enumeration filters canonical directories and pr
+@@ -998,6 +999,9 @@ REX_TEST_CASE("all-type content enumeration filters canonical directories and pr
        std::filesystem::create_directories(root / path);
      std::ofstream(root / "E000000000000001/584108B7/000D0000/owned/payload", std::ios::binary).write("seven!!", 7);
    });
@@ -681,7 +681,7 @@ index 57fb7f8845019484bc6d210bf52e741b9f96bdfb..c99022bcc729a704cc5ee7221e97d73a
    fixture.RunOnGuestThread([&](Caller& caller) {
      const auto handle_ptr = caller.Alloc(4), count_ptr = caller.Alloc(4);
      const auto buffer = caller.Alloc(588);
-@@ -1126,6 +1130,9 @@ REX_TEST_CASE("content attributes retain packed BE timestamps, recursive byte si
+@@ -1061,6 +1065,9 @@ REX_TEST_CASE("content attributes retain packed BE timestamps, recursive byte si
      std::ofstream(package / "payload", std::ios::binary).write("actual bytes", 12);
      std::ofstream(package / "sub" / "more", std::ios::binary).write("abc", 3);
    });

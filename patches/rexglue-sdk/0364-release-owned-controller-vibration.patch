@@ -1,7 +1,8 @@
 diff --git a/src/hid/input_system.cpp b/src/hid/input_system.cpp
+index 4ef2f2b..33a8d78 100644
 --- a/src/hid/input_system.cpp
 +++ b/src/hid/input_system.cpp
-@@ -71,6 +71,16 @@
+@@ -71,6 +71,16 @@ struct InputSystem::State {
    std::vector<u64> revisions;
    bool stale = true;
    std::vector<detail::Device> devices;
@@ -18,7 +19,7 @@ diff --git a/src/hid/input_system.cpp b/src/hid/input_system.cpp
    std::array<std::vector<detail::DeviceKey>, detail::kMaxUsers> users;
    detail::ActiveDeviceTracker active;
    std::array<detail::KeystrokeSynth, detail::kMaxUsers> synth;
-@@ -180,6 +190,7 @@
+@@ -180,6 +190,7 @@ void InputSystem::State::RefreshDevicesLocked(std::vector<ConnectionEvent>& even
      if (std::ranges::none_of(seen,
                               [&](const detail::Device& device) { return device.key == old.key; })) {
        active.Forget(old.key);
@@ -26,7 +27,7 @@ diff --git a/src/hid/input_system.cpp b/src/hid/input_system.cpp
      }
    }
    devices = std::move(seen);
-@@ -409,6 +420,7 @@
+@@ -409,6 +420,7 @@ void InputSystem::SetKeyboardTranslation(bool enabled) {
  void InputSystem::Stop() {
    State& state = *state_;
    std::lock_guard lock(state.mutex);
@@ -34,7 +35,7 @@ diff --git a/src/hid/input_system.cpp b/src/hid/input_system.cpp
    state.sources.clear();
    state.devices.clear();
    state.users = {};
-@@ -494,7 +506,8 @@
+@@ -494,7 +506,8 @@ Result<void> InputSystem::SetVibration(u32 user, const rex::hid::PadVibration& m
      if (state.started) {
        state.RefreshDevicesLocked(events);
        rex::hid::PadVibration applied = motors;
@@ -44,7 +45,7 @@ diff --git a/src/hid/input_system.cpp b/src/hid/input_system.cpp
          applied = {};
        }
        bool any_pad = false;
-@@ -515,6 +528,13 @@
+@@ -515,6 +528,13 @@ Result<void> InputSystem::SetVibration(u32 user, const rex::hid::PadVibration& m
            any_pad = true;
            if (set) {
              pad_rumbled = true;
@@ -58,7 +59,7 @@ diff --git a/src/hid/input_system.cpp b/src/hid/input_system.cpp
            } else {
              pad_error = set.error();
            }
-@@ -710,6 +730,10 @@
+@@ -710,6 +730,10 @@ void InputSystem::OnInputEvent(InputEvent& event) {
        break;
      case Type::kFocusLost:
        state.focused.store(false, std::memory_order_relaxed);

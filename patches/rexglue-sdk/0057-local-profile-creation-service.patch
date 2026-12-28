@@ -1,5 +1,5 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 7428c36a5c96232094efbd56fc9606998f802cb8..5e31f18b9277c6ce2675b4dbe1bc8657e31e5cbb 100644
+index 7428c36..5e31f18 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
 @@ -354,3 +354,7 @@ REX_XAM_FORWARD(__imp__XamShowGuideUI)
@@ -11,10 +11,10 @@ index 7428c36a5c96232094efbd56fc9606998f802cb8..5e31f18b9277c6ce2675b4dbe1bc8657
 +
 +REX_XAM_FORWARD(__imp__XamProfileGetCreationStatus)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index a06c7b09f57a41d40aec9763be2bcc81ab2db562..ef9befc861c44307b55be94e02f2dfd425571a8c 100644
+index a06c7b0..ef9befc 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -644,13 +644,13 @@
+@@ -644,13 +644,13 @@ REX_EXPORT_STUB(__imp__XamPngEncodeEx);
  REX_EXPORT_STUB(__imp__XamPrepareGamerTiles);
  REX_EXPORT_STUB(__imp__XamProfileClose);
  REX_EXPORT_STUB(__imp__XamProfileControlPec);
@@ -31,7 +31,7 @@ index a06c7b09f57a41d40aec9763be2bcc81ab2db562..ef9befc861c44307b55be94e02f2dfd4
  REX_EXPORT_STUB(__imp__XamProfileGetLiveLegalLocale);
  REX_EXPORT_STUB(__imp__XamProfileGetLocalTitleCount);
 diff --git a/src/xam/xam_enum.cpp b/src/xam/xam_enum.cpp
-index ad30dddbb4b831d12431d8c5deb3250910759906..db6114c6af31da40d2c24cc44c36ca303b762906 100644
+index ad30ddd..db6114c 100644
 --- a/src/xam/xam_enum.cpp
 +++ b/src/xam/xam_enum.cpp
 @@ -10,6 +10,9 @@
@@ -104,10 +104,10 @@ index ad30dddbb4b831d12431d8c5deb3250910759906..db6114c6af31da40d2c24cc44c36ca30
 +
 +REX_XAM_BODY(__imp__XamProfileGetCreationStatus, rex::xam::XamProfileGetCreationStatus_entry)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index d8077396dfb625e22ba2a2cfd94bb1a0675531b5..08f7a3f77a3dd8337e41aeb17635fed67cbdc1fb 100644
+index dc91799..80c5f5f 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -993,3 +993,54 @@ REX_TEST_CASE("original local selectors resume their owner and Guide signout can
+@@ -928,3 +928,54 @@ REX_TEST_CASE("original local selectors resume their owner and Guide signout can
      CHECK(caller.XAM("XamHudGetUserIndex") == 255);
    });
  }

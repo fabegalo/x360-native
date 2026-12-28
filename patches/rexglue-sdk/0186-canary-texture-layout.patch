@@ -1,8 +1,8 @@
 diff --git a/include/rex/xenos/texture.h b/include/rex/xenos/texture.h
-index aaf0a3a73fb1288d61055f4ef7d50368c4828370..edf4b0d1191b465ff4346da207f34c78a49a3268 100644
+index 2e281ad..b6e839d 100644
 --- a/include/rex/xenos/texture.h
 +++ b/include/rex/xenos/texture.h
-@@ -68,7 +68,7 @@ bool GetPackedMipOffset(u32 width, u32 height, u32 depth, xenos::TextureFormat f
+@@ -80,7 +80,7 @@ bool GetPackedMipOffset(u32 width, u32 height, u32 depth, xenos::TextureFormat f
  /**
   * Memory layout of a texture in guest memory.
   *
@@ -12,10 +12,10 @@ index aaf0a3a73fb1288d61055f4ef7d50368c4828370..edf4b0d1191b465ff4346da207f34c78
   */
  struct GuestTextureLayout {
 diff --git a/src/xenos/texture_layout.cpp b/src/xenos/texture_layout.cpp
-index 1d8e34b0ac2d74a6fabe9046d52dcd3737e262cf..2ac9ceafcf767bc2cd695b98427f901ebd62b264 100644
+index 5dcba76..293c890 100644
 --- a/src/xenos/texture_layout.cpp
 +++ b/src/xenos/texture_layout.cpp
-@@ -146,8 +146,8 @@ bool GetPackedMipOffset(u32 width, u32 height, u32 depth, xenos::TextureFormat f
+@@ -150,8 +150,8 @@ bool GetPackedMipOffset(u32 width, u32 height, u32 depth, xenos::TextureFormat f
      }
      if (offset < 4) {
        u32 log2_depth = rex::log2_ceil(depth);
@@ -26,7 +26,7 @@ index 1d8e34b0ac2d74a6fabe9046d52dcd3737e262cf..2ac9ceafcf767bc2cd695b98427f901e
        } else {
          z_blocks = 4;
        }
-@@ -193,6 +193,10 @@ GuestTextureLayout GetGuestTextureLayout(xenos::DataDimension dimension,
+@@ -197,6 +197,10 @@ GuestTextureLayout GetGuestTextureLayout(xenos::DataDimension dimension,
      return layout;
    }
  
@@ -37,9 +37,9 @@ index 1d8e34b0ac2d74a6fabe9046d52dcd3737e262cf..2ac9ceafcf767bc2cd695b98427f901e
    u32 max_level_for_dimensions =
        rex::log2_floor(std::max(std::max(width_texels, height_texels), depth));
    REX_ASSERT(max_level <= max_level_for_dimensions);
-@@ -242,22 +246,23 @@ GuestTextureLayout GetGuestTextureLayout(xenos::DataDimension dimension,
+@@ -249,17 +253,22 @@ GuestTextureLayout GetGuestTextureLayout(xenos::DataDimension dimension,
      u32 z_layer_stride_texel_rows_unaligned;
-     if (is_base) {
+     if (base_strides) {
        row_pitch_texels_unaligned = base_pitch_texels_div_32 << 5;
 -      z_layer_stride_texel_rows_unaligned = height_texels;
 +      z_layer_stride_texel_rows_unaligned =
@@ -60,14 +60,9 @@ index 1d8e34b0ac2d74a6fabe9046d52dcd3737e262cf..2ac9ceafcf767bc2cd695b98427f901e
 -                         xenos::kTextureTileWidthHeight);
 +                         row_pitch_blocks_alignment);
      level_layout.row_pitch_bytes = row_pitch_blocks_tile_aligned * bytes_per_block;
--    if (!is_tiled && !is_base) {
--      level_layout.row_pitch_bytes =
--          rex::RoundUpPow2(level_layout.row_pitch_bytes, xenos::kTextureLinearRowAlignmentBytes);
--    }
-     level_layout.z_layer_stride_block_rows =
-         dimension != xenos::DataDimension::k1D
-             ? rex::RoundUpPow2(
-@@ -270,7 +275,9 @@ GuestTextureLayout GetGuestTextureLayout(xenos::DataDimension dimension,
+     if (!is_tiled && !base_strides) {
+       level_layout.row_pitch_bytes =
+@@ -280,7 +289,9 @@ GuestTextureLayout GetGuestTextureLayout(xenos::DataDimension dimension,
      u32 z_stride_bytes = level_layout.array_layer_stride_bytes;
      if (dimension == xenos::DataDimension::k3D) {
        level_layout.array_layer_stride_bytes *=
@@ -78,7 +73,7 @@ index 1d8e34b0ac2d74a6fabe9046d52dcd3737e262cf..2ac9ceafcf767bc2cd695b98427f901e
      }
      level_layout.array_layer_stride_bytes = rex::RoundUpPow2(
          level_layout.array_layer_stride_bytes, xenos::kTextureSubresourceAlignmentBytes);
-@@ -321,7 +328,7 @@ GuestTextureLayout GetGuestTextureLayout(xenos::DataDimension dimension,
+@@ -331,7 +342,7 @@ GuestTextureLayout GetGuestTextureLayout(xenos::DataDimension dimension,
        if (dimension == xenos::DataDimension::k3D) {
          level_layout.array_layer_data_extent_bytes = static_cast<u32>(GetTiledAddressUpperBound3D(
              level_layout.x_extent_blocks, level_layout.y_extent_blocks, level_layout.z_extent,
@@ -87,7 +82,7 @@ index 1d8e34b0ac2d74a6fabe9046d52dcd3737e262cf..2ac9ceafcf767bc2cd695b98427f901e
        } else {
          level_layout.array_layer_data_extent_bytes =
              GetTiledAddressUpperBound2D(level_layout.x_extent_blocks, level_layout.y_extent_blocks,
-@@ -341,7 +348,7 @@ GuestTextureLayout GetGuestTextureLayout(xenos::DataDimension dimension,
+@@ -351,7 +362,7 @@ GuestTextureLayout GetGuestTextureLayout(xenos::DataDimension dimension,
        layout.mip_offsets_bytes[level] = mip_offset_bytes;
        layout.mips_total_extent_bytes = std::max(
            layout.mips_total_extent_bytes, mip_offset_bytes + level_layout.level_data_extent_bytes);

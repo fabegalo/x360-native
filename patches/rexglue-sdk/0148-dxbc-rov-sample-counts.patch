@@ -1,8 +1,8 @@
 diff --git a/src/gpu/xenos/format/dxbc.h b/src/gpu/xenos/format/dxbc.h
-index 47eaedd734bff95c566065d7cc2c6f867ff49b7b..b7b3ba354fd86253105609575e159c39bb2a3f87 100644
+index 316a6aa..72f19b4 100644
 --- a/src/gpu/xenos/format/dxbc.h
 +++ b/src/gpu/xenos/format/dxbc.h
-@@ -1324,6 +1324,7 @@ enum class Opcode : u8 {
+@@ -1327,6 +1327,7 @@ enum class Opcode : u8 {
    kStoreRaw = 166,
    kAtomicAnd = 169,
    kAtomicOr = 170,
@@ -10,7 +10,7 @@ index 47eaedd734bff95c566065d7cc2c6f867ff49b7b..b7b3ba354fd86253105609575e159c39
    kEvalSampleIndex = 204,
    kEvalCentroid = 205,
  };
-@@ -2161,7 +2162,12 @@ class Assembler {
+@@ -2168,7 +2169,12 @@ class Assembler {
      ++stat_.instruction_count;
      ++stat_.c_texture_store_instructions;
    }
@@ -25,10 +25,10 @@ index 47eaedd734bff95c566065d7cc2c6f867ff49b7b..b7b3ba354fd86253105609575e159c39
    }
    void OpAtomicOr(const Dest& dest, const Src& address, u32 address_components, const Src& value) {
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
-index b39c3cf0f20a15778201dab52972eda15ae8200b..2afbdf9fe441714396080c36794faff45b47fd7d 100644
+index 1a13a6b..8267dc0 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
-@@ -59,11 +59,15 @@
+@@ -59,11 +59,15 @@ DXBCShaderTranslator::DXBCShaderTranslator(const XenosSettings& settings,
  }
  DXBCShaderTranslator::~DXBCShaderTranslator() = default;
  
@@ -47,37 +47,10 @@ index b39c3cf0f20a15778201dab52972eda15ae8200b..2afbdf9fe441714396080c36794faff4
    is_depth_only_pixel_shader_ = false;
    return translation.GetTranslatedBinary();
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-index da496a01cf5f9bea95dc08412757ab9be13a73c9..3ec4da6915d0c4b5a3295c22fcb7c71c8b59acef 100644
+index 1987859..e7e2db3 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-@@ -121,22 +121,14 @@
-        */
-       u32 param_gen_point : 1;
-       u32 dynamic_addressable_register_count : 8;
--      /**
--       * Without ROV, a DepthStencilMode. With ROV, 0 for the run-time sample count, else 1 +
--       * xenos::MSAASamples, read through GetROVMSAASamples.
--       */
-+      // Non-ROV - depth / stencil output mode.
-       DepthStencilMode depth_stencil_mode : 2;
-       /** Without ROV, from draw_state::GetMinMaxSourceAlphaPremultiply. */
-       u32 rt0_premultiply_color_by_source_alpha : 1;
-       u32 rt0_premultiply_alpha_by_source_alpha : 1;
--      /** With ROV, set when the draw has no depth or stencil test or write. */
--      u32 rov_depth_stencil_disabled : 1;
--      /** With ROV, 0 for the run-time format, else EncodeROVColorFormat of the format. */
--      u32 rov_rt0_format : 4;
--      u32 rov_rt1_format : 4;
--      u32 rov_rt2_format : 4;
--      /** With ROV, set when every render target the draw writes has no blending. */
--      u32 rov_no_blend : 1;
-+      // Opt-in ROV sample counters in eight uint32 words after the EDRAM.
-+      // The backend must provide the enlarged UAV and synchronize snapshots.
-+      u32 rov_sample_counts : 1;
-     } pixel;
- 
-     /** Render targets 0 to this count - 1 can have a ROV format fixed at translation. */
-@@ -541,7 +533,12 @@
+@@ -632,7 +632,12 @@ class DXBCShaderTranslator : public ShaderTranslator {
     *
     * Resets the translator state.
     */
@@ -92,10 +65,10 @@ index da496a01cf5f9bea95dc08412757ab9be13a73c9..3ec4da6915d0c4b5a3295c22fcb7c71c
    /**
     * Converts a color externally clamped to [0, 31.875] to 7e3 floating point in bits 0 to 9,
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
-index 2d07217899bafe3c18fc94ef493d398e0a7f7591..f38cfab0a71add8e30991d9e1eb224867b93b266 100644
+index e7c0527..b4e0193 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
-@@ -274,8 +274,14 @@
+@@ -276,8 +276,14 @@ void DXBCShaderTranslator::ROVDepthStencilTest() {
  
      a_.OpAnd(temp_w_dest, dxbc::Src::R(system_temp_rov_params_, dxbc::Src::kXXXX),
               dxbc::Src::LU(1 << i));
@@ -110,7 +83,7 @@ index 2d07217899bafe3c18fc94ef493d398e0a7f7591..f38cfab0a71add8e30991d9e1eb22486
      u32 sample_temp = PushSystemTemp();
      dxbc::Dest sample_temp_x_dest(dxbc::Dest::R(sample_temp, 0b0001));
      dxbc::Src sample_temp_x_src(dxbc::Src::R(sample_temp, dxbc::Src::kXXXX));
-@@ -424,6 +430,8 @@
+@@ -426,6 +432,8 @@ void DXBCShaderTranslator::ROVDepthStencilTest() {
      }
      a_.OpElse();
      {
@@ -119,7 +92,7 @@ index 2d07217899bafe3c18fc94ef493d398e0a7f7591..f38cfab0a71add8e30991d9e1eb22486
        a_.OpAnd(dxbc::Dest::R(system_temp_rov_params_, 0b0001),
                 dxbc::Src::R(system_temp_rov_params_, dxbc::Src::kXXXX),
                 dxbc::Src::LU(~static_cast<u32>(1 << i)));
-@@ -481,6 +489,8 @@
+@@ -483,6 +491,8 @@ void DXBCShaderTranslator::ROVDepthStencilTest() {
        }
        a_.OpElse();
        {
@@ -128,7 +101,7 @@ index 2d07217899bafe3c18fc94ef493d398e0a7f7591..f38cfab0a71add8e30991d9e1eb22486
          a_.OpUBFE(sample_temp_y_dest, dxbc::Src::LU(3), dxbc::Src::LU(3), sample_temp_z_src);
          a_.OpAnd(dxbc::Dest::R(system_temp_rov_params_, 0b0001),
                   dxbc::Src::R(system_temp_rov_params_, dxbc::Src::kXXXX),
-@@ -588,7 +598,20 @@
+@@ -590,7 +600,20 @@ void DXBCShaderTranslator::ROVDepthStencilTest() {
        a_.OpEndIf();
      }
  
@@ -149,11 +122,10 @@ index 2d07217899bafe3c18fc94ef493d398e0a7f7591..f38cfab0a71add8e30991d9e1eb22486
  
      a_.OpEndIf();
  
-@@ -1317,6 +1340,22 @@
-   } else if (IsROVDepthStencilUsed()) {
+@@ -1346,6 +1369,22 @@ void DXBCShaderTranslator::CompletePixelShaderWriteToROV() {
      ROVDepthStencilTest();
    }
-+
+ 
 +  if (GetDXBCShaderModification().pixel.rov_sample_counts) {
 +    // Passing samples are counted only after guest kill, alpha test, alpha to
 +    // coverage and depth/stencil. Host occlusion queries cannot see ROV depth.
@@ -169,6 +141,7 @@ index 2d07217899bafe3c18fc94ef493d398e0a7f7591..f38cfab0a71add8e30991d9e1eb22486
 +  }
 +
 +  // system_temp_rov_params_.y (the depth / stencil sample address) is not
- 
++
    if (!is_depth_only_pixel_shader_) {
      a_.OpAnd(temp_x_dest, dxbc::Src::R(system_temp_rov_params_, dxbc::Src::kXXXX),
+              dxbc::Src::LU(0b1111));

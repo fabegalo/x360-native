@@ -1,50 +1,8 @@
-diff --git a/src/base/settings/aliases.cpp b/src/base/settings/aliases.cpp
-index 924479fac914df0aabcb3dbb7a5fb9b4ff8609f0..098f1261dee15e03dc0e9f2a0b71106c099e4e5c 100644
---- a/src/base/settings/aliases.cpp
-+++ b/src/base/settings/aliases.cpp
-@@ -121,8 +121,9 @@ constexpr std::pair<const char*, const char*> kAliases[] = {
-     {"xenos.use_fuzzy_alpha_epsilon", "gpu.d3d12.use_fuzzy_alpha_epsilon"},
-     {"xenos.dxbc_switch", "gpu.d3d12.dxbc_switch"},
-     {"xenos.dxbc_source_map", "gpu.d3d12.dxbc_source_map"},
--    {"xenos.draw_resolution_scaled_texture_offsets",
--     "gpu.d3d12.draw_resolution_scaled_texture_offsets"},
-+    {"xenos.draw_resolution_scaled_texture_offsets", "gpu.xenos.draw_resolution_scaled_texture_offsets"},
-+    {"draw_resolution_scaled_texture_offsets", "gpu.xenos.draw_resolution_scaled_texture_offsets"},
-+    {"gpu.d3d12.draw_resolution_scaled_texture_offsets", "gpu.xenos.draw_resolution_scaled_texture_offsets"},
-     {"vulkan.require_geometry_shader", "gpu.vulkan.require_geometry_shader"},
-     {"vulkan.require_fill_mode_non_solid", "gpu.vulkan.require_fill_mode_non_solid"},
-     {"vulkan.log_debug_messages", "gpu.vulkan.log_debug_messages"},
-diff --git a/src/gpu/xenos/d3d12/pipeline_cache.cpp b/src/gpu/xenos/d3d12/pipeline_cache.cpp
-index 751a396c7291c5f0b41150363851da1b534f6100..e2a57a649a7da8a97f806b3b8c6df3d8d56ea80f 100644
---- a/src/gpu/xenos/d3d12/pipeline_cache.cpp
-+++ b/src/gpu/xenos/d3d12/pipeline_cache.cpp
-@@ -80,7 +80,7 @@
-   options.source_map = settings.dxbc_source_map.Get();
-   options.use_switch = settings.dxbc_switch.Get();
-   options.fuzzy_alpha_epsilon = settings.use_fuzzy_alpha_epsilon.Get();
--  options.scaled_texture_offsets = settings.draw_resolution_scaled_texture_offsets.Get();
-+  options.scaled_texture_offsets = command_processor_.GetXenosSettings().draw_resolution_scaled_texture_offsets.Get();
-   return options;
- }
- 
-diff --git a/src/gpu/xenos/host/d3d12/d3d12_settings.h b/src/gpu/xenos/host/d3d12/d3d12_settings.h
-index 2a5c4190fcf42451527ece150fa640011790711b..f922b487d3171436283bbfe2bb2241c31e4a9c68 100644
---- a/src/gpu/xenos/host/d3d12/d3d12_settings.h
-+++ b/src/gpu/xenos/host/d3d12/d3d12_settings.h
-@@ -45,8 +45,6 @@ class D3D12Settings : public SettingOwner {
-               "graphics cards");
-   REX_SETTING(bool, dxbc_switch, true, "Use switch statements in DXBC");
-   REX_SETTING(bool, dxbc_source_map, false, "Generate source maps for DXBC");
--  REX_SETTING(bool, draw_resolution_scaled_texture_offsets, true,
--              "Scale texture offsets with draw resolution");
-   REX_SETTING(bool, native_stencil_value_output_intel, false,
-               "Native stencil value output for Intel");
-   REX_SETTING(std::string, render_target_path, "",
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-index dd8ab024b50db4a1f12f10a588636bdfa810112a..f6b1b33b66db7b0ef5d42e8d5c40d71542ac9081 100644
+index aaa14ff..6f4127f 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-@@ -414,13 +414,15 @@
+@@ -521,13 +521,15 @@ class SPIRVShaderTranslator : public ShaderTranslator {
  
    SPIRVShaderTranslator(const Features& features, bool native_2x_msaa_with_attachments,
                          bool native_2x_msaa_no_attachments, bool edram_fragment_shader_interlock,
@@ -60,9 +18,9 @@ index dd8ab024b50db4a1f12f10a588636bdfa810112a..f6b1b33b66db7b0ef5d42e8d5c40d715
 +        draw_resolution_scale_y_(draw_resolution_scale_y ? draw_resolution_scale_y : 1),
 +        scaled_texture_offsets_(scaled_texture_offsets) {}
  
-   u64 GetDefaultVertexShaderModification(u32 dynamic_addressable_register_count,
-                                          Shader::HostVertexShaderType host_vertex_shader_type =
-@@ -1124,6 +1126,7 @@
+   const Features& GetFeatures() const { return features_; }
+ 
+@@ -1401,6 +1403,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
    bool edram_fragment_shader_interlock_;
    u32 draw_resolution_scale_x_;
    u32 draw_resolution_scale_y_;
@@ -70,30 +28,11 @@ index dd8ab024b50db4a1f12f10a588636bdfa810112a..f6b1b33b66db7b0ef5d42e8d5c40d715
  
    bool is_depth_only_fragment_shader_ = false;
  
-diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp
-index 3af6702f7e8b94ca3721d645385c3dd76d9047f8..fd6db3c06da8c9bb1be00c8980d0449d5d0319e2 100644
---- a/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp
-+++ b/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp
-@@ -858,8 +858,12 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
-       coordinates[coordinate_component_index] = coordinates_operand;
-     }
-     spv::Id texture_resolution_scaled = spv::NoResult;
--    u32 revert_resolution_scale_axes = static_cast<u32>(draw_resolution_scale_x_ > 1) |
--                                       (static_cast<u32>(draw_resolution_scale_y_ > 1) << 1);
-+    // As the DXBC translator: draw_resolution_scaled_texture_offsets selects
-+    // host-texel offsets (and scaled sizes) for resolution-scaled textures.
-+    u32 revert_resolution_scale_axes =
-+        scaled_texture_offsets_
-+            ? static_cast<u32>(draw_resolution_scale_x_ > 1) | (static_cast<u32>(draw_resolution_scale_y_ > 1) << 1)
-+            : 0;
-     spv::Id const_texture_resolution_scale[] = {spv::NoResult, spv::NoResult};
-     spv::Id const_texture_resolution_scale_reciprocal[] = {spv::NoResult, spv::NoResult};
-     if (revert_resolution_scale_axes) {
 diff --git a/src/gpu/xenos/vulkan/pipeline_cache.cpp b/src/gpu/xenos/vulkan/pipeline_cache.cpp
-index 38c040baf18659047db5d3c21b6c738391ebf104..6d5c0a4248f8f5801a53fdc8e3347acd49c4ab6b 100644
+index d519426..83e2c43 100644
 --- a/src/gpu/xenos/vulkan/pipeline_cache.cpp
 +++ b/src/gpu/xenos/vulkan/pipeline_cache.cpp
-@@ -112,7 +112,13 @@
+@@ -123,7 +123,13 @@ bool VulkanPipelineCache::Initialize() {
    bool edram_fragment_shader_interlock =
        render_target_cache_.GetPath() == RenderTargetCache::Path::kPixelShaderInterlock;
  
@@ -108,16 +47,3 @@ index 38c040baf18659047db5d3c21b6c738391ebf104..6d5c0a4248f8f5801a53fdc8e3347acd
  
    if (edram_fragment_shader_interlock) {
      std::vector<u8> depth_only_fragment_shader_code =
-diff --git a/src/gpu/xenos/xenos_settings.h b/src/gpu/xenos/xenos_settings.h
-index 93970c31590107c6cfe61c5cd1f20f88d1083b53..bdcfd3c5dbe2102d0a1755c6d7e32917722ae013 100644
---- a/src/gpu/xenos/xenos_settings.h
-+++ b/src/gpu/xenos/xenos_settings.h
-@@ -39,6 +39,8 @@
-   REX_SETTING(i32, query_occlusion_fake_sample_count, 1000,
-               "Fake sample count for occlusion queries", Range{1, 100000});
-   REX_SETTING(bool, allow_invalid_fetch_constants, false, "Allow invalid fetch constants");
-+  REX_SETTING(bool, draw_resolution_scaled_texture_offsets, true,
-+              "Scale texture offsets with draw resolution");
-   REX_SETTING(std::string, dump_shaders, "", "Path to dump shaders to");
-   REX_SETTING(std::string, swap_post_effect, "none", "Swap post effect",
-               Allowed("none", "fxaa", "fxaa_extreme"), kRequiresRestart);

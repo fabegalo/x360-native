@@ -109,9 +109,9 @@ if(REXGLUE_USE_VULKAN)
   add_executable(x360n_spirv_interlock_checks spirv_interlock.cpp spirv_rectangle.cpp
       ${_spirv_gpu}/draw_state.cpp ${X360_REXGLUE_DIR}/src/xenos/register.cpp
       ${_spirv_gpu}/xenos_settings.h ${X360_REXGLUE_DIR}/src/xenos/ucode.cpp
-      ${_spirv_gpu}/pipeline/shader/shader.cpp
-      ${_spirv_gpu}/pipeline/shader/translator.cpp
-      ${_spirv_gpu}/pipeline/shader/translator_disasm.cpp
+      ${X360_REXGLUE_DIR}/src/xenos/shader/shader.cpp
+      ${X360_REXGLUE_DIR}/src/xenos/shader/translator.cpp
+      ${X360_REXGLUE_DIR}/src/xenos/shader/translator_disasm.cpp
       ${_spirv_gpu}/pipeline/shader/spirv_builder.cpp
       ${_spirv_gpu}/pipeline/shader/spirv.cpp
       ${_spirv_gpu}/pipeline/shader/spirv_translator.cpp
@@ -120,7 +120,7 @@ if(REXGLUE_USE_VULKAN)
       ${_spirv_gpu}/pipeline/shader/spirv_translator_memexport.cpp
       ${_spirv_gpu}/pipeline/shader/spirv_translator_rb.cpp)
   target_link_libraries(x360n_spirv_interlock_checks PRIVATE ${X360N_SDK_LIBRARIES} xxHash::xxhash
-      rex-vulkan-headers glslang::SPIRV glslang MachineIndependent GenericCodeGen OSDependent OGLCompiler)
+      rex-vulkan-headers glslang::SPIRV glslang glslang-default-resource-limits)
   target_include_directories(x360n_spirv_interlock_checks PRIVATE
       ${X360_REXGLUE_DIR}/thirdparty/renderdoc)
   x360n_stage_runtime_dlls(x360n_spirv_interlock_checks)
@@ -136,10 +136,10 @@ if(REXGLUE_USE_VULKAN AND WIN32)
   add_executable(x360n_edram_fixed16_checks edram_fixed16.cpp
       ${_fixed16_gpu}/draw_state.cpp ${X360_REXGLUE_DIR}/src/xenos/register_file.cpp ${X360_REXGLUE_DIR}/src/xenos/register.cpp
       ${_fixed16_gpu}/xenos_settings.h ${X360_REXGLUE_DIR}/src/xenos/ucode.cpp
-      ${_fixed16_gpu}/pipeline/render_target/cache.cpp ${_fixed16_gpu}/draw_extent_estimator.cpp ${_fixed16_gpu}/pipeline/shader/interpreter.cpp
-      ${_fixed16_gpu}/pipeline/shader/shader.cpp
-      ${_fixed16_gpu}/pipeline/shader/translator.cpp
-      ${_fixed16_gpu}/pipeline/shader/translator_disasm.cpp
+      ${_fixed16_gpu}/pipeline/render_target/cache.cpp ${_fixed16_gpu}/draw_extent_estimator.cpp ${X360_REXGLUE_DIR}/src/xenos/shader/interpreter.cpp
+      ${X360_REXGLUE_DIR}/src/xenos/shader/shader.cpp
+      ${X360_REXGLUE_DIR}/src/xenos/shader/translator.cpp
+      ${X360_REXGLUE_DIR}/src/xenos/shader/translator_disasm.cpp
       ${_fixed16_gpu}/pipeline/shader/dxbc.cpp
       ${_fixed16_gpu}/pipeline/shader/dxbc_translator.cpp
       ${_fixed16_gpu}/pipeline/shader/dxbc_translator_alu.cpp
@@ -155,7 +155,7 @@ if(REXGLUE_USE_VULKAN AND WIN32)
       ${_fixed16_gpu}/pipeline/shader/spirv_translator_rb.cpp
       ${X360_REXGLUE_DIR}/thirdparty/dxbc/DXBCChecksum.cpp)
   target_link_libraries(x360n_edram_fixed16_checks PRIVATE ${X360N_SDK_LIBRARIES} xxHash::xxhash
-      rex-vulkan-headers glslang::SPIRV glslang MachineIndependent GenericCodeGen OSDependent OGLCompiler)
+      rex-vulkan-headers glslang::SPIRV glslang glslang-default-resource-limits)
   target_include_directories(x360n_edram_fixed16_checks PRIVATE
       ${X360_REXGLUE_DIR} ${X360_REXGLUE_DIR}/thirdparty/renderdoc)
   x360n_stage_runtime_dlls(x360n_edram_fixed16_checks)
@@ -169,9 +169,9 @@ if(REXGLUE_USE_VULKAN)
   add_executable(x360n_spirv_canary_checks spirv_canary.cpp
       ${_canary_gpu}/draw_state.cpp ${X360_REXGLUE_DIR}/src/xenos/register.cpp
       ${_canary_gpu}/xenos_settings.h ${X360_REXGLUE_DIR}/src/xenos/ucode.cpp
-      ${_canary_gpu}/pipeline/shader/shader.cpp
-      ${_canary_gpu}/pipeline/shader/translator.cpp
-      ${_canary_gpu}/pipeline/shader/translator_disasm.cpp
+      ${X360_REXGLUE_DIR}/src/xenos/shader/shader.cpp
+      ${X360_REXGLUE_DIR}/src/xenos/shader/translator.cpp
+      ${X360_REXGLUE_DIR}/src/xenos/shader/translator_disasm.cpp
       ${_canary_gpu}/pipeline/shader/spirv_builder.cpp
       ${_canary_gpu}/pipeline/shader/spirv.cpp
       ${_canary_gpu}/pipeline/shader/spirv_translator.cpp
@@ -180,7 +180,7 @@ if(REXGLUE_USE_VULKAN)
       ${_canary_gpu}/pipeline/shader/spirv_translator_memexport.cpp
       ${_canary_gpu}/pipeline/shader/spirv_translator_rb.cpp)
   target_link_libraries(x360n_spirv_canary_checks PRIVATE ${X360N_SDK_LIBRARIES} xxHash::xxhash
-      rex-vulkan-headers glslang::SPIRV glslang MachineIndependent GenericCodeGen OSDependent OGLCompiler)
+      rex-vulkan-headers glslang::SPIRV glslang glslang-default-resource-limits)
   target_include_directories(x360n_spirv_canary_checks PRIVATE
       ${X360_REXGLUE_DIR}/thirdparty/renderdoc)
   x360n_stage_runtime_dlls(x360n_spirv_canary_checks)
@@ -195,10 +195,10 @@ if(WIN32)
       ${_dxbc_gpu}/draw_state.cpp ${X360_REXGLUE_DIR}/src/xenos/register_file.cpp ${X360_REXGLUE_DIR}/src/xenos/register.cpp
       ${_dxbc_gpu}/xenos_settings.h ${X360_REXGLUE_DIR}/src/xenos/ucode.cpp
       ${_dxbc_gpu}/pipeline/render_target/cache.cpp ${_dxbc_gpu}/draw_extent_estimator.cpp
-      ${_dxbc_gpu}/pipeline/shader/interpreter.cpp
-      ${_dxbc_gpu}/pipeline/shader/shader.cpp
-      ${_dxbc_gpu}/pipeline/shader/translator.cpp
-      ${_dxbc_gpu}/pipeline/shader/translator_disasm.cpp
+      ${X360_REXGLUE_DIR}/src/xenos/shader/interpreter.cpp
+      ${X360_REXGLUE_DIR}/src/xenos/shader/shader.cpp
+      ${X360_REXGLUE_DIR}/src/xenos/shader/translator.cpp
+      ${X360_REXGLUE_DIR}/src/xenos/shader/translator_disasm.cpp
       ${_dxbc_gpu}/pipeline/shader/dxbc.cpp
       ${_dxbc_gpu}/pipeline/shader/dxbc_translator.cpp
       ${_dxbc_gpu}/pipeline/shader/dxbc_translator_alu.cpp
@@ -234,10 +234,10 @@ add_executable(x360n_edram_alias_checks edram_alias.cpp
     ${_alias_gpu}/draw_state.cpp ${X360_REXGLUE_DIR}/src/xenos/register_file.cpp ${X360_REXGLUE_DIR}/src/xenos/register.cpp
     ${_alias_gpu}/xenos_settings.h ${X360_REXGLUE_DIR}/src/xenos/ucode.cpp
     ${_alias_gpu}/pipeline/render_target/cache.cpp ${_alias_gpu}/draw_extent_estimator.cpp
-    ${_alias_gpu}/pipeline/shader/interpreter.cpp
-    ${_alias_gpu}/pipeline/shader/shader.cpp
-    ${_alias_gpu}/pipeline/shader/translator.cpp
-    ${_alias_gpu}/pipeline/shader/translator_disasm.cpp)
+    ${X360_REXGLUE_DIR}/src/xenos/shader/interpreter.cpp
+    ${X360_REXGLUE_DIR}/src/xenos/shader/shader.cpp
+    ${X360_REXGLUE_DIR}/src/xenos/shader/translator.cpp
+    ${X360_REXGLUE_DIR}/src/xenos/shader/translator_disasm.cpp)
 target_link_libraries(x360n_edram_alias_checks PRIVATE ${X360N_SDK_LIBRARIES} xxHash::xxhash)
 target_include_directories(x360n_edram_alias_checks PRIVATE ${X360_REXGLUE_DIR}/thirdparty/renderdoc)
 x360n_stage_runtime_dlls(x360n_edram_alias_checks)
@@ -270,14 +270,19 @@ target_link_libraries(x360n_gamma_resolve_checks PRIVATE ${X360N_SDK_LIBRARIES})
 x360n_stage_runtime_dlls(x360n_gamma_resolve_checks)
 add_test(NAME sdkcheck.canary-gamma-resolve COMMAND x360n_gamma_resolve_checks)
 set_tests_properties(sdkcheck.canary-gamma-resolve PROPERTIES LABELS project TIMEOUT 30)
+set(_resolve_apis)
+if(WIN32)
+  list(APPEND _resolve_apis --dxbc)
+endif()
 add_test(NAME sdkcheck.fixed16-full-resources
-    COMMAND ${_gamma_probe_python} ${CMAKE_CURRENT_SOURCE_DIR}/../fixed16_full_resources.py)
+    COMMAND ${_gamma_probe_python} ${CMAKE_CURRENT_SOURCE_DIR}/../fixed16_full_resources.py
+        --generated "${CMAKE_BINARY_DIR}/rexglue-sdk/generated/gpu/xenos/shaders" ${_resolve_apis})
 set_tests_properties(sdkcheck.fixed16-full-resources PROPERTIES LABELS project TIMEOUT 30)
 if(REXGLUE_USE_VULKAN AND WIN32)
   add_executable(x360n_gamma_resolve_gpu_checks ../gamma_resolve_gpu.cpp)
   target_include_directories(x360n_gamma_resolve_gpu_checks PRIVATE
       ${X360_REXGLUE_DIR} ${X360_REXGLUE_DIR}/thirdparty/renderdoc)
-  target_link_libraries(x360n_gamma_resolve_gpu_checks PRIVATE ${X360N_SDK_LIBRARIES} rex-vulkan-headers d3d12 dxgi)
+  target_link_libraries(x360n_gamma_resolve_gpu_checks PRIVATE rexgpu-xenos-dxbc rexgpu-xenos-spirv ${X360N_SDK_LIBRARIES} rex-vulkan-headers d3d12 dxgi)
   x360n_stage_runtime_dlls(x360n_gamma_resolve_gpu_checks)
   # Opt-in headless GPU test; each fence is bounded to five seconds.
 endif()
@@ -307,12 +312,11 @@ target_include_directories(x360n_resolve_dxbc_checksum PRIVATE
     ${X360_REXGLUE_DIR}/thirdparty/dxbc)
 if(REXGLUE_USE_VULKAN)
   add_executable(x360n_resolve_shader_compiler EXCLUDE_FROM_ALL
-      ../../../scripts/shaders/compile_resolve_spirv.cpp
-      ${X360_REXGLUE_DIR}/thirdparty/glslang/StandAlone/ResourceLimits.cpp)
+      ../../../scripts/shaders/compile_resolve_spirv.cpp)
   target_include_directories(x360n_resolve_shader_compiler PRIVATE
       ${X360_REXGLUE_DIR}/thirdparty/glslang)
   target_link_libraries(x360n_resolve_shader_compiler PRIVATE
-      glslang::SPIRV glslang MachineIndependent GenericCodeGen OSDependent OGLCompiler)
+      glslang::SPIRV glslang glslang-default-resource-limits)
 endif()
 # 0198: execute common renderer ownership and coordinate transforms.
 add_executable(x360n_primitive_canary_checks ../primitive_canary.cpp
@@ -326,9 +330,9 @@ set_tests_properties(sdkcheck.canary-primitives PROPERTIES LABELS project TIMEOU
 
 add_executable(x360n_scalar_precision_cpu ../scalar_precision_cpu.cpp
     ${X360_REXGLUE_DIR}/src/xenos/register_file.cpp ${X360_REXGLUE_DIR}/src/xenos/register.cpp ${_alias_gpu}/xenos_settings.h
-    ${X360_REXGLUE_DIR}/src/xenos/ucode.cpp ${_alias_gpu}/pipeline/shader/interpreter.cpp
-    ${_alias_gpu}/pipeline/shader/shader.cpp ${_alias_gpu}/pipeline/shader/translator.cpp
-    ${_alias_gpu}/pipeline/shader/translator_disasm.cpp)
+    ${X360_REXGLUE_DIR}/src/xenos/ucode.cpp ${X360_REXGLUE_DIR}/src/xenos/shader/interpreter.cpp
+    ${X360_REXGLUE_DIR}/src/xenos/shader/shader.cpp ${X360_REXGLUE_DIR}/src/xenos/shader/translator.cpp
+    ${X360_REXGLUE_DIR}/src/xenos/shader/translator_disasm.cpp)
 target_link_libraries(x360n_scalar_precision_cpu PRIVATE ${X360N_SDK_LIBRARIES} xxHash::xxhash)
 target_include_directories(x360n_scalar_precision_cpu PRIVATE ${X360_REXGLUE_DIR}/thirdparty/renderdoc)
 x360n_stage_runtime_dlls(x360n_scalar_precision_cpu)
@@ -336,11 +340,12 @@ add_test(NAME sdkcheck.scalar-precision-cpu COMMAND x360n_scalar_precision_cpu)
 set_tests_properties(sdkcheck.scalar-precision-cpu PROPERTIES LABELS project TIMEOUT 30)
 
 add_executable(x360n_edram_window_checks edram_window_offsets.cpp
+    ${_alias_gpu}/shared_memory.cpp
     ${_alias_gpu}/draw_state.cpp ${X360_REXGLUE_DIR}/src/xenos/register_file.cpp ${X360_REXGLUE_DIR}/src/xenos/register.cpp
     ${_alias_gpu}/xenos_settings.h ${X360_REXGLUE_DIR}/src/xenos/ucode.cpp
     ${_alias_gpu}/pipeline/render_target/cache.cpp ${_alias_gpu}/draw_extent_estimator.cpp
-    ${_alias_gpu}/pipeline/shader/interpreter.cpp ${_alias_gpu}/pipeline/shader/shader.cpp
-    ${_alias_gpu}/pipeline/shader/translator.cpp ${_alias_gpu}/pipeline/shader/translator_disasm.cpp)
+    ${X360_REXGLUE_DIR}/src/xenos/shader/interpreter.cpp ${X360_REXGLUE_DIR}/src/xenos/shader/shader.cpp
+    ${X360_REXGLUE_DIR}/src/xenos/shader/translator.cpp ${X360_REXGLUE_DIR}/src/xenos/shader/translator_disasm.cpp)
 target_link_libraries(x360n_edram_window_checks PRIVATE ${X360N_SDK_LIBRARIES} xxHash::xxhash)
 target_include_directories(x360n_edram_window_checks PRIVATE ${X360_REXGLUE_DIR}/thirdparty/renderdoc)
 x360n_stage_runtime_dlls(x360n_edram_window_checks)
@@ -375,12 +380,11 @@ if(REXGLUE_USE_VULKAN AND WIN32)
       ${X360_REXGLUE_DIR}/src/gpu/xenos/draw_state.cpp
       ${X360_REXGLUE_DIR}/src/gpu/xenos/../../xenos/register_file.cpp
       ${X360_REXGLUE_DIR}/src/gpu/xenos/../../xenos/register.cpp
-      ${X360_REXGLUE_DIR}/src/gpu/xenos/xenos_settings.h
-      ${X360_REXGLUE_DIR}/thirdparty/glslang/StandAlone/ResourceLimits.cpp)
+      ${X360_REXGLUE_DIR}/src/gpu/xenos/xenos_settings.h)
   target_include_directories(x360n_edram_window_gpu_checks PRIVATE
       ${X360_REXGLUE_DIR}/thirdparty/renderdoc ${X360_REXGLUE_DIR}/thirdparty/glslang)
   target_link_libraries(x360n_edram_window_gpu_checks PRIVATE ${X360N_SDK_LIBRARIES} rex-vulkan-headers d3d12 dxgi
-      glslang::SPIRV glslang MachineIndependent GenericCodeGen OSDependent OGLCompiler)
+      glslang::SPIRV glslang glslang-default-resource-limits)
   x360n_stage_runtime_dlls(x360n_edram_window_gpu_checks)
   # Manual opt-in, each GPU fence has a five-second timeout.
 endif()
@@ -402,11 +406,11 @@ if(REXGLUE_USE_VULKAN)
   # Manual opt-in real-GPU rasterization: correct | legacy (negative control)
   # | fallback (device created without the optional features).
   add_executable(x360n_vulkan_depth_bias_gpu EXCLUDE_FROM_ALL ../vulkan_depth_bias_gpu.cpp
-      ${_depth_bias_sources} ${X360_REXGLUE_DIR}/thirdparty/glslang/StandAlone/ResourceLimits.cpp)
+      ${_depth_bias_sources})
   target_include_directories(x360n_vulkan_depth_bias_gpu PRIVATE
       ${X360_REXGLUE_DIR}/thirdparty/renderdoc ${X360_REXGLUE_DIR}/thirdparty/glslang)
   target_link_libraries(x360n_vulkan_depth_bias_gpu PRIVATE ${X360N_SDK_LIBRARIES} rex-vulkan-headers
-      glslang::SPIRV glslang MachineIndependent GenericCodeGen OSDependent OGLCompiler)
+      glslang::SPIRV glslang glslang-default-resource-limits)
   x360n_stage_runtime_dlls(x360n_vulkan_depth_bias_gpu)
 endif()
 
@@ -434,6 +438,6 @@ if(REXGLUE_USE_VULKAN AND WIN32)
   foreach(_api_probe x360n_msaa_gpu_checks x360n_edram_window_gpu_checks
       x360n_gamma_resolve_gpu_checks x360n_vulkan_depth_bias_gpu)
     target_sources(${_api_probe} PRIVATE ${_api_probe_vk_host})
-    target_link_libraries(${_api_probe} PRIVATE rex-vma)
+    target_link_libraries(${_api_probe} PRIVATE rex-vma rexgpu-xenos-spirv)
   endforeach()
 endif()

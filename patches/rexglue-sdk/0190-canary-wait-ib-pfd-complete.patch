@@ -1,8 +1,8 @@
 diff --git a/src/gpu/xenos/command_processor.cpp b/src/gpu/xenos/command_processor.cpp
-index f37f346f372a9c60271703006926e78cfdf2033e..48513d14e39ac6d490918afb1f31ec916e07e33c 100644
+index 1c2bb85..b07ad78 100644
 --- a/src/gpu/xenos/command_processor.cpp
 +++ b/src/gpu/xenos/command_processor.cpp
-@@ -955,6 +955,12 @@
+@@ -987,6 +987,12 @@ bool CommandProcessor::ExecutePacketType3(memory::RingBuffer* reader, u32 packet
        result = true;
        break;
      }

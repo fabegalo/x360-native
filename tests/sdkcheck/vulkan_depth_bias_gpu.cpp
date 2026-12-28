@@ -2,7 +2,7 @@
 // conversion/dispatch, with real Vulkan feature enablement and depth readback.
 // No game, window, or image-quality acceptance is implied by this fixture.
 #include <SPIRV/GlslangToSpv.h>
-#include <StandAlone/ResourceLimits.h>
+#include <glslang/Public/ResourceLimits.h>
 #include <glslang/Public/ShaderLang.h>
 #include "gpu/xenos/vulkan/depth_bias.h"
 #include "gpu/xenos/host/vulkan/vulkan_instance.h"
@@ -28,7 +28,7 @@ std::vector<uint32_t> Compile(const char* source, EShLanguage stage) {
   shader.setEnvClient(glslang::EShClientVulkan, glslang::EShTargetVulkan_1_1);
   shader.setEnvTarget(glslang::EShTargetSpv, glslang::EShTargetSpv_1_3);
   const auto messages = EShMessages(EShMsgSpvRules | EShMsgVulkanRules);
-  Need(shader.parse(&glslang::DefaultTBuiltInResource, 450, false, messages), shader.getInfoLog());
+  Need(shader.parse(GetDefaultResources(), 450, false, messages), shader.getInfoLog());
   glslang::TProgram program;
   program.addShader(&shader);
   Need(program.link(messages), program.getInfoLog());

@@ -1,12 +1,12 @@
 #include "command_processor.h"
 #include <gpu/xenos/xenos_graphics_driver_base.h>
 #include <gpu/xenos/xenos_settings.h>
-#include <gpu/xenos/pipeline/shader/shader.h>
+#include <xenos/shader/shader.h>
 #include <rex/chrono/frame_timing.h>
 #include <rex/chrono.h>
 #include <rex/xenos/display_overlay.h>
 #include <gpu/xenos/xenos_graphics_driver_base.h>
-#include <gpu/xenos/physical_memory.h>
+#include <xenos/physical_memory.h>
 #include <rex/logging/log_category.h>
 #include <rex/logging/logger.h>
 #include <algorithm>

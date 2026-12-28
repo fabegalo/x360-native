@@ -1,8 +1,8 @@
 diff --git a/src/gpu/xenos/host/d3d12/d3d12_presenter.cpp b/src/gpu/xenos/host/d3d12/d3d12_presenter.cpp
-index 7be20116a276b5c0d32034dd9d4ebd81ccfdc632..b23476f88762e9d615cd6fd940a83c340a8c15e4 100644
+index 7367ec3..be8c0b4 100644
 --- a/src/gpu/xenos/host/d3d12/d3d12_presenter.cpp
 +++ b/src/gpu/xenos/host/d3d12/d3d12_presenter.cpp
-@@ -762,4 +762,135 @@
+@@ -777,4 +777,135 @@ bool D3D12Presenter::InitializeSurfaceIndependent() {
    return InitializeCommonSurfaceIndependent();
  }
  
@@ -139,10 +139,10 @@ index 7be20116a276b5c0d32034dd9d4ebd81ccfdc632..b23476f88762e9d615cd6fd940a83c34
 +
  }  // namespace rex::gpu::d3d12
 diff --git a/src/gpu/xenos/host/d3d12/d3d12_presenter.h b/src/gpu/xenos/host/d3d12/d3d12_presenter.h
-index f69537999b46e8986ef48490e9cd315ebcc122ec..0c42b5db47382b052fcf9e7be12634a52bf6b031 100644
+index d2a26d8..173fa78 100644
 --- a/src/gpu/xenos/host/d3d12/d3d12_presenter.h
 +++ b/src/gpu/xenos/host/d3d12/d3d12_presenter.h
-@@ -49,6 +49,8 @@ class D3D12Presenter final : public Presenter {
+@@ -50,6 +50,8 @@ class D3D12Presenter final : public Presenter {
    struct Key {};
  
   public:
@@ -152,7 +152,7 @@ index f69537999b46e8986ef48490e9cd315ebcc122ec..0c42b5db47382b052fcf9e7be12634a5
                            const XenosGraphicsDriverBase& driver, const D3D12Provider& provider)
        : Presenter(std::move(host_gpu_loss_callback), driver), provider_(provider) {}
 diff --git a/src/gpu/xenos/host/presenter.h b/src/gpu/xenos/host/presenter.h
-index b74742605bf50eb48ec5d75f6768f5ae0b4d8e24..fa0ca6cc041a3091f0ae8a5d0c1b5f68c95f2a06 100644
+index b747426..fa0ca6c 100644
 --- a/src/gpu/xenos/host/presenter.h
 +++ b/src/gpu/xenos/host/presenter.h
 @@ -12,6 +12,7 @@
@@ -208,10 +208,10 @@ index b74742605bf50eb48ec5d75f6768f5ae0b4d8e24..fa0ca6cc041a3091f0ae8a5d0c1b5f68
     * Sets the host and surface from the Window the presenter is attached to.
     *
 diff --git a/src/gpu/xenos/host/vulkan/vulkan_presenter.cpp b/src/gpu/xenos/host/vulkan/vulkan_presenter.cpp
-index 315fe5dd18cbb1ea6a3233ca8bd17d3c16d7f8e5..2b1e960e573966e5c6fee2a712f671d42ea7be41 100644
+index 34c3352..fe394f2 100644
 --- a/src/gpu/xenos/host/vulkan/vulkan_presenter.cpp
 +++ b/src/gpu/xenos/host/vulkan/vulkan_presenter.cpp
-@@ -1687,6 +1687,211 @@
+@@ -1751,6 +1751,211 @@ VkPipeline VulkanPresenter::CreateGuestOutputPaintPipeline(GuestOutputPaintEffec
    return pipeline;
  }
  
@@ -424,10 +424,10 @@ index 315fe5dd18cbb1ea6a3233ca8bd17d3c16d7f8e5..2b1e960e573966e5c6fee2a712f671d4
  }  // namespace gpu
  }  // namespace rex
 diff --git a/src/gpu/xenos/host/vulkan/vulkan_presenter.h b/src/gpu/xenos/host/vulkan/vulkan_presenter.h
-index b12a64544deaf74122043cb2766647855a038b4d..a7156ec1a2c75826c1e97e0a9c066905ddb584ad 100644
+index 7e69548..00260e3 100644
 --- a/src/gpu/xenos/host/vulkan/vulkan_presenter.h
 +++ b/src/gpu/xenos/host/vulkan/vulkan_presenter.h
-@@ -65,6 +65,8 @@ class VulkanPresenter final : public Presenter {
+@@ -66,6 +66,8 @@ class VulkanPresenter final : public Presenter {
    struct Key {};
  
   public:
@@ -437,10 +437,10 @@ index b12a64544deaf74122043cb2766647855a038b4d..a7156ec1a2c75826c1e97e0a9c066905
                             const XenosGraphicsDriverBase& driver, const VulkanSettings& settings,
                             const VulkanDevice* vulkan_device, const UISamplerSet* ui_samplers)
 diff --git a/tests/unit/gpu/xenos_base_test.cpp b/tests/unit/gpu/xenos_base_test.cpp
-index 6f390f08c67c0a57aa5fa307a34e08b5bf960e05..50e4aace4f78f57b257109fa17282c64cb9747a8 100644
+index 97fd298..a2ee5c4 100644
 --- a/tests/unit/gpu/xenos_base_test.cpp
 +++ b/tests/unit/gpu/xenos_base_test.cpp
-@@ -917,283 +917,21 @@
+@@ -1014,283 +1014,21 @@ REX_TEST_CASE_METHOD(Fixture, "a scratch register in a type 0 range is written b
    driver.Shutdown();
  }
  
@@ -466,7 +466,7 @@ index 6f390f08c67c0a57aa5fa307a34e08b5bf960e05..50e4aace4f78f57b257109fa17282c64
 -  ring.writeback = ring.base + 0x1000;
 -  ring.target = ring.base + 0x1100;
 -  return ring;
--}
+ }
 -
 -// Writes `count` three-dword MEM_WRITE packets from dword `first`, wrapping at the ring end.
 -void PutMemWrites(rex::kernel::GuestAddressSpace& memory, const WritebackRing& ring, rex::u32 first,
@@ -477,7 +477,6 @@ index 6f390f08c67c0a57aa5fa307a34e08b5bf960e05..50e4aace4f78f57b257109fa17282c64
 -                               (ring.target + (i % 64) * 4) | swap, i};
 -    for (rex::u32 j = 0; j < 3; ++j) {
 -      Put(memory, ring.base + ((first + i * 3 + j) % ring.dwords) * 4, packet[j]);
-+}
 +REX_TEST_CASE("guest output capture preserves every RGB10 channel without dithering", "[gpu][presenter-capture]") {
 +  for (rex::u32 channel = 0; channel < 3; ++channel) {
 +    for (rex::u32 value = 0; value < 1024; ++value) {

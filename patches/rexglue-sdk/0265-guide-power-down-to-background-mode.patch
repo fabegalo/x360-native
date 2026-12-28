@@ -1,5 +1,5 @@
 diff --git a/src/kernel/xboxkrnl/xboxkrnl_hal.cpp b/src/kernel/xboxkrnl/xboxkrnl_hal.cpp
-index 8d0f52556937495897511e88ce31c96286766d93..d385744f657cbed2d60ad4aebe2b700d64149158 100644
+index 8d0f525..d385744 100644
 --- a/src/kernel/xboxkrnl/xboxkrnl_hal.cpp
 +++ b/src/kernel/xboxkrnl/xboxkrnl_hal.cpp
 @@ -43,6 +43,10 @@ void HalReturnToFirmware_entry(u32 routine) {
@@ -23,10 +23,10 @@ index 8d0f52556937495897511e88ce31c96286766d93..d385744f657cbed2d60ad4aebe2b700d
  REX_EXPORT_STUB(__imp__HalCallBackgroundModeNotificationRoutines);
  REX_EXPORT_STUB(__imp__HalGetMemoryInformation);
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index 7f78488f7c912c73c9024e30c27c597842cccfb3..4cc40be39e82432389a412705a0096c8fece7d5e 100644
+index b7f4b7a..01e1567 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1402,3 +1402,17 @@ REX_TEST_CASE("firmware exits preserve the requested routine and clear stale ima
+@@ -1337,3 +1337,17 @@ REX_TEST_CASE("firmware exits preserve the requested routine and clear stale ima
      CHECK_FALSE(loader.launch_data_present); CHECK(loader.launch_data.empty());
    }
  }

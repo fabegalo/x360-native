@@ -1,5 +1,5 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 50a8b35fffe6b14cc3627effe0ee91e60f7efc6b..f4bad09f4c573be523d20a1232fe9adff0f6dfcf 100644
+index 50a8b35..f4bad09 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
 @@ -314,3 +314,7 @@ REX_XAM_FORWARD(__imp__XamGetUserNeedTFA)
@@ -11,10 +11,10 @@ index 50a8b35fffe6b14cc3627effe0ee91e60f7efc6b..f4bad09f4c573be523d20a1232fe9adf
 +
 +REX_XAM_FORWARD(__imp__XGetOverlappedResult)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index fa00f1b2e2d8bba3d67b477a02bad80f4cfd3afb..a78ce294a53597e9d0978e40e48802a78b3b341d 100644
+index fa00f1b..a78ce29 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -219,8 +219,8 @@
+@@ -219,8 +219,8 @@ REX_EXPORT_STUB(__imp__XGSetTextureHeader);
  REX_EXPORT_STUB(__imp__XGSetTextureHeaderEx);
  REX_EXPORT_STUB(__imp__XGetAudioFlags);
  REX_EXPORT_STUB(__imp__XGetDisplaySize);
@@ -26,7 +26,7 @@ index fa00f1b2e2d8bba3d67b477a02bad80f4cfd3afb..a78ce294a53597e9d0978e40e48802a7
  REX_EXPORT_STUB(__imp__XMPRegisterCodec);
  
 diff --git a/src/xam/xam_msg.cpp b/src/xam/xam_msg.cpp
-index b80075b9e26f4a5c5a3ac685d8c428f0abfca4cf..100236196507a62941bb99bdb2646cedd134f526 100644
+index b80075b..1002361 100644
 --- a/src/xam/xam_msg.cpp
 +++ b/src/xam/xam_msg.cpp
 @@ -23,6 +23,8 @@
@@ -82,10 +82,10 @@ index b80075b9e26f4a5c5a3ac685d8c428f0abfca4cf..100236196507a62941bb99bdb2646ced
 +
 +REX_XAM_BODY(__imp__XGetOverlappedResult, rex::xam::XGetOverlappedResult_entry)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index 10e10a3ac553a544ddd31f7c090fa4edead40bf3..13c84fdf4d5d0902e9ccb2b72d0c6fef40b03fcc 100644
+index 0708a90..ef2c86f 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -724,3 +724,46 @@ REX_TEST_CASE("local logon modes preserve transactional selection and reject pee
+@@ -659,3 +659,46 @@ REX_TEST_CASE("local logon modes preserve transactional selection and reject pee
      CHECK(profile.FindLocal(first).signin_state == 0);
    });
  }

@@ -1,5 +1,5 @@
 diff --git a/include/rex/kernel/guest_allocator.h b/include/rex/kernel/guest_allocator.h
-index 2b4a0e17f34a92005a3cf7416109076d9e34b70b..66938bb6c43bcddf2a782b158fed562248121e5b 100644
+index 2b4a0e1..66938bb 100644
 --- a/include/rex/kernel/guest_allocator.h
 +++ b/include/rex/kernel/guest_allocator.h
 @@ -12,6 +12,7 @@
@@ -29,20 +29,20 @@ index 2b4a0e17f34a92005a3cf7416109076d9e34b70b..66938bb6c43bcddf2a782b158fed5622
   private:
    /** The free ranges and live blocks of the workspace, kept in host memory. */
 diff --git a/include/rex/kernel/heap.h b/include/rex/kernel/heap.h
-index 4f440b943a66a0c483d874d6c788dc7fef95481e..356b07906f8d06e865a386aaee84753121bc45b8 100644
+index b50349d..56356cc 100644
 --- a/include/rex/kernel/heap.h
 +++ b/include/rex/kernel/heap.h
-@@ -100,6 +100,9 @@
-   virtual void SystemHeapFree(u32 address, u32* out_region_size = nullptr) = 0;
+@@ -101,6 +101,9 @@ class ISystemHeap {
  
    [[nodiscard]] virtual bool IsAddressMapped(u32 address) const = 0;
-+
+ 
 +  /** Returns committed allocation bytes, 0 for an interior, freed or invalid address. */
 +  [[nodiscard]] virtual u32 QueryAllocationSize(u32 address) = 0;
- 
++
    /**
     * Allocates contiguous physical memory for the title. SystemHeapFree releases it.
-@@ -814,6 +817,7 @@
+    *
+@@ -838,6 +841,7 @@ class REX_KERNEL_API GuestAddressSpace : public ISystemHeap {
                        u32 system_heap_flags = kSystemHeapDefault) override;
  
    void SystemHeapFree(u32 address, u32* out_region_size = nullptr) override;
@@ -51,10 +51,10 @@ index 4f440b943a66a0c483d874d6c788dc7fef95481e..356b07906f8d06e865a386aaee847531
    u32 AllocPhysical(u32 size, u32 page_size, u32 protect, u32 min_address, u32 max_address,
                      u32 alignment) override;
 diff --git a/src/kernel/memory.cpp b/src/kernel/memory.cpp
-index e6dc6d48b1b463ed5e366347ab8a3535a166ecd6..11c9254ac745429fe28dec5be75e792452daa3a4 100644
+index da5cb77..a149202 100644
 --- a/src/kernel/memory.cpp
 +++ b/src/kernel/memory.cpp
-@@ -752,6 +752,18 @@
+@@ -764,6 +764,18 @@ u32 GuestAddressSpace::AllocPhysical(u32 size, u32 page_size, u32 protect, u32 m
    return base_address;
  }
  
@@ -74,7 +74,7 @@ index e6dc6d48b1b463ed5e366347ab8a3535a166ecd6..11c9254ac745429fe28dec5be75e7924
    if (!address) {
      return;
 diff --git a/src/kernel/workspace_heap.cpp b/src/kernel/workspace_heap.cpp
-index 077b7c08c72a88b12af3a83d3c248778e3d598d2..70700f077c83ce175b40318d9ca6e98f6b55bc3c 100644
+index 077b7c0..70700f0 100644
 --- a/src/kernel/workspace_heap.cpp
 +++ b/src/kernel/workspace_heap.cpp
 @@ -189,6 +189,13 @@ Result<u32> WorkspaceHeap::Allocate(u32 size, bool zero) {
@@ -92,7 +92,7 @@ index 077b7c08c72a88b12af3a83d3c248778e3d598d2..70700f077c83ce175b40318d9ca6e98f
    if (!address) {
      return;
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index d1cf21d5939ced6b789fe412e0c661fb9f68f3c2..5f08908212b3509bef35283a18088b573e5a4c7c 100644
+index d1cf21d..5f08908 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
 @@ -257,3 +257,9 @@ REX_XAM_FORWARD(__imp__XamVoiceSetMicArrayIdleUsers)
@@ -106,10 +106,10 @@ index d1cf21d5939ced6b789fe412e0c661fb9f68f3c2..5f08908212b3509bef35283a18088b57
 +
 +REX_XAM_FORWARD(__imp__XMemFree)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 6d08850e659c48d56ef61e2fc5477f792954d93c..90ee0ae8a7a67c1a2f2f51b60573085737feff28 100644
+index 6d08850..90ee0ae 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -223,10 +223,10 @@
+@@ -223,10 +223,10 @@ REX_EXPORT_STUB(__imp__XGetOverlappedExtendedError);
  REX_EXPORT_STUB(__imp__XGetOverlappedResult);
  REX_EXPORT_STUB(__imp__XGetSSLCertBypassEnabled);
  REX_EXPORT_STUB(__imp__XMPRegisterCodec);
@@ -122,7 +122,7 @@ index 6d08850e659c48d56ef61e2fc5477f792954d93c..90ee0ae8a7a67c1a2f2f51b605730857
  REX_EXPORT_STUB(__imp__XMemSet);
  REX_EXPORT_STUB(__imp__XMemSize);
  REX_EXPORT_STUB(__imp__XNetLogonClearTicketCaches);
-@@ -276,7 +276,7 @@
+@@ -276,7 +276,7 @@ REX_EXPORT_STUB(__imp__XamAllocDevkitHeapAvailable);
  REX_EXPORT_STUB(__imp__XamAllocFreeIPTVHeap);
  REX_EXPORT_STUB(__imp__XamAllocHeapFreeSpace);
  REX_EXPORT_STUB(__imp__XamAllocMountIPTVHeap);
@@ -132,7 +132,7 @@ index 6d08850e659c48d56ef61e2fc5477f792954d93c..90ee0ae8a7a67c1a2f2f51b605730857
  REX_EXPORT_STUB(__imp__XamAppAllocateInterappWorkspace);
  REX_EXPORT_STUB(__imp__XamAppAllocateInterappWorkspaceEx);
 diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
-index 2b4405c0aa99042f8a01fd0342a460830862f885..7b257c832e05c05a330143214a31e10dbad6da28 100644
+index 2b4405c..7b257c8 100644
 --- a/src/xam/xam_info.cpp
 +++ b/src/xam/xam_info.cpp
 @@ -343,11 +343,14 @@ u32 AllocHeapBlock(u32 flags, u32 size, MappedU32 out_ptr) {
@@ -214,7 +214,7 @@ index 2b4405c0aa99042f8a01fd0342a460830862f885..7b257c832e05c05a330143214a31e10d
 +
 +REX_XAM_BODY(__imp__XMemFree, rex::xam::XMemFree_entry)
 diff --git a/tests/unit/kernel/workspace_test.cpp b/tests/unit/kernel/workspace_test.cpp
-index f5a56c6e25dd9b514ee4f8ea8152eb5340a9990c..0336a91ed09b91b416e9a443d5149f9bd2b489c6 100644
+index f5a56c6..0336a91 100644
 --- a/tests/unit/kernel/workspace_test.cpp
 +++ b/tests/unit/kernel/workspace_test.cpp
 @@ -60,6 +60,7 @@ std::optional<u32> Take(WorkspaceHeap& heap, u32 size) {

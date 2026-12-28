@@ -1,5 +1,5 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 91edaf3091857ce67b48af943a6557de17efaaf4..fceddc7326a33d9ce5670747ba25d61963fc0354 100644
+index 91edaf3..fceddc7 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
 @@ -330,3 +330,5 @@ REX_XAM_FORWARD(__imp__XamUserFlushLogonQueue)
@@ -9,10 +9,10 @@ index 91edaf3091857ce67b48af943a6557de17efaaf4..fceddc7326a33d9ce5670747ba25d619
 +
 +REX_XAM_FORWARD(__imp__XamShowGamerCardUI)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 03a367d795895dc48b1eaf6f4379091c7370d640..b192ef171a91a83bce15aa91fa4494c79e4c5e85 100644
+index 03a367d..b192ef1 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1376,7 +1376,7 @@
+@@ -1376,7 +1376,7 @@ REX_EXPORT_STUB(__imp__XamShowFriendsUI);
  REX_EXPORT_STUB(__imp__XamShowFriendsUIp);
  REX_EXPORT_STUB(__imp__XamShowGameInviteUI);
  REX_EXPORT_STUB(__imp__XamShowGameVoiceChannelUI);
@@ -22,7 +22,7 @@ index 03a367d795895dc48b1eaf6f4379091c7370d640..b192ef171a91a83bce15aa91fa4494c7
  REX_EXPORT_STUB(__imp__XamShowGamerCardUIForXUIDp);
  REX_EXPORT_STUB(__imp__XamShowGamesUI);
 diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
-index 233faa9070efa253f852a02abfd7a41f4d9f5e82..423ed6652a30372fa586e8ccbae9e10de87582e6 100644
+index 233faa9..423ed66 100644
 --- a/src/xam/xam_user.cpp
 +++ b/src/xam/xam_user.cpp
 @@ -20,6 +20,7 @@
@@ -76,10 +76,10 @@ index 233faa9070efa253f852a02abfd7a41f4d9f5e82..423ed6652a30372fa586e8ccbae9e10d
 +
 +REX_XAM_BODY(__imp__XamShowGamerCardUI, rex::xam::XamShowGamerCardUI_entry)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index d22ed8eee04f65b64e4018e37f9e7bfe3f68969c..1439a3d89490e5a70fd58033e76540192d0f8fb1 100644
+index b8de731..bd352c9 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -849,3 +849,64 @@ REX_TEST_CASE("the first system notification listener receives initial storage a
+@@ -784,3 +784,64 @@ REX_TEST_CASE("the first system notification listener receives initial storage a
      CHECK(caller.Kernel("NtClose", {second}) == 0);
    });
  }

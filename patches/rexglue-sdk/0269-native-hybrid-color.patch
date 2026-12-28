@@ -1,8 +1,8 @@
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
-index 5e1ad878b42bc8799caa6149ecce310b9121047f..785cac56ca1875a5581133c9105c440fee0f8365 100644
+index 8a0c323..6405e69 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.cpp
-@@ -467,7 +467,13 @@
+@@ -546,7 +546,13 @@ void DXBCShaderTranslator::StartVertexOrDomainShader() {
  }
  
  void DXBCShaderTranslator::StartPixelShader() {
@@ -16,21 +16,15 @@ index 5e1ad878b42bc8799caa6149ecce310b9121047f..785cac56ca1875a5581133c9105c440f
      StartPixelShaderLoadROVParameters();
  
      if (IsROVDepthStencilEarly()) {
-@@ -2554,9 +2560,10 @@
-       semantic_offset += dxbc::AppendAlignedString(shader_object_, "XEPSIZE");
-     }
-   } else if (IsPixelShader()) {
--    if (!edram_rov_used_) {
--      u32 color_targets_written = GetCurrentShader().GetWritesColorTargets();
--
-+    if (!edram_rov_used_ || IsNativeHardwareColor()) {
-+      u32 color_targets_written = IsNativeHardwareColor() ? 1 : GetCurrentShader().GetWritesColorTargets();
-+
+@@ -2789,6 +2795,7 @@ void DXBCShaderTranslator::WriteOutputSignature() {
+       // SV_Target1 is the second input of RT0's blend with dual-source blending.
+       const u32 color_outputs = GetPixelShaderColorOutputs();
+ 
 +      // Color render targets (SV_Target#).
        size_t target_position = SIZE_MAX;
-       u32 color_targets_written_count = rex::BitCount(color_targets_written);
-       if (color_targets_written) {
-@@ -2592,8 +2599,9 @@
+       u32 color_targets_written_count = rex::BitCount(color_outputs);
+       if (color_outputs) {
+@@ -2824,8 +2831,9 @@ void DXBCShaderTranslator::WriteOutputSignature() {
          coverage.never_writes_mask = 0b1110;
        }
  
@@ -41,7 +35,7 @@ index 5e1ad878b42bc8799caa6149ecce310b9121047f..785cac56ca1875a5581133c9105c440f
          depth_position = shader_object_.size();
          shader_object_.resize(shader_object_.size() + kParameterDwords);
          ++parameter_count;
-@@ -2909,12 +2917,16 @@
+@@ -3145,9 +3153,12 @@ void DXBCShaderTranslator::WriteShaderCode() {
            dxbc::SystemValueName::kIsFrontFace);
      }
      if (edram_rov_used_) {
@@ -55,13 +49,8 @@ index 5e1ad878b42bc8799caa6149ecce310b9121047f..785cac56ca1875a5581133c9105c440f
 +        // Sample coverage input.
          ao_.OpDclInput(dxbc::Dest::VCoverage());
        }
--      u32 color_targets_written = GetCurrentShader().GetWritesColorTargets();
-+      // Color output.
-+      u32 color_targets_written = IsNativeHardwareColor() ? 1 : GetCurrentShader().GetWritesColorTargets();
-       for (u32 i = 0; i < xenos::kMaxColorRenderTargets; ++i) {
-         if (color_targets_written & (static_cast<u32>(1) << i)) {
-           ao_.OpDclOutput(dxbc::Dest::O(i));
-@@ -2923,7 +2935,8 @@
+       u32 color_targets_written = GetCurrentShader().GetWritesColorTargets();
+@@ -3160,7 +3171,8 @@ void DXBCShaderTranslator::WriteShaderCode() {
        if ((color_targets_written & 0b1) && !global_flag_force_early_depth_stencil) {
          ao_.OpDclOutput(dxbc::Dest::OMask());
        }
@@ -72,10 +61,10 @@ index 5e1ad878b42bc8799caa6149ecce310b9121047f..785cac56ca1875a5581133c9105c440f
                                          Modification::DepthStencilMode::kFloat24Truncating) {
            ao_.OpDclOutput(dxbc::Dest::ODepthLE());
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-index 483c69ff9b25ce4659a9eba6dc0f414259c71512..92434571e82bfce56ef56f2cd92223b037c7cc56 100644
+index f4ea85c..1376fdd 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-@@ -84,6 +84,9 @@
+@@ -91,6 +91,9 @@ class DXBCShaderTranslator : public ShaderTranslator {
      static constexpr u64 kMemExportDisabled = static_cast<u64>(1) << 61;
      // Boolean accumulation cannot wrap back to invisible after 2^32 samples.
      static constexpr u64 kNativeVisibilityQuery = static_cast<u64>(1) << 60;
@@ -85,7 +74,7 @@ index 483c69ff9b25ce4659a9eba6dc0f414259c71512..92434571e82bfce56ef56f2cd92223b0
      // Native opt-in for PA_SU_SC_MODE_CNTL.persp_corr_dis.
      static constexpr u64 kInterpolatorNoPerspective = static_cast<u64>(1) << 62;
  
-@@ -729,7 +732,12 @@
+@@ -845,7 +848,12 @@ class DXBCShaderTranslator : public ShaderTranslator {
    }
    bool IsDXBCDomainShader() const {
      return IsVertexShader() && Shader::IsHostVertexShaderTypeDomain(
@@ -100,10 +89,10 @@ index 483c69ff9b25ce4659a9eba6dc0f414259c71512..92434571e82bfce56ef56f2cd92223b0
  
    bool IsForceEarlyDepthStencilGlobalFlagEnabled() const {
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
-index 4d1f2768947f3bca3a4b648b06e9623dcf327586..3c3bd8745dae1669d554f6d75ebf609b51bdee4d 100644
+index a8a4c76..8d8006c 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
-@@ -1392,6 +1392,46 @@
+@@ -1420,6 +1420,46 @@ void DXBCShaderTranslator::CompletePixelShaderWriteToROV() {
      a_.OpRetC(false, temp_x_src);
    }
  

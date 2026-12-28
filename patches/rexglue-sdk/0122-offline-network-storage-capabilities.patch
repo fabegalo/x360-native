@@ -1,5 +1,5 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 0ddfabb670a8973cea04c898c0a307f84a45bbbd..dc641043aa21786fc240221290e59500ea2829a2 100644
+index 0ddfabb..dc64104 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
 @@ -364,3 +364,10 @@ REX_XAM_FORWARD(__imp__XamContentGetAttributesInternal)
@@ -14,10 +14,10 @@ index 0ddfabb670a8973cea04c898c0a307f84a45bbbd..dc641043aa21786fc240221290e59500
 +REX_XAM_FORWARD(__imp__XamNetworkStorageUserHasPrivilege)
 +REX_XAM_FORWARD(__imp__XamNetworkStorageShouldHideFromTitle)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 0fbc04d5095a7c65981efb3e3e63a9adb8ff4c8f..0ab56b4cbd53d24a789f7e1580a40c5a9f52d180 100644
+index 0fbc04d..0ab56b4 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -580,21 +580,21 @@
+@@ -580,21 +580,21 @@ REX_EXPORT_STUB(__imp__XamNetworkStorageGetTitleProperties);
  REX_EXPORT_STUB(__imp__XamNetworkStorageGetUserLastError);
  REX_EXPORT_STUB(__imp__XamNetworkStorageGetUserNetworkSyncTime);
  REX_EXPORT_STUB(__imp__XamNetworkStorageGetUserProperties);
@@ -46,7 +46,7 @@ index 0fbc04d5095a7c65981efb3e3e63a9adb8ff4c8f..0ab56b4cbd53d24a789f7e1580a40c5a
  REX_EXPORT_STUB(__imp__XamOfflineTimerForceQuery);
  REX_EXPORT_STUB(__imp__XamOfflineTimerGetContractData);
 diff --git a/src/xam/xam_net.cpp b/src/xam/xam_net.cpp
-index 1fca83751abd950c73015ce77e3bf42ecd393277..270f716f7d9fed286600f60963229d5ce6840c28 100644
+index 1fca837..270f716 100644
 --- a/src/xam/xam_net.cpp
 +++ b/src/xam/xam_net.cpp
 @@ -1228,6 +1228,14 @@ void NetDll_WSASetLastError_entry(u32 error_code) {
@@ -76,10 +76,10 @@ index 1fca83751abd950c73015ce77e3bf42ecd393277..270f716f7d9fed286600f60963229d5c
 +REX_XAM_BODY(__imp__XamNetworkStorageUserHasPrivilege, rex::xam::XamNetworkStorageUserHasPrivilege_entry)
 +REX_XAM_BODY(__imp__XamNetworkStorageShouldHideFromTitle, rex::xam::XamNetworkStorageShouldHideFromTitle_entry)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index f6bca6ab58b11d3c91f091f6d45a0095f5233478..ea2246fb2d61a99abe0e35f6978032d96ea06dae 100644
+index 9734d92..d94f4e8 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1312,3 +1312,16 @@ REX_TEST_CASE("title return distinguishes dashboard, termination and explicit im
+@@ -1247,3 +1247,16 @@ REX_TEST_CASE("title return distinguishes dashboard, termination and explicit im
      else CHECK(loader.launch_path.empty());
    }
  }

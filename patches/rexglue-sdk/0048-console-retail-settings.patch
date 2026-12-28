@@ -1,5 +1,5 @@
 diff --git a/src/kernel/xboxkrnl/xboxkrnl_stub.cpp b/src/kernel/xboxkrnl/xboxkrnl_stub.cpp
-index b7b8c3e7cd8e00015547e176e6584e9b1c7aa28f..fa9511d9fc3e50a86a626d46a0d2207ede7839a9 100644
+index b7b8c3e..fa9511d 100644
 --- a/src/kernel/xboxkrnl/xboxkrnl_stub.cpp
 +++ b/src/kernel/xboxkrnl/xboxkrnl_stub.cpp
 @@ -48,7 +48,7 @@ REX_EXPORT_STUB(__imp__EmaExecute);
@@ -12,7 +12,7 @@ index b7b8c3e7cd8e00015547e176e6584e9b1c7aa28f..fa9511d9fc3e50a86a626d46a0d2207e
  REX_EXPORT_STUB(__imp__ExCancelAlarm);
  REX_EXPORT_STUB(__imp__ExInitializeAlarm);
 diff --git a/src/kernel/xboxkrnl/xboxkrnl_xconfig.cpp b/src/kernel/xboxkrnl/xboxkrnl_xconfig.cpp
-index cb91aa46cf419d6cf1706d6e4da863e3f48bf5f9..4b3fce574cb715b14a788b2d7ee33b5b1eb5cc15 100644
+index cb91aa4..4b3fce5 100644
 --- a/src/kernel/xboxkrnl/xboxkrnl_xconfig.cpp
 +++ b/src/kernel/xboxkrnl/xboxkrnl_xconfig.cpp
 @@ -20,9 +20,77 @@
@@ -133,10 +133,10 @@ index cb91aa46cf419d6cf1706d6e4da863e3f48bf5f9..4b3fce574cb715b14a788b2d7ee33b5b
 +
 +REX_EXPORT(__imp__ExReadModifyWriteXConfigSettingUlong, rex::kernel::xboxkrnl::ExReadModifyWriteXConfigSettingUlong_entry)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index 3b8ba9980a1b159619e9a91f774fea57388acbf7..288bb683186bc4797559277ac09db35fb6e3ab57 100644
+index f0f5ab4..fc052c2 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -789,3 +789,43 @@ REX_TEST_CASE("local retail queries and logon barriers preserve the original ABI
+@@ -724,3 +724,43 @@ REX_TEST_CASE("local retail queries and logon barriers preserve the original ABI
      CHECK(rex::xam::CurrentXAM().GetUserProfile().GetSigninState() == 0);
    });
  }

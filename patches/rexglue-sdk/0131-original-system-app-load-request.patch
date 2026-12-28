@@ -1,18 +1,18 @@
 diff --git a/include/rex/kernel/heap.h b/include/rex/kernel/heap.h
-index 356b07906f8d06e865a386aaee84753121bc45b8..00f0cd98435d8011e764d4ae38dc5041217f02de 100644
+index 56356cc..77e6589 100644
 --- a/include/rex/kernel/heap.h
 +++ b/include/rex/kernel/heap.h
-@@ -100,6 +100,9 @@
-   virtual void SystemHeapFree(u32 address, u32* out_region_size = nullptr) = 0;
+@@ -101,6 +101,9 @@ class ISystemHeap {
  
    [[nodiscard]] virtual bool IsAddressMapped(u32 address) const = 0;
-+
+ 
 +  /** Checks every page of a nonempty guest span against the guest protection bits. */
 +  [[nodiscard]] virtual bool IsGuestRangeAccessible(u32 address, u32 size, u32 required) const = 0;
- 
++
    /** Returns committed allocation bytes, 0 for an interior, freed or invalid address. */
    [[nodiscard]] virtual u32 QueryAllocationSize(u32 address) = 0;
-@@ -824,6 +827,14 @@
+ 
+@@ -848,6 +851,14 @@ class REX_KERNEL_API GuestAddressSpace : public ISystemHeap {
  
    bool IsAddressMapped(u32 address) const override { return LookupHeap(address) != nullptr; }
  
@@ -28,7 +28,7 @@ index 356b07906f8d06e865a386aaee84753121bc45b8..00f0cd98435d8011e764d4ae38dc5041
  
    BaseHeap* LookupHeap(u32 address) {
 diff --git a/include/rex/xam/system_ui.h b/include/rex/xam/system_ui.h
-index 7bcfee07f2defca010f329ceecd93dd3e5c93664..959c7b115761322217eb530ac791f3b8a2cb15ee 100644
+index 7bcfee0..959c7b1 100644
 --- a/include/rex/xam/system_ui.h
 +++ b/include/rex/xam/system_ui.h
 @@ -14,6 +14,7 @@
@@ -49,7 +49,7 @@ index 7bcfee07f2defca010f329ceecd93dd3e5c93664..959c7b115761322217eb530ac791f3b8
      u32 module = 0, user = 0;
      bool visible = false, input_enabled = false, close_requested = false, resume_requested = false;
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 71dd114af938107cedcb4dfa072d095605a5bb67..3c8a19000c7a3fd04d837eeaa75847f34bfcd24d 100644
+index 71dd114..3c8a190 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
 @@ -373,3 +373,6 @@ REX_XAM_FORWARD(__imp__XamNetworkStorageUserHasPrivilege)
@@ -60,10 +60,10 @@ index 71dd114af938107cedcb4dfa072d095605a5bb67..3c8a19000c7a3fd04d837eeaa75847f3
 +REX_XAM_FORWARD(__imp__XamAppLoad)
 +REX_XAM_FORWARD(__imp__XamAppRequestLoad)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index b152e2d121c4f8b4511cde0a7384e1b0bcdefa1d..5fc920bf28f52062cf4c084893a8e1e990edf135 100644
+index b152e2d..5fc920b 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -283,11 +283,11 @@
+@@ -283,11 +283,11 @@ REX_EXPORT_STUB(__imp__XamAppAllocateInterappWorkspaceEx);
  REX_EXPORT_STUB(__imp__XamAppFreeInterappWorkspace);
  REX_EXPORT_STUB(__imp__XamAppGetInterappWorkspace);
  REX_EXPORT_STUB(__imp__XamAppGetSessionId);
@@ -78,7 +78,7 @@ index b152e2d121c4f8b4511cde0a7384e1b0bcdefa1d..5fc920bf28f52062cf4c084893a8e1e9
  REX_EXPORT_STUB(__imp__XamAppSetTestOption);
  
 diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
-index 2f49da74e6ba84219c198cc172be026b212a908f..a866f28d5d0bc241266f8419c344b5c53a4b3371 100644
+index 2f49da7..a866f28 100644
 --- a/src/xam/xam_info.cpp
 +++ b/src/xam/xam_info.cpp
 @@ -554,6 +554,37 @@ u32 XamUnregisterSysApp_entry(u32 module, u32 slot, [[maybe_unused]] u32 resourc
@@ -127,7 +127,7 @@ index 2f49da74e6ba84219c198cc172be026b212a908f..a866f28d5d0bc241266f8419c344b5c5
 +REX_XAM_BODY(__imp__XamAppLoad, rex::xam::XamAppLoad_entry)
 +REX_XAM_BODY(__imp__XamAppRequestLoad, rex::xam::XamAppRequestLoad_entry)
 diff --git a/tests/unit/kernel/guest_memory_test.cpp b/tests/unit/kernel/guest_memory_test.cpp
-index 9b88064a317fbc83ebea22dcbe426df6ef1ad778..6a8a7193c8d0dd23ba3cb94b0edbeaa81290a8bb 100644
+index 9b88064..6a8a719 100644
 --- a/tests/unit/kernel/guest_memory_test.cpp
 +++ b/tests/unit/kernel/guest_memory_test.cpp
 @@ -225,3 +225,25 @@ REX_TEST_CASE("GuestMemory allocates physical memory in 64K pages and frees it",
@@ -157,10 +157,10 @@ index 9b88064a317fbc83ebea22dcbe426df6ef1ad778..6a8a7193c8d0dd23ba3cb94b0edbeaa8
 +  CHECK_FALSE(heap.IsGuestRangeAccessible(address, 0x30000, read));
 +}
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index a9ab25566adc42eb6261b6d205d2df9bb2c6f95b..2db23ff578d1a7d70598ca06e49b53b0dcb6702d 100644
+index e875e16..9701692 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1445,3 +1445,35 @@ REX_TEST_CASE("original app stack close remains distinct from self close until t
+@@ -1380,3 +1380,35 @@ REX_TEST_CASE("original app stack close remains distinct from self close until t
      REQUIRE(ui.EndSystemUi(5));
    });
  }

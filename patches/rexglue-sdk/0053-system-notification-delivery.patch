@@ -1,5 +1,5 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index d2dc5701012a922575a1b1412e47c83a258980aa..0ddfabb670a8973cea04c898c0a307f84a45bbbd 100644
+index d2dc570..0ddfabb 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
 @@ -362,3 +362,5 @@ REX_XAM_FORWARD(__imp__XamProfileGetCreationStatus)
@@ -9,10 +9,10 @@ index d2dc5701012a922575a1b1412e47c83a258980aa..0ddfabb670a8973cea04c898c0a307f8
 +
 +REX_XAM_FORWARD(__imp__XNotifyBroadcast)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 374ebfb22dc44f4f039d226848e8ed4c1661f573..0fbc04d5095a7c65981efb3e3e63a9adb8ff4c8f 100644
+index 374ebfb..0fbc04d 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1238,7 +1238,7 @@
+@@ -1238,7 +1238,7 @@ REX_EXPORT_STUB(__imp__NetDll_XnpToolSetCallbacks);
  REX_EXPORT_STUB(__imp__NetDll_XnpUnregisterKeyForCallerType);
  REX_EXPORT_STUB(__imp__NetDll_XnpUpdateConfigParams);
  REX_EXPORT_STUB(__imp__NetDll_getpeername);
@@ -22,7 +22,7 @@ index 374ebfb22dc44f4f039d226848e8ed4c1661f573..0fbc04d5095a7c65981efb3e3e63a9ad
  REX_EXPORT_STUB(__imp__XNotifyQueueUIEx);
  REX_EXPORT_STUB(__imp__XNotifyRegisterArea);
 diff --git a/src/xam/xam_notify.cpp b/src/xam/xam_notify.cpp
-index 1692270ad176ba4ae5be9680b99476b7e3bf52a0..8046bf44a4d7845293530bf36d18e8f47fde90c5 100644
+index 1692270..8046bf4 100644
 --- a/src/xam/xam_notify.cpp
 +++ b/src/xam/xam_notify.cpp
 @@ -98,6 +98,10 @@ u32 XNotifyDelayUI_entry([[maybe_unused]] u32 delay_ms) {
@@ -43,10 +43,10 @@ index 1692270ad176ba4ae5be9680b99476b7e3bf52a0..8046bf44a4d7845293530bf36d18e8f4
 +
 +REX_XAM_BODY(__imp__XNotifyBroadcast, rex::xam::XNotifyBroadcast_entry)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index 593e60d84878099ad2dc697ccca89f8056c16ef9..87f97a894cf8e00db2dcc513187062514ddda720 100644
+index b11845e..6f0ce98 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1225,3 +1225,32 @@ REX_TEST_CASE("content launch hands the mounted path to the existing title termi
+@@ -1160,3 +1160,32 @@ REX_TEST_CASE("content launch hands the mounted path to the existing title termi
    CHECK(rex::xam::CurrentXAM().GetLoaderState().launch_path == "XSYSLAUNCH:\\default.xex");
    CHECK(rex::xam::CurrentXAM().GetLoaderState().launch_flags == 0);
  }

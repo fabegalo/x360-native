@@ -1,12 +1,18 @@
 # Local patches to ReXGlue SDK
 
-The active chain targets stable **v0.15.0**, commit
-`0a5135fadf3befbf7782a7417cef68c730c5b443`. The lock contains 304 entries.
-All 303 patches from v0.14.0 remain in order. Integration patch 0360 combines
-official module ordering, title events and image selection with host dispatch,
-read watches, shader specialization and the local rendering paths. Interlock
-specializations occupy bits 96–127 of the shader key. The cache version changes
-with this layout. In the previous migration, five patches were superseded by
+The active chain targets stable **v0.16.1**, commit
+`62ca06cdb403dcd7c3b87407d8295d6ec90d5e60`. Of the 315 patches on
+v0.15.0, 307 remain as separate entries. Integration patch 0372 carries
+the portable SPIR-V mulsc rounding from 0292 and reconciles the local
+renderer, session, storage and input changes with the new interfaces.
+The SDK now expands PowerPC CR aliases, handles 8-bit format aliases,
+forced border alpha, scaled 3D wrappers and repeated Vulkan uploads,
+and uses separate signed memexport rounding temporaries. These replace
+0096, 0184, 0289, 0290, 0196, 0151 and 0155. The lock records all 308
+active entries and the upstream evidence for the retired patches.
+
+Interlock specializations occupy bits 96–127 of the shader key.
+The cache version changes with this layout. In the previous migration, five patches were superseded by
 verified official corrections: 0179, 0181,
 0187, 0191 and 0194. Their original hashes and upstream commits are retained
 in `rexglue_sdk.upstream_equivalents`; regression coverage remains in place.

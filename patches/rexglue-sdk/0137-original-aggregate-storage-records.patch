@@ -1,5 +1,5 @@
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
-index 79c9bcf4f542049d533d3b248492f682e21e6c0a..9646edeee5cd3c59b4c245a96aa47132aeb1cc42 100644
+index 79c9bcf..9646ede 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
 @@ -335,6 +335,30 @@ std::vector<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::ListContentAllTypes
@@ -34,7 +34,7 @@ index 79c9bcf4f542049d533d3b248492f682e21e6c0a..9646edeee5cd3c59b4c245a96aa47132
      const std::string_view root_name, u64 xuid, const kernel::XCONTENT_AGGREGATE_DATA& data) {
    auto package_path = ResolvePackagePath(xuid, data);
 diff --git a/src/xam/content_manager.h b/src/xam/content_manager.h
-index fb438076d973ed2c3068db64d355b616f4b86ff2..c514424fe990b1829515c4b452b8f1a30d6e4747 100644
+index fb43807..c514424 100644
 --- a/src/xam/content_manager.h
 +++ b/src/xam/content_manager.h
 @@ -103,6 +103,7 @@ class ContentManager final : public rex::xam::IContentManager {
@@ -46,7 +46,7 @@ index fb438076d973ed2c3068db64d355b616f4b86ff2..c514424fe990b1829515c4b452b8f1a3
    u32 GetContentMetadata(const kernel::XCONTENT_AGGREGATE_DATA& data, u8* output);
    bool HasContent(u64 xuid, const kernel::XCONTENT_AGGREGATE_DATA& data) override;
 diff --git a/src/xam/xam_content_aggregate.cpp b/src/xam/xam_content_aggregate.cpp
-index 7daf0415fcddf4591528e27c6d3b1d305f43bd2c..a36d9414ff95936b932e1021ebe8ea0729c6c2d1 100644
+index 7daf041..a36d941 100644
 --- a/src/xam/xam_content_aggregate.cpp
 +++ b/src/xam/xam_content_aggregate.cpp
 @@ -9,6 +9,8 @@
@@ -185,10 +185,10 @@ index 7daf0415fcddf4591528e27c6d3b1d305f43bd2c..a36d9414ff95936b932e1021ebe8ea07
  }  // namespace xam
  }  // namespace rex
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index 4338312de4432a41fb239835f1fdbfe5e12affca..78d2ed91a0949046cdee1e50da95940a1599961d 100644
+index 75b32d6..c8f0427 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1060,32 +1060,53 @@ REX_TEST_CASE("all-type content enumeration filters canonical directories and pr
+@@ -995,32 +995,53 @@ REX_TEST_CASE("all-type content enumeration filters canonical directories and pr
          "0000000000000000/584108B7/Headers/000D0000",
          "E000000000000001/584108B7/000D0000/owned"})
        std::filesystem::create_directories(root / path);

@@ -1,5 +1,5 @@
 diff --git a/include/rex/kernel/types/content.h b/include/rex/kernel/types/content.h
-index cda25d02c99ad07bc9ededfdca6f980f00a94db3..0f2dc62e36351a08b2bbd3e5906bff8b0080afe0 100644
+index cda25d0..0f2dc62 100644
 --- a/include/rex/kernel/types/content.h
 +++ b/include/rex/kernel/types/content.h
 @@ -136,7 +136,7 @@ struct XCONTENT_AGGREGATE_DATA : XCONTENT_DATA {
@@ -12,7 +12,7 @@ index cda25d02c99ad07bc9ededfdca6f980f00a94db3..0f2dc62e36351a08b2bbd3e5906bff8b
      padding[0] = padding[1] = 0;
      xuid = 0;
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
-index fa1b5caa9e1c7d0b9ada0d789241e530371bce75..27dce3058af9da0e813460381976708fdd3a8018 100644
+index fa1b5ca..27dce30 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
 @@ -68,19 +68,23 @@ ContentPackage::ContentPackage(filesystem::IFileSystem& file_system, u32 device_
@@ -193,7 +193,7 @@ index fa1b5caa9e1c7d0b9ada0d789241e530371bce75..27dce3058af9da0e813460381976708f
  }
  
 diff --git a/src/xam/content_manager.h b/src/xam/content_manager.h
-index d6266d58aef250d524e7f4078ba4959aa95e867c..9c5fdcd95ec6fe8ac8ee56552ae86587abc0d70f 100644
+index d6266d5..9c5fdcd 100644
 --- a/src/xam/content_manager.h
 +++ b/src/xam/content_manager.h
 @@ -73,6 +73,7 @@ class ContentPackage {
@@ -221,7 +221,7 @@ index d6266d58aef250d524e7f4078ba4959aa95e867c..9c5fdcd95ec6fe8ac8ee56552ae86587
  
    std::unique_ptr<ContentPackage> ResolvePackage(const std::string_view root_name, u64 xuid,
 diff --git a/src/xam/content_package.cpp b/src/xam/content_package.cpp
-index a328c6f63e241db234e3b52dc12e8e81ab978bf5..2bbcea8afcb7f468c08800991efc75338abef1a7 100644
+index a328c6f..2bbcea8 100644
 --- a/src/xam/content_package.cpp
 +++ b/src/xam/content_package.cpp
 @@ -249,7 +249,7 @@ Result<kernel::XCONTENT_AGGREGATE_DATA> ContentManager::InstallContent(
@@ -234,10 +234,10 @@ index a328c6f63e241db234e3b52dc12e8e81ab978bf5..2bbcea8afcb7f468c08800991efc7533
              filesystem::FileSystemError::kExists, std::format("'{}' is open", package_name)));
        }
 diff --git a/src/xam/xam_content.cpp b/src/xam/xam_content.cpp
-index 89ae42d1967d78760cba728b00affbbdc4c38595..188c7e424bd26520a426eba6714cd51541400c22 100644
+index 3f947db..992cec8 100644
 --- a/src/xam/xam_content.cpp
 +++ b/src/xam/xam_content.cpp
-@@ -159,6 +159,18 @@ u32 XamContentCreateEnumerator_entry(u32 user_index, u32 device_id,
+@@ -160,6 +160,18 @@ u32 XamContentCreateEnumerator_entry(u32 user_index, u32 device_id,
    return kernel::X_ERROR_ACCESS_DENIED;
  }
  
@@ -256,25 +256,7 @@ index 89ae42d1967d78760cba728b00affbbdc4c38595..188c7e424bd26520a426eba6714cd515
  enum class DispositionState : u8 { kUnknown = 0, kCreate = 1, kOpen = 2 };
  
  u32 CreateAndMountContent(u32 user_index, MappedString root_name, MappedVoid content_data_ptr,
-@@ -204,14 +216,9 @@ u32 CreateAndMountContent(u32 user_index, MappedString root_name, MappedVoid con
-       extended_error = kernel::XHRESULTFromWin32(error); length = 0;
-       return error;
-     };
--    if (!ContentManager::ValidName(content_data.GetFileName())) return fail(kernel::X_ERROR_INVALID_PARAMETER);
--    const auto* device = GetPlaceholderDevice(content_data.device_id);
--    if (!device || device->device_id != DummyDeviceID::kHDD) return fail(kernel::X_ERROR_DEVICE_NOT_CONNECTED);
--    if (content_data.content_type == kernel::XContentType::kSavedGame) {
--      const auto identity = profile.identity();
--      if (user_index != 0 || !identity.signin_state || epoch != profile.GetStorageEpoch()) return fail(kernel::X_ERROR_NO_SUCH_USER);
--      xuid = identity.xuid; content_data.xuid = xuid; content_data.title_id = content_manager->GetTitleID();
--    }
-+    if (const auto error = ContentUser(user_index, content_data, xuid)) return fail(error);
-+    if (content_data.content_type == kernel::XContentType::kSavedGame && epoch != profile.GetStorageEpoch()) return fail(kernel::X_ERROR_NO_SUCH_USER);
-+    if (((flags & 0xF) == 2 || (flags & 0xF) == 5) && CurrentTitle().file_system.FindLink(std::string(root_name) + ':')) return fail(kernel::X_ERROR_ALREADY_EXISTS);
-     kernel::X_RESULT result = kernel::X_ERROR_INVALID_PARAMETER;
-     DispositionState disposition = DispositionState::kUnknown;
-     switch (flags & 0xF) {
-@@ -275,21 +282,6 @@ u32 CreateAndMountContent(u32 user_index, MappedString root_name, MappedVoid con
+@@ -260,21 +272,6 @@ u32 CreateAndMountContent(u32 user_index, MappedString root_name, MappedVoid con
      u32 content_license = 0;
      if (disposition == DispositionState::kCreate) {
        result = kernel::ToXResult(content_manager->CreateContent(root_name, xuid, content_data));
@@ -296,7 +278,7 @@ index 89ae42d1967d78760cba728b00affbbdc4c38595..188c7e424bd26520a426eba6714cd515
      } else if (disposition == DispositionState::kOpen) {
        auto opened = content_manager->OpenContent(root_name, xuid, content_data);
        if (opened) {
-@@ -302,6 +294,7 @@ u32 CreateAndMountContent(u32 user_index, MappedString root_name, MappedVoid con
+@@ -287,6 +284,7 @@ u32 CreateAndMountContent(u32 user_index, MappedString root_name, MappedVoid con
        *license_mask_ptr = content_license;
      }
  
@@ -304,7 +286,7 @@ index 89ae42d1967d78760cba728b00affbbdc4c38595..188c7e424bd26520a426eba6714cd515
      if (disposition_ptr) {
        *disposition_ptr = static_cast<u32>(disposition);
      }
-@@ -389,13 +382,17 @@ u32 XamContentClose_entry(MappedString root_name, MappedVoid overlapped_ptr) {
+@@ -374,13 +372,17 @@ u32 XamContentClose_entry(MappedString root_name, MappedVoid overlapped_ptr) {
    }
  }
  
@@ -323,7 +305,7 @@ index 89ae42d1967d78760cba728b00affbbdc4c38595..188c7e424bd26520a426eba6714cd515
  
    bool content_exists = CurrentXAM().GetContentManager().HasContent(xuid, content_data);
  
-@@ -430,13 +427,16 @@ u32 XamContentGetCreator_entry([[maybe_unused]] u32 user_index, MappedVoid conte
+@@ -415,13 +417,16 @@ u32 XamContentGetCreator_entry([[maybe_unused]] u32 user_index, MappedVoid conte
    return kernel::X_ERROR_ACCESS_DENIED;
  }
  
@@ -342,7 +324,7 @@ index 89ae42d1967d78760cba728b00affbbdc4c38595..188c7e424bd26520a426eba6714cd515
  
    std::vector<u8> buffer;
    auto thumbnail = CurrentXAM().GetContentManager().GetContentThumbnail(xuid, content_data);
-@@ -451,6 +451,8 @@ u32 XamContentGetThumbnail_entry([[maybe_unused]] u32 user_index, MappedVoid con
+@@ -436,6 +441,8 @@ u32 XamContentGetThumbnail_entry([[maybe_unused]] u32 user_index, MappedVoid con
      if (buffer_ptr) {
        if (buffer_size < buffer.size()) {
          result = kernel::X_ERROR_INSUFFICIENT_BUFFER;
@@ -351,7 +333,7 @@ index 89ae42d1967d78760cba728b00affbbdc4c38595..188c7e424bd26520a426eba6714cd515
        } else {
          std::memcpy(static_cast<u8*>(buffer_ptr), buffer.data(), buffer.size());
        }
-@@ -466,15 +468,18 @@ u32 XamContentGetThumbnail_entry([[maybe_unused]] u32 user_index, MappedVoid con
+@@ -451,15 +458,18 @@ u32 XamContentGetThumbnail_entry([[maybe_unused]] u32 user_index, MappedVoid con
    }
  }
  
@@ -374,7 +356,7 @@ index 89ae42d1967d78760cba728b00affbbdc4c38595..188c7e424bd26520a426eba6714cd515
    auto result = kernel::ToXResult(
        CurrentXAM().GetContentManager().SetContentThumbnail(xuid, content_data, std::move(buffer)));
  
-@@ -487,10 +492,13 @@ u32 XamContentSetThumbnail_entry([[maybe_unused]] u32 user_index, MappedVoid con
+@@ -472,10 +482,13 @@ u32 XamContentSetThumbnail_entry([[maybe_unused]] u32 user_index, MappedVoid con
    }
  }
  
@@ -390,10 +372,10 @@ index 89ae42d1967d78760cba728b00affbbdc4c38595..188c7e424bd26520a426eba6714cd515
    auto result =
        kernel::ToXResult(CurrentXAM().GetContentManager().DeleteContent(xuid, content_data));
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index cc4b26d704d09534b104e4e90a6f60c20e92c745..c233b80ad5f95d51e1b9335d05ae9ee8b7f7c70b 100644
+index 506d3de..aa8a235 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1657,3 +1657,60 @@ REX_TEST_CASE("blocked save storage is an error and committed routing overrides
+@@ -1592,3 +1592,60 @@ REX_TEST_CASE("blocked save storage is an error and committed routing overrides
      CHECK(items[0].GetFileName() == "progress");
    });
  }

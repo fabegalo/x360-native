@@ -1,5 +1,5 @@
 diff --git a/include/rex/filesystem/file_system.h b/include/rex/filesystem/file_system.h
-index 8f73bb2980579097441e477667df15493e4c34af..99fc797c8a40e1fff49dfd2012b99fbaab8e9492 100644
+index 8f73bb2..99fc797 100644
 --- a/include/rex/filesystem/file_system.h
 +++ b/include/rex/filesystem/file_system.h
 @@ -227,15 +227,22 @@ class IFileSystem : public NonCopyable {
@@ -28,7 +28,7 @@ index 8f73bb2980579097441e477667df15493e4c34af..99fc797c8a40e1fff49dfd2012b99fba
  
  }  // namespace rex::filesystem
 diff --git a/include/rex/kernel/title_paths.h b/include/rex/kernel/title_paths.h
-index 7db9c8348479d4532c9d5e762d3acbb35c9e0245..e24f696a8d1d7ace41299c8d8a2dd6e2ce58aa54 100644
+index 7db9c83..e24f696 100644
 --- a/include/rex/kernel/title_paths.h
 +++ b/include/rex/kernel/title_paths.h
 @@ -29,7 +29,8 @@ class REX_KERNEL_API TitlePaths final : public SettingOwner {
@@ -42,7 +42,7 @@ index 7db9c8348479d4532c9d5e762d3acbb35c9e0245..e24f696a8d1d7ace41299c8d8a2dd6e2
                "Console XContent hard drive, empty uses app.user_root", kLockedInGame);
    REX_SETTING(std::filesystem::path, game_vfs_write_overlay, "",
 diff --git a/src/filesystem/file_system.cpp b/src/filesystem/file_system.cpp
-index 3f8c6c045093e82be32f2d00bc4f904e1b0aaaef..87d41c52593001cc2d8c067688099900fb19edbb 100644
+index bb3af0c..99d87c4 100644
 --- a/src/filesystem/file_system.cpp
 +++ b/src/filesystem/file_system.cpp
 @@ -392,6 +392,7 @@ Result<void> FileSystem::Unmount(std::string_view path) {
@@ -53,7 +53,7 @@ index 3f8c6c045093e82be32f2d00bc4f904e1b0aaaef..87d41c52593001cc2d8c067688099900
    }
    return Ok();
  }
-@@ -590,17 +591,19 @@ void FileSystem::Clear() {
+@@ -588,17 +589,19 @@ void FileSystem::Clear() {
    links_.clear();
    optical_discs_.clear();
    optical_disc_number_ = 0;
@@ -75,7 +75,7 @@ index 3f8c6c045093e82be32f2d00bc4f904e1b0aaaef..87d41c52593001cc2d8c067688099900
    u32 previous = 0;
    for (const auto& disc : verified) {
      if (disc.number == previous)
-@@ -613,27 +616,43 @@ Result<void> FileSystem::ConfigureOpticalDiscs(
+@@ -611,27 +614,43 @@ Result<void> FileSystem::ConfigureOpticalDiscs(
      std::error_code ec;
      if (std::filesystem::equivalent(platform::HostPath(disc.source), platform::HostPath(active_root), ec) && !ec)
        active = &disc;
@@ -133,7 +133,7 @@ index 3f8c6c045093e82be32f2d00bc4f904e1b0aaaef..87d41c52593001cc2d8c067688099900
    return Ok();
  }
  
-@@ -666,6 +685,11 @@ u32 FileSystem::GetOpticalDiscNumber() const {
+@@ -664,6 +683,11 @@ u32 FileSystem::GetOpticalDiscNumber() const {
    return optical_disc_number_;
  }
  
@@ -146,7 +146,7 @@ index 3f8c6c045093e82be32f2d00bc4f904e1b0aaaef..87d41c52593001cc2d8c067688099900
    const Operation operation = StartOperation(path);
    std::lock_guard lock(mutex_);
 diff --git a/src/filesystem/file_system.h b/src/filesystem/file_system.h
-index 21744a5e45762ddb2ae08d20872131813da58d0e..d1e8b1c41ea2c08dc1c3c4f9edc12ea1fbc25320 100644
+index 21744a5..d1e8b1c 100644
 --- a/src/filesystem/file_system.h
 +++ b/src/filesystem/file_system.h
 @@ -63,9 +63,11 @@ class FileSystem final : public IFileSystem {
@@ -171,7 +171,7 @@ index 21744a5e45762ddb2ae08d20872131813da58d0e..d1e8b1c41ea2c08dc1c3c4f9edc12ea1
  
  }  // namespace rex::filesystem
 diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
-index d136f807c8f3a3ceb9e62efe88299dfbed33f7a5..3eed7229d1edd1f6fc51911182a481c3043edee6 100644
+index d136f80..3eed722 100644
 --- a/src/kernel/title_state.cpp
 +++ b/src/kernel/title_state.cpp
 @@ -299,7 +299,12 @@ Result<void> TitleState::LoadKernel() {
@@ -189,7 +189,7 @@ index d136f807c8f3a3ceb9e62efe88299dfbed33f7a5..3eed7229d1edd1f6fc51911182a481c3
      } catch (const toml::parse_error& error) {
        return fail(X_STATUS_INVALID_PARAMETER, std::format("invalid optical disc descriptor: {}", error.description()));
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 34499f2da930c9e016b6368f0cbb39e0b8f5b015..328116a81e4af30513138714dac17acdc3806e0b 100644
+index 34499f2..328116a 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
 @@ -166,6 +166,7 @@ REX_XAM_FORWARD(__imp__XamIsUIActive)
@@ -201,7 +201,7 @@ index 34499f2da930c9e016b6368f0cbb39e0b8f5b015..328116a81e4af30513138714dac17acd
  REX_XAM_FORWARD(__imp__XamLoaderSetLaunchData)
  REX_XAM_FORWARD(__imp__XamLoaderTerminateTitle)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index b4760dcd5ea84cc6e30a66e19b30e44ffcb7fa47..4f0fba4b974e667308be43bd67a1a357d6595f32 100644
+index b4760dc..4f0fba4 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
 @@ -522,7 +522,6 @@ REX_EXPORT_STUB(__imp__XamLoaderGetClearCache);
@@ -213,7 +213,7 @@ index b4760dcd5ea84cc6e30a66e19b30e44ffcb7fa47..4f0fba4b974e667308be43bd67a1a357
  REX_EXPORT_STUB(__imp__XamLoaderGetPriorTitleId);
  REX_EXPORT_STUB(__imp__XamLoaderGetState);
 diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
-index bbd69bbefc57477d8cfa168170fa9ceebf451be0..e525a499cd9a7aa37eca98a4c4c49ff13461a04b 100644
+index bbd69bb..e525a49 100644
 --- a/src/xam/xam_info.cpp
 +++ b/src/xam/xam_info.cpp
 @@ -513,6 +513,19 @@ u32 XamLoaderGetDvdTrayState_entry() {

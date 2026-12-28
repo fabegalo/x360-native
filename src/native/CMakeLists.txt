@@ -2,6 +2,12 @@
 # The command processor, guest memory, textures and pipeline workers are
 # common; D3D12 is built on Windows and Vulkan wherever the SDK enables it, so
 # the Vulkan backend can be developed on Linux and macOS too.
+# The SDK generates shader headers for both Xenos and Native.
+foreach(shader_target IN ITEMS rexgpu-xenos-spirv rexgpu-xenos-dxbc)
+  if(TARGET ${shader_target})
+    list(APPEND _native_shader_targets ${shader_target})
+  endif()
+endforeach()
 set(_gpu ${X360_REXGLUE_DIR}/src/gpu/xenos)
 add_library(rexgpu-native SHARED quality/settings.cpp quality/cadence.cpp commands/plugin.cpp commands/command_processor.cpp commands/packet_guard.cpp textures/texture.cpp textures/texture_load.cpp memory/guest_memory_mirror.cpp memory/lazy_guest_writes.cpp memory/scaled_resolve.cpp
     ${_gpu}/command_processor.cpp
@@ -33,7 +39,7 @@ if(WIN32)
 elseif(NOT REXGLUE_USE_VULKAN)
   message(FATAL_ERROR "The Native renderer requires Vulkan outside Windows (REXGLUE_USE_VULKAN)")
 endif()
-target_link_libraries(rexgpu-native PRIVATE ${X360N_SDK_LIBRARIES} rexgpu-xenos-base xxHash::xxhash)
+target_link_libraries(rexgpu-native PRIVATE ${_native_shader_targets} ${X360N_SDK_LIBRARIES} rexgpu-xenos-base xxHash::xxhash)
 rexglue_link_host_allocator(rexgpu-native)
 target_include_directories(rexgpu-native PRIVATE ${X360_REXGLUE_DIR}/src)
 target_include_directories(rexgpu-native PRIVATE ${X360_REXGLUE_DIR}/thirdparty/dxc/include)
@@ -53,8 +59,8 @@ if(REXGLUE_USE_VULKAN)
   target_compile_definitions(rexgpu-native PRIVATE X360N_NATIVE_VULKAN=1)
   # Native owns execution/resources; share only the guest shader translator.
   # Manual backend selection is explicit; launcher availability requires title validation.
-  set(_native_vulkan_libraries rex-vulkan-headers glslang::SPIRV glslang
-      MachineIndependent GenericCodeGen OSDependent OGLCompiler)
+  set(_native_vulkan_libraries rexgpu-xenos-spirv rex-vulkan-headers glslang::SPIRV glslang
+      glslang-default-resource-limits)
   target_sources(rexgpu-native PRIVATE vulkan/vulkan_core.cpp vulkan/vulkan_scanout.cpp
       vulkan/vulkan_shader_cache.cpp vulkan/vulkan_render.cpp vulkan/vulkan_draw.cpp
       vulkan/vulkan_resolve.cpp vulkan/vulkan_textures.cpp vulkan/vulkan_scaled.cpp vulkan/vulkan_backend.cpp
@@ -83,7 +89,7 @@ endif()
 function(x360n_native_pipeline_probe api)
   if(NOT TARGET x360n_native_pipeline_probe)
     add_executable(x360n_native_pipeline_probe ../../tests/native/pipeline_probe.cpp)
-    target_link_libraries(x360n_native_pipeline_probe PRIVATE ${X360N_SDK_LIBRARIES})
+    target_link_libraries(x360n_native_pipeline_probe PRIVATE ${_native_shader_targets} ${X360N_SDK_LIBRARIES})
     target_include_directories(x360n_native_pipeline_probe PRIVATE ${X360_REXGLUE_DIR}/src)
     x360n_stage_runtime_dlls(x360n_native_pipeline_probe PLUGIN_TARGETS rexgpu-native)
   endif()
@@ -106,7 +112,7 @@ target_compile_definitions(x360n_native_replay PRIVATE ${_native_replay_defines}
 target_link_libraries(x360n_native_replay PRIVATE ${_native_replay_libraries})
 x360n_stage_runtime_dlls(x360n_native_replay)
 add_executable(x360n_native_frame_probe ../../tests/native/frame_probe.cpp capture/capture_format.cpp)
-target_link_libraries(x360n_native_frame_probe PRIVATE ${X360N_SDK_LIBRARIES} rexgpu-xenos-base xxHash::xxhash)
+target_link_libraries(x360n_native_frame_probe PRIVATE ${_native_shader_targets} ${X360N_SDK_LIBRARIES} rexgpu-xenos-base xxHash::xxhash)
 target_include_directories(x360n_native_frame_probe PRIVATE "${X360_REXGLUE_DIR}/src")
 target_compile_definitions(x360n_native_frame_probe PRIVATE REX_GPU_XENOS_STATIC)
 set(_native_contract_plugins rexgpu-native)
@@ -369,7 +375,7 @@ add_executable(x360n_native_probe ../../tests/native/probe.cpp)
 target_compile_definitions(x360n_native_probe PRIVATE REX_GPU_XENOS_STATIC
     X360N_PROBE_HAS_VULKAN=$<BOOL:${REXGLUE_USE_VULKAN}>)
 if(REXGLUE_USE_VULKAN)
-  target_link_libraries(x360n_native_probe PRIVATE rex-vulkan-headers)
+  target_link_libraries(x360n_native_probe PRIVATE ${_native_shader_targets} rex-vulkan-headers)
 endif()
 # The probe includes the SDK's Vulkan provider, whose headers include renderdoc_app.h.
 target_include_directories(x360n_native_probe PRIVATE ${X360_REXGLUE_DIR}/thirdparty/renderdoc ${X360_REXGLUE_DIR}/src)
@@ -420,7 +426,7 @@ endif()
 if(TARGET Catch2::Catch2WithMain)
   add_executable(x360n_native_tests ../../tests/native/texture_test.cpp ../../tests/native/cadence_test.cpp quality/cadence.cpp ../../tests/native/packet_test.cpp ../../tests/native/rectangle_test.cpp ../../tests/native/point_test.cpp ../../tests/native/texture_load_test.cpp textures/texture.cpp textures/texture_load.cpp ../../tests/native/scaled_resolve_test.cpp memory/guest_memory_mirror.cpp memory/scaled_resolve.cpp commands/packet_guard.cpp shaders/rectangle_shader.cpp shaders/point_shader.cpp ${_gpu}/draw_state.cpp ${X360_REXGLUE_DIR}/src/xenos/register_file.cpp ${X360_REXGLUE_DIR}/src/xenos/register.cpp ${_gpu}/xenos_settings.h ${X360_REXGLUE_DIR}/thirdparty/dxbc/DXBCChecksum.cpp)
   target_include_directories(x360n_native_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${X360_REXGLUE_DIR} ${X360_REXGLUE_DIR}/thirdparty/renderdoc)
-  target_link_libraries(x360n_native_tests PRIVATE ${X360N_SDK_LIBRARIES} Catch2::Catch2WithMain d3d12 d3dcompiler)
+  target_link_libraries(x360n_native_tests PRIVATE ${_native_shader_targets} ${X360N_SDK_LIBRARIES} Catch2::Catch2WithMain d3d12 d3dcompiler)
   target_sources(x360n_native_tests PRIVATE ../../tests/native/pipeline_store_test.cpp pipeline/pipeline_store.cpp)
   target_sources(x360n_native_tests PRIVATE ../../tests/native/occlusion_test.cpp)
   target_sources(x360n_native_tests PRIVATE ../../tests/native/physical_write_test.cpp)

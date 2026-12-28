@@ -4,20 +4,20 @@
 #include "../textures/texture_load.h"
 #include "../textures/texture.h"
 #include <rex/xenos/texture.h>
-#include "src/gpu/xenos/shaders/vulkan_spirv/texture_load_8bpb_cs.h"
-#include "src/gpu/xenos/shaders/vulkan_spirv/texture_load_16bpb_cs.h"
-#include "src/gpu/xenos/shaders/vulkan_spirv/texture_load_32bpb_cs.h"
-#include "src/gpu/xenos/shaders/vulkan_spirv/texture_load_64bpb_cs.h"
-#include "src/gpu/xenos/shaders/vulkan_spirv/texture_load_128bpb_cs.h"
-#include "src/gpu/xenos/shaders/vulkan_spirv/texture_load_depth_unorm_cs.h"
-#include "src/gpu/xenos/shaders/vulkan_spirv/texture_load_depth_float_cs.h"
-#include "src/gpu/xenos/shaders/vulkan_spirv/texture_load_8bpb_scaled_cs.h"
-#include "src/gpu/xenos/shaders/vulkan_spirv/texture_load_16bpb_scaled_cs.h"
-#include "src/gpu/xenos/shaders/vulkan_spirv/texture_load_32bpb_scaled_cs.h"
-#include "src/gpu/xenos/shaders/vulkan_spirv/texture_load_64bpb_scaled_cs.h"
-#include "src/gpu/xenos/shaders/vulkan_spirv/texture_load_128bpb_scaled_cs.h"
-#include "src/gpu/xenos/shaders/vulkan_spirv/texture_load_depth_unorm_scaled_cs.h"
-#include "src/gpu/xenos/shaders/vulkan_spirv/texture_load_depth_float_scaled_cs.h"
+#include "gpu/xenos/shaders/vulkan_spirv/texture_load_8bpb_cs.h"
+#include "gpu/xenos/shaders/vulkan_spirv/texture_load_16bpb_cs.h"
+#include "gpu/xenos/shaders/vulkan_spirv/texture_load_32bpb_cs.h"
+#include "gpu/xenos/shaders/vulkan_spirv/texture_load_64bpb_cs.h"
+#include "gpu/xenos/shaders/vulkan_spirv/texture_load_128bpb_cs.h"
+#include "gpu/xenos/shaders/vulkan_spirv/texture_load_32_float_cs.h"
+#include "gpu/xenos/shaders/vulkan_spirv/texture_load_depth_float_cs.h"
+#include "gpu/xenos/shaders/vulkan_spirv/texture_load_8bpb_scaled_cs.h"
+#include "gpu/xenos/shaders/vulkan_spirv/texture_load_16bpb_scaled_cs.h"
+#include "gpu/xenos/shaders/vulkan_spirv/texture_load_32bpb_scaled_cs.h"
+#include "gpu/xenos/shaders/vulkan_spirv/texture_load_64bpb_scaled_cs.h"
+#include "gpu/xenos/shaders/vulkan_spirv/texture_load_128bpb_scaled_cs.h"
+#include "gpu/xenos/shaders/vulkan_spirv/texture_load_32_float_scaled_cs.h"
+#include "gpu/xenos/shaders/vulkan_spirv/texture_load_depth_float_scaled_cs.h"
 #include <algorithm>
 #include <bit>
 #include <cstring>
@@ -188,7 +188,7 @@ void VulkanRender::LoadTextureGpu(const TextureLoadPlan& plan, VkImage image, ui
       case LoadShader::k32bpb: code = kTextureLoad32BPBScaledCS; break;
       case LoadShader::k64bpb: code = kTextureLoad64BPBScaledCS; break;
       case LoadShader::k128bpb: code = kTextureLoad128BPBScaledCS; break;
-      case LoadShader::kDepthUnorm: code = kTextureLoadDepthUNormScaledCS; break;
+      case LoadShader::kDepthUnorm: code = kTextureLoad32FloatScaledCS; break;
       case LoadShader::kDepthFloat: code = kTextureLoadDepthFloatScaledCS; break;
       default: throw std::logic_error("Native Vulkan: scaled texture load shader without SPIR-V");
     } else switch (plan.shader) {
@@ -197,7 +197,7 @@ void VulkanRender::LoadTextureGpu(const TextureLoadPlan& plan, VkImage image, ui
       case LoadShader::k32bpb: code = kTextureLoad32BPBCS; break;
       case LoadShader::k64bpb: code = kTextureLoad64BPBCS; break;
       case LoadShader::k128bpb: code = kTextureLoad128BPBCS; break;
-      case LoadShader::kDepthUnorm: code = kTextureLoadDepthUNormCS; break;
+      case LoadShader::kDepthUnorm: code = kTextureLoad32FloatCS; break;
       case LoadShader::kDepthFloat: code = kTextureLoadDepthFloatCS; break;
       default: throw std::logic_error("Native Vulkan: texture load shader without SPIR-V");
     }

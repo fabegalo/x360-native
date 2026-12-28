@@ -1,6 +1,5 @@
 diff --git a/include/rex/chrono/frame_layout.h b/include/rex/chrono/frame_layout.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..773719d7b7951e8c4f275d259b9e8079db04d0ea
 --- /dev/null
 +++ b/include/rex/chrono/frame_layout.h
 @@ -0,0 +1,14 @@
@@ -20,7 +19,6 @@ index 0000000000000000000000000000000000000000..773719d7b7951e8c4f275d259b9e8079
 +}
 diff --git a/include/rex/chrono/frame_timing.h b/include/rex/chrono/frame_timing.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..f9f403e58322fed111f6b7c53b82f0968a33640a
 --- /dev/null
 +++ b/include/rex/chrono/frame_timing.h
 @@ -0,0 +1,35 @@
@@ -60,7 +58,7 @@ index 0000000000000000000000000000000000000000..f9f403e58322fed111f6b7c53b82f096
 +};
 +}
 diff --git a/src/app/command_line.cpp b/src/app/command_line.cpp
-index ed12c89206a29c4278295e6df4d0bf9d925e14a9..0db7a5cbb6cfeb7e877727f57c9c1a7e15b43465 100644
+index ed12c89..0db7a5c 100644
 --- a/src/app/command_line.cpp
 +++ b/src/app/command_line.cpp
 @@ -23,8 +23,12 @@ struct Flag {
@@ -78,10 +76,10 @@ index ed12c89206a29c4278295e6df4d0bf9d925e14a9..0db7a5cbb6cfeb7e877727f57c9c1a7e
      {"user_data_root", "app.user_root"},
      {"game_vfs_overlay", "title.game_vfs_overlay"},
 diff --git a/src/base/CMakeLists.txt b/src/base/CMakeLists.txt
-index 91d0546c53bcaabd40b4df4fb85165f52d84add8..633a3cb98e9a0237c25ed84802c6a548b43839c7 100644
+index 05cd832..7c32ac2 100644
 --- a/src/base/CMakeLists.txt
 +++ b/src/base/CMakeLists.txt
-@@ -57,6 +57,7 @@ rex_target_headers(
+@@ -58,6 +58,7 @@ rex_target_headers(
    rexbase
    TOP
    DIRS
@@ -90,7 +88,7 @@ index 91d0546c53bcaabd40b4df4fb85165f52d84add8..633a3cb98e9a0237c25ed84802c6a548
    memory
    platform
 diff --git a/src/base/clock.cpp b/src/base/clock.cpp
-index 260648536b8c64a36cd704a11c3e2279c31324bb..a69ae402b5192ad1043102c81364bbb6e20bc52e 100644
+index 2606485..a69ae40 100644
 --- a/src/base/clock.cpp
 +++ b/src/base/clock.cpp
 @@ -11,6 +11,11 @@
@@ -105,11 +103,10 @@ index 260648536b8c64a36cd704a11c3e2279c31324bb..a69ae402b5192ad1043102c81364bbb6
  #include <cstdio>
  #include <limits>
  #include <mutex>
-@@ -23,6 +28,103 @@
- #include <rex/settings_registry.h>
+@@ -24,6 +29,103 @@
  
  #include "base/core_settings.h"
-+
+ 
 +#if REX_ARCH_ARM64 && REX_COMPILER_MSVC
 +#include <intrin.h>
 +#endif
@@ -206,11 +203,12 @@ index 260648536b8c64a36cd704a11c3e2279c31324bb..a69ae402b5192ad1043102c81364bbb6
 +}
 +
 +}  // namespace rex::chrono
- 
++
  namespace rex {
  
+ ClockSettings& GetClockSettings() {
 diff --git a/src/base/core_settings.h b/src/base/core_settings.h
-index e3356077dab8d1b178f65eddc86e782e6d10fe63..6b8acdd221e15de5d6626f0f4965b7661cb6bdc2 100644
+index e335607..6b8acdd 100644
 --- a/src/base/core_settings.h
 +++ b/src/base/core_settings.h
 @@ -13,6 +13,7 @@
@@ -221,7 +219,7 @@ index e3356077dab8d1b178f65eddc86e782e6d10fe63..6b8acdd221e15de5d6626f0f4965b766
  #include <rex/setting.h>
  
  namespace rex {
-@@ -59,6 +60,7 @@
+@@ -59,6 +60,7 @@ namespace detail {
  
  inline void RegisterCoreSettings() {
    (void)GetClockSettings();
@@ -230,7 +228,7 @@ index e3356077dab8d1b178f65eddc86e782e6d10fe63..6b8acdd221e15de5d6626f0f4965b766
    (void)REX_PATHS();
  }
 diff --git a/src/gpu/xenos/xenos_graphics_driver_base.cpp b/src/gpu/xenos/xenos_graphics_driver_base.cpp
-index 0a70a47c3da78ac7d10c67e0f8c7e05a9ac52093..1d76b2609a9cb3edaab91dad2f35b1c01a9b583d 100644
+index f16dd77..68ce01a 100644
 --- a/src/gpu/xenos/xenos_graphics_driver_base.cpp
 +++ b/src/gpu/xenos/xenos_graphics_driver_base.cpp
 @@ -24,6 +24,7 @@
@@ -241,7 +239,7 @@ index 0a70a47c3da78ac7d10c67e0f8c7e05a9ac52093..1d76b2609a9cb3edaab91dad2f35b1c0
  #include <rex/assert.h>
  #include <rex/chrono.h>
  #include <rex/logging/log_category.h>
-@@ -163,12 +164,13 @@ Result<void> XenosGraphicsDriverBase::AttachTitle(const TitleInfo& info, IPhysic
+@@ -168,12 +169,13 @@ Result<void> XenosGraphicsDriverBase::AttachTitle(const TitleInfo& info, IPhysic
      u64 last_frame_time = Clock::QueryGuestTickCount();
      u64 scheduled_interval = 0;
      while (vsync_worker_running_) {
@@ -262,7 +260,7 @@ index 0a70a47c3da78ac7d10c67e0f8c7e05a9ac52093..1d76b2609a9cb3edaab91dad2f35b1c0
                            interval_ticks);
        DeliverVblanks(
 diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
-index cf725c0aef6b7c4c248a4b63d93cdb61c3a21c35..097d9e62a0fb894990d7a0775059657051b42698 100644
+index cf725c0..097d9e6 100644
 --- a/src/kernel/title_state.cpp
 +++ b/src/kernel/title_state.cpp
 @@ -5,6 +5,7 @@
@@ -273,7 +271,7 @@ index cf725c0aef6b7c4c248a4b63d93cdb61c3a21c35..097d9e62a0fb894990d7a07750596570
  #include <rex/filesystem/mount.h>
  #include <rex/filesystem/file_system.h>
  #include "gpu/graphics_control.h"
-@@ -503,6 +504,7 @@
+@@ -503,6 +504,7 @@ void TitleState::Shutdown() {
      return;
    }
    StopThreads();
@@ -282,7 +280,7 @@ index cf725c0aef6b7c4c248a4b63d93cdb61c3a21c35..097d9e62a0fb894990d7a07750596570
    DetachSystems();
    DestroySubsystems();
 diff --git a/tests/unit/base/chrono_test.cpp b/tests/unit/base/chrono_test.cpp
-index 6eb1cbe17299dfe78a19c4ed430a8282083c0498..da4844e5830ddda61e9ab3ffd1ee14fa78f5b3c4 100644
+index 6eb1cbe..da4844e 100644
 --- a/tests/unit/base/chrono_test.cpp
 +++ b/tests/unit/base/chrono_test.cpp
 @@ -15,6 +15,10 @@

@@ -1,8 +1,8 @@
 diff --git a/src/gpu/xenos/shared_memory.cpp b/src/gpu/xenos/shared_memory.cpp
-index dad447cfb1e6e2bb0f9c64dc9134782536f2750d..60f083c86b14ec906c5ca8e71ad02cf04b116bbd 100644
+index 9ae8130..8baf5a1 100644
 --- a/src/gpu/xenos/shared_memory.cpp
 +++ b/src/gpu/xenos/shared_memory.cpp
-@@ -50,6 +50,9 @@
+@@ -50,6 +50,9 @@ void SharedMemory::InitializeCommon() {
    num_system_page_flags_ = ((kBufferSize >> page_size_log2_) + 63) / 64;
    system_page_flags_valid_.assign(num_system_page_flags_, 0);
    system_page_flags_valid_and_gpu_written_.assign(num_system_page_flags_, 0);
@@ -12,7 +12,7 @@ index dad447cfb1e6e2bb0f9c64dc9134782536f2750d..60f083c86b14ec906c5ca8e71ad02cf0
  
    write_listener_ = write_watch_.AddWriteListener(*this);
    write_listener_registered_ = true;
-@@ -97,14 +100,20 @@
+@@ -97,14 +100,20 @@ void SharedMemory::ShutdownCommon() {
    system_page_flags_valid_and_gpu_written_.clear();
    system_page_flags_valid_and_gpu_written_.shrink_to_fit();
    num_system_page_flags_ = 0;
@@ -27,41 +27,15 @@ index dad447cfb1e6e2bb0f9c64dc9134782536f2750d..60f083c86b14ec906c5ca8e71ad02cf0
  
 -  for (u64& bits : system_page_flags_valid_) {
 -    StoreBits(bits, 0);
--  }
 +  for (u32 word : cpu_validity_refresh_words_) {
 +    cpu_validity_refresh_queued_[word] = 0;
-+  }
+   }
 +  cpu_validity_refresh_words_.clear();
 +  std::fill(system_page_flags_valid_.begin(), system_page_flags_valid_.end(), static_cast<u64>(0));
    std::fill(system_page_flags_valid_and_gpu_written_.begin(),
              system_page_flags_valid_and_gpu_written_.end(), static_cast<u64>(0));
-   residency_generation_.fetch_add(1, std::memory_order_release);
-@@ -113,10 +122,20 @@
- void SharedMemory::SetSystemPageFlagsValidWithGPUDataWritten() {
-   auto lock = AcquireLock();
- 
--  // Pages that are valid only because the CPU uploaded them lose their valid
--  // bit here, so the next frame re-reads them from guest memory.
--  system_page_flags_valid_ = system_page_flags_valid_and_gpu_written_;
--  residency_generation_.fetch_add(1, std::memory_order_release);
-+  // Preserve the mandatory frame refresh for every CPU-uploaded page. GPU
-+  // pages and untouched words need no work, and an empty refresh need not
-+  // invalidate otherwise coherent vertex binding residency.
-+  bool changed = false;
-+  for (u32 word : cpu_validity_refresh_words_) {
-+    const u64 gpu_valid = system_page_flags_valid_and_gpu_written_[word];
-+    changed |= system_page_flags_valid_[word] != gpu_valid;
-+    system_page_flags_valid_[word] = gpu_valid;
-+    cpu_validity_refresh_queued_[word] = 0;
-+  }
-+  cpu_validity_refresh_words_.clear();
-+  if (changed) {
-+    residency_generation_.fetch_add(1, std::memory_order_release);
-+  }
- }
- 
- void SharedMemory::ClearCache() {
-@@ -354,6 +373,10 @@
+   invalidation_generation_.fetch_add(1, std::memory_order_release);
+@@ -431,6 +440,10 @@ void SharedMemory::MarkRangeValid(u32 start, u32 length, bool written_by_gpu) {
        StoreBits(system_page_flags_valid_[i], system_page_flags_valid_[i] | valid_bits);
        u64& gpu_written = system_page_flags_valid_and_gpu_written_[i];
        gpu_written = written_by_gpu ? (gpu_written | valid_bits) : (gpu_written & ~valid_bits);
@@ -73,10 +47,10 @@ index dad447cfb1e6e2bb0f9c64dc9134782536f2750d..60f083c86b14ec906c5ca8e71ad02cf0
    }
  
 diff --git a/src/gpu/xenos/shared_memory.h b/src/gpu/xenos/shared_memory.h
-index 11176e8aac72dac2c83ae56a6de2aaa2d9e11796..023d603842834cacd150271247fef30dc26b66ef 100644
+index 8026e88..48f1960 100644
 --- a/src/gpu/xenos/shared_memory.h
 +++ b/src/gpu/xenos/shared_memory.h
-@@ -243,6 +243,11 @@
+@@ -275,6 +275,11 @@ class REX_GPU_XENOS_API SharedMemory : public rex::NonCopyable, public IPhysical
    std::vector<u64> system_page_flags_valid_;
    std::vector<u64> system_page_flags_valid_and_gpu_written_;
    u32 num_system_page_flags_ = 0;

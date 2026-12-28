@@ -18,20 +18,20 @@ namespace xenos = rex::xenos;
 using namespace rex::xenos;
 namespace bytecode {
 #if defined(_WIN32)
-#include "src/gpu/xenos/shaders/bytecode/d3d12_5_1/texture_load_8bpb_cs.h"
-#include "src/gpu/xenos/shaders/bytecode/d3d12_5_1/texture_load_16bpb_cs.h"
-#include "src/gpu/xenos/shaders/bytecode/d3d12_5_1/texture_load_32bpb_cs.h"
-#include "src/gpu/xenos/shaders/bytecode/d3d12_5_1/texture_load_64bpb_cs.h"
-#include "src/gpu/xenos/shaders/bytecode/d3d12_5_1/texture_load_128bpb_cs.h"
-#include "src/gpu/xenos/shaders/bytecode/d3d12_5_1/texture_load_depth_unorm_cs.h"
-#include "src/gpu/xenos/shaders/bytecode/d3d12_5_1/texture_load_depth_float_cs.h"
-#include "src/gpu/xenos/shaders/bytecode/d3d12_5_1/texture_load_8bpb_scaled_cs.h"
-#include "src/gpu/xenos/shaders/bytecode/d3d12_5_1/texture_load_16bpb_scaled_cs.h"
-#include "src/gpu/xenos/shaders/bytecode/d3d12_5_1/texture_load_32bpb_scaled_cs.h"
-#include "src/gpu/xenos/shaders/bytecode/d3d12_5_1/texture_load_64bpb_scaled_cs.h"
-#include "src/gpu/xenos/shaders/bytecode/d3d12_5_1/texture_load_128bpb_scaled_cs.h"
-#include "src/gpu/xenos/shaders/bytecode/d3d12_5_1/texture_load_depth_unorm_scaled_cs.h"
-#include "src/gpu/xenos/shaders/bytecode/d3d12_5_1/texture_load_depth_float_scaled_cs.h"
+#include "gpu/xenos/shaders/bytecode/d3d12_5_1/texture_load_8bpb_cs.h"
+#include "gpu/xenos/shaders/bytecode/d3d12_5_1/texture_load_16bpb_cs.h"
+#include "gpu/xenos/shaders/bytecode/d3d12_5_1/texture_load_32bpb_cs.h"
+#include "gpu/xenos/shaders/bytecode/d3d12_5_1/texture_load_64bpb_cs.h"
+#include "gpu/xenos/shaders/bytecode/d3d12_5_1/texture_load_128bpb_cs.h"
+#include "gpu/xenos/shaders/bytecode/d3d12_5_1/texture_load_32_float_cs.h"
+#include "gpu/xenos/shaders/bytecode/d3d12_5_1/texture_load_depth_float_cs.h"
+#include "gpu/xenos/shaders/bytecode/d3d12_5_1/texture_load_8bpb_scaled_cs.h"
+#include "gpu/xenos/shaders/bytecode/d3d12_5_1/texture_load_16bpb_scaled_cs.h"
+#include "gpu/xenos/shaders/bytecode/d3d12_5_1/texture_load_32bpb_scaled_cs.h"
+#include "gpu/xenos/shaders/bytecode/d3d12_5_1/texture_load_64bpb_scaled_cs.h"
+#include "gpu/xenos/shaders/bytecode/d3d12_5_1/texture_load_128bpb_scaled_cs.h"
+#include "gpu/xenos/shaders/bytecode/d3d12_5_1/texture_load_32_float_scaled_cs.h"
+#include "gpu/xenos/shaders/bytecode/d3d12_5_1/texture_load_depth_float_scaled_cs.h"
 #endif
 }
 namespace {
@@ -40,18 +40,19 @@ void Check(HRESULT hr, const char* what) {
   if (FAILED(hr)) throw std::runtime_error(std::string("Native texture load: ") + what + " HRESULT=" + std::to_string(uint32_t(hr)));
 }
 #endif
-// Values of TextureCache::load_shader_info_ in the pinned SDK
-// (src/graphics/pipeline/texture/cache.cpp) for the shaders Native uses:
+// Values of TextureCache::kLoadShaderInfo in the pinned SDK
+// (src/gpu/xenos/pipeline/texture/cache.cpp) for the shaders Native uses:
 // source/dest element log2, host bytes per block, guest X blocks per thread log2.
 struct Info { uint32_t source_bpe_log2, dest_bpe_log2, bytes_per_host_block, x_blocks_log2; };
 Info LoadInfo(LoadShader shader) {
   switch (shader) {
-    case LoadShader::k8bpb: return {3, 4, 1, 4};
+    case LoadShader::k8bpb: return {3, 3, 1, 4};
     case LoadShader::k16bpb: return {4, 4, 2, 4};
     case LoadShader::k32bpb: return {4, 4, 4, 3};
     case LoadShader::k64bpb: return {4, 4, 8, 2};
     case LoadShader::k128bpb: return {4, 4, 16, 1};
-    case LoadShader::kDepthUnorm: case LoadShader::kDepthFloat: return {4, 4, 4, 3};
+    case LoadShader::kDepthUnorm: return {2, 2, 4, 2};  // ByteAddressBuffer, four texels per thread.
+    case LoadShader::kDepthFloat: return {4, 4, 4, 3};
     default: throw std::runtime_error("Native texture load: shader without Native mapping");
   }
 }
@@ -151,6 +152,8 @@ TextureLoadPlan PlanGpuTextureLoad(const TextureLoadInput& t, LoadShader shader)
   }
   plan.scratch_bytes = offset;
   LoadConstants c{};
+  // XeComponentsAre24Bits in the SDK's texture_load_32_float.hlsli.
+  if (shader == LoadShader::kDepthUnorm) c.conversion = 1u << 5;
   c.is_tiled_3d_endian_scale = uint32_t(t.tiled) | (uint32_t(is_3d) << 1) | (uint32_t(t.endian) << 2) | (sx << 4) | (sy << 7);
   const uint32_t x_per_group_log2 = kLoadGuestXThreadsPerGroupLog2 + info.x_blocks_log2;
   for (uint32_t loop_level = loop_level_first; loop_level <= loop_level_last; ++loop_level) {
@@ -225,7 +228,7 @@ void ConvertTextureCpu(const TextureLoadInput& t, std::span<const uint8_t> base_
   const bool raw = !depth_texture && !rgb10_signed && !rgba4 && !expanded && !expanded_block;
   const unsigned block_log2 = std::countr_zero(block);
   const unsigned levels = t.max_level + 1;
-  const Endian endian = TextureBlockEndian(block, t.endian);
+  const Endian endian = t.endian;
   const uint32_t base_page = t.base, mip_page = t.mip;
   for (unsigned level = t.base ? 0 : 1; level <= t.max_level; ++level) {
     unsigned stored_level = std::min(level, layout.packed_level);
@@ -340,7 +343,7 @@ D3D12_SHADER_BYTECODE TextureLoadBytecode(LoadShader shader, bool scaled) {
       case LoadShader::k32bpb: return {kTextureLoad32BPBScaledCS, sizeof(kTextureLoad32BPBScaledCS)};
       case LoadShader::k64bpb: return {kTextureLoad64BPBScaledCS, sizeof(kTextureLoad64BPBScaledCS)};
       case LoadShader::k128bpb: return {kTextureLoad128BPBScaledCS, sizeof(kTextureLoad128BPBScaledCS)};
-      case LoadShader::kDepthUnorm: return {kTextureLoadDepthUNormScaledCS, sizeof(kTextureLoadDepthUNormScaledCS)};
+      case LoadShader::kDepthUnorm: return {kTextureLoad32FloatScaledCS, sizeof(kTextureLoad32FloatScaledCS)};
       case LoadShader::kDepthFloat: return {kTextureLoadDepthFloatScaledCS, sizeof(kTextureLoadDepthFloatScaledCS)};
       default: throw std::runtime_error("Native texture load: no scaled pipeline for shader");
     }
@@ -351,7 +354,7 @@ D3D12_SHADER_BYTECODE TextureLoadBytecode(LoadShader shader, bool scaled) {
     case LoadShader::k32bpb: code = {kTextureLoad32BPBCS, sizeof(kTextureLoad32BPBCS)}; break;
     case LoadShader::k64bpb: code = {kTextureLoad64BPBCS, sizeof(kTextureLoad64BPBCS)}; break;
     case LoadShader::k128bpb: code = {kTextureLoad128BPBCS, sizeof(kTextureLoad128BPBCS)}; break;
-    case LoadShader::kDepthUnorm: code = {kTextureLoadDepthUNormCS, sizeof(kTextureLoadDepthUNormCS)}; break;
+    case LoadShader::kDepthUnorm: code = {kTextureLoad32FloatCS, sizeof(kTextureLoad32FloatCS)}; break;
     case LoadShader::kDepthFloat: code = {kTextureLoadDepthFloatCS, sizeof(kTextureLoadDepthFloatCS)}; break;
     default: throw std::runtime_error("Native texture load: no pipeline for shader");
   }

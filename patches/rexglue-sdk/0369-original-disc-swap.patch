@@ -75,7 +75,7 @@ index e24f696..02ad64e 100644
                "Console XContent hard drive, empty uses app.user_root", kLockedInGame);
    REX_SETTING(std::filesystem::path, game_vfs_write_overlay, "",
 diff --git a/include/rex/ui/ui_system.h b/include/rex/ui/ui_system.h
-index fbee5db..66fd2d7 100644
+index deeafd1..5491707 100644
 --- a/include/rex/ui/ui_system.h
 +++ b/include/rex/ui/ui_system.h
 @@ -153,7 +153,7 @@ class REX_UI_API UISettings final : public SettingOwner {
@@ -87,7 +87,7 @@ index fbee5db..66fd2d7 100644
  /** Returns the player's UI settings. */
    virtual UISettings& GetSettings() = 0;
    /** Original system text owns keyboard delivery before overlays. Any thread. */
-@@ -275,6 +275,15 @@ REX_DECLARE_INTERFACE(IUISystem, 7)
+@@ -279,6 +279,15 @@ REX_DECLARE_INTERFACE(IUISystem, 7)
     */
    virtual void AddDialog(std::unique_ptr<ui::IDialog> dialog) = 0;
  
@@ -143,7 +143,7 @@ index 451c729..4bc774a 100644
  
    /**
 diff --git a/src/filesystem/file_system.cpp b/src/filesystem/file_system.cpp
-index 97a3961..df7079e 100644
+index d83b9e7..22ad572 100644
 --- a/src/filesystem/file_system.cpp
 +++ b/src/filesystem/file_system.cpp
 @@ -1,6 +1,8 @@
@@ -154,7 +154,7 @@ index 97a3961..df7079e 100644
 +#include <cstring>
  #include <filesystem>
  #include <format>
- #include <system_error>
+ #include <tuple>
 @@ -23,6 +25,7 @@
  #include "filesystem/provider.h"
  #include "filesystem/host_layer.h"
@@ -198,7 +198,7 @@ index 97a3961..df7079e 100644
    return *info;
  }
  
-@@ -666,19 +688,52 @@ Result<void> FileSystem::SwapOpticalDisc(u32 number) {
+@@ -664,19 +686,52 @@ Result<void> FileSystem::SwapOpticalDisc(u32 number) {
    const auto mounted = std::ranges::find_if(providers_, [](const auto& provider) {
      return string::utf8_equal_case(provider->GetMountPath(), kOpticalDrive);
    });
@@ -330,7 +330,6 @@ index 266b0cc..73fe07b 100644
    prompt.cpp
 diff --git a/src/ui/overlay/disc_request.cpp b/src/ui/overlay/disc_request.cpp
 new file mode 100644
-index 0000000..6250289
 --- /dev/null
 +++ b/src/ui/overlay/disc_request.cpp
 @@ -0,0 +1,48 @@
@@ -384,7 +383,6 @@ index 0000000..6250289
 +}  // namespace rex::ui
 diff --git a/src/ui/overlay/disc_request.h b/src/ui/overlay/disc_request.h
 new file mode 100644
-index 0000000..00c7a77
 --- /dev/null
 +++ b/src/ui/overlay/disc_request.h
 @@ -0,0 +1,32 @@
@@ -421,10 +419,10 @@ index 0000000..00c7a77
 +
 +}  // namespace rex::ui
 diff --git a/src/ui/ui_state.h b/src/ui/ui_state.h
-index badbe3a..207f755 100644
+index 0bdb40c..357a76e 100644
 --- a/src/ui/ui_state.h
 +++ b/src/ui/ui_state.h
-@@ -40,6 +40,7 @@
+@@ -41,6 +41,7 @@
  #include "ui/overlay/console_command_table.h"
  #include "ui/overlay/console_host.h"
  #include "ui/overlay/bind_table.h"
@@ -432,7 +430,7 @@ index badbe3a..207f755 100644
  #include "ui/overlay/overlay_context.h"
  #include "ui/overlay/overlay_registry.h"
  
-@@ -138,6 +139,9 @@ struct UISystem::State {
+@@ -142,6 +143,9 @@ struct UISystem::State {
    std::mutex toast_mutex;
    std::unique_ptr<ui::AchievementToastDialog> toast;
    ScopeGuard toast_listener;
@@ -443,7 +441,7 @@ index badbe3a..207f755 100644
    u32 window_width = 0;
    u32 window_height = 0;
 diff --git a/src/ui/ui_system.cpp b/src/ui/ui_system.cpp
-index 9f5f42c..113a0b3 100644
+index 28e4440..d9829f4 100644
 --- a/src/ui/ui_system.cpp
 +++ b/src/ui/ui_system.cpp
 @@ -42,6 +42,8 @@ constexpr rex::ui::OverlayConfig kStandardOverlayEntries[] = {
@@ -455,7 +453,7 @@ index 9f5f42c..113a0b3 100644
  void LogMessage(MessageType type, std::string_view title, std::string_view body) {
    switch (type) {
      case MessageType::kError:
-@@ -378,6 +380,11 @@ void UISystem::State::OpenWindow() {
+@@ -380,6 +382,11 @@ void UISystem::State::OpenWindow() {
    if (auto added = overlays->Add(kStandardOverlayEntries); !added) {
      REXUI_WARN("{}", added.error().message);
    }
@@ -467,7 +465,7 @@ index 9f5f42c..113a0b3 100644
    WatchWindowSettings();
    if (input) {
      pointer_guard =
-@@ -415,6 +422,9 @@ void UISystem::State::CloseWindow() {
+@@ -417,6 +424,9 @@ void UISystem::State::CloseWindow() {
    }
    watches.clear();
    ReleaseToast();
@@ -477,7 +475,7 @@ index 9f5f42c..113a0b3 100644
    achievements = nullptr;
    overlays.reset();
    overlay_context.reset();
-@@ -552,6 +562,19 @@ void UISystem::AddDialog(std::unique_ptr<ui::IDialog> dialog) {
+@@ -554,6 +564,19 @@ void UISystem::AddDialog(std::unique_ptr<ui::IDialog> dialog) {
    }
  }
  
@@ -498,7 +496,7 @@ index 9f5f42c..113a0b3 100644
    return state_->dialog_count.load(std::memory_order_relaxed) != 0;
  }
 diff --git a/src/ui/ui_system.h b/src/ui/ui_system.h
-index 2acc37a..9cb31a5 100644
+index 62362bc..ad1be54 100644
 --- a/src/ui/ui_system.h
 +++ b/src/ui/ui_system.h
 @@ -77,6 +77,7 @@ class UISystem final : public rex::ui::IUISystem, public IUIControl, public IUIT
@@ -523,7 +521,6 @@ index d996a53..8a1d044 100644
      xam_avatar.cpp
 diff --git a/src/xam/disc_swap.cpp b/src/xam/disc_swap.cpp
 new file mode 100644
-index 0000000..990638f
 --- /dev/null
 +++ b/src/xam/disc_swap.cpp
 @@ -0,0 +1,350 @@
@@ -879,7 +876,6 @@ index 0000000..990638f
 +}  // namespace rex::xam
 diff --git a/src/xam/disc_swap.h b/src/xam/disc_swap.h
 new file mode 100644
-index 0000000..261f1fb
 --- /dev/null
 +++ b/src/xam/disc_swap.h
 @@ -0,0 +1,88 @@

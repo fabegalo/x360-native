@@ -1,8 +1,8 @@
 diff --git a/src/kernel/memory.cpp b/src/kernel/memory.cpp
-index fe977fd738075d2bd4032ff26007dbdae28164e7..47bb92ffdd48da399d5113645f6ce68b38dcaa0b 100644
+index 4c770c1..bef61a1 100644
 --- a/src/kernel/memory.cpp
 +++ b/src/kernel/memory.cpp
-@@ -2533,12 +2533,8 @@
+@@ -2669,12 +2669,8 @@ bool PhysicalHeap::AnySystemPageFlag(u64 SystemPageFlagsBlock::* flags, u32 syst
  }
  
  std::unique_lock<rex::platform::RankedMutex> PhysicalHeap::AcquireHostPageReconcileLock() const {

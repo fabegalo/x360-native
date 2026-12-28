@@ -43,6 +43,17 @@ endforeach()
 # generation: the DLLs next to rexbase (the codegen producer and title
 # staging take native modules from there), import/static libraries apart.
 function(x360n_fidelityfx_outputs directory runtime archive)
+    # FidelityFX_SC resolves shader includes relative to its working drive.
+    # Keep generated headers in this generation even when LOCALAPPDATA and
+    # the pinned checkout are on different drives.
+    if(WIN32 AND CMAKE_GENERATOR MATCHES "^Ninja" AND directory MATCHES "/sdk/src/backends/(dx12|vk)$")
+        cmake_path(GET directory ROOT_NAME _fx_drive)
+        cmake_path(GET CMAKE_BINARY_DIR ROOT_NAME _build_drive)
+        if(NOT _fx_drive STREQUAL _build_drive)
+            set_property(DIRECTORY "${directory}" PROPERTY RULE_LAUNCH_CUSTOM
+                "\"${CMAKE_COMMAND}\" -E chdir \"${directory}\"")
+        endif()
+    endif()
     get_property(_targets DIRECTORY "${directory}" PROPERTY BUILDSYSTEM_TARGETS)
     foreach(_target IN LISTS _targets)
         get_target_property(_type "${_target}" TYPE)

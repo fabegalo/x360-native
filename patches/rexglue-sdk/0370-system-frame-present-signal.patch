@@ -1,8 +1,8 @@
 diff --git a/src/gpu/xenos/command_processor.cpp b/src/gpu/xenos/command_processor.cpp
-index f33443d..742e8f4 100644
+index 6ecde56..ca86189 100644
 --- a/src/gpu/xenos/command_processor.cpp
 +++ b/src/gpu/xenos/command_processor.cpp
-@@ -1185,6 +1185,8 @@ bool CommandProcessor::PresentSystemFrame(const uint32_t* fetch, const uint16_t*
+@@ -1222,6 +1222,8 @@ bool CommandProcessor::PresentSystemFrame(const uint32_t* fetch, const uint16_t*
    const uint32_t* saved = reinterpret_cast<const uint32_t*>(&saved_fetch);
    for (uint32_t i = 0; i < 6; ++i)
      WriteRegister(std::to_underlying(xenos::Register::SHADER_CONSTANT_FETCH_00_0) + i, saved[i]);

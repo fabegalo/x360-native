@@ -1,7 +1,7 @@
 // Exercise the interpreter used by draw extent estimation with guest ALU words.
 #include "scalar_precision_oracle.h"
 #include <catch2/catch_test_macros.hpp>
-#include "gpu/xenos/pipeline/shader/interpreter.h"
+#include "xenos/shader/interpreter.h"
 #include <rex/xenos/register.h>
 #include "kernel/kernel_fixture.h"
 #include "kernel/title_context.h"
@@ -66,15 +66,19 @@ TEST_CASE("Scalar interpreter preserves precision and special-value contracts", 
           "reduced scalar precision and special values");
     }
   }
+  // An out-of-range index reads the first vertex constant before the PS base.
+  regs[std::to_underlying(xenos::Register::SHADER_CONSTANT_000_X)] =
+      std::bit_cast<uint32_t>(42.0f);
   for (unsigned i = 0; i != 256; ++i) constant(i, 0, 1000.0f + i);
   for (auto op : {O::kMaxAs, O::kMaxAsf}) {
     auto code = Program(op, true);
     for (float input : {-256.5f, -1.25f, -.5f, 0.0f, .4f, .5f, 254.5f,
                         255.0f, 256.0f, 500.0f}) {
       constant(0, 3, input);
-      int index = std::clamp(int(std::floor(input + (op == O::kMaxAs ? .5f : 0))), 0, 255);
-      check(execute(code) == 1000.0f + index && sink.writes == 2,
-            "scalar a0 clamps and addresses the expected constant");
+      const int index = int(std::floor(input + (op == O::kMaxAs ? .5f : 0)));
+      const float expected = index < 0 || index > 255 ? 42.0f : 1000.0f + index;
+      check(execute(code) == expected && sink.writes == 2,
+            "scalar a0 reads the correct in-range or out-of-range constant");
     }
   }
   constant(0, 0, .25f); constant(0, 2, .75f); constant(0, 3, 2.0f);

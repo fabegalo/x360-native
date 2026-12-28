@@ -1,5 +1,5 @@
 diff --git a/cmake/rexglue_project.cmake b/cmake/rexglue_project.cmake
-index 8bba6f69ec83f7c45e00898841815f9ad3cbcf26..71bea7dc5539dfc7cbcb55b3baffddcdb0d2faaf 100644
+index bbf07d0..9c7bc03 100644
 --- a/cmake/rexglue_project.cmake
 +++ b/cmake/rexglue_project.cmake
 @@ -1,5 +1,5 @@
@@ -9,7 +9,7 @@ index 8bba6f69ec83f7c45e00898841815f9ad3cbcf26..71bea7dc5539dfc7cbcb55b3baffddcd
  #   rexglue_setup_host_library(<library>) - SDK settings, includes and codegen dependency
  #   rexglue_setup_target(<target> [NO_COPY] [EXCLUDE <name>...]) - the project's host executable
  #   rexglue_apply_recomp_settings(<target> <pch>) - recompiler options for a generated library
-@@ -23,20 +23,22 @@ function (_rexglue_require_project caller)
+@@ -23,21 +23,23 @@ function (_rexglue_require_project caller)
    endif ()
  endfunction ()
  
@@ -24,7 +24,8 @@ index 8bba6f69ec83f7c45e00898841815f9ad3cbcf26..71bea7dc5539dfc7cbcb55b3baffddcd
 +# remain SDK-owned. The default is the generated dll_targets.cmake. A macro, so that the variables below, and the
  # ones sources.cmake and dll_targets.cmake set, stay visible to the caller:
  # REXGLUE_ENTRYPOINT_GENERATED_SOURCES, REXGLUE_ENTRYPOINT_PREFIX, REXGLUE_ENTRYPOINT_INCLUDE_DIR,
- # REXGLUE_RECOMP_OPTIONS and REXGLUE_RECOMP_OPTIMIZED.
+ # REXGLUE_RECOMP_OPTIONS, REXGLUE_RECOMP_OPTIMIZED and REXGLUE_SHADER_CACHE_SOURCE, which is the
+ # generated shader cache source of the [shaders] manifest section or empty.
  macro (rexglue_project name)
 -  cmake_parse_arguments(_rexglue_project "" "OUTPUT_DIR" "" ${ARGN})
 +  cmake_parse_arguments(_rexglue_project "" "OUTPUT_DIR;MODULE_TARGETS" "" ${ARGN})
@@ -36,7 +37,7 @@ index 8bba6f69ec83f7c45e00898841815f9ad3cbcf26..71bea7dc5539dfc7cbcb55b3baffddcd
          "incomplete arguments: ${_rexglue_project_UNPARSED_ARGUMENTS} "
          "${_rexglue_project_KEYWORDS_MISSING_VALUES}"
      )
-@@ -44,6 +46,14 @@ macro (rexglue_project name)
+@@ -45,6 +47,14 @@ macro (rexglue_project name)
    if (NOT _rexglue_project_OUTPUT_DIR)
      set(_rexglue_project_OUTPUT_DIR generated)
    endif ()
@@ -51,17 +52,17 @@ index 8bba6f69ec83f7c45e00898841815f9ad3cbcf26..71bea7dc5539dfc7cbcb55b3baffddcd
    set_property(GLOBAL PROPERTY REXGLUE_PROJECT_NAME "${name}")
  
    # Host target name used by the dll_targets.cmake that codegen emits to colocate guest DLLs with
-@@ -67,7 +77,7 @@ macro (rexglue_project name)
-   # A project that has not run codegen gets an empty sources.cmake. The file is then a configure
-   # dependency, so the first codegen run that fills it regenerates the build files.
+@@ -66,7 +76,7 @@ macro (rexglue_project name)
+   rexglue_recomp_options(REXGLUE_RECOMP_OPTIONS REXGLUE_RECOMP_OPTIMIZED)
+ 
    set(_rexglue_project_sources
 -      "${CMAKE_CURRENT_SOURCE_DIR}/${_rexglue_project_OUTPUT_DIR}/sources.cmake"
 +      "${_rexglue_project_output}/sources.cmake"
    )
-   if (NOT EXISTS "${_rexglue_project_sources}")
-     file(WRITE "${_rexglue_project_sources}"
-@@ -78,7 +88,7 @@ macro (rexglue_project name)
-   unset(_rexglue_project_sources)
+   set(_rexglue_project_lists "${CMAKE_CURRENT_BINARY_DIR}/${name}_codegen.lists.cmake")
+   file(WRITE "${_rexglue_project_lists}" "")
+@@ -89,7 +99,7 @@ macro (rexglue_project name)
+   unset(_rexglue_project_shaders)
    set(REXGLUE_ENTRYPOINT_GENERATED_SOURCES ${GENERATED_SOURCES})
    set(REXGLUE_ENTRYPOINT_PREFIX ${GENERATED_PREFIX})
 -  set(REXGLUE_ENTRYPOINT_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/${_rexglue_project_OUTPUT_DIR}")
@@ -69,7 +70,7 @@ index 8bba6f69ec83f7c45e00898841815f9ad3cbcf26..71bea7dc5539dfc7cbcb55b3baffddcd
  
    # Carried on the sources so they hold for whichever target compiles them.
    set_source_files_properties(
-@@ -97,17 +107,20 @@ macro (rexglue_project name)
+@@ -108,7 +118,7 @@ macro (rexglue_project name)
    rexglue_add_codegen(
      ${name}_codegen
      MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/${name}_manifest.toml"
@@ -77,9 +78,10 @@ index 8bba6f69ec83f7c45e00898841815f9ad3cbcf26..71bea7dc5539dfc7cbcb55b3baffddcd
 +    OUTPUT_DIR "${_rexglue_project_output}"
      WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
      TOOL $<TARGET_FILE:rex::rexglue> ${_rexglue_codegen_max_file_size}
-     SOURCES ${REXGLUE_ENTRYPOINT_GENERATED_SOURCES}
+     SOURCES ${REXGLUE_ENTRYPOINT_GENERATED_SOURCES} ${REXGLUE_SHADER_CACHE_SOURCE}
+@@ -126,10 +136,13 @@ macro (rexglue_project name)
+     "${CMAKE_CURRENT_SOURCE_DIR}/${_rexglue_project_OUTPUT_DIR}/dll_targets.cmake"
    )
- 
    # Include DLL module shared library targets if codegen has generated them
 -  if (EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_rexglue_project_OUTPUT_DIR}/dll_targets.cmake")
 -    include("${CMAKE_CURRENT_SOURCE_DIR}/${_rexglue_project_OUTPUT_DIR}/dll_targets.cmake")

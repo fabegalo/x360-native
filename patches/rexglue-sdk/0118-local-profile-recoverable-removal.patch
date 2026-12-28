@@ -1,5 +1,5 @@
 diff --git a/include/rex/xam/user_profile.h b/include/rex/xam/user_profile.h
-index 2207d2c2bb6c8c6b95baa4a59e8dbc7d2a70589e..f1dd3904958fa44d087310162881c8cd5875efa8 100644
+index 2207d2c..f1dd390 100644
 --- a/include/rex/xam/user_profile.h
 +++ b/include/rex/xam/user_profile.h
 @@ -284,6 +284,8 @@ class UserProfile {
@@ -12,7 +12,7 @@ index 2207d2c2bb6c8c6b95baa4a59e8dbc7d2a70589e..f1dd3904958fa44d087310162881c8cd
  
  
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index a19ee8119c6e287935e48be989a432156905682d..be5bd88bee2c68619280cf359423faa4b168a06f 100644
+index a19ee81..be5bd88 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
 @@ -388,3 +388,5 @@ REX_XAM_FORWARD(__imp__XamShowBrandedKeyboardUI)
@@ -22,10 +22,10 @@ index a19ee8119c6e287935e48be989a432156905682d..be5bd88bee2c68619280cf359423faa4
 +
 +REX_XAM_FORWARD(__imp__XamProfileDelete)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index 8a951efac16a5452aea4a683a9400bfc7330e0bc..c70c3e7fd03ab957cc82747eb5b738d97864145e 100644
+index 8a951ef..c70c3e7 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -646,7 +646,7 @@
+@@ -646,7 +646,7 @@ REX_EXPORT_STUB(__imp__XamProfileClose);
  REX_EXPORT_STUB(__imp__XamProfileControlPec);
  
  
@@ -35,7 +35,7 @@ index 8a951efac16a5452aea4a683a9400bfc7330e0bc..c70c3e7fd03ab957cc82747eb5b738d9
  
  REX_EXPORT_STUB(__imp__XamProfileGetCachedWindowsLiveEmail);
 diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
-index c8280d4aea340be5ddfc5431632c5421155e4f2e..ebe6ab186b80e930e0134b5b3ba6c9a9bee5551c 100644
+index c8280d4..ebe6ab1 100644
 --- a/src/xam/user_profile.cpp
 +++ b/src/xam/user_profile.cpp
 @@ -16,6 +16,7 @@
@@ -132,7 +132,7 @@ index c8280d4aea340be5ddfc5431632c5421155e4f2e..ebe6ab186b80e930e0134b5b3ba6c9a9
    auto settings_lock = LockSettings();
    std::unique_lock lock(identity_mutex_);
 diff --git a/src/xam/xam_enum.cpp b/src/xam/xam_enum.cpp
-index 923810fb733666c94005e324815e6dcdc1d6442e..79768fc6e85b0807e28e550769993ccce795325d 100644
+index 923810f..79768fc 100644
 --- a/src/xam/xam_enum.cpp
 +++ b/src/xam/xam_enum.cpp
 @@ -156,6 +156,12 @@ u32 XamProfileCreate_entry(u32 flags, MappedU32 device, u64 input_xuid,
@@ -155,10 +155,10 @@ index 923810fb733666c94005e324815e6dcdc1d6442e..79768fc6e85b0807e28e550769993ccc
 +
 +REX_XAM_BODY(__imp__XamProfileDelete, rex::xam::XamProfileDelete_entry)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index 898a5571abcd61bd23967f459c79b6b17bcf2d0f..564bda7c34ef81d5016b7bf8889eb3e58d947da1 100644
+index 9fa6833..a3a8552 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1933,3 +1933,67 @@ REX_TEST_CASE("Guide dashboard return preserves the complete original context an
+@@ -1868,3 +1868,67 @@ REX_TEST_CASE("Guide dashboard return preserves the complete original context an
      CHECK(loader.launch_data == expected);
    }
  }

@@ -1,12 +1,11 @@
 diff --git a/src/gpu/xenos/vulkan/pipeline_cache.cpp b/src/gpu/xenos/vulkan/pipeline_cache.cpp
-index a8746a978cc8443ceeb6c6ec5d9c1ea1368933b6..38c040baf18659047db5d3c21b6c738391ebf104 100644
+index c60da5d..d519426 100644
 --- a/src/gpu/xenos/vulkan/pipeline_cache.cpp
 +++ b/src/gpu/xenos/vulkan/pipeline_cache.cpp
-@@ -94,6 +94,20 @@
- 
+@@ -106,6 +106,20 @@ std::unique_ptr<SPIRVShaderTranslator> VulkanPipelineCache::CreateShaderTranslat
  bool VulkanPipelineCache::Initialize() {
    const gpu::vulkan::VulkanDevice* const vulkan_device = command_processor_.GetVulkanDevice();
-+
+ 
 +  // The default cache is internally synchronized by Vulkan, so all existing
 +  // compilation workers can share driver intermediate results. Do not request
 +  // EXTERNALLY_SYNCHRONIZED: that would serialize pipeline creation here.
@@ -20,14 +19,14 @@ index a8746a978cc8443ceeb6c6ec5d9c1ea1368933b6..38c040baf18659047db5d3c21b6c7383
 +    driver_pipeline_cache_ = VK_NULL_HANDLE;
 +    REXGPU_WARN("VulkanPipelineCache: driver cache unavailable; compiling without it");
 +  }
- 
++
    bool edram_fragment_shader_interlock =
        render_target_cache_.GetPath() == RenderTargetCache::Path::kPixelShaderInterlock;
-@@ -584,6 +598,17 @@
-   const gpu::vulkan::VulkanDevice* const vulkan_device = command_processor_.GetVulkanDevice();
+ 
+@@ -599,6 +613,17 @@ void VulkanPipelineCache::Shutdown() {
    const gpu::vulkan::VulkanDevice::Functions& dfn = vulkan_device->GetFunctions();
    const VkDevice device = vulkan_device->GetDevice();
-+
+ 
 +  // Creation threads have joined above; no driver call still uses this cache.
 +  if (driver_pipeline_cache_ != VK_NULL_HANDLE) {
 +    const auto destroy_cache = reinterpret_cast<PFN_vkDestroyPipelineCache>(
@@ -38,10 +37,11 @@ index a8746a978cc8443ceeb6c6ec5d9c1ea1368933b6..38c040baf18659047db5d3c21b6c7383
 +  }
 +
 +  ProcessDeferredPipelineDestructions(true);
- 
++
    last_pipeline_ = nullptr;
    for (const auto& pipeline_pair : pipelines_) {
-@@ -3097,7 +3122,7 @@
+     VkPipeline pipeline = pipeline_pair.second.pipeline.load(std::memory_order_acquire);
+@@ -2215,7 +2240,7 @@ bool VulkanPipelineCache::CreatePipeline(const PipelineCreationArguments& creati
    const gpu::vulkan::VulkanDevice::Functions& dfn = vulkan_device->GetFunctions();
    const VkDevice device = vulkan_device->GetDevice();
    VkPipeline pipeline;
@@ -51,10 +51,10 @@ index a8746a978cc8443ceeb6c6ec5d9c1ea1368933b6..38c040baf18659047db5d3c21b6c7383
    if (create_result != VK_SUCCESS) {
      u64 ps_hash = creation_arguments.pixel_shader
 diff --git a/src/gpu/xenos/vulkan/pipeline_cache.h b/src/gpu/xenos/vulkan/pipeline_cache.h
-index 01595a935785375e3ca215582552cd202f247b97..ab02db621db6aaa15061d126d130294c4549c36c 100644
+index c6d1731..b645fa0 100644
 --- a/src/gpu/xenos/vulkan/pipeline_cache.h
 +++ b/src/gpu/xenos/vulkan/pipeline_cache.h
-@@ -360,6 +360,7 @@
+@@ -351,6 +351,7 @@ class VulkanPipelineCache {
    bool CreatePipeline(const PipelineCreationArguments& creation_arguments);
    void CreationThread(size_t thread_index);
  

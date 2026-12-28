@@ -38,29 +38,32 @@ struct Module {
       if (!count) break;
       Instruction instruction{spv::Op(words[i] & 0xFFFF),
                               {words.begin() + i + 1, words.begin() + i + count}};
-      if (instruction.op == spv::OpConstant) constants[instruction.args[1]] = instruction.args[2];
+      if (instruction.op == spv::Op::OpConstant) constants[instruction.args[1]] = instruction.args[2];
       // Only value instructions checked below; decorations and names also
       // have a second word, which is not a result ID.
       switch (instruction.op) {
-        case spv::OpConstant:
-        case spv::OpFAdd:
-        case spv::OpFSub:
-        case spv::OpFMul:
-        case spv::OpFOrdGreaterThanEqual:
-        case spv::OpBitwiseAnd:
-        case spv::OpBitwiseOr:
-        case spv::OpVectorTimesScalar:
-        case spv::OpBitFieldUExtract:
-        case spv::OpBitFieldInsert:
-        case spv::OpBitReverse:
-        case spv::OpShiftRightLogical:
-        case spv::OpPhi:
-        case spv::OpLoad:
-        case spv::OpAccessChain:
-        case spv::OpCompositeExtract:
-        case spv::OpExtInst:
-        case spv::OpIEqual:
-        case spv::OpULessThan:
+        case spv::Op::OpConstant:
+        case spv::Op::OpFAdd:
+        case spv::Op::OpFSub:
+        case spv::Op::OpFMul:
+        case spv::Op::OpFOrdGreaterThanEqual:
+        case spv::Op::OpBitwiseAnd:
+        case spv::Op::OpBitwiseOr:
+        case spv::Op::OpVectorTimesScalar:
+        case spv::Op::OpBitFieldUExtract:
+        case spv::Op::OpBitFieldInsert:
+        case spv::Op::OpBitReverse:
+        case spv::Op::OpShiftRightLogical:
+        case spv::Op::OpPhi:
+        case spv::Op::OpLoad:
+        case spv::Op::OpAccessChain:
+        case spv::Op::OpCompositeExtract:
+        case spv::Op::OpExtInst:
+        case spv::Op::OpIEqual:
+        case spv::Op::OpUGreaterThan:
+        case spv::Op::OpSelect:
+        case spv::Op::OpCompositeConstruct:
+        case spv::Op::OpULessThan:
           defs[instruction.args[1]] = instructions.size();
           break;
         default:
@@ -133,10 +136,8 @@ std::vector<uint8_t> Translate(SPIRVShaderTranslator& translator, const std::vec
   }
   if (premultiply) {
     SPIRVShaderTranslator::Modification m(modification | extra);
-    m.pixel.rt0_premultiply_color_by_source_alpha = premultiply & 1;
-    m.pixel.rt0_premultiply_alpha_by_source_alpha = premultiply & 1;
-    m.pixel.rt0_blend_rgb_factor_for_premult = (premultiply & 2) ? xenos::BlendFactor::kSrcAlpha : xenos::BlendFactor::kOne;
-    m.pixel.rt0_blend_a_factor_for_premult = (premultiply & 2) ? xenos::BlendFactor::kSrcAlpha : xenos::BlendFactor::kOne;
+    m.pixel.premultiply_color_by_source_alpha = premultiply & 1;
+    m.pixel.premultiply_alpha_by_source_alpha = (premultiply >> 1) & 1;
     modification = m.value;
     extra = 0;
   }
@@ -181,13 +182,13 @@ int main() {
     const Module module(binary);
     bool dx = false, dy = false, depth = false, front = false, sample = false;
     for (const auto& instruction : module.instructions) {
-      dx |= instruction.op == spv::OpDPdxCoarse;
-      dy |= instruction.op == spv::OpDPdyCoarse;
-      if (instruction.op == spv::OpDecorate && instruction.args.size() >= 3 &&
-          instruction.args[1] == spv::DecorationBuiltIn) {
-        depth |= instruction.args[2] == spv::BuiltInFragDepth;
-        front |= instruction.args[2] == spv::BuiltInFrontFacing;
-        sample |= instruction.args[2] == spv::BuiltInSampleId;
+      dx |= instruction.op == spv::Op::OpDPdxCoarse;
+      dy |= instruction.op == spv::Op::OpDPdyCoarse;
+      if (instruction.op == spv::Op::OpDecorate && instruction.args.size() >= 3 &&
+          instruction.args[1] == static_cast<uint32_t>(spv::Decoration::BuiltIn)) {
+        depth |= instruction.args[2] == static_cast<uint32_t>(spv::BuiltIn::FragDepth);
+        front |= instruction.args[2] == static_cast<uint32_t>(spv::BuiltIn::FrontFacing);
+        sample |= instruction.args[2] == static_cast<uint32_t>(spv::BuiltIn::SampleId);
       }
     }
     if (offset)
@@ -199,12 +200,12 @@ int main() {
   {
     using M = SPIRVShaderTranslator::Modification;
     M m;
-    m.pixel.rt0_blend_rgb_factor_for_premult = xenos::BlendFactor::kSrcAlpha;
-    m.pixel.rt0_blend_a_factor_for_premult = xenos::BlendFactor::kOne;
+    m.pixel.premultiply_color_by_source_alpha = 1;
+    m.pixel.premultiply_alpha_by_source_alpha = 2;
     m.pixel.resolution_scale_native = m.pixel.zpd_total = m.pixel.fsi_sample_counts = 1;
-    check(m.value == ShaderModificationKey((uint64_t(xenos::BlendFactor::kSrcAlpha) << 51) |
-        (uint64_t(xenos::BlendFactor::kOne) << 56) | (UINT64_C(1) << 61) | (UINT64_C(1) << 62),
-        UINT64_C(1) << 16), "SPIR-V Canary fields remain separate from local counters");
+    check(m.value == ShaderModificationKey((UINT64_C(1) << 49) | (UINT64_C(2) << 53),
+          (UINT64_C(3) << 12) | (UINT64_C(1) << 16)),
+          "Per-target premultiply masks remain separate from local counters");
     m.value = m.value | M::kMulscRTZ | M::kExtendedEDRAM | M::kTexturePointSnap;
     const auto local_key = m.value;
     m.pixel_interlock.depth_stencil_off = 1;
@@ -228,11 +229,13 @@ int main() {
     SPIRVShaderTranslator translator(SPIRVShaderTranslator::Features(true), true, true, false);
     const auto code = Microcode(false);
     const auto baseline = Translate(translator, code);
-    const auto official = Translate(translator, code, xenos::ShaderType::kPixel, false, 0, 1);
-    const auto local = Translate(translator, code, xenos::ShaderType::kPixel, false, 0, 2);
+    const auto color = Translate(translator, code, xenos::ShaderType::kPixel, false, 0, 1);
+    const auto alpha = Translate(translator, code, xenos::ShaderType::kPixel, false, 0, 2);
     const auto combined = Translate(translator, code, xenos::ShaderType::kPixel, false, 0, 3);
-    check(!official.empty() && official != baseline && official == local && official == combined,
-          "official and local MIN/MAX source-alpha factors multiply once");
+    check(!color.empty() && !alpha.empty() && !combined.empty() &&
+              color != baseline && alpha != baseline && color != alpha &&
+              combined != color && combined != alpha && combined != baseline,
+          "MIN/MAX color and alpha premultiplication are independently selectable");
   }
   for (auto opcode : {ucode::AluScalarOpcode::kMaxAs, ucode::AluScalarOpcode::kMaxAsf}) {
     SPIRVShaderTranslator translator(SPIRVShaderTranslator::Features(true), true, true, false);
@@ -240,13 +243,13 @@ int main() {
     unsigned clamps = 0;
     for (const auto& instruction : module.instructions) {
       const auto& a = instruction.args;
-      if (instruction.op == spv::OpExtInst && a.size() == 7 && a[3] == GLSLstd450NClamp &&
-          module.IsConstant(a[6], std::bit_cast<uint32_t>(255.0f))) {
-        check(module.IsConstant(a[5], 0), "scalar address clamp lower bound is zero");
+      if (instruction.op == spv::Op::OpExtInst && a.size() == 7 && a[3] == GLSLstd450NClamp &&
+          module.IsConstant(a[6], std::bit_cast<uint32_t>(256.0f))) {
+        check(module.IsConstant(a[5], std::bit_cast<uint32_t>(-256.0f)), "scalar address clamp lower bound");
         ++clamps;
       }
     }
-    check(clamps == 1, "scalar address register clamps to [0,255]");
+    check(clamps == 1, "scalar address register clamps to [-256,256]");
   }
   {
     SPIRVShaderTranslator::Modification counter;
@@ -269,11 +272,11 @@ int main() {
       const Module module(binary);
       bool atomic = false, early = false, coverage = false;
       for (const auto& op : module.instructions) {
-        atomic |= op.op == spv::OpAtomicIAdd;
-        early |= op.op == spv::OpExecutionMode && op.args.size() >= 2 &&
-                 op.args[1] == spv::ExecutionModeEarlyFragmentTests;
-        coverage |= op.op == spv::OpDecorate && op.args.size() >= 3 &&
-                    op.args[1] == spv::DecorationBuiltIn && op.args[2] == spv::BuiltInSampleMask;
+        atomic |= op.op == spv::Op::OpAtomicIAdd;
+        early |= op.op == spv::Op::OpExecutionMode && op.args.size() >= 2 &&
+                 op.args[1] == static_cast<uint32_t>(spv::ExecutionMode::EarlyFragmentTests);
+        coverage |= op.op == spv::Op::OpDecorate && op.args.size() >= 3 &&
+                    op.args[1] == static_cast<uint32_t>(spv::Decoration::BuiltIn) && op.args[2] == static_cast<uint32_t>(spv::BuiltIn::SampleMask);
       }
       check(atomic && coverage && !early, "Total counts coverage before host depth/stencil");
     }
@@ -291,18 +294,18 @@ int main() {
     // 2d5b41080: NClamp(layer, 0, size - 1).
     uint32_t layer_clamps = 0;
     for (const auto& instruction : module.instructions) {
-      if (instruction.op == spv::OpFAdd && instruction.args.size() == 4) {
-        const auto* scaled = module.Def(instruction.args[3], spv::OpVectorTimesScalar);
-        const auto* difference = scaled ? module.Def(scaled->args[2], spv::OpFSub) : nullptr;
+      if (instruction.op == spv::Op::OpFAdd && instruction.args.size() == 4) {
+        const auto* scaled = module.Def(instruction.args[3], spv::Op::OpVectorTimesScalar);
+        const auto* difference = scaled ? module.Def(scaled->args[2], spv::Op::OpFSub) : nullptr;
         if (difference) {
           lerp_good += instruction.args[2] == difference->args[3];
           lerp_bad += instruction.args[2] == difference->args[2];
         }
       }
-      if (instruction.op == spv::OpExtInst && instruction.args.size() == 7 &&
+      if (instruction.op == spv::Op::OpExtInst && instruction.args.size() == 7 &&
           instruction.args[3] == GLSLstd450NClamp &&
           module.IsConstant(instruction.args[5], float_0)) {
-        const auto* size_minus_1 = module.Def(instruction.args[6], spv::OpFSub);
+        const auto* size_minus_1 = module.Def(instruction.args[6], spv::Op::OpFSub);
         layer_clamps += size_minus_1 && module.IsConstant(size_minus_1->args[3], float_1);
       }
     }
@@ -320,11 +323,11 @@ int main() {
     // mip_min (word 4 bits 2:5) equals mip_max (bits 6:9).
     uint32_t locked_selects = 0;
     for (const auto& instruction : module.instructions) {
-      if (instruction.op != spv::OpSelect || instruction.args.size() != 5) continue;
-      const auto* locked = module.Def(instruction.args[2], spv::OpIEqual);
+      if (instruction.op != spv::Op::OpSelect || instruction.args.size() != 5) continue;
+      const auto* locked = module.Def(instruction.args[2], spv::Op::OpIEqual);
       if (!locked) continue;
-      const auto* mip_min = module.Def(locked->args[2], spv::OpBitFieldUExtract);
-      const auto* mip_max = module.Def(locked->args[3], spv::OpBitFieldUExtract);
+      const auto* mip_min = module.Def(locked->args[2], spv::Op::OpBitFieldUExtract);
+      const auto* mip_max = module.Def(locked->args[3], spv::Op::OpBitFieldUExtract);
       locked_selects += mip_min && mip_max && module.IsConstant(mip_min->args[3], 2) &&
                         module.IsConstant(mip_max->args[3], 6);
     }
@@ -337,19 +340,26 @@ int main() {
         Translate(translator, VertexFetchMicrocode(), xenos::ShaderType::kVertex);
     check(!binary.empty(), "vfetch translation");
     const Module module(binary);
-    // v0.14.0 checks unsigned(address - base) < size, including lower-bound wrap.
-    uint32_t bounded_words = 0;
+    // The SDK compares all four offsets against the inclusive upper bound.
+    // The fallback splats the last word or zero according to the fetch size.
+    bool bounded_words = false;
     for (const auto& instruction : module.instructions) {
-      if (instruction.op != spv::OpSelect || instruction.args.size() != 5) continue;
-      bounded_words += module.Def(instruction.args[2], spv::OpULessThan) &&
-                       module.IsConstant(instruction.args[4], 0);
+      if (instruction.op != spv::Op::OpSelect || instruction.args.size() != 5 ||
+          !module.Def(instruction.args[2], spv::Op::OpUGreaterThan)) continue;
+      const auto* splat = module.Def(instruction.args[3], spv::Op::OpCompositeConstruct);
+      if (!splat || splat->args.size() != 6) continue;
+      const auto& a = splat->args;
+      const auto* fallback = module.Def(a[2], spv::Op::OpSelect);
+      bounded_words |= a[2] == a[3] && a[2] == a[4] && a[2] == a[5] && fallback &&
+          module.Def(fallback->args[2], spv::Op::OpULessThan) &&
+          module.IsConstant(fallback->args[4], 0);
     }
-    check(bounded_words >= 4, "out-of-bounds vertex fetch words read 0");
+    check(bounded_words, "four out-of-bounds words select the size-dependent last word or zero");
     bool physical_alias = false;
     for (const auto& instruction : module.instructions) {
-      if (instruction.op != spv::OpBitwiseAnd || instruction.args.size() != 4 ||
+      if (instruction.op != spv::Op::OpBitwiseAnd || instruction.args.size() != 4 ||
           !module.IsConstant(instruction.args[3], 0x07FFFFFF)) continue;
-      const auto* shift = module.Def(instruction.args[2], spv::OpShiftRightLogical);
+      const auto* shift = module.Def(instruction.args[2], spv::Op::OpShiftRightLogical);
       physical_alias |= shift && module.IsConstant(shift->args[3], 2);
     }
     check(physical_alias, "vertex fetch base normalizes physical aliases before bounds");
@@ -366,14 +376,14 @@ int main() {
     // supersedes 0188's mapping; inspect the translated data flow.
     uint32_t paired = 0;
     for (const auto& instruction : module.instructions) {
-      if (instruction.op != spv::OpBitFieldInsert || instruction.args.size() != 6 ||
+      if (instruction.op != spv::Op::OpBitFieldInsert || instruction.args.size() != 6 ||
           !module.IsConstant(instruction.args[4], 1) ||
           !module.IsConstant(instruction.args[5], 31)) {
         continue;
       }
-      const auto* extract = module.Def(instruction.args[3], spv::OpBitFieldUExtract);
+      const auto* extract = module.Def(instruction.args[3], spv::Op::OpBitFieldUExtract);
       if (!extract || !module.IsConstant(extract->args[4], 1)) continue;
-      const auto* base = module.Def(instruction.args[2], spv::OpBitFieldUExtract);
+      const auto* base = module.Def(instruction.args[2], spv::Op::OpBitFieldUExtract);
       paired += base && module.IsConstant(base->args[3], 2) &&
                 module.IsConstant(base->args[4], 1) && module.IsConstant(extract->args[3], 1);
     }
@@ -382,9 +392,9 @@ int main() {
     // Input mask and MSAA selection are the only external values of this DAG.
     bool evaluated = false;
     for (const auto& phi : module.instructions) {
-      if (phi.op != spv::OpPhi || phi.args.size() != 8) continue;
-      const auto* two = module.Def(phi.args[4], native2 ? spv::OpShiftRightLogical
-                                                     : spv::OpBitFieldInsert);
+      if (phi.op != spv::Op::OpPhi || phi.args.size() != 8) continue;
+      const auto* two = module.Def(phi.args[4], native2 ? spv::Op::OpShiftRightLogical
+                                                     : spv::Op::OpBitFieldInsert);
       if (!two) continue;
       const uint32_t input = phi.args[2];
       std::function<uint32_t(uint32_t, uint32_t, unsigned)> eval =
@@ -394,16 +404,16 @@ int main() {
         if (depth > 16 || !module.defs.contains(id)) throw 1;
         const auto& op = module.instructions[module.defs.at(id)];
         auto arg = [&](unsigned i) { return eval(op.args[i], mask, depth + 1); };
-        if (op.op == spv::OpShiftRightLogical) return arg(2) >> arg(3);
-        if (op.op == spv::OpBitReverse) {
+        if (op.op == spv::Op::OpShiftRightLogical) return arg(2) >> arg(3);
+        if (op.op == spv::Op::OpBitReverse) {
           uint32_t x = arg(2), reversed = 0;
           for (unsigned i = 0; i < 32; ++i) reversed |= ((x >> i) & 1) << (31 - i);
           return reversed;
         }
-        if (op.op == spv::OpBitFieldUExtract) {
+        if (op.op == spv::Op::OpBitFieldUExtract) {
           auto width = arg(4); return (arg(2) >> arg(3)) & (width == 32 ? ~0u : (1u << width) - 1);
         }
-        if (op.op == spv::OpBitFieldInsert) {
+        if (op.op == spv::Op::OpBitFieldInsert) {
           auto width = arg(5), offset = arg(4);
           uint32_t bits = (width == 32 ? ~0u : (1u << width) - 1) << offset;
           return (arg(2) & ~bits) | ((arg(3) << offset) & bits);
@@ -431,26 +441,30 @@ int main() {
     Module module(Translate(translator, Microcode(false)));
     unsigned samples_checked = 0;
     for (const auto& select : module.instructions) {
-      if (select.op != spv::OpSelect || select.args.size() != 5) continue;
-      const auto* covered = module.Def(select.args[2], spv::OpFOrdGreaterThanEqual);
+      if (select.op != spv::Op::OpSelect || select.args.size() != 5) continue;
+      const auto* covered = module.Def(select.args[2], spv::Op::OpFOrdGreaterThanEqual);
       if (!covered) continue;
-      const auto* threshold = module.Def(covered->args[3], spv::OpFSub);
+      const auto* threshold = module.Def(covered->args[3], spv::Op::OpFSub);
       if (!threshold || !module.constants.contains(threshold->args[2])) continue;
-      const auto* offset = module.Def(threshold->args[3], spv::OpFMul);
+      const auto* offset = module.Def(threshold->args[3], spv::Op::OpFMul);
       if (!offset || !module.constants.contains(offset->args[3])) continue;
       const float base = std::bit_cast<float>(module.constants.at(threshold->args[2]));
       const float step = std::bit_cast<float>(module.constants.at(offset->args[3]));
       const auto* mask = module.Def(select.args[interlock ? 4 : 3],
-                                   interlock ? spv::OpBitwiseAnd : spv::OpBitwiseOr);
+                                   interlock ? spv::Op::OpBitwiseAnd : spv::Op::OpBitwiseOr);
       if (!mask || !module.constants.contains(mask->args[3])) continue;
       unsigned guest = 0, host = 0;
       if (step == 0.0625f) {
-        if (base == 0.75f) guest = 0;
-        else if (base == 0.25f) guest = 1;
-        else if (base == 0.5f) guest = 2;
+        // v0.16's DXBC WARP coverage vectors also exercise this mapping:
+        // the 4x thresholds rise in guest order, the standard raster sample
+        // positions exchange bottom-left and top-right outside interlock.
+        if (base == 0.25f) guest = 0;
+        else if (base == 0.5f) guest = 1;
+        else if (base == 0.75f) guest = 2;
         else if (base == 1.f) guest = 3;
         else continue;
-        host = guest;  // Host RT stores/resolves 4x samples in guest index order.
+        constexpr unsigned host4[] = {0, 2, 1, 3};
+        host = host4[guest];
       } else if (step == 0.125f && (base == 0.5f || base == 1.f)) {
         guest = base == 0.5f ? 0 : 1;
         host = native2 ? guest ^ 1u : (guest ? 3 : 0);
@@ -467,17 +481,17 @@ int main() {
     const Module module(Translate(translator, Microcode(true), xenos::ShaderType::kPixel, true));
     uint32_t member = UINT32_MAX;
     for (const auto& op : module.instructions) {
-      if (op.op == spv::OpMemberName && op.args.size() > 2 &&
+      if (op.op == spv::Op::OpMemberName && op.args.size() > 2 &&
           std::string(reinterpret_cast<const char*>(op.args.data() + 2)) == "param_gen_window_offset")
         member = op.args[1];
     }
     unsigned axes = 0;
     for (const auto& op : module.instructions) {
-      if (op.op != spv::OpFAdd || op.args.size() != 4) continue;
-      const auto* extract = module.Def(op.args[3], spv::OpCompositeExtract);
+      if (op.op != spv::Op::OpFAdd || op.args.size() != 4) continue;
+      const auto* extract = module.Def(op.args[3], spv::Op::OpCompositeExtract);
       if (!extract || extract->args.size() != 4 || extract->args[3] > 1) continue;
-      const auto* load = module.Def(extract->args[2], spv::OpLoad);
-      const auto* access = load ? module.Def(load->args[2], spv::OpAccessChain) : nullptr;
+      const auto* load = module.Def(extract->args[2], spv::Op::OpLoad);
+      const auto* access = load ? module.Def(load->args[2], spv::Op::OpAccessChain) : nullptr;
       if (access && module.IsConstant(access->args.back(), member)) axes |= 1u << extract->args[3];
     }
     check(axes == 3, "PsParamGen adds both original window offsets in translated SPIR-V");

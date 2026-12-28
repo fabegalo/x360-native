@@ -1,5 +1,5 @@
 diff --git a/include/rex/xam/user_profile.h b/include/rex/xam/user_profile.h
-index 7bbc89827df89d58cd4af70c3507c7c0f0a7ce7d..63dcb827b8db584a076b78ff377cdbecb701f98a 100644
+index 7bbc898..63dcb82 100644
 --- a/include/rex/xam/user_profile.h
 +++ b/include/rex/xam/user_profile.h
 @@ -20,6 +20,7 @@
@@ -27,7 +27,7 @@ index 7bbc89827df89d58cd4af70c3507c7c0f0a7ce7d..63dcb827b8db584a076b78ff377cdbec
    std::filesystem::path profile_path_;
    bool storage_ready_ = false;
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
-index e44920dc759287bf2f634318eea4a63319bd42a1..91704908711a70f4514d6ff366617519f9958fd0 100644
+index e44920d..9170490 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
 @@ -49,8 +49,8 @@ namespace rex::xam {
@@ -111,7 +111,7 @@ index e44920dc759287bf2f634318eea4a63319bd42a1..91704908711a70f4514d6ff366617519
    return Ok();
  }
 diff --git a/src/xam/content_manager.h b/src/xam/content_manager.h
-index f28ad6942110a61b27efdef57b25b60780779fd5..3e3d1c927b58ae7a87b72bd714e1eb82bc3e2086 100644
+index f28ad69..3e3d1c9 100644
 --- a/src/xam/content_manager.h
 +++ b/src/xam/content_manager.h
 @@ -62,7 +62,7 @@ class ContentPackage {
@@ -148,7 +148,7 @@ index f28ad6942110a61b27efdef57b25b60780779fd5..3e3d1c927b58ae7a87b72bd714e1eb82
    std::vector<kernel::XCONTENT_AGGREGATE_DATA> ListContent(u32 device_id, u64 xuid,
                                                             rex::kernel::XContentType content_type,
 diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
-index 166979032c6e3de9e1636f6b27bd507b4a0b28fb..888f1b8a0ac754df749ae559d9c194128f7c3274 100644
+index 1669790..888f1b8 100644
 --- a/src/xam/user_profile.cpp
 +++ b/src/xam/user_profile.cpp
 @@ -277,7 +277,7 @@ u32 UserProfile::CreateLocal(const std::string& name, u64* created_xuid) {
@@ -180,7 +180,7 @@ index 166979032c6e3de9e1636f6b27bd507b4a0b28fb..888f1b8a0ac754df749ae559d9c19412
  }
  
 diff --git a/src/xam/xam_state.cpp b/src/xam/xam_state.cpp
-index 0d201f52a8fc38cb451e11d03658f6797a78db7f..40fd3eeab67e3de2d1c9e35a1caf7ee0877985fa 100644
+index 0d201f5..40fd3ee 100644
 --- a/src/xam/xam_state.cpp
 +++ b/src/xam/xam_state.cpp
 @@ -59,7 +59,10 @@ XAMState::XAMState(const XAMKernelInterfaces& title) : title_(title) {
@@ -196,10 +196,10 @@ index 0d201f52a8fc38cb451e11d03658f6797a78db7f..40fd3eeab67e3de2d1c9e35a1caf7ee0
    app_manager_->RegisterApp(std::make_unique<apps::XMPApp>(title_));
    app_manager_->RegisterApp(std::make_unique<apps::XGIApp>(title_, *achievement_manager_));
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index 4a08a276e48e859bafbf0083efa8ba53b854d370..bfd1173fcdd61c297214ae0318925508edde78a0 100644
+index 3930599..e94b5de 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1517,3 +1517,47 @@ REX_TEST_CASE("user preferences use the original XGI bit-mask contract and compl
+@@ -1452,3 +1452,47 @@ REX_TEST_CASE("user preferences use the original XGI bit-mask contract and compl
      CHECK(c.Load32(output) == 0xCAFEBABE);
    });
  }

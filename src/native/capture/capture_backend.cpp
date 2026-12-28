@@ -1,6 +1,6 @@
 #include "capture_backend.h"
 #include "../commands/memexport.h"
-#include <gpu/xenos/pipeline/shader/shader.h>
+#include <xenos/shader/shader.h>
 #include <rex/xenos/texture.h>
 #include <rex/xenos/resolve_surface.h>
 #include <rex/xenos/register.h>

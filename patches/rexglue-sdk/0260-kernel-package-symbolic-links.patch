@@ -1,5 +1,5 @@
 diff --git a/include/rex/filesystem/file_system.h b/include/rex/filesystem/file_system.h
-index a132e1d0fa9c420d340b7746f9be2e0025c3c8d0..ad7a77a17259406b5bc9af1a4af3569ee4a22ce3 100644
+index a132e1d..ad7a77a 100644
 --- a/include/rex/filesystem/file_system.h
 +++ b/include/rex/filesystem/file_system.h
 @@ -76,6 +76,11 @@ class IFileSystem : public NonCopyable {
@@ -15,10 +15,10 @@ index a132e1d0fa9c420d340b7746f9be2e0025c3c8d0..ad7a77a17259406b5bc9af1a4af3569e
     * Replaces the table with the standard game, update, Harddisk0 and cache partition mounts.
     *
 diff --git a/include/rex/filesystem/file_system_factory.h b/include/rex/filesystem/file_system_factory.h
-index 89020a0a8df5b24f52649188a5b60a619148809b..7fa2ea97cee155d2d7753d93327cc641988f8fde 100644
+index 89020a0..7fa2ea9 100644
 --- a/include/rex/filesystem/file_system_factory.h
 +++ b/include/rex/filesystem/file_system_factory.h
-@@ -31,7 +31,7 @@
+@@ -31,7 +31,7 @@ class IContainerImage;
  struct XContentPackageHeader;
  
  /** Creates file systems and parsers. Its objects must be destroyed before the module unloads. */
@@ -28,7 +28,7 @@ index 89020a0a8df5b24f52649188a5b60a619148809b..7fa2ea97cee155d2d7753d93327cc641
   * Creates an empty mount table.
   *
 diff --git a/src/filesystem/file_system.cpp b/src/filesystem/file_system.cpp
-index e8664409e42dd2607205be6a7092a675f5185887..2c07c90f14094bbb25a65925343141b7751f9a21 100644
+index 5d177ad..40a254d 100644
 --- a/src/filesystem/file_system.cpp
 +++ b/src/filesystem/file_system.cpp
 @@ -81,8 +81,8 @@ Result<ProviderType> DescribeSource(const std::filesystem::path& path,
@@ -62,7 +62,7 @@ index e8664409e42dd2607205be6a7092a675f5185887..2c07c90f14094bbb25a65925343141b7
        FindLongest(providers_, resolved,
                    [](const auto& entry) -> std::string_view { return entry->GetMountPath(); });
 diff --git a/src/filesystem/file_system.h b/src/filesystem/file_system.h
-index 142c82859893ed0f0fd4ee10e5d840ce7ab16b65..e0121352dcfe60312dd17385d81118f1935e714b 100644
+index 142c828..e012135 100644
 --- a/src/filesystem/file_system.h
 +++ b/src/filesystem/file_system.h
 @@ -60,6 +60,8 @@ class FileSystem final : public IFileSystem {
@@ -75,7 +75,7 @@ index 142c82859893ed0f0fd4ee10e5d840ce7ab16b65..e0121352dcfe60312dd17385d81118f1
    [[nodiscard]] Result<void> Move(Node& node, std::string_view to, bool replace_existing,
                                    Node* root);
 diff --git a/src/kernel/xboxkrnl/xboxkrnl_ob.cpp b/src/kernel/xboxkrnl/xboxkrnl_ob.cpp
-index 817a8f23f2b13deb205a7aaf50fe2b8faf50f34e..502d0311d772676ea4d43b14c0b3b91a6772b74e 100644
+index 817a8f2..502d031 100644
 --- a/src/kernel/xboxkrnl/xboxkrnl_ob.cpp
 +++ b/src/kernel/xboxkrnl/xboxkrnl_ob.cpp
 @@ -10,6 +10,7 @@

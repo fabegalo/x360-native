@@ -1,5 +1,5 @@
 diff --git a/src/kernel/xam/xam_forwards.cpp b/src/kernel/xam/xam_forwards.cpp
-index 9b3fd06c495cf52d330f0c366a03f92eeb28dc1e..fc5a95ff2466bbf7b74d9eeaadf273e4f6aeeac0 100644
+index 9b3fd06..fc5a95f 100644
 --- a/src/kernel/xam/xam_forwards.cpp
 +++ b/src/kernel/xam/xam_forwards.cpp
 @@ -404,3 +404,5 @@ REX_XAM_FORWARD(__imp__XamShowAvatarAwardGamesUI)
@@ -9,10 +9,10 @@ index 9b3fd06c495cf52d330f0c366a03f92eeb28dc1e..fc5a95ff2466bbf7b74d9eeaadf273e4
 +
 +REX_XAM_FORWARD(__imp__XamShowAvatarMiniCreatorUI)
 diff --git a/src/kernel/xam/xam_stub.cpp b/src/kernel/xam/xam_stub.cpp
-index d0a41e88e4522332b518a614888f1fae4bce415c..df646781820b4050a72456354af130715572bd22 100644
+index d0a41e8..df64678 100644
 --- a/src/kernel/xam/xam_stub.cpp
 +++ b/src/kernel/xam/xam_stub.cpp
-@@ -1351,7 +1351,7 @@
+@@ -1351,7 +1351,7 @@ REX_EXPORT_STUB(__imp__XamOverrideHudOpenType);
  REX_EXPORT_STUB(__imp__XamShowAndWaitForMessageBoxEx);
  
  REX_EXPORT_STUB(__imp__XamShowAvatarAwardsUI);
@@ -22,7 +22,7 @@ index d0a41e88e4522332b518a614888f1fae4bce415c..df646781820b4050a72456354af13071
  REX_EXPORT_STUB(__imp__XamShowBeaconsUI);
  
 diff --git a/src/xam/app/xam_app.cpp b/src/xam/app/xam_app.cpp
-index 97ebb94a9fe8ebeb78fe322513b7902eca773f62..f88456533732dd13cff371b1cc79dc36b00168b8 100644
+index 97ebb94..f884565 100644
 --- a/src/xam/app/xam_app.cpp
 +++ b/src/xam/app/xam_app.cpp
 @@ -45,6 +45,7 @@ kernel::X_HRESULT XAMApp::DispatchMessageSync(u32 message, u32 buffer_ptr, u32 b
@@ -34,7 +34,7 @@ index 97ebb94a9fe8ebeb78fe322513b7902eca773f62..f88456533732dd13cff371b1cc79dc36
        auto& ui = CurrentXAM().GetSystemUI();
        if (ui.system_ui_request) return ui.system_ui_request(message, buffer_ptr, buffer_length);
 diff --git a/src/xam/xam_user.cpp b/src/xam/xam_user.cpp
-index d56b71c6b690a80da77b65eb0baea0672a4d8689..f189fe5b74c418dba26646ba96af5f8b8cf0f54a 100644
+index d56b71c..f189fe5 100644
 --- a/src/xam/xam_user.cpp
 +++ b/src/xam/xam_user.cpp
 @@ -625,6 +625,11 @@ u32 XamShowOptionsUI_entry(u32 user) {
@@ -56,10 +56,10 @@ index d56b71c6b690a80da77b65eb0baea0672a4d8689..f189fe5b74c418dba26646ba96af5f8b
 +
 +REX_XAM_BODY(__imp__XamShowAvatarMiniCreatorUI, rex::xam::XamShowAvatarMiniCreatorUI_entry)
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index b3d6cd0cd37445ff5003b0e04bd738cad07db436..0a0b34d7f67424a83297a132de59a30a4671dfc9 100644
+index ac41e15..7acbce4 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -2069,3 +2069,26 @@ REX_TEST_CASE("profile rename commits before profile notification and preserves
+@@ -2004,3 +2004,26 @@ REX_TEST_CASE("profile rename commits before profile notification and preserves
      CHECK(c.Kernel("NtClose", {listener}) == 0);
    });
  }

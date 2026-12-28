@@ -1,8 +1,8 @@
 diff --git a/include/rex/hid/input_system.h b/include/rex/hid/input_system.h
-index 2811aac109fb9d1df504547fc47cd7e96452e013..5b269552f1bd87289c02e3d8b6758445feeba7c8 100644
+index 2811aac..5b26955 100644
 --- a/include/rex/hid/input_system.h
 +++ b/include/rex/hid/input_system.h
-@@ -31,6 +31,8 @@
+@@ -31,6 +31,8 @@ namespace rex::hid {
  class REX_HID_API InputSettings final : public SettingOwner {
   public:
    InputSettings();
@@ -11,7 +11,7 @@ index 2811aac109fb9d1df504547fc47cd7e96452e013..5b269552f1bd87289c02e3d8b6758445
  
    REX_SETTING(std::string, drivers, "sdl3", "Input drivers in priority order, comma separated",
                kInitOnly);
-@@ -69,6 +71,7 @@
+@@ -69,6 +71,7 @@ REX_DECLARE_INTERFACE(IInputSystem, 9)
       * background_input is on, and for the keyboard and mouse source without focus or capture.
       */
      PadState state;
@@ -20,7 +20,7 @@ index 2811aac109fb9d1df504547fc47cd7e96452e013..5b269552f1bd87289c02e3d8b6758445
  
    virtual InputSettings& GetSettings() = 0;
 diff --git a/include/rex/xam/system_ui.h b/include/rex/xam/system_ui.h
-index c43a64ed289ed9284ced15760f1a5ce008bb0640..419f2c254c5b1578bdab7724aa9a8debc59fe1c6 100644
+index c43a64e..419f2c2 100644
 --- a/include/rex/xam/system_ui.h
 +++ b/include/rex/xam/system_ui.h
 @@ -18,10 +18,53 @@
@@ -109,7 +109,7 @@ index c43a64ed289ed9284ced15760f1a5ce008bb0640..419f2c254c5b1578bdab7724aa9a8deb
      return true;
    }
 diff --git a/src/hid/input_system.cpp b/src/hid/input_system.cpp
-index b729025c398992f64fcf615ee0b62ac776c63b0b..2559e32c44cd00205ec65d9c4eb7a0fc8aeaf758 100644
+index 81a8392..4ef2f2b 100644
 --- a/src/hid/input_system.cpp
 +++ b/src/hid/input_system.cpp
 @@ -78,6 +78,7 @@ struct InputSystem::State {
@@ -154,7 +154,7 @@ index b729025c398992f64fcf615ee0b62ac776c63b0b..2559e32c44cd00205ec65d9c4eb7a0fc
    state.keyboard_mouse->Reset();
    state.started = false;
 diff --git a/src/xam/xam_input.cpp b/src/xam/xam_input.cpp
-index 519b81e4feb29778a2f12467fcf35c338eaa82e5..39fccd65be3c926185834014ec9afe209e0d43b4 100644
+index 519b81e..39fccd6 100644
 --- a/src/xam/xam_input.cpp
 +++ b/src/xam/xam_input.cpp
 @@ -19,6 +19,8 @@
@@ -599,7 +599,7 @@ index 519b81e4feb29778a2f12467fcf35c338eaa82e5..39fccd65be3c926185834014ec9afe20
      if (result != kernel::X_ERROR_EMPTY && result != kernel::X_ERROR_DEVICE_NOT_CONNECTED) return result;
    }
 diff --git a/src/xam/xam_state.cpp b/src/xam/xam_state.cpp
-index 376273af8dc6de81c3bcf3f1314cf4868fd66bed..1de1e9ae5b00a87b3af71db844338f9c84b2d244 100644
+index 376273a..1de1e9a 100644
 --- a/src/xam/xam_state.cpp
 +++ b/src/xam/xam_state.cpp
 @@ -54,6 +54,8 @@ XAMTitle::XAMTitle(const XAMKernelInterfaces& title)
@@ -612,10 +612,10 @@ index 376273af8dc6de81c3bcf3f1314cf4868fd66bed..1de1e9ae5b00a87b3af71db844338f9c
    user_profile_ = std::make_unique<rex::xam::UserProfile>();
    content_manager_ = std::make_unique<ContentManager>(title_, *user_profile_);
 diff --git a/tests/unit/hid/input_harness.h b/tests/unit/hid/input_harness.h
-index 60d604e11db514119384bce0ca931d8839aa5e2f..696bfeaae2dc1e3c01954dbf4180d01f4ab7b0a0 100644
+index 60d604e..696bfea 100644
 --- a/tests/unit/hid/input_harness.h
 +++ b/tests/unit/hid/input_harness.h
-@@ -47,6 +47,7 @@
+@@ -47,6 +47,7 @@ struct FakeState {
    std::map<u64, rex::hid::PadState> states;
    std::map<u64, u16> presses;
    u64 revision = 1;
@@ -623,7 +623,7 @@ index 60d604e11db514119384bce0ca931d8839aa5e2f..696bfeaae2dc1e3c01954dbf4180d01f
    std::vector<rex::hid::PadVibration> vibrations;
  };
  
-@@ -69,6 +70,7 @@
+@@ -69,6 +70,7 @@ class FakeDriver final : public rex::hid::IInputDriver {
    u64 GetDeviceRevision() const override { return g_fake[N].revision; }
    void EnumerateDevices(std::vector<rex::hid::PadDevice>& out) override { out = g_fake[N].devices; }
    rex::Result<rex::hid::PadState> GetDeviceState(rex::hid::PadDeviceID id) override {

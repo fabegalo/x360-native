@@ -1,5 +1,5 @@
 diff --git a/src/codegen/builder.h b/src/codegen/builder.h
-index f49e74d833bae87eecff40bf65cceb14d1419101..9f1b78c9ba3aa72175b40168d50606be4eb8b057 100644
+index f49e74d..9f1b78c 100644
 --- a/src/codegen/builder.h
 +++ b/src/codegen/builder.h
 @@ -725,6 +725,8 @@ template <>
@@ -12,7 +12,7 @@ index f49e74d833bae87eecff40bf65cceb14d1419101..9f1b78c9ba3aa72175b40168d50606be
  template <>
  bool Build<PPC_INST_VAND>(BuilderContext& ctx);
 diff --git a/src/codegen/builder/vector.cpp b/src/codegen/builder/vector.cpp
-index 692fe6304f2d858a81ae7ab244611a82aa1b99b4..a01b65f65a81518abde1e9861e1c7e9e83b27828 100644
+index 585695f..43eb2af 100644
 --- a/src/codegen/builder/vector.cpp
 +++ b/src/codegen/builder/vector.cpp
 @@ -522,6 +522,18 @@ bool Build<PPC_INST_VAVGUB>(BuilderContext& ctx) {
@@ -35,7 +35,7 @@ index 692fe6304f2d858a81ae7ab244611a82aa1b99b4..a01b65f65a81518abde1e9861e1c7e9e
  bool Build<PPC_INST_VAVGUH>(BuilderContext& ctx) {
    ctx.EmitVecIntBinary("avg_epu16", "u16");
 diff --git a/src/codegen/instruction_dispatch.cpp b/src/codegen/instruction_dispatch.cpp
-index 4a98e5f6a2d99653fd9649bf81e678426e34d78e..0203da1165adc91ca52d21e361ec49f1e582a686 100644
+index f257e14..1bd5d39 100644
 --- a/src/codegen/instruction_dispatch.cpp
 +++ b/src/codegen/instruction_dispatch.cpp
 @@ -435,6 +435,7 @@ static const std::unordered_map<int, Builder>& GetDispatchTable() {

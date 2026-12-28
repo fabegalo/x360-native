@@ -1,8 +1,8 @@
 diff --git a/src/ui/ui_event.cpp b/src/ui/ui_event.cpp
-index 785938ac46034446d73c347e5358210f357f641e..6c17f3db705550d66c01fa0b9c45ca5a383fed0d 100644
+index 8719d5e..3f2dd5f 100644
 --- a/src/ui/ui_event.cpp
 +++ b/src/ui/ui_event.cpp
-@@ -211,6 +211,13 @@
+@@ -211,6 +211,13 @@ void UISystem::State::OnEvent(ui::UIEvent& event) {
      case Type::kFocus:
        gained = driver->HasFocus();
        focused = gained;
@@ -16,7 +16,7 @@ index 785938ac46034446d73c347e5358210f357f641e..6c17f3db705550d66c01fa0b9c45ca5a
        break;
      default:
        break;
-@@ -238,18 +245,8 @@
+@@ -238,16 +245,7 @@ void UISystem::State::OnEvent(ui::UIEvent& event) {
        }
        break;
      }
@@ -30,10 +30,7 @@ index 785938ac46034446d73c347e5358210f357f641e..6c17f3db705550d66c01fa0b9c45ca5a
 -        input->OnInputEvent(focus);
 -      }
 -      RefreshCapture();
--      break;
--    }
 +    case Type::kFocus:
-+      break;
-     case Type::kClose:
-       RequestClose();
        break;
+     }
+     case Type::kMinimized:

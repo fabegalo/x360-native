@@ -1,8 +1,8 @@
 diff --git a/include/rex/kernel/heap.h b/include/rex/kernel/heap.h
-index 0a7432bdb08a3246181b2d51929e3ee4c24c291e..ad7be530caa21a91ddb621115c90be65c15075f5 100644
+index 207918c..611af9c 100644
 --- a/include/rex/kernel/heap.h
 +++ b/include/rex/kernel/heap.h
-@@ -1016,6 +1016,12 @@
+@@ -1040,6 +1040,12 @@ class REX_KERNEL_API GuestAddressSpace : public ISystemHeap {
    friend class PhysicalHeap;
    /** Calls the read callbacks if a page of the range is read watched, then unwatches it. */
    void DeliverPhysicalMemoryReadsLocked(u32 physical_address, u32 length);
@@ -16,10 +16,10 @@ index 0a7432bdb08a3246181b2d51929e3ee4c24c291e..ad7be530caa21a91ddb621115c90be65
    std::vector<std::unique_ptr<std::pair<PhysicalMemoryInvalidationCallback, void*>>>
        physical_memory_invalidation_callbacks_;
 diff --git a/src/kernel/memory.cpp b/src/kernel/memory.cpp
-index e6ef95a79a1512e40858f410c62269bfd3051fbc..24d690be221930f66ee5066952a3909953173eff 100644
+index 1e7c395..30d2fc7 100644
 --- a/src/kernel/memory.cpp
 +++ b/src/kernel/memory.cpp
-@@ -772,8 +772,12 @@
+@@ -784,8 +784,12 @@ void GuestAddressSpace::DeliverPhysicalMemoryReadsLocked(u32 physical_address, u
      }
    }
    // Every view aliases the provided bytes, so none of them may fault for them again.
@@ -34,7 +34,7 @@ index e6ef95a79a1512e40858f410c62269bfd3051fbc..24d690be221930f66ee5066952a39099
    }
  }
  
-@@ -2210,6 +2214,7 @@
+@@ -2346,6 +2350,7 @@ bool PhysicalHeap::Decommit(u32 address, u32 size) {
      return false;
    }
    ObservePhysicalHeap();
@@ -42,7 +42,7 @@ index e6ef95a79a1512e40858f410c62269bfd3051fbc..24d690be221930f66ee5066952a39099
  
    return BaseHeap::DecommitLocked(address, size);
  }
-@@ -2226,9 +2231,8 @@
+@@ -2362,9 +2367,8 @@ bool PhysicalHeap::Release(u32 base_address, u32* out_region_size) {
    if (parent_heap_->QueryRegionInfo(parent_base_address, &parent_info) && parent_info.state &&
        parent_info.allocation_base == (parent_base_address & ~(parent_heap_->GetPageSize() - 1)) &&
        QuerySize(base_address, &region_size)) {
@@ -54,7 +54,7 @@ index e6ef95a79a1512e40858f410c62269bfd3051fbc..24d690be221930f66ee5066952a39099
    }
  
    std::lock_guard<std::recursive_mutex> heap_lock(heap_mutex_);
-@@ -2249,6 +2253,9 @@
+@@ -2385,6 +2389,9 @@ bool PhysicalHeap::Protect(u32 address, u32 size, u32 protect, u32* old_protect)
    // run outside the heap locks, before either heap changes.
    if (protect & kernel::kMemoryProtectWrite) {
      TriggerCallbacksLocked(address, size, true, true, false, true);

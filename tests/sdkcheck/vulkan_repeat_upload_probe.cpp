@@ -12,7 +12,16 @@
 #include <vector>
 
 namespace rex::gpu::vulkan {
+struct CaptureInstance {
+  VulkanInstance::Functions functions{};
+  VulkanInstance::Extensions extensions{};
+  const auto& GetFunctions() const { return functions; }
+  const auto& GetExtensions() const { return extensions; }
+};
+
 struct CaptureDevice {
+  CaptureInstance instance;
+  const CaptureInstance* GetVulkanInstance() const { return &instance; }
   gpu::vulkan::VulkanDevice::Functions functions_{};
   const auto& GetFunctions() const { return functions_; }
 };

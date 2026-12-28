@@ -19,10 +19,10 @@ index 1586478..351809d 100644
            if (error || size > UINT64_MAX - total) return std::nullopt;
            total += size;
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index c766893..6f602a9 100644
+index a47e90a..74b5000 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -1155,6 +1155,36 @@ REX_TEST_CASE("all-type content enumeration filters canonical directories and pr
+@@ -1090,6 +1090,36 @@ REX_TEST_CASE("all-type content enumeration filters canonical directories and pr
  }
  
  

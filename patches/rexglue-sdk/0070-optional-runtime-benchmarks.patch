@@ -1,5 +1,5 @@
 diff --git a/include/rex/platform/perf.h b/include/rex/platform/perf.h
-index 4897da505f6c64b9aaa3d5eb089ab74e271a45c9..5edb01910c1685e6f56e31df7d26b1d2f462a81e 100644
+index 43a27e8..a3354b6 100644
 --- a/include/rex/platform/perf.h
 +++ b/include/rex/platform/perf.h
 @@ -13,7 +13,7 @@
@@ -11,7 +11,7 @@ index 4897da505f6c64b9aaa3d5eb089ab74e271a45c9..5edb01910c1685e6f56e31df7d26b1d2
  #include <optional>
  #include <string>
  #include <string_view>
-@@ -62,6 +62,10 @@
+@@ -62,6 +62,10 @@ REX_API std::optional<CounterID> FindCounter(std::string_view name);
   */
  REX_API const char* GetCounterName(CounterID id);
  
@@ -22,7 +22,7 @@ index 4897da505f6c64b9aaa3d5eb089ab74e271a45c9..5edb01910c1685e6f56e31df7d26b1d2
  REX_API void SetCounter(CounterID id, i64 value);
  
  /**
-@@ -154,6 +158,29 @@
+@@ -154,6 +158,29 @@ enum class PlotFormat : u8 {
    kPercent, /**< Percentages. */
  };
  
@@ -52,7 +52,7 @@ index 4897da505f6c64b9aaa3d5eb089ab74e271a45c9..5edb01910c1685e6f56e31df7d26b1d2
  }  // namespace rex::platform
  
  #ifdef REXGLUE_ENABLE_PERF_COUNTERS
-@@ -167,6 +194,7 @@
+@@ -167,6 +194,7 @@ enum class PlotFormat : u8 {
   */
  #define REX_PERF_APPLY(name, call)                                         \
    do {                                                                     \
@@ -60,7 +60,7 @@ index 4897da505f6c64b9aaa3d5eb089ab74e271a45c9..5edb01910c1685e6f56e31df7d26b1d2
      static const auto rex_perf_found = ::rex::platform::FindCounter(name); \
      if (rex_perf_found) {                                                  \
        const ::rex::platform::CounterID rex_perf_id = *rex_perf_found;      \
-@@ -640,9 +668,10 @@
+@@ -729,9 +757,10 @@ class Profiler {
      }
  #endif
  #ifdef REXGLUE_ENABLE_PERF_COUNTERS
@@ -75,10 +75,10 @@ index 4897da505f6c64b9aaa3d5eb089ab74e271a45c9..5edb01910c1685e6f56e31df7d26b1d2
    }
  
 diff --git a/src/base/CMakeLists.txt b/src/base/CMakeLists.txt
-index 6a302e9cbde73549335c9f1ba59ab911110362a9..6ea8272b913d0fbc9d74ca3d5d77d450e83cdd56 100644
+index 862f468..6458955 100644
 --- a/src/base/CMakeLists.txt
 +++ b/src/base/CMakeLists.txt
-@@ -192,9 +192,8 @@ endif ()
+@@ -213,9 +213,8 @@ endif ()
  
  target_compile_definitions(rexbase PUBLIC $<$<CONFIG:Debug>:REXGLUE_LOCK_RANK_CHECKS>)
  
@@ -92,10 +92,10 @@ index 6a302e9cbde73549335c9f1ba59ab911110362a9..6ea8272b913d0fbc9d74ca3d5d77d450
 +  target_compile_definitions(rexbase PUBLIC REXGLUE_ENABLE_PERF_COUNTERS)
  endif ()
 diff --git a/src/base/core_settings.h b/src/base/core_settings.h
-index 6b8acdd221e15de5d6626f0f4965b7661cb6bdc2..4067c73118013ea60f3698e953fee1502acdb37b 100644
+index 6b8acdd..4067c73 100644
 --- a/src/base/core_settings.h
 +++ b/src/base/core_settings.h
-@@ -29,6 +29,8 @@
+@@ -29,6 +29,8 @@ class ClockSettings final : public SettingOwner {
  class PerfSettings final : public SettingOwner {
   public:
    PerfSettings() : SettingOwner("perf") {}
@@ -105,10 +105,10 @@ index 6b8acdd221e15de5d6626f0f4965b7661cb6bdc2..4067c73118013ea60f3698e953fee150
    REX_SETTING(bool, profiler, false, "Start the Tracy profiler at startup when the build has it",
                kInitOnly);
 diff --git a/src/base/init.cpp b/src/base/init.cpp
-index b4273600b8adb09c5daea121f7ee1700f1516323..3933defeb710ed62bc95c2b8fcb006be91a028a0 100644
+index b427360..3933def 100644
 --- a/src/base/init.cpp
 +++ b/src/base/init.cpp
-@@ -34,8 +34,7 @@
+@@ -34,8 +34,7 @@ struct InitState {
    std::unique_ptr<ModuleGroup> group;
    std::unique_ptr<AppDriverContext> context;
    ScopeGuard alloc_stack_depth_watch;
@@ -118,7 +118,7 @@ index b4273600b8adb09c5daea121f7ee1700f1516323..3933defeb710ed62bc95c2b8fcb006be
    bool live = false;
    bool timer_resolution = false;
    bool stopped = false;
-@@ -129,6 +128,9 @@
+@@ -129,6 +128,9 @@ Result<void> StartCore(const Config& config) {
    PerfSettings& perf = GetPerfSettings();
    g_state.alloc_stack_depth_watch =
        perf.alloc_stack_depth.Bind([](const i32& depth) { memory::SetAllocStackDepth(depth); });
@@ -128,7 +128,7 @@ index b4273600b8adb09c5daea121f7ee1700f1516323..3933defeb710ed62bc95c2b8fcb006be
  
    g_state.group = std::make_unique<ModuleGroup>();
    g_state.context = std::make_unique<AppDriverContext>(REX_SETTINGS(), REX_LOGGER());
-@@ -237,6 +239,7 @@
+@@ -237,6 +239,7 @@ Result<void> StartRun(const Config& config, bool first_run) {
      error.message += load_errors;
      return fail(std::move(error));
    }
@@ -136,7 +136,7 @@ index b4273600b8adb09c5daea121f7ee1700f1516323..3933defeb710ed62bc95c2b8fcb006be
    return Ok();
  }
  
-@@ -291,7 +294,7 @@
+@@ -291,7 +294,7 @@ void Shutdown() {
    platform::detail::ShutdownTimerQueue();
    StopModules();
    g_state.alloc_stack_depth_watch.Reset();
@@ -146,7 +146,7 @@ index b4273600b8adb09c5daea121f7ee1700f1516323..3933defeb710ed62bc95c2b8fcb006be
    for (const std::string& notice : GetProcessSettingsControl().TakeNotices()) {
      REXLOG_WARN("{}", notice);
 diff --git a/src/base/perf/counter.cpp b/src/base/perf/counter.cpp
-index d7af277de999f4fe6b173309e43093d267067986..62415e83896eff10544e6cc19b33dfa949734448 100644
+index d7af277..62415e8 100644
 --- a/src/base/perf/counter.cpp
 +++ b/src/base/perf/counter.cpp
 @@ -21,10 +21,12 @@
@@ -166,7 +166,7 @@ index d7af277de999f4fe6b173309e43093d267067986..62415e83896eff10544e6cc19b33dfa9
  
  namespace rex {
  
-@@ -97,80 +99,22 @@
+@@ -97,80 +99,22 @@ CSVLog& CSV() {
    return log;
  }
  
@@ -263,7 +263,7 @@ index d7af277de999f4fe6b173309e43093d267067986..62415e83896eff10544e6cc19b33dfa9
  }
  
  }  // namespace
-@@ -215,13 +159,21 @@
+@@ -215,13 +159,21 @@ const char* GetCounterName(CounterID id) {
    return "unknown";
  }
  
@@ -285,7 +285,7 @@ index d7af277de999f4fe6b173309e43093d267067986..62415e83896eff10544e6cc19b33dfa9
    const size_t idx = static_cast<size_t>(id);
    if (idx < kMaxCounters)
      g_counters[idx].value.fetch_add(delta, std::memory_order_relaxed);
-@@ -233,6 +185,7 @@
+@@ -233,6 +185,7 @@ i64 GetCounter(CounterID id) {
  }
  
  void ResetFrameCounters() {
@@ -293,12 +293,14 @@ index d7af277de999f4fe6b173309e43093d267067986..62415e83896eff10544e6cc19b33dfa9
    const size_t count = CounterCount();
    for (size_t i = 0; i < count; ++i) {
      if (IsGauge(i)) {
-@@ -254,55 +207,47 @@
+@@ -254,55 +207,47 @@ void InitCounters() {
      c.value.store(0, std::memory_order_relaxed);
    for (auto& s : g_snapshot)
      s.store(0, std::memory_order_relaxed);
--}
--
++  SetCountersEnabled(GetPerfSettings().counters.Get() || !GetPerfSettings().log_csv.Get().empty());
++  SetCSVLogPath(GetPerfSettings().log_csv.Get());
+ }
+ 
 -void SetCSVLogPath(const std::filesystem::path& path) {
 -  std::lock_guard lock(g_csv_mutex);
 -  CSVLog& csv = CSV();
@@ -311,10 +313,6 @@ index d7af277de999f4fe6b173309e43093d267067986..62415e83896eff10544e6cc19b33dfa9
 -  csv.setting_rows.clear();
 -  csv.info_text.clear();
 -  csv.info_written = false;
-+  SetCountersEnabled(GetPerfSettings().counters.Get() || !GetPerfSettings().log_csv.Get().empty());
-+  SetCSVLogPath(GetPerfSettings().log_csv.Get());
-+}
-+
 +void SetCSVLogPath(const std::string& path) {
 +  auto& csv = CSVFile();
 +  CloseCSV();
@@ -362,16 +360,15 @@ index d7af277de999f4fe6b173309e43093d267067986..62415e83896eff10544e6cc19b33dfa9
  
  void WriteCSVFrame() {
 -  if (!g_csv_open.load(std::memory_order_acquire))
+-    return;
+-  std::lock_guard lock(g_csv_mutex);
+-  CSVLog& csv = CSV();
+-  if (!csv.file.is_open())
 +  if (!CountersEnabled()) return;
 +  auto& csv = CSVFile();
 +  if (!csv.is_open())
      return;
--  std::lock_guard lock(g_csv_mutex);
--  CSVLog& csv = CSV();
--  if (!csv.file.is_open())
--    return;
--
-+
+ 
 +  const auto elapsed = std::chrono::duration_cast<std::chrono::microseconds>(
 +      std::chrono::steady_clock::now() - g_start).count();
 +  csv << elapsed << ',';
@@ -380,7 +377,7 @@ index d7af277de999f4fe6b173309e43093d267067986..62415e83896eff10544e6cc19b33dfa9
    const size_t count = CounterCount();
    const bool first_frame = !csv.header_written;
    std::string row;
-@@ -342,72 +287,9 @@
+@@ -342,72 +287,9 @@ void WriteCSVFrame() {
  }
  
  void CloseCSV() {
@@ -457,32 +454,10 @@ index d7af277de999f4fe6b173309e43093d267067986..62415e83896eff10544e6cc19b33dfa9
  }
  
 diff --git a/src/gpu/xenos/command_processor.cpp b/src/gpu/xenos/command_processor.cpp
-index 29b1ac32e661f348141553a2389690b82315a033..192df5a103e55d955f5817865e210b9d8ce23f95 100644
+index da53cd5..74f05e8 100644
 --- a/src/gpu/xenos/command_processor.cpp
 +++ b/src/gpu/xenos/command_processor.cpp
-@@ -1079,21 +1079,6 @@
-                                                   [[maybe_unused]] u32 packet, u32 count) {
-   REX_PROFILE_SCOPE("gpu");
- 
--#ifdef REXGLUE_ENABLE_PERF_COUNTERS
--  {
--    static u64 last_frame_tick = 0;
--    u64 now = rex::Clock::GetHostTickCount();
--    if (last_frame_tick) {
--      u64 freq = rex::Clock::GetHostTickFrequency();
--      i64 dt_us = static_cast<i64>((now - last_frame_tick) * 1000000 / freq);
--      REX_PERF_SET("frame_time_us", dt_us);
--      REX_PERF_SET("fps", freq / (now - last_frame_tick));
--    }
--    last_frame_tick = now;
--  }
--#endif
--  rex::platform::Profiler::EndFrame();
--
-   u32 magic = reader->ReadAndSwap<memory::FourCCT>();
-   REX_ASSERT(magic == kSwapSignature);
- 
-@@ -1103,6 +1088,19 @@
+@@ -1140,6 +1140,19 @@ bool CommandProcessor::ExecutePacketType3_XE_SWAP(memory::RingBuffer* reader,
    reader->AdvanceRead((count - 4) * sizeof(u32));
  
    IssueSwap(frontbuffer_ptr, frontbuffer_width, frontbuffer_height);
@@ -503,10 +478,10 @@ index 29b1ac32e661f348141553a2389690b82315a033..192df5a103e55d955f5817865e210b9d
      graphics_system_->NotifySwap();
    }
 diff --git a/src/gpu/xenos/command_processor.h b/src/gpu/xenos/command_processor.h
-index 9964f3200925227300f863693bb18c3541c904d8..de27131f0276847612d5ac9dc9448051ee6e0adb 100644
+index 3231050..407e969 100644
 --- a/src/gpu/xenos/command_processor.h
 +++ b/src/gpu/xenos/command_processor.h
-@@ -188,6 +188,7 @@
+@@ -179,6 +179,7 @@ class REX_GPU_XENOS_API CommandProcessor : public rex::NonCopyable {
  
   protected:
    bool last_swap_succeeded_ = false;
@@ -515,42 +490,22 @@ index 9964f3200925227300f863693bb18c3541c904d8..de27131f0276847612d5ac9dc9448051
    static constexpr u32 kQueryFinished = std::byteswap(0xFFFFFEEDu);
  
 diff --git a/src/gpu/xenos/d3d12/pipeline_cache.cpp b/src/gpu/xenos/d3d12/pipeline_cache.cpp
-index 38128486f25bebe7afccb6c0d797b3725b28cb07..88e5be3a899540b86f776e520951ab1e9de14ba5 100644
+index 7450f52..f8c4d39 100644
 --- a/src/gpu/xenos/d3d12/pipeline_cache.cpp
 +++ b/src/gpu/xenos/d3d12/pipeline_cache.cpp
-@@ -35,6 +35,7 @@
- #include <rex/platform/perf.h>
+@@ -34,6 +34,7 @@
+ #include "gpu/xenos/d3d12/blend_state.h"
  #include "gpu/xenos/d3d12/command_processor.h"
  #include "gpu/xenos/d3d12/pipeline_cache.h"
 +#include <rex/platform/perf.h>
  #include "gpu/xenos/d3d12/render_target_cache.h"
- #include "gpu/xenos/format/dxbc.h"
+ #include "gpu/xenos/d3d12/tessellation.h"
  #include "gpu/xenos/pipeline_priority.h"
-@@ -1064,6 +1065,9 @@
-                                             D3D12Shader::D3D12Translation& translation,
-                                             IDxbcConverter* dxbc_converter, IDxcUtils* dxc_utils,
-                                             IDxcCompiler* dxc_compiler) {
-+#ifdef REXGLUE_ENABLE_PERF_COUNTERS
-+  rex::platform::ScopedCounterTimer perf_timer("shader_translation_us", "shader_translations");
-+#endif
-   D3D12Shader& shader = static_cast<D3D12Shader&>(translation.GetShader());
- 
-   translator.SetOptions(GetDXBCOptions());
-@@ -2450,6 +2454,9 @@
- 
- ID3D12PipelineState* PipelineCache::CreateD3D12Pipeline(
-     const PipelineRuntimeDescription& runtime_description) {
-+#ifdef REXGLUE_ENABLE_PERF_COUNTERS
-+  rex::platform::ScopedCounterTimer perf_timer("pipeline_creation_us", "pipeline_creations");
-+#endif
-   const PipelineDescription& description = runtime_description.description;
- 
-   if (runtime_description.pixel_shader != nullptr) {
 diff --git a/src/gpu/xenos/xenos_counters.h b/src/gpu/xenos/xenos_counters.h
-index 02c1c73e6dd5dcbe58ac6400257b8d5144096cca..148da2763ab6a2a2e6dbc593dc6bd7b53cdcb929 100644
+index 06277ae..0812554 100644
 --- a/src/gpu/xenos/xenos_counters.h
 +++ b/src/gpu/xenos/xenos_counters.h
-@@ -76,9 +76,19 @@
+@@ -83,9 +83,19 @@ inline constexpr auto kXenosCounters = std::to_array<XenosCounter>({
   * the table logs a warning and is left out.
   */
  inline void RegisterXenosCounters() {
@@ -574,10 +529,10 @@ index 02c1c73e6dd5dcbe58ac6400257b8d5144096cca..148da2763ab6a2a2e6dbc593dc6bd7b5
      }
    }
 diff --git a/tests/unit/CMakeLists.txt b/tests/unit/CMakeLists.txt
-index 391f02b2e8cffafe902929618b9e799f83b501b3..a1a0952927cc3de7223fc4b26131e6627760b904 100644
+index e731e70..0058562 100644
 --- a/tests/unit/CMakeLists.txt
 +++ b/tests/unit/CMakeLists.txt
-@@ -550,7 +550,7 @@
+@@ -299,7 +299,7 @@ if (WIN32)
  endif ()
  
  target_compile_options(
@@ -587,7 +542,7 @@ index 391f02b2e8cffafe902929618b9e799f83b501b3..a1a0952927cc3de7223fc4b26131e662
  # Tells the tests that the SDK objects they link have perf counters.
  if (REXGLUE_ENABLE_PERF_COUNTERS)
 diff --git a/tests/unit/base/counter_test.cpp b/tests/unit/base/counter_test.cpp
-index c7c46bb75d9baa48fc8ba1ef5146d6d5ec1b60f9..d0ea18be9675e94f8c6b770074bea547f828e192 100644
+index c7c46bb..d0ea18b 100644
 --- a/tests/unit/base/counter_test.cpp
 +++ b/tests/unit/base/counter_test.cpp
 @@ -22,9 +22,7 @@
@@ -601,7 +556,7 @@ index c7c46bb75d9baa48fc8ba1ef5146d6d5ec1b60f9..d0ea18be9675e94f8c6b770074bea547
  
  using rex::platform::CounterID;
  using rex::platform::CounterType;
-@@ -101,6 +99,8 @@
+@@ -101,6 +99,8 @@ REX_TEST_CASE("A frame snapshot zeroes accumulators and keeps gauges", "[base][p
    REQUIRE(gauge_result);
    const CounterID accumulator = *accumulator_result;
    const CounterID gauge = *gauge_result;

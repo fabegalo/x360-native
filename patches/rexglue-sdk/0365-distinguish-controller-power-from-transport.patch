@@ -1,7 +1,8 @@
 diff --git a/src/hid/sdl3/sdl3_input_driver.cpp b/src/hid/sdl3/sdl3_input_driver.cpp
+index be2ded1..c25a845 100644
 --- a/src/hid/sdl3/sdl3_input_driver.cpp
 +++ b/src/hid/sdl3/sdl3_input_driver.cpp
-@@ -52,6 +52,19 @@
+@@ -52,6 +52,19 @@ constexpr u8 kSubtypeDrumKit = 0x08;
  constexpr u8 kSubtypeArcadePad = 0x13;
  constexpr u16 kCapsWireless = 0x0002;
  constexpr u16 kCapsNoNavigation = 0x0010;
@@ -19,9 +20,9 @@ diff --git a/src/hid/sdl3/sdl3_input_driver.cpp b/src/hid/sdl3/sdl3_input_driver
 +static_assert(WirelessConnection(SDL_JOYSTICK_CONNECTION_UNKNOWN, SDL_POWERSTATE_ON_BATTERY));
 +static_assert(WirelessConnection(SDL_JOYSTICK_CONNECTION_WIRELESS, SDL_POWERSTATE_CHARGING));
  constexpr u16 kSupportedButtons = 0xF3FF | kPadGuide;
-
+ 
  Error NotConnected() {
-@@ -590,14 +603,11 @@
+@@ -593,14 +606,11 @@ Result<PadCapabilities> SDL3InputDriver::GetDeviceCapabilities(PadDeviceID id) {
    SDL_Gamepad* sdl = controller->sdl;
    SDL_Joystick* joystick = SDL_GetGamepadJoystick(sdl);
    u16 flags = 0;

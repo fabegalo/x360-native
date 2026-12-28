@@ -12,7 +12,7 @@
 #include "gpu/xenos/pipeline/shader/dxbc_translator.h"
 #include <d3dcompiler.h>
 #endif
-#include "gpu/xenos/pipeline/shader/shader.h"
+#include "xenos/shader/shader.h"
 #include "gpu/xenos/pipeline/shader/spirv_translator.h"
 #include "spirv_controlflow_cases.h"
 #include <spirv-tools/libspirv.hpp>
@@ -148,11 +148,11 @@ TEST_CASE("Scalar shader variants validate without optional integer or float wid
         REQUIRE(count > 0);
         REQUIRE(offset + count <= words.size());
         const auto instruction = static_cast<spv::Op>(words[offset] & 0xFFFF);
-        if (instruction == spv::OpCapability) {
-          CHECK(words[offset + 1] != spv::CapabilityFloat64);
-          CHECK(words[offset + 1] != spv::CapabilityInt64);
+        if (instruction == spv::Op::OpCapability) {
+          CHECK(words[offset + 1] != static_cast<uint32_t>(spv::Capability::Float64));
+          CHECK(words[offset + 1] != static_cast<uint32_t>(spv::Capability::Int64));
         }
-        extended_product |= instruction == spv::OpUMulExtended;
+        extended_product |= instruction == spv::Op::OpUMulExtended;
         offset += count;
       }
       CHECK(extended_product == (rtz && (op == O::kMulsc0 || op == O::kMulsc1)));

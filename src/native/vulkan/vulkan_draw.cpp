@@ -1,3 +1,4 @@
+#include "gpu/xenos/texture_fixed_conversion.h"
 #include "vulkan_render.h"
 #include "../textures/texture_load.h"
 #include "vulkan_tessellation.h"
@@ -500,8 +501,8 @@ void VulkanRender::Draw(const RegisterFile& regs, rex::IPhysicalMemory& memory, 
     const auto fetch = regs.GetTextureFetch(i);
     const auto signs = rex::xenos::SwizzleSigns(fetch);
     constants.texture_swizzled_signs[i / 4] |= uint32_t(signs) << ((i % 4) * 8);
-    constants.texture_integer_scale_bits[i] = TextureFetchSampled(fetch, settings_.allow_invalid_fetch_constants.Get()) ?
-        rex::xenos::GetTextureIntegerScaleBits(fetch, signs) : 0;
+    constants.texture_conversion_bits[i] = TextureFetchSampled(fetch, settings_.allow_invalid_fetch_constants.Get()) ?
+        rex::gpu::GetTextureConversionBits(fetch, signs) : 0;
   }
   constants.edram_32bpp_tile_pitch_dwords_scaled =
       ((regs.Get<reg::RB_SURFACE_INFO>().surface_pitch * (msaa >= MSAASamples::k4X ? 2 : 1) + 79) / 80) * 1280 * scale_x_ * scale_y_;

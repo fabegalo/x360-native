@@ -42,11 +42,11 @@ void CheckInterlock(const std::vector<uint8_t>& binary) {
     Require(count && count <= words.size() - i, "invalid instruction length");
     const auto op = spv::Op(words[i] & 0xFFFF);
     const std::vector<uint32_t> args(words.begin() + i + 1, words.begin() + i + count);
-    if (op == spv::OpEntryPoint && args.at(0) == spv::ExecutionModelFragment)
+    if (op == spv::Op::OpEntryPoint && args.at(0) == static_cast<uint32_t>(spv::ExecutionModel::Fragment))
       entry = args.at(1);
-    if (op == spv::OpFunction) function = args.at(1);
-    else if (op == spv::OpFunctionEnd) { function = 0; block = 0; }
-    else if (op == spv::OpLabel && function == entry) {
+    if (op == spv::Op::OpFunction) function = args.at(1);
+    else if (op == spv::Op::OpFunctionEnd) { function = 0; block = 0; }
+    else if (op == spv::Op::OpLabel && function == entry) {
       block = args.at(0);
       if (!first_block) first_block = block;
       blocks.try_emplace(block);
@@ -62,20 +62,20 @@ void CheckInterlock(const std::vector<uint8_t>& binary) {
     if (!visited.emplace(id, state).second) continue;
     const auto& instructions = blocks.at(id);
     for (const auto& [op, args] : instructions) {
-      if (op == spv::OpBeginInvocationInterlockEXT) {
+      if (op == spv::Op::OpBeginInvocationInterlockEXT) {
         if (state != 0) throw std::runtime_error("Begin repeated/out of order in block " + std::to_string(id));
         began = true; state = 1;
-      } else if (op == spv::OpEndInvocationInterlockEXT) {
+      } else if (op == spv::Op::OpEndInvocationInterlockEXT) {
         if (state != 1) throw std::runtime_error("End without exactly one Begin in block " + std::to_string(id));
         ended = true; state = 2;
-      } else if (op == spv::OpBranch) pending.emplace_back(args.at(0), state);
-      else if (op == spv::OpBranchConditional) {
+      } else if (op == spv::Op::OpBranch) pending.emplace_back(args.at(0), state);
+      else if (op == spv::Op::OpBranchConditional) {
         pending.emplace_back(args.at(1), state);
         pending.emplace_back(args.at(2), state);
-      } else if (op == spv::OpSwitch) {
+      } else if (op == spv::Op::OpSwitch) {
         pending.emplace_back(args.at(1), state);
         for (size_t i = 3; i < args.size(); i += 2) pending.emplace_back(args[i], state);
-      } else if (op == spv::OpReturn || op == spv::OpReturnValue || op == spv::OpKill) {
+      } else if (op == spv::Op::OpReturn || op == spv::Op::OpReturnValue || op == spv::Op::OpKill) {
         if (state != 2) throw std::runtime_error("Invocation exits without Begin/End pair in block " + std::to_string(id));
         returned = true;
       }

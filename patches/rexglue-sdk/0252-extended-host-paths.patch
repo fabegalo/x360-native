@@ -1,5 +1,5 @@
 diff --git a/include/rex/platform/file.h b/include/rex/platform/file.h
-index 00b673c421cfe7cf82f7d170197ed8c91d003fce..fe3639b0baaf39d60046254daba652ae9dadce83 100644
+index 49d8891..3d1a2c9 100644
 --- a/include/rex/platform/file.h
 +++ b/include/rex/platform/file.h
 @@ -25,6 +25,12 @@
@@ -15,34 +15,8 @@ index 00b673c421cfe7cf82f7d170197ed8c91d003fce..fe3639b0baaf39d60046254daba652ae
  /**
   * @return The absolute path, or empty when the host does not report it.
   */
-diff --git a/src/app/title_app.cpp b/src/app/title_app.cpp
-index 28edbf39962afdb21900132b8002bd4a2a75bcf2..513021a6755f8a6f9e526f676f6dbac3baa57b17 100644
---- a/src/app/title_app.cpp
-+++ b/src/app/title_app.cpp
-@@ -159,7 +159,7 @@
-     }
-     // A folder with the game files, or a package or disc image file.
-     std::error_code exists_ec;
--    if (!std::filesystem::exists(game_root, exists_ec)) {
-+    if (!std::filesystem::exists(platform::HostPath(game_root), exists_ec)) {
-       if (exists_ec) {
-         return failure(std::format("--game_data_root {} cannot be checked, {}",
-                                    rex::string::PathToUTF8(game_root), exists_ec.message()));
-diff --git a/src/base/log_file.cpp b/src/base/log_file.cpp
-index 764172267b153247e94a2ee1ece4df2433cf4a87..f695329c2ebc637b25066b99270513cd0e9ec2fd 100644
---- a/src/base/log_file.cpp
-+++ b/src/base/log_file.cpp
-@@ -117,7 +117,7 @@ std::filesystem::path ResolveLogFile(const LogFileConfig& config) {
-   if (!config.path.empty()) {
-     return config.path;
-   }
--  const std::filesystem::path folder = config.folder.empty() ? DefaultLogFolder() : config.folder;
-+  const std::filesystem::path folder = platform::HostPath(config.folder.empty() ? DefaultLogFolder() : config.folder);
-   const std::string name = config.name.empty()
-                                ? rex::string::PathToUTF8(platform::GetExecutablePath().stem())
-                                : config.name;
 diff --git a/src/base/log_sink.cpp b/src/base/log_sink.cpp
-index 6c6da8cc622a9641e70f09535ad29ed278a07ce0..1b4744ea41cd05f0b508aac4f301ad1ced17e82c 100644
+index 6c6da8c..1b4744e 100644
 --- a/src/base/log_sink.cpp
 +++ b/src/base/log_sink.cpp
 @@ -17,6 +17,7 @@
@@ -69,10 +43,10 @@ index 6c6da8cc622a9641e70f09535ad29ed278a07ce0..1b4744ea41cd05f0b508aac4f301ad1c
      return Err<std::unique_ptr<LogFileSink>>(
          ErrorCategory::kIO,
 diff --git a/src/base/platform/file.cpp b/src/base/platform/file.cpp
-index 34dfd6b7cb28c8f4580b9033a93d54c6e405c99b..3cd8f79df0fb351b9f7f19b336f21a9430432be1 100644
+index ced0aea..2345d06 100644
 --- a/src/base/platform/file.cpp
 +++ b/src/base/platform/file.cpp
-@@ -17,12 +17,38 @@
+@@ -21,12 +21,38 @@
  
  namespace rex::platform {
  
@@ -113,7 +87,7 @@ index 34dfd6b7cb28c8f4580b9033a93d54c6e405c99b..3cd8f79df0fb351b9f7f19b336f21a94
  #else
    return std::fopen(path.c_str(), mode);
 diff --git a/src/filesystem/host_layer.cpp b/src/filesystem/host_layer.cpp
-index 025c4b390c728975b986e2e021f8c5681e44548f..500fa7c8ee9a5fcf5b895e3a47c55cda1643d18d 100644
+index f9bd85e..0ee5b6f 100644
 --- a/src/filesystem/host_layer.cpp
 +++ b/src/filesystem/host_layer.cpp
 @@ -94,7 +94,7 @@ class HostStream final : public NodeStream {
@@ -126,7 +100,7 @@ index 025c4b390c728975b986e2e021f8c5681e44548f..500fa7c8ee9a5fcf5b895e3a47c55cda
  VolumeStat HostLayer::GetVolume() const {
    return {"STFS", 0, 255, kAllocationUnits, kAllocationUnits, 1, kBytesPerSector};
 diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
-index 097d9e62a0fb894990d7a0775059657051b42698..c3b23acffa1836fd9ecd872cfd8eb75e6684e5c4 100644
+index 097d9e6..c3b23ac 100644
 --- a/src/kernel/title_state.cpp
 +++ b/src/kernel/title_state.cpp
 @@ -5,6 +5,7 @@
@@ -137,7 +111,7 @@ index 097d9e62a0fb894990d7a0775059657051b42698..c3b23acffa1836fd9ecd872cfd8eb75e
  #include <rex/chrono/frame_timing.h>
  #include <rex/filesystem/mount.h>
  #include <rex/filesystem/file_system.h>
-@@ -107,14 +108,14 @@
+@@ -107,14 +108,14 @@ TitleState::~TitleState() {
  
  void TitleState::ResolveRoots() {
    const TitlePaths& paths = GetTitlePaths();
@@ -158,7 +132,7 @@ index 097d9e62a0fb894990d7a0775059657051b42698..c3b23acffa1836fd9ecd872cfd8eb75e
  }
  
  filesystem::IFileSystem* TitleState::GetFileSystem() const {
-@@ -1025,7 +1026,7 @@
+@@ -1025,7 +1026,7 @@ Result<void> TitleState::CreateXAM() {
      }
    }
    auto content_root = GetTitlePaths().content_root.Get();
@@ -168,7 +142,7 @@ index 097d9e62a0fb894990d7a0775059657051b42698..c3b23acffa1836fd9ecd872cfd8eb75e
    xam_managers_ = GetKernelServices()->managers;
    if (auto attached = xam_->AttachTitle(rex::xam::XAMKernelInterfaces{
 diff --git a/src/xam/content_manager.cpp b/src/xam/content_manager.cpp
-index e6cd150fa349a502ca6c82517a0be0b41f81f42c..0cabf78eca4eeba379f528a0694adb4e05cd7504 100644
+index e6cd150..0cabf78 100644
 --- a/src/xam/content_manager.cpp
 +++ b/src/xam/content_manager.cpp
 @@ -124,7 +124,7 @@ constexpr std::string_view kGameUserContentDirName = "profile";
@@ -181,7 +155,7 @@ index e6cd150fa349a502ca6c82517a0be0b41f81f42c..0cabf78eca4eeba379f528a0694adb4e
  
  ContentManager::~ContentManager() = default;
 diff --git a/src/xam/user_profile.cpp b/src/xam/user_profile.cpp
-index 742c5800ae2286bd72efcd92f9687752bd8ce836..c8280d4aea340be5ddfc5431632c5421155e4f2e 100644
+index 742c580..c8280d4 100644
 --- a/src/xam/user_profile.cpp
 +++ b/src/xam/user_profile.cpp
 @@ -233,8 +233,9 @@ bool UserProfile::InitializeLocal(const std::filesystem::path& root) {
@@ -197,10 +171,10 @@ index 742c5800ae2286bd72efcd92f9687752bd8ce836..c8280d4aea340be5ddfc5431632c5421
    const bool version2 = std::filesystem::exists(v2, error);
    if (error) return false;
 diff --git a/tests/unit/base/host_paths_test.cpp b/tests/unit/base/host_paths_test.cpp
-index a8c8664177560ba4d3b958bcfa608ace1bec3f5a..af1f27dbccc3115e8f3533b5bb5520c9b95c4000 100644
+index d801e4f..048d36d 100644
 --- a/tests/unit/base/host_paths_test.cpp
 +++ b/tests/unit/base/host_paths_test.cpp
-@@ -21,6 +21,8 @@
+@@ -23,6 +23,8 @@
  #include <rex/platform.h>
  #include <rex/platform/process.h>
  #include <rex/platform/file.h>
@@ -209,7 +183,7 @@ index a8c8664177560ba4d3b958bcfa608ace1bec3f5a..af1f27dbccc3115e8f3533b5bb5520c9
  
  #if !REX_PLATFORM_WIN32
  #include <sys/stat.h>
-@@ -238,3 +240,39 @@ REX_TEST_CASE("Names that only look like device names are kept", "[base][paths]"
+@@ -263,3 +265,39 @@ REX_TEST_CASE("Names that only look like device names are kept", "[base][paths]"
  REX_TEST_CASE("Bytes of a multi byte character pass through unchanged", "[base][paths]") {
    CHECK(rex::platform::SanitizeFolderName("caf\xc3\xa9") == "caf\xc3\xa9");
  }
@@ -250,10 +224,10 @@ index a8c8664177560ba4d3b958bcfa608ace1bec3f5a..af1f27dbccc3115e8f3533b5bb5520c9
 +  CHECK(std::filesystem::is_regular_file(HostPath(log)));
 +}
 diff --git a/tests/unit/kernel/title_runtime_test.cpp b/tests/unit/kernel/title_runtime_test.cpp
-index 0007def71a521e78b2d3fa04dd033c06a3db3282..e09b8a97ad6a344fc5a016a6ec054e2451b82aa7 100644
+index 0007def..e09b8a9 100644
 --- a/tests/unit/kernel/title_runtime_test.cpp
 +++ b/tests/unit/kernel/title_runtime_test.cpp
-@@ -849,3 +849,19 @@
+@@ -849,3 +849,19 @@ REX_TEST_CASE("successive runtimes use the same console hard drive without movin
    }
    CHECK(std::filesystem::is_directory(disk.path / "0000000000000000/12345678/000D0000/shared-package"));
  }
@@ -274,7 +248,7 @@ index 0007def71a521e78b2d3fa04dd033c06a3db3282..e09b8a97ad6a344fc5a016a6ec054e24
 +  runtime.Unload();
 +}
 diff --git a/tests/unit/xam/achievement_manager_test.cpp b/tests/unit/xam/achievement_manager_test.cpp
-index 30d2ff0275e802fc1404b341f4b55558e9771ae7..070de36e08db02e3a4abaf808d9d48812342d204 100644
+index 30d2ff0..070de36 100644
 --- a/tests/unit/xam/achievement_manager_test.cpp
 +++ b/tests/unit/xam/achievement_manager_test.cpp
 @@ -19,6 +19,7 @@

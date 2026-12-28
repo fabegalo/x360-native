@@ -1,5 +1,5 @@
 diff --git a/src/xam/app/xam_app.cpp b/src/xam/app/xam_app.cpp
-index bbff9c5768a5ebb150fcc6853c056a4c08a0b087..b662f0d638bd283098207cb0f0b2cee55d97566e 100644
+index bbff9c5..b662f0d 100644
 --- a/src/xam/app/xam_app.cpp
 +++ b/src/xam/app/xam_app.cpp
 @@ -39,6 +39,7 @@ XAMApp::XAMApp(const XAMKernelInterfaces& title, rex::xam::IContentManager& cont
@@ -11,10 +11,10 @@ index bbff9c5768a5ebb150fcc6853c056a4c08a0b087..b662f0d638bd283098207cb0f0b2cee5
      case 0x00021010:
      case 0x0002100D:
 diff --git a/src/xam/xam_ui.cpp b/src/xam/xam_ui.cpp
-index 61318253e87eb80ee54f7b8907496db1335ad7e2..ea0d9af257729dc8f07b3361dece8a23ca9e89ad 100644
+index 3a9fb87..fe008bd 100644
 --- a/src/xam/xam_ui.cpp
 +++ b/src/xam/xam_ui.cpp
-@@ -371,35 +371,35 @@ u32 XamShowBrandedKeyboardUI_entry(u32 user, u32 flags, MappedU32 brand,
+@@ -418,35 +418,35 @@ u32 XamShowBrandedKeyboardUI_entry(u32 user, u32 flags, MappedU32 brand,
        description.GetGuestAddress(), output.GetGuestAddress(), capacity, overlap.GetGuestAddress(), value, true);
  }
  
@@ -76,10 +76,10 @@ index 61318253e87eb80ee54f7b8907496db1335ad7e2..ea0d9af257729dc8f07b3361dece8a23
  
  void XamShowDirtyDiscErrorUI_entry(u32 user_index) {
 diff --git a/tests/unit/kernel/xam_test.cpp b/tests/unit/kernel/xam_test.cpp
-index c99022bcc729a704cc5ee7221e97d73a497617b1..78a5311412caf6b7d410656950139ec5f08fd444 100644
+index 5766c59..5089a38 100644
 --- a/tests/unit/kernel/xam_test.cpp
 +++ b/tests/unit/kernel/xam_test.cpp
-@@ -975,7 +975,23 @@ REX_TEST_CASE("original local selectors resume their owner and Guide signout can
+@@ -910,7 +910,23 @@ REX_TEST_CASE("original local selectors resume their owner and Guide signout can
      CHECK(caller.XAM("XamHudGetUserIndex") == 0);
      const auto device = caller.Alloc(4), overlap = caller.Alloc(sizeof(rex::kernel::XOVERLAPPED));
      CHECK(caller.XAM("XamShowDeviceSelectorUI", {0, 0x10000, 0x40200, 0, 0, 0}) == rex::kernel::X_ERROR_INVALID_PARAMETER);

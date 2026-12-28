@@ -1,8 +1,8 @@
 diff --git a/src/codegen/builder/context.cpp b/src/codegen/builder/context.cpp
-index b23c1cfd6b3b925bcd2b55a645ec06d312030ddc..0e0f4b54233f91ec26caad70c0570eb22b20009a 100644
+index b23c1cf..0e0f4b5 100644
 --- a/src/codegen/builder/context.cpp
 +++ b/src/codegen/builder/context.cpp
-@@ -384,7 +384,7 @@
+@@ -384,7 +384,7 @@ void BuilderContext::EmitFunctionCall(u32 address) {
  void BuilderContext::EmitConditionalBranch(bool negate, std::string_view cond) {
    u32 target = insn.operands[1];
  
@@ -12,10 +12,10 @@ index b23c1cfd6b3b925bcd2b55a645ec06d312030ddc..0e0f4b54233f91ec26caad70c0570eb2
    switch (type) {
      case TargetType::kInternalLabel:
 diff --git a/src/codegen/builder/control_flow.cpp b/src/codegen/builder/control_flow.cpp
-index 5f069963e3d54c17638144a74700e23ecf5b1d8d..bb3fd6571c13a6bb9332f41ea262800d9e56471a 100644
+index 5f06996..bb3fd65 100644
 --- a/src/codegen/builder/control_flow.cpp
 +++ b/src/codegen/builder/control_flow.cpp
-@@ -41,7 +41,7 @@
+@@ -41,7 +41,7 @@ template <>
  bool Build<PPC_INST_B>(BuilderContext& ctx) {
    u32 target = ctx.insn.operands[0];
  
@@ -24,7 +24,7 @@ index 5f069963e3d54c17638144a74700e23ecf5b1d8d..bb3fd6571c13a6bb9332f41ea262800d
  
    switch (type) {
      case TargetType::kInternalLabel:
-@@ -74,7 +74,7 @@
+@@ -74,7 +74,7 @@ template <>
  bool Build<PPC_INST_BL>(BuilderContext& ctx) {
    u32 target = ctx.insn.operands[0];
  
@@ -33,7 +33,7 @@ index 5f069963e3d54c17638144a74700e23ecf5b1d8d..bb3fd6571c13a6bb9332f41ea262800d
  
    if (!ctx.GetConfig().skip_lr || type == TargetType::kImport)
      ctx.Println("\tctx.lr = 0x{:X};", ctx.base + 4);
-@@ -141,7 +141,7 @@
+@@ -141,7 +141,7 @@ bool Build<PPC_INST_BCTR>(BuilderContext& ctx) {
          continue;
        }
  
@@ -43,10 +43,10 @@ index 5f069963e3d54c17638144a74700e23ecf5b1d8d..bb3fd6571c13a6bb9332f41ea262800d
          case TargetType::kInternalLabel:
            ctx.Println("\t\tgoto loc_{:X};", label);
 diff --git a/src/codegen/function_graph.cpp b/src/codegen/function_graph.cpp
-index 2bcc994f4f1dd3611c3095e18ae53db21a803e6b..c48a140a7097a7593d51312bb79c957b9cc07919 100644
+index 0e65556..a3aa360 100644
 --- a/src/codegen/function_graph.cpp
 +++ b/src/codegen/function_graph.cpp
-@@ -1502,7 +1502,15 @@
+@@ -1504,7 +1504,15 @@ bool FunctionGraph::IsMergeableEntryPoint(u32 addr) const {
   */
  TargetType FunctionGraph::ClassifyTarget(u32 target, u32 caller_addr,
                                           bool is_call_instruction) const {
@@ -64,7 +64,7 @@ index 2bcc994f4f1dd3611c3095e18ae53db21a803e6b..c48a140a7097a7593d51312bb79c957b
    if (IsImport(target)) {
      return TargetType::kImport;
 diff --git a/src/codegen/function_graph.h b/src/codegen/function_graph.h
-index 33beea597cbe6f7cb68eb288ad3b9221c8b5f5f7..92942442bf7ecb51eab7d01d61426efabdaa1506 100644
+index 33beea5..9294244 100644
 --- a/src/codegen/function_graph.h
 +++ b/src/codegen/function_graph.h
 @@ -186,6 +186,7 @@ class FunctionGraph : public rex::MoveOnly {
@@ -76,7 +76,7 @@ index 33beea597cbe6f7cb68eb288ad3b9221c8b5f5f7..92942442bf7ecb51eab7d01d61426efa
   private:
    /** The containers, held behind a pointer so moving the graph moves one pointer. */
 diff --git a/src/codegen/phase_merge.cpp b/src/codegen/phase_merge.cpp
-index 5119fecd8bc0f341ad6a025f31bd5334a6951e50..ae294858b2bb80ccc7ce68cc5f301481fc96e2ae 100644
+index 5119fec..ae29485 100644
 --- a/src/codegen/phase_merge.cpp
 +++ b/src/codegen/phase_merge.cpp
 @@ -10,6 +10,8 @@

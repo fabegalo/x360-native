@@ -1,5 +1,5 @@
 diff --git a/include/rex/filesystem/file_system.h b/include/rex/filesystem/file_system.h
-index 319a0a87fdffe19ac7bf821b47ec2ef992056ca7..8f73bb2980579097441e477667df15493e4c34af 100644
+index 319a0a8..8f73bb2 100644
 --- a/include/rex/filesystem/file_system.h
 +++ b/include/rex/filesystem/file_system.h
 @@ -226,6 +226,16 @@ class IFileSystem : public NonCopyable {
@@ -20,10 +20,10 @@ index 319a0a87fdffe19ac7bf821b47ec2ef992056ca7..8f73bb2980579097441e477667df1549
  
  }  // namespace rex::filesystem
 diff --git a/include/rex/filesystem/file_system_factory.h b/include/rex/filesystem/file_system_factory.h
-index a32051f1d5e073b88d6d42a101afd522595fed73..5730a29f275b45d9e7a7de31e671a120c34b7fc1 100644
+index a32051f..5730a29 100644
 --- a/include/rex/filesystem/file_system_factory.h
 +++ b/include/rex/filesystem/file_system_factory.h
-@@ -31,7 +31,7 @@
+@@ -31,7 +31,7 @@ class IContainerImage;
  struct XContentPackageHeader;
  
  /** Creates file systems and parsers. Its objects must be destroyed before the module unloads. */
@@ -33,7 +33,7 @@ index a32051f1d5e073b88d6d42a101afd522595fed73..5730a29f275b45d9e7a7de31e671a120
   * Creates an empty mount table.
   *
 diff --git a/include/rex/filesystem/mount.h b/include/rex/filesystem/mount.h
-index fc7df2dbeb940dcdf59de9d7b09df05d77de4b3d..0cb15ffba8b28eb59be56df599fe6ceef7435f41 100644
+index fc7df2d..0cb15ff 100644
 --- a/include/rex/filesystem/mount.h
 +++ b/include/rex/filesystem/mount.h
 @@ -117,6 +117,13 @@ struct MountEntry {
@@ -51,10 +51,10 @@ index fc7df2dbeb940dcdf59de9d7b09df05d77de4b3d..0cb15ffba8b28eb59be56df599fe6cee
  
  template <>
 diff --git a/include/rex/kernel/title_paths.h b/include/rex/kernel/title_paths.h
-index d596000ba2556d1192ac4882dbdd367823dbfd8f..7db9c8348479d4532c9d5e762d3acbb35c9e0245 100644
+index d596000..7db9c83 100644
 --- a/include/rex/kernel/title_paths.h
 +++ b/include/rex/kernel/title_paths.h
-@@ -28,6 +28,8 @@
+@@ -28,6 +28,8 @@ class REX_KERNEL_API TitlePaths final : public SettingOwner {
                "Host folder, package or disc image laid over game: as a VFS overlay. Its files win "
                "over the game source, empty for none",
                kLockedInGame);
@@ -64,7 +64,7 @@ index d596000ba2556d1192ac4882dbdd367823dbfd8f..7db9c8348479d4532c9d5e762d3acbb3
                "Console XContent hard drive, empty uses app.user_root", kLockedInGame);
    REX_SETTING(std::filesystem::path, game_vfs_write_overlay, "",
 diff --git a/src/filesystem/file_system.cpp b/src/filesystem/file_system.cpp
-index f9470a87bc727761b8e3908b4d699ec3863b75dc..bc7edb750120e9fdfce229ee5b3f67032bdf8250 100644
+index 75096b3..4f1eba9 100644
 --- a/src/filesystem/file_system.cpp
 +++ b/src/filesystem/file_system.cpp
 @@ -21,6 +21,10 @@
@@ -132,7 +132,7 @@ index f9470a87bc727761b8e3908b4d699ec3863b75dc..bc7edb750120e9fdfce229ee5b3f6703
    return Ok();
  }
  
-@@ -543,6 +587,81 @@ void FileSystem::Clear() {
+@@ -541,6 +585,81 @@ void FileSystem::Clear() {
    }
    providers_.clear();
    links_.clear();
@@ -215,7 +215,7 @@ index f9470a87bc727761b8e3908b4d699ec3863b75dc..bc7edb750120e9fdfce229ee5b3f6703
  
  Result<Opened> FileSystem::Open(std::string_view path, const OpenOptions& options) {
 diff --git a/src/filesystem/file_system.h b/src/filesystem/file_system.h
-index d27c6f1bdd595ad62812a12a598442a8b84cce59..21744a5e45762ddb2ae08d20872131813da58d0e 100644
+index d27c6f1..21744a5 100644
 --- a/src/filesystem/file_system.h
 +++ b/src/filesystem/file_system.h
 @@ -62,6 +62,10 @@ class FileSystem final : public IFileSystem {
@@ -239,7 +239,7 @@ index d27c6f1bdd595ad62812a12a598442a8b84cce59..21744a5e45762ddb2ae08d2087213181
  
  }  // namespace rex::filesystem
 diff --git a/src/kernel/title_state.cpp b/src/kernel/title_state.cpp
-index debdb6a668a044bf4ec5163dacfb8c8a54ba17fe..3f4e7b1169fbf07e539974c7142242b7803d6432 100644
+index debdb6a..3f4e7b1 100644
 --- a/src/kernel/title_state.cpp
 +++ b/src/kernel/title_state.cpp
 @@ -3,6 +3,7 @@
@@ -250,7 +250,7 @@ index debdb6a668a044bf4ec5163dacfb8c8a54ba17fe..3f4e7b1169fbf07e539974c7142242b7
  
  #include <rex/chrono.h>
  #include <rex/platform/file.h>
-@@ -284,6 +285,31 @@
+@@ -284,6 +285,31 @@ Result<void> TitleState::LoadKernel() {
      }
    }
  
@@ -283,7 +283,7 @@ index debdb6a668a044bf4ec5163dacfb8c8a54ba17fe..3f4e7b1169fbf07e539974c7142242b7
    if (!tool_mode_) {
      auto cache_root = REX_PATHS().cache_root.Get();
 diff --git a/src/xam/xam_info.cpp b/src/xam/xam_info.cpp
-index 0d2813e9c996a0830d1b00e8c28f76685c4641d8..6d7ce10ec439c5d08c470c64960befeb6eb7148d 100644
+index 0d2813e..6d7ce10 100644
 --- a/src/xam/xam_info.cpp
 +++ b/src/xam/xam_info.cpp
 @@ -47,6 +47,9 @@

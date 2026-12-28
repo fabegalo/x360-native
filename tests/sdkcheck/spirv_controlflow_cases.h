@@ -1,6 +1,6 @@
 #pragma once
 #include <rex/xenos/ucode.h>
-#include <SPIRV/spirv.hpp>
+#include <SPIRV/spirv.hpp11>
 #include <array>
 #include <cstring>
 #include <map>
@@ -28,15 +28,15 @@ inline void CheckPhiPredecessors(const std::vector<uint8_t>& binary, bool check_
     const auto op = spv::Op(words[offset] & 0xFFFF);
     Require(count && offset + count <= words.size(), "SPIR-V instruction extent");
     const auto* args = words.data() + offset + 1;
-    if (op == spv::OpLabel) block = args[0];
-    else if (op == spv::OpConstant && count == 4) constants[args[1]] = args[2];
-    else if (op == spv::OpPhi) {
+    if (op == spv::Op::OpLabel) block = args[0];
+    else if (op == spv::Op::OpConstant && count == 4) constants[args[1]] = args[2];
+    else if (op == spv::Op::OpPhi) {
       Require(count >= 5 && (count & 1), "SPIR-V Phi pairs");
       phis.emplace(args[1], Phi{block, {args + 2, args + count - 1}});
-    } else if (op == spv::OpBranch) predecessors[args[0]].insert(block);
-    else if (op == spv::OpBranchConditional) {
+    } else if (op == spv::Op::OpBranch) predecessors[args[0]].insert(block);
+    else if (op == spv::Op::OpBranchConditional) {
       predecessors[args[1]].insert(block); predecessors[args[2]].insert(block);
-    } else if (op == spv::OpSwitch) {
+    } else if (op == spv::Op::OpSwitch) {
       // All translated guest switches have a 32-bit program counter.
       switch_selectors.insert(args[0]);
       predecessors[args[1]].insert(block);
