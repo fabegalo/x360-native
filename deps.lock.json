@@ -10362,7 +10362,7 @@
         "test": "tests/build_isolation/aot_module_paths_test.ps1; tests/desktop/imported_games_test.cpp",
         "file": "patches/rexglue-sdk/0305-project-output-paths-and-module-targets.patch",
         "files": {
-          "cmake/rexglue_project.cmake": "ac4fe797ba2dffb80b9cd759e2f88190326e29e64aad541b1614d7a8e4a9bbd7"
+          "cmake/rexglue_project.cmake": "d5a08d8bf1a59ec4e4ebb0d7b87d9c3619d249a41290370cfe39f585073e6a84"
         },
         "original_patches": {},
         "rebased_from": {
@@ -12662,6 +12662,18 @@
             "sha256": "24e930a97371d036ffd958cc661adacbfc392492ea2e65bb735d0cc5e82922fb"
           }
         ]
+      },
+      {
+        "sha256": "17c18ae88049a0db53e98b9668bab8a0eb7b89529399e3957250f29565d98a59",
+        "base_files": {
+          "cmake/rexglue_project.cmake": "ac4fe797ba2dffb80b9cd759e2f88190326e29e64aad541b1614d7a8e4a9bbd7"
+        },
+        "note": "Use the resolved output for the shader list and record the actual module inventory consumed by rexglue_project, including absolute AOT directories and custom module targets.",
+        "test": "tests/build_isolation/aot_module_paths_test.ps1",
+        "file": "patches/rexglue-sdk/0373-resolve-codegen-list-paths.patch",
+        "files": {
+          "cmake/rexglue_project.cmake": "d5a08d8bf1a59ec4e4ebb0d7b87d9c3619d249a41290370cfe39f585073e6a84"
+        }
       }
     ],
     "upstream_equivalents": [

@@ -1,0 +1,21 @@
+diff --git a/cmake/rexglue_project.cmake b/cmake/rexglue_project.cmake
+--- a/cmake/rexglue_project.cmake
++++ b/cmake/rexglue_project.cmake
+@@ -89,7 +89,7 @@
+ 
+   # The shader cache of the [shaders] manifest section.
+   set(_rexglue_project_shaders
+-      "${CMAKE_CURRENT_SOURCE_DIR}/${_rexglue_project_OUTPUT_DIR}/shaders.cmake"
++      "${_rexglue_project_output}/shaders.cmake"
+   )
+   _rexglue_prepare_generated_list(
+     "${_rexglue_project_shaders}"
+@@ -133,7 +133,7 @@
+   endif ()
+ 
+   _rexglue_record_generated_list(
+-    "${CMAKE_CURRENT_SOURCE_DIR}/${_rexglue_project_OUTPUT_DIR}/dll_targets.cmake"
++    "${_rexglue_project_modules}"
+   )
+   # Include DLL module shared library targets if codegen has generated them
+   if (EXISTS "${_rexglue_project_modules}")
