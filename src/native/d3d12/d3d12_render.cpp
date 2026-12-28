@@ -49,17 +49,13 @@ void Check(HRESULT hr, const char* what) {
     throw std::runtime_error(std::format("Native render: {} HRESULT={:08X}{}", what, uint32_t(hr), DebugLayerMessages()));
 }
 void Require(bool v, const char* what) { if (!v) throw std::runtime_error(std::string("Native: ") + what); }
-D3D12_RESOURCE_DESC BufferDesc(uint64_t bytes, D3D12_RESOURCE_FLAGS flags) {
-  D3D12_RESOURCE_DESC d{}; d.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER; d.Width = bytes;
-  d.Height = 1; d.DepthOrArraySize = 1; d.MipLevels = 1; d.SampleDesc.Count = 1;
-  d.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR; d.Flags = flags;
-  return d;
-}
 }
 D3D12Render::Ptr<ID3D12Resource> D3D12Render::Buffer(uint64_t bytes, D3D12_HEAP_TYPE type,
     D3D12_RESOURCE_STATES state, D3D12_RESOURCE_FLAGS flags) {
   D3D12_HEAP_PROPERTIES heap{}; heap.Type = type;
-  const auto d = BufferDesc(bytes, flags);
+  D3D12_RESOURCE_DESC d{}; d.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER; d.Width = bytes;
+  d.Height = 1; d.DepthOrArraySize = 1; d.MipLevels = 1; d.SampleDesc.Count = 1;
+  d.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR; d.Flags = flags;
   Ptr<ID3D12Resource> r;
   Check(device_->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &d, state, nullptr, IID_PPV_ARGS(&r)), "buffer");
   return r;
@@ -169,17 +165,7 @@ D3D12Render::D3D12Render(rex::gpu::d3d12::D3D12Provider& provider, const rex::gp
   cmd_.SetStateFilter(NativeRedundantStateFilter());
   Check(device_->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&fence_)), "fence");
   event_ = CreateEventW(nullptr, FALSE, FALSE, nullptr); Require(event_ != nullptr, "fence event");
-  constexpr auto flags = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
-  if (GetNativeSettings().sparse_memory.Get() &&
-      options.TiledResourcesTier >= D3D12_TILED_RESOURCES_TIER_2 && !provider_.GetGraphicsAnalysis()) {
-    const auto desc = BufferDesc(GuestMemoryMirror::kSize, flags);
-    const auto hr = device_->CreateReservedResource(&desc, memory_state_, nullptr, IID_PPV_ARGS(&memory_));
-    if (SUCCEEDED(hr)) memory_blocks_ = std::make_unique<GuestBufferBlocks<Ptr<ID3D12Heap>>>();
-    else REXLOG_WARN("Native D3D12: guest buffer reservation failed HRESULT={:08X}", uint32_t(hr));
-  }
-  if (!memory_blocks_)
-    memory_ = Buffer(GuestMemoryMirror::kSize, D3D12_HEAP_TYPE_DEFAULT, memory_state_, flags);
-  REXLOG_INFO("Native D3D12 guest memory: {}", memory_blocks_ ? "on demand" : "committed");
+  memory_ = Buffer(0x20000000, D3D12_HEAP_TYPE_DEFAULT, memory_state_, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
   edram_ = Buffer(edram_size_ + SampleStorageBytes(), D3D12_HEAP_TYPE_DEFAULT, edram_state_, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS);
   D3D12_DESCRIPTOR_HEAP_DESC hd{D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, 65536, D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE, 0};
   Check(device_->CreateDescriptorHeap(&hd, IID_PPV_ARGS(&views_)), "views");
@@ -288,9 +274,8 @@ void D3D12Render::CollectGpuTimestamps() {
 void D3D12Render::LogSubmissionStats() {
   if (hybrid_color_) hybrid_color_->LogStats();
   auto ms = [&](uint64_t ticks) { return timestamp_frequency_ ? double(ticks) * 1000.0 / double(timestamp_frequency_) : 0.0; };
-  REXLOG_INFO("Native queue submissions={} asynchronous={} fence_waits={} fence_ms={} gpu_timed={} gpu_busy_ms={:.3f} gpu_idle_between_ms={:.3f} sampler_reuses={} guest_backing_bytes={}",
-      serial_, async_submissions_, fence_waits_, flush_wait_ns_ / 1000000, gpu_timed_, ms(gpu_busy_ticks_), ms(gpu_idle_ticks_), sampler_reuses_,
-      memory_blocks_ ? memory_blocks_->allocated : GuestMemoryMirror::kSize);
+  REXLOG_INFO("Native queue submissions={} asynchronous={} fence_waits={} fence_ms={} gpu_timed={} gpu_busy_ms={:.3f} gpu_idle_between_ms={:.3f} sampler_reuses={}",
+      serial_, async_submissions_, fence_waits_, flush_wait_ns_ / 1000000, gpu_timed_, ms(gpu_busy_ticks_), ms(gpu_idle_ticks_), sampler_reuses_);
   if (lazy_writes_) lazy_writes_->LogStats();
   REXLOG_INFO("Native costs presents={} draws={} resolves={} empty_resolves={} overlap_flushes={} submits={} texture_uploads={} texture_bytes={} texture_ms={} resolve_ms={} flush_ms={} cache_hits={} (flush overlaps resolve)",
       present_count_, draw_count_, resolve_count_, empty_resolve_count_, overlap_flushes_, serial_, texture_uploads_, texture_upload_bytes_, texture_ns_ / 1000000,
@@ -696,22 +681,6 @@ void D3D12Render::UploadGuest(uint32_t address, uint32_t bytes) {
   Timer timer(stats_enabled_, guest_upload_ns_);
   Require(uint64_t(address) + bytes <= 0x20000000, "guest upload bounds");
   if (!bytes) return;
-  if (memory_blocks_) memory_blocks_->Ensure(address, bytes, [this](uint32_t offset, uint32_t length) {
-    constexpr UINT tile = D3D12_TILED_RESOURCE_TILE_SIZE_IN_BYTES;
-    static_assert(GuestBufferBlocks<Ptr<ID3D12Heap>>::kBytes % tile == 0);
-    D3D12_HEAP_DESC desc{};
-    desc.SizeInBytes = length;
-    desc.Properties.Type = D3D12_HEAP_TYPE_DEFAULT;
-    desc.Flags = D3D12_HEAP_FLAG_ALLOW_ONLY_BUFFERS;
-    Ptr<ID3D12Heap> heap;
-    Check(device_->CreateHeap(&desc, IID_PPV_ARGS(&heap)), "allocate guest tiles");
-    const D3D12_TILED_RESOURCE_COORDINATE start{offset / tile, 0, 0, 0};
-    const D3D12_TILE_REGION_SIZE region{length / tile, FALSE, 0, 0, 0};
-    const UINT zero = 0;
-    provider_.GetDirectQueue()->UpdateTileMappings(memory_.Get(), 1, &start, &region, heap.Get(),
-        1, nullptr, &zero, &region.NumTiles, D3D12_TILE_MAPPING_FLAG_NONE);
-    return heap;
-  });
   // Only pages the CPU wrote since they were valid: never the GPU-written
   // pages of a pending resolve, which stay valid in the mirror.
   if (stats_enabled_) guest_upload_bytes_ += bytes;

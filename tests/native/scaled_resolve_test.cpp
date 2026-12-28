@@ -3,7 +3,6 @@
 #include "kernel/kernel_fixture.h"
 #include "kernel/title_context.h"
 #include "kernel/title_state.h"
-#include "../../src/native/memory/guest_buffer_blocks.h"
 #include "../../src/native/memory/scaled_resolve.h"
 #include "../../src/native/memory/physical_write.h"
 #include "../../src/native/shaders/scaled_memory.h"
@@ -12,30 +11,6 @@
 #include <vector>
 
 using namespace x360n::native;
-
-TEST_CASE("Native guest backing grows only for newly touched blocks", "[sdk][native-memory]") {
-  GuestBufferBlocks<uint32_t> backing;
-  constexpr auto block = backing.kBytes;
-  constexpr auto size = GuestMemoryMirror::kSize;
-  std::vector<uint32_t> offsets;
-  auto allocate = [&](uint32_t offset, uint32_t bytes) {
-    CHECK(bytes == block);
-    offsets.push_back(offset);
-    return offset + 1;
-  };
-  backing.Ensure(0, block, allocate);
-  backing.Ensure(block - 1, 2, allocate);
-  backing.Ensure(0, 2 * block, allocate);
-  backing.Ensure(size, 0, allocate);
-  backing.Ensure(size - 1, 1, allocate);
-  CHECK(offsets == std::vector<uint32_t>{0, block, size - block});
-  CHECK(backing.allocated == 3 * block);
-  CHECK_THROWS_AS(backing.Ensure(size - 1, UINT32_MAX, allocate), std::out_of_range);
-  CHECK_THROWS_AS(backing.Ensure(2 * block, 1, [](auto, auto) { return 0u; }), std::runtime_error);
-  backing.Ensure(2 * block, 1, allocate);
-  CHECK(backing.allocated == 4 * block);
-  CHECK(backing.blocks[2] == 2 * block + 1);
-}
 
 TEST_CASE("Native scaled replication dispatch stays within GPU limits", "[sdk][native-memory]") {
   for (uint32_t sx = 1; sx <= 4; ++sx)

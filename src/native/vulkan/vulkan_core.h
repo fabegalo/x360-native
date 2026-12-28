@@ -54,7 +54,7 @@ Function LoadNativeVulkanFunction(const rex::gpu::vulkan::VulkanDevice& device, 
 // device/queue provider is shared; no Xenos executor or resource cache is used.
 class VulkanBuffer {
  public:
-  enum class Access { kDevice, kUpload, kReadback, kGuest };
+  enum class Access { kDevice, kUpload, kReadback };
   VulkanBuffer(const rex::gpu::vulkan::VulkanDevice&, VkDeviceSize size,
                VkBufferUsageFlags usage, Access);
   ~VulkanBuffer();
@@ -62,9 +62,6 @@ class VulkanBuffer {
   VulkanBuffer& operator=(const VulkanBuffer&) = delete;
   VkBuffer handle() const { return buffer_; }
   VkDeviceSize size() const { return size_; }
-  VkDeviceSize allocated() const { return allocation_size_; }
-  void EnsureGuestBacking(uint32_t address, uint32_t length);
-  bool BindPending(VkSemaphore& ready);
   std::byte* mapped() const { return mapped_; }
   // The caller owns the range until its submission completes. Non-coherent
   // allocation atoms are included in flush/invalidate without leaving memory.
@@ -75,8 +72,6 @@ class VulkanBuffer {
   const rex::gpu::vulkan::VulkanDevice& device_;
   VkBuffer buffer_ = VK_NULL_HANDLE;
   VkDeviceMemory memory_ = VK_NULL_HANDLE;
-  struct Sparse;
-  std::unique_ptr<Sparse> sparse_;
   VkDeviceSize size_, allocation_size_ = 0;
   std::byte* mapped_ = nullptr;
   bool coherent_ = false;
@@ -94,7 +89,7 @@ class VulkanSubmissionRing {
   VulkanSubmissionRing(const VulkanSubmissionRing&) = delete;
   VulkanSubmissionRing& operator=(const VulkanSubmissionRing&) = delete;
   VkCommandBuffer Begin();
-  uint64_t Submit(VulkanBuffer* guest = nullptr);
+  uint64_t Submit();
   void Wait(uint64_t serial);
   // Observe signaled fences without blocking. Queue order makes every earlier
   // submission complete too; a reused slot has already retired its old serial.
@@ -114,7 +109,6 @@ class VulkanSubmissionRing {
     VkCommandPool pool = VK_NULL_HANDLE;
     VkCommandBuffer commands = VK_NULL_HANDLE;
     VkFence fence = VK_NULL_HANDLE;
-    VkSemaphore backing_ready = VK_NULL_HANDLE;
     uint64_t serial = 0;
     bool timed = false;
     std::vector<std::shared_ptr<void>> retained;

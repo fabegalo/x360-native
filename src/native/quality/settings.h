@@ -29,7 +29,6 @@ class NativeSettings final : public rex::SettingOwner {
   REX_SETTING(bool, redundant_state_filter, true, "skip recording graphics state equal to what the command list already holds (false records every call: A/b and diagnosis)");
   REX_SETTING(rex::u32, scale_x, 1, "Enhanced internal horizontal resolution scale (1 to 4)");
   REX_SETTING(rex::u32, scale_y, 1, "Enhanced internal vertical resolution scale (1 to 4)");
-  REX_SETTING(bool, sparse_memory, true, "Back Native guest memory on demand on supported adapters");
   REX_SETTING(bool, stats, false, "Log cumulative Native CPU submission costs for bounded diagnostics");
   REX_SETTING(bool, texture_cache, true, "Reuse textures only while every guest source byte matches; disable for diagnostics");
   REX_SETTING(bool, texture_cpu, false, "Diagnose texture loads with CPU conversion and synchronized guest bytes");

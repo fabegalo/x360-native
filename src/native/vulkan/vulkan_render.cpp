@@ -49,7 +49,7 @@ VulkanRender::VulkanRender(rex::gpu::vulkan::VulkanProvider& provider, const rex
     guest_buffer_ = std::make_unique<VulkanBuffer>(device_, GuestMemoryMirror::kSize,
         VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT |
         VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT,
-        VulkanBuffer::Access::kGuest);
+        VulkanBuffer::Access::kDevice);
     edram_buffer_ = std::make_unique<VulkanBuffer>(device_, edram_size_ + sizeof(SampleCounts),
         VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_TEXEL_BUFFER_BIT |
         VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT, VulkanBuffer::Access::kDevice);
@@ -102,9 +102,9 @@ void VulkanRender::EndFrame() {
   if (mirror_) mirror_->InvalidateCpuPages();
   auto& perf = NativeVulkanPerformance();
   if (perf.enabled && ++perf.presents % 120 == 0)
-    REXLOG_INFO("Native Vulkan draw indices presents={} draws={} draw_us={} indices_us={} gpu_index_draws={} gpu_index_bytes={} normalized_indices={} guest_backing_bytes={}",
+    REXLOG_INFO("Native Vulkan draw indices presents={} draws={} draw_us={} indices_us={} gpu_index_draws={} gpu_index_bytes={} normalized_indices={}",
         perf.presents, perf.draws, perf.draw_ns / 1000, perf.indices_ns / 1000,
-        perf.gpu_index_draws, perf.gpu_index_bytes, perf.normalized_indices, guest_buffer_->allocated());
+        perf.gpu_index_draws, perf.gpu_index_bytes, perf.normalized_indices);
 }
 void VulkanRender::Destroy() {
   DestroyDraw();
@@ -221,7 +221,7 @@ void VulkanRender::Flush(bool wait) {
     cmd_.Replay();
     auto& arena = arenas_[submissions_.current_slot()];
     if (arena.serial) throw std::logic_error("Native Vulkan: overwriting pending publication");
-    const auto serial = submissions_.Submit(guest_buffer_.get());
+    const auto serial = submissions_.Submit();
     commands_ = VK_NULL_HANDLE;
     if (!writeback_.empty() && lazy_writes_) AddLazy(arena);
     else if (!writeback_.empty()) {
@@ -588,7 +588,6 @@ GuestMemoryMirror& VulkanRender::Mirror(rex::IPhysicalMemory& memory) {
   return *mirror_;
 }
 void VulkanRender::UploadGuest(uint32_t address, uint32_t length) {
-  guest_buffer_->EnsureGuestBacking(address, length);
   const auto upload = Upload(memory_->GetReadOnlyPhysicalSpan({address, length}).value().data(), length, 4);
   EndRendering();
   UseBuffer(guest_buffer_->handle(), guest_access_, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT);
