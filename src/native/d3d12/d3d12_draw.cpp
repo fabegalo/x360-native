@@ -211,8 +211,8 @@ void D3D12Render::Draw(const RegisterFile& r, rex::IPhysicalMemory& memory, Shad
   // MEMEXPORT also stays there: a UAV cannot simultaneously be an IA buffer.
   const bool index_restart = face_mode.multi_prim_ib_ena &&
       (primitive == PrimitiveType::kTriangleStrip || primitive == PrimitiveType::k2DTriStrip);
-  const bool fixed_strip_cut = index_restart && indices && indices->format == IndexFormat::kInt16 &&
-      r.Get<reg::VGT_MULTI_PRIM_IB_RESET_INDX>().reset_indx == 0xFFFF;
+  const bool fixed_strip_cut = index_restart && indices && FixedStripCut(indices->format, indices->endianness,
+      r.Get<reg::VGT_MULTI_PRIM_IB_RESET_INDX>().reset_indx);
   const bool gpu_indices = indices && !tess && !convert && !memexport && (!index_restart || fixed_strip_cut) &&
       !(indices->guest_base & (index_bytes - 1)) &&
       (index_bytes == 4 || indices->endianness == Endian::kNone || indices->endianness == Endian::k8in16);

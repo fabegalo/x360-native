@@ -156,20 +156,26 @@ void GuestMemoryMirror::CopyReadbackToGuestLocked(uint32_t start, const uint8_t*
   const uint32_t first_page = start >> page_log2_;
   if (!cpu_generations.empty() && cpu_generations.size() != ((start + length - 1) >> page_log2_) - first_page + 1)
     throw std::runtime_error("Native readback: invalid CPU epoch extent");
-  // The physical view written here carries no write watch.
+  // Check ownership per page under the watch lock, but map and copy each
+  // contiguous run only once. A newer CPU page always breaks the run.
+  auto publish = [&](uint32_t first, uint32_t end) {
+    auto destination = memory_.GetWritablePhysicalSpan({start + first, end - first});
+    if (!destination) throw std::runtime_error(destination.error().message);
+    std::memcpy(destination->data(), source + first, end - first);
+  };
+  uint32_t first = 0;
   for (uint32_t offset = 0; offset < length;) {
     const uint32_t address = start + offset;
     const uint32_t chunk = std::min(length - offset, page_size - (address & (page_size - 1)));
     const uint32_t page = address >> page_log2_;
-    if (((std::atomic_ref(valid_[page >> 6]).load(std::memory_order_relaxed) >> (page & 63)) & 1) &&
-        (cpu_generations.empty() || cpu_generations[page - first_page] == cpu_generations_[page]))
-    {
-      auto destination = memory_.GetWritablePhysicalSpan({address, chunk});
-      if (!destination) throw std::runtime_error(destination.error().message);
-      std::memcpy(destination->data(), source + offset, chunk);
+    if (!((std::atomic_ref(valid_[page >> 6]).load(std::memory_order_relaxed) >> (page & 63)) & 1) ||
+        (!cpu_generations.empty() && cpu_generations[page - first_page] != cpu_generations_[page])) {
+      if (first < offset) publish(first, offset);
+      first = offset + chunk;
     }
     offset += chunk;
   }
+  if (first < length) publish(first, length);
 }
 std::vector<uint64_t> GuestMemoryMirror::CaptureCpuGenerations(uint32_t start, uint32_t length) {
   if (!length || uint64_t(start)+length>kSize) throw std::invalid_argument("Native mirror: snapshot outside physical memory");

@@ -66,8 +66,7 @@ NativeQualitySettings GetNativeQualitySettings() {
     throw std::invalid_argument("Native anisotropy must be 0, 2, 4, 8 or 16");
   return q;
 }
-rex::xenos::AnisoFilter NativeAnisotropy(rex::xenos::AnisoFilter guest) {
-  const auto q = GetNativeQualitySettings();
-  return q.anisotropy ? rex::xenos::AnisoFilter(std::countr_zero(q.anisotropy) + 1) : guest;
+rex::xenos::AnisoFilter NativeQualitySettings::Anisotropy(rex::xenos::AnisoFilter guest) const {
+  return anisotropy ? rex::xenos::AnisoFilter(std::countr_zero(anisotropy) + 1) : guest;
 }
 }

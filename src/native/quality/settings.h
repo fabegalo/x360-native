@@ -41,6 +41,7 @@ void AddNativeSettingAliases(rex::ISettingsRegistry&);
 struct NativeQualitySettings {
   uint32_t scale_x = 1, scale_y = 1;
   uint32_t anisotropy = 0; // 0 preserves guest state; otherwise 2/4/8/16.
+  rex::xenos::AnisoFilter Anisotropy(rex::xenos::AnisoFilter guest) const;
 };
 NativeQualitySettings GetNativeQualitySettings();
 // Pipeline creation workers (native_pipeline_threads); 0 is synchronous.
@@ -55,5 +56,4 @@ unsigned NativeEagerSubmitWork(unsigned automatic_work = 0);
 unsigned NativeEagerSubmitDepth();
 // Redundant graphics state is not recorded again (native_redundant_state_filter).
 bool NativeRedundantStateFilter();
-rex::xenos::AnisoFilter NativeAnisotropy(rex::xenos::AnisoFilter guest);
 }

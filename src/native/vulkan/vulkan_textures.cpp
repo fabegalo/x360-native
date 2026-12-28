@@ -360,16 +360,17 @@ void VulkanRender::SyncTextureReads(const RegisterFile& regs, SPIRVShader* shade
   }
 }
 VkDescriptorSet VulkanRender::BindTextures(const RegisterFile& regs, rex::IPhysicalMemory& memory, SPIRVShader* shader) {
-  const auto set = AllocateDescriptors(TextureLayout(shader));
-  if (!shader) return set;
+  const auto layout_handle = TextureLayout(shader);
+  auto& arena = arenas_[submissions_.current_slot()];
+  auto& cached = arena.texture_sets[layout_handle];
+  if (!shader) {
+    if (!cached.set) cached.set = AllocateDescriptors(layout_handle);
+    return cached.set;
+  }
   const auto& fn = device_.GetFunctions();
   const auto& bindings = shader->GetTextureBindingsAfterTranslation();
   const auto& sampler_bindings = shader->GetSamplerBindingsAfterTranslation();
-  auto& arena = arenas_[submissions_.current_slot()];
-  arena.image_descriptors += uint32_t(bindings.size());
-  arena.sampler_descriptors += uint32_t(sampler_bindings.size());
   std::vector<VkDescriptorImageInfo> infos(bindings.size() + sampler_bindings.size());
-  std::vector<VkWriteDescriptorSet> writes(infos.size());
   auto transition = [&](VkImage image, uint32_t levels, uint32_t layers, bool ready) {
     EndRendering();
     VkImageMemoryBarrier barrier{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
@@ -433,12 +434,18 @@ VkDescriptorSet VulkanRender::BindTextures(const RegisterFile& regs, rex::IPhysi
       TextureLoadInput input{fetch.format, fetch.dimension, fetch.endianness, bool(fetch.tiled), bool(fetch.packed_mips),
           w + 1, h + 1, d + 1, guest_pitch, base << 12, mip << 12, high, volume, layers,
           format.conversion, bool(binding.is_signed), false};
-      const auto layout = input.Layout();
-      const uint32_t base_bytes = base ? (layout.base.level_data_extent_bytes + 3) & ~3u : 0;
-      const uint32_t mip_bytes = mip && high ? (layout.mips_total_extent_bytes + 3) & ~3u : 0;
-      if (uint64_t(input.base) + base_bytes > GuestMemoryMirror::kSize ||
-          uint64_t(input.mip) + mip_bytes > GuestMemoryMirror::kSize)
-        throw std::runtime_error("Native Vulkan: texture outside physical memory");
+      // As on D3D12, only scaled lookups need page extents before the
+      // cache check. Every miss or invalidation still validates its input.
+      uint32_t base_bytes = 0, mip_bytes = 0;
+      auto measure = [&] {
+        const auto layout = input.Layout();
+        base_bytes = base ? (layout.base.level_data_extent_bytes + 3) & ~3u : 0;
+        mip_bytes = mip && high ? (layout.mips_total_extent_bytes + 3) & ~3u : 0;
+        if (uint64_t(input.base) + base_bytes > GuestMemoryMirror::kSize ||
+            uint64_t(input.mip) + mip_bytes > GuestMemoryMirror::kSize)
+          throw std::runtime_error("Native Vulkan: texture outside physical memory");
+      };
+      if (scaled_.enabled()) measure();
       const auto* scale_format = FormatInfo::Get(input.format);
       // Resolved data at resolution scale is GPU resident: texels the pinned
       // texture_load_*_scaled kernels read. Formats Native converts on the CPU
@@ -452,11 +459,10 @@ VkDescriptorSet VulkanRender::BindTextures(const RegisterFile& regs, rex::IPhysi
       const bool scaled_texture = scaled_data && !unscaled;
       if (scaled_texture) { input.scale_x=scale_x_; input.scale_y=scale_y_;
         textures_resolution_scaled_ |= uint32_t(1) << binding.fetch_constant; }
-      const uint32_t key_data[]{input.scale_x, input.scale_y, base, mip, w, h, d, levels, fetch.pitch, uint32_t(fetch.format), fetch.swizzle,
+      const TextureKey key{input.scale_x, input.scale_y, base, mip, w, h, d, levels, fetch.pitch, uint32_t(fetch.format), fetch.swizzle,
           uint32_t(fetch.tiled) | uint32_t(fetch.packed_mips) << 1 | uint32_t(fetch.endianness) << 2 |
           uint32_t(fetch.dimension) << 4 | uint32_t(fetch.stacked) << 6 | uint32_t(binding.is_signed) << 7 |
           uint32_t(volume) << 8 | uint32_t(fetch.num_format) << 9};
-      const std::string key(reinterpret_cast<const char*>(key_data), sizeof(key_data));
       auto found = textures_.find(key);
       bool current = false;
       if (found != textures_.end()) {
@@ -466,6 +472,7 @@ VkDescriptorSet VulkanRender::BindTextures(const RegisterFile& regs, rex::IPhysi
         resource = found->second.resource;
         found->second.last_use = ++texture_use_;
       } else {
+        if (!scaled_.enabled()) measure();
         if (found != textures_.end()) {
           Unwatch(found->second);
           submissions_.Retain(found->second.resource);
@@ -590,7 +597,7 @@ VkDescriptorSet VulkanRender::BindTextures(const RegisterFile& regs, rex::IPhysi
     info.addressModeU = AddressMode(cx, device_.GetProperties().samplerMirrorClampToEdge);
     info.addressModeV = AddressMode(cy, device_.GetProperties().samplerMirrorClampToEdge);
     info.addressModeW = AddressMode(cz, device_.GetProperties().samplerMirrorClampToEdge);
-    const auto aniso = NativeAnisotropy(std::min(binding.aniso_filter == AnisoFilter::kUseFetchConst ? fetch.aniso_filter : binding.aniso_filter,
+    const auto aniso = quality_.Anisotropy(std::min(binding.aniso_filter == AnisoFilter::kUseFetchConst ? fetch.aniso_filter : binding.aniso_filter,
                                AnisoFilter::kMax161));
     info.maxAnisotropy = 1;
     if (aniso != AnisoFilter::kDisabled) {
@@ -611,11 +618,26 @@ VkDescriptorSet VulkanRender::BindTextures(const RegisterFile& regs, rex::IPhysi
         ? VK_BORDER_COLOR_FLOAT_OPAQUE_BLACK : VK_BORDER_COLOR_FLOAT_TRANSPARENT_BLACK;
     if (border && (fetch.border_color == BorderColor::k_ACBYCR_Black || fetch.border_color == BorderColor::k_ACBCRY_Black))
       throw std::runtime_error("Native Vulkan: YCbCr sampler border color is not implemented");
-    const std::string key(reinterpret_cast<const char*>(&info), sizeof(info));
+    // Key every variable creation field, without struct padding or pointers.
+    const SamplerKey key{uint32_t(info.magFilter), uint32_t(info.minFilter), uint32_t(info.mipmapMode),
+        uint32_t(info.addressModeU), uint32_t(info.addressModeV), uint32_t(info.addressModeW),
+        info.anisotropyEnable, std::bit_cast<uint32_t>(info.maxAnisotropy), std::bit_cast<uint32_t>(info.minLod),
+        std::bit_cast<uint32_t>(info.maxLod), uint32_t(info.borderColor)};
     auto [it, created] = samplers_.try_emplace(key, VK_NULL_HANDLE);
     if (created) CheckVulkan(fn.vkCreateSampler(device_.GetDevice(), &info, nullptr, &it->second), "create Native texture sampler");
     infos[bindings.size() + i].sampler = it->second;
   }
+  // Resolve invalidations and retain the actual views before comparing.
+  // The pool, views and samplers outlive the submission. Never overwrite
+  // a set referenced by an earlier draw, even when using deferred commands.
+  if (cached.set && std::equal(infos.begin(), infos.end(), cached.bindings.begin(), cached.bindings.end(),
+          [](const auto& a, const auto& b) {
+            return a.imageView == b.imageView && a.sampler == b.sampler && a.imageLayout == b.imageLayout;
+          })) return cached.set;
+  const auto set = AllocateDescriptors(layout_handle);
+  arena.image_descriptors += uint32_t(bindings.size());
+  arena.sampler_descriptors += uint32_t(sampler_bindings.size());
+  std::vector<VkWriteDescriptorSet> writes(infos.size());
   for (size_t i = 0; i < writes.size(); ++i) {
     auto& write = writes[i];
     write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
@@ -626,6 +648,7 @@ VkDescriptorSet VulkanRender::BindTextures(const RegisterFile& regs, rex::IPhysi
     write.pImageInfo = &infos[i];
   }
   fn.vkUpdateDescriptorSets(device_.GetDevice(), uint32_t(writes.size()), writes.data(), 0, nullptr);
+  cached = {set, std::move(infos)};
   return set;
 }
 }

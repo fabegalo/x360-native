@@ -7,6 +7,13 @@
 #include <vector>
 #include "../textures/texture_block.h"
 namespace x360n::native {
+// Both host APIs can restart a triangle strip on 0xFFFF. Only the two
+// endian modes that preserve the position of each R16 index are eligible.
+inline bool FixedStripCut(rex::xenos::IndexFormat format, rex::xenos::Endian endian, uint32_t reset) {
+  using namespace rex::xenos;
+  return format == IndexFormat::kInt16 && reset == 0xFFFF &&
+         (endian == Endian::kNone || endian == Endian::k8in16);
+}
 inline std::vector<uint32_t> ExpandIndices(std::span<const uint8_t> source, uint32_t count,
     rex::xenos::IndexFormat format, rex::xenos::Endian endian) {
   using namespace rex::xenos;

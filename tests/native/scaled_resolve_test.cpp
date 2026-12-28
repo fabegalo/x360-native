@@ -1,4 +1,5 @@
 #include <rex/kernel/heap.h>
+#include <rex/memory/virtual_memory.h>
 #include "kernel/kernel_fixture.h"
 #include "kernel/title_context.h"
 #include "kernel/title_state.h"
@@ -43,6 +44,33 @@ TEST_CASE("Native scaled resolve mapping: the replication inverse matches the pi
         }
       for (auto count : hits) REQUIRE(count == 1);
     }
+}
+
+TEST_CASE("Native readback copies unaligned runs around newer CPU pages", "[sdk][native-memory]") {
+  rex::test::KernelFixture fixture;
+  auto& memory = *rex::kernel::StateOf(fixture.GetRuntime()).GetAddressSpace();
+  rex::kernel::TitleContext context(fixture.GetRuntime());
+  const uint32_t page = uint32_t(rex::memory::GetPageSize());
+  const uint32_t allocation = memory.SystemHeapAlloc(5 * page, page, rex::kernel::kSystemHeapPhysical);
+  REQUIRE(allocation);
+  const uint32_t base = memory.GetPhysicalAddress(allocation);
+  REQUIRE(base % page == 0);
+  auto* bytes = memory.TranslatePhysical<uint8_t*>(base);
+  std::fill_n(bytes, 5 * page, 0x42);
+  GuestMemoryMirror mirror(context, context, [](uint32_t, uint32_t) {});
+  mirror.RequestRange(base, 5 * page);
+  std::vector<uint64_t> epochs;
+  mirror.RangeWrittenByGpu(base, 5 * page, &epochs);
+  NotifyPhysicalWrite(context, base + 2 * page, page);
+  // Resident again but still owned by a newer CPU epoch.
+  mirror.RequestRange(base + 2 * page, page);
+  std::vector<uint8_t> source(5 * page - 19);
+  for (size_t i = 0; i < source.size(); ++i) source[i] = uint8_t(i % 251);
+  std::vector<uint8_t> expected(5 * page, 0x42);
+  std::copy(source.begin(), source.begin() + 2 * page - 7, expected.begin() + 7);
+  std::copy(source.begin() + 3 * page - 7, source.end(), expected.begin() + 3 * page);
+  mirror.CopyReadbackToGuest(base + 7, source.data(), uint32_t(source.size()), epochs);
+  CHECK(std::equal(expected.begin(), expected.end(), bytes));
 }
 
 TEST_CASE("Native scaled resolve pages: stale runs, current pages and retirement", "[sdk][native-memory]") {

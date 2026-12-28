@@ -10,6 +10,7 @@
 #include "../commands/memexport.h"
 #include "../memory/guest_memory_mirror.h"
 #include "../textures/texture_load.h"
+#include "../textures/texture_key.h"
 #include "../memory/guest_writeback.h"
 #include "../memory/lazy_guest_writes.h"
 #include "../commands/scanout_backend.h"
@@ -310,7 +311,8 @@ class D3D12Render {
   static constexpr uint64_t kTextureCacheBudget = 1024ull << 20;
   static constexpr size_t kTextureCacheEntries = 4096;
   uint64_t texture_use_ = 0;
-  std::unordered_map<std::string, CachedTexture> textures_;
+  using TextureKey = std::array<uint32_t, 11>;
+  std::unordered_map<TextureKey, CachedTexture, TextureKeyHash> textures_;
   uint64_t texture_cache_bytes_ = 0, texture_cache_hits_ = 0, gpu_texture_loads_ = 0, cpu_texture_loads_ = 0;
   bool texture_cache_enabled_ = true;
   bool texture_cpu_ = false;

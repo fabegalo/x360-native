@@ -309,8 +309,11 @@ void VulkanRender::Draw(const RegisterFile& regs, rex::IPhysicalMemory& memory, 
   // the guest offset/mask/clamp. R16 pair swaps and special topology keep the
   // existing path. Raw R32 values can exceed 24 bits before the shader swaps
   // them, so hosts without fullDrawIndexUint32 still validate them on the CPU.
+  // Non-rasterized draws use a point list and must remove restart tokens.
+  const bool fixed_strip_cut = rasterize && index_restart && indices &&
+      FixedStripCut(indices->format, indices->endianness, regs.Get<reg::VGT_MULTI_PRIM_IB_RESET_INDX>().reset_indx);
   const bool gpu_indices = indices && !expand && !tess && !convert &&
-      !vertex_export && !pixel_export && !index_restart &&
+      !vertex_export && !pixel_export && (!index_restart || fixed_strip_cut) &&
       !(indices->guest_base & (index_bytes - 1)) &&
       (index_bytes == 2 || device_.GetProperties().fullDrawIndexUint32) &&
       (index_bytes == 4 || indices->endianness == Endian::kNone || indices->endianness == Endian::k8in16);
@@ -642,7 +645,7 @@ void VulkanRender::Draw(const RegisterFile& regs, rex::IPhysicalMemory& memory, 
       (uint32_t(vm.vertex.output_point_parameters) << 13);
   auto& pipeline = Pipeline(&vs, ps, translated_vs.module, translated_ps, topology, samples, cull,
       mode.face ? VK_FRONT_FACE_CLOCKWISE : VK_FRONT_FACE_COUNTER_CLOCKWISE,
-      rasterize && clip.clip_disable, expand, !rasterize, tess,
+      rasterize && clip.clip_disable, expand || (gpu_indices && fixed_strip_cut), !rasterize, tess,
       !rasterize ? VK_POLYGON_MODE_FILL : fill == PolygonType::kPoints ? VK_POLYGON_MODE_POINT : fill == PolygonType::kLines ? VK_POLYGON_MODE_LINE : VK_POLYGON_MODE_FILL, point_key);
   if (!rendering_) {
     VkRenderPassBeginInfo pass{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};

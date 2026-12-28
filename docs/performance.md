@@ -626,6 +626,21 @@ diferem), mas o `result_digest` do replay é idêntico com lazy ligado e
 desligado em cada backend. É só replay, não gameplay. Leituras reais da CPU,
 aliases e escritas posteriores são cobertas por `native.lazy-access-*`.
 
+### Native com cache de texturas e reinício de strips
+
+No Windows x64 com RTX 4070, contra `4b8e14d`, o replay alternado do menu
+do Motocross em D3D12 passou de 11,22 para 9,35 ms de mediana e de 25,60
+para 20,87 ms no P95 (408 quadros aquecidos por versão). Imagem e memória
+coincidiram com a captura nas oito execuções. Na janela, a mediana variou
+de 17,21 a 18,89 ms contra 17,70 ms antes, sem ganho consistente. Em Vulkan,
+no mesmo trecho do menu com 207 desenhos por quadro, a mediana passou de
+20,82 para 19,48 ms e o P95 de 32,06 para 25,57 ms em uma comparação.
+O replay antigo de FH2 manteve o mesmo resultado entre versões por API,
+mas ambas divergem do original gravado. Nesse replay, o tempo mediano
+caiu de 126,6 para 95,6 ms em Vulkan e ficou próximo de 50 ms em D3D12.
+Essas medições não comprovam desempenho em corrida. A publicação de
+escritas da GPU continua síncrona nos pontos de observação do convidado.
+
 ## Roadmap priorizado
 
 1. Base implementada: referências, coleta opcional e patch 0072 contra false

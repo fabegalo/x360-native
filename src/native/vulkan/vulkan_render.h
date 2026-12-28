@@ -2,6 +2,7 @@
 #include <gpu/xenos/xenos_settings.h>
 #include "../quality/settings.h"
 #include "../textures/texture_load.h"
+#include "../textures/texture_key.h"
 #include "../memory/scaled_resolve.h"
 #include "vulkan_core.h"
 #include "vulkan_shader_cache.h"
@@ -131,6 +132,11 @@ class VulkanRender {
     // The guest/EDRAM buffers and their extents do not change between draws.
     // This immutable set has the same fence lifetime as its descriptor pool.
     VkDescriptorSet draw_memory_set = VK_NULL_HANDLE;
+    struct TextureSet {
+      VkDescriptorSet set = VK_NULL_HANDLE;
+      std::vector<VkDescriptorImageInfo> bindings;
+    };
+    std::unordered_map<VkDescriptorSetLayout, TextureSet> texture_sets;
     // Staging, offsets, CPU epochs and scaled tickets belong to this serial.
     // Retire publication before resetting descriptors or reusing these bytes.
     uint64_t serial = 0, readback_used = 0;
@@ -195,9 +201,11 @@ class VulkanRender {
   VkPipelineLayout downscale_layout_ = VK_NULL_HANDLE;
   PendingPipeline downscale_pipeline_;
   std::array<PendingPipeline, 2> clear_pipelines_{};
-  std::unordered_map<std::string, TextureEntry> textures_;
+  using TextureKey = std::array<uint32_t, 12>;
+  std::unordered_map<TextureKey, TextureEntry, TextureKeyHash> textures_;
   uint64_t texture_use_ = 0, texture_bytes_ = 0;
-  std::map<std::string, VkSampler> samplers_;
+  using SamplerKey = std::array<uint32_t, 11>;
+  std::unordered_map<SamplerKey, VkSampler, TextureKeyHash> samplers_;
   std::unordered_map<const rex::gpu::SPIRVShader*, VkDescriptorSetLayout> texture_layouts_;
   std::array<std::shared_ptr<TextureResource>, 3> null_textures_;
   std::unique_ptr<VulkanShaderCache> shaders_;

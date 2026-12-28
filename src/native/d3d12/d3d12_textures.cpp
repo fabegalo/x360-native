@@ -125,11 +125,18 @@ D3D12Render::TextureTables D3D12Render::BindTextures(const RegisterFile& r, rex:
       const unsigned levels = max_level + 1;
       TextureLoadInput input{f.format, f.dimension, f.endianness, bool(f.tiled), bool(f.packed_mips), wm + 1, hm + 1, dm + 1,
           guest_pitch, base << 12, mip << 12, max_level, host_volume, array_size, format, bool(binding.is_signed), false};
-      const auto layout = input.Layout();
-      const uint32_t base_bytes = (layout.base.level_data_extent_bytes + 3u) & ~3u;
-      const uint32_t mip_bytes = max_level ? (layout.mips_total_extent_bytes + 3u) & ~3u : 0;
-      Require(uint64_t(base << 12) + base_bytes <= 0x20000000 &&
-          uint64_t(mip << 12) + mip_bytes <= 0x20000000, "texture source extent overflow");
+      // The content key covers all Layout inputs. At 1x a current entry
+      // already has validated extents and live page watches. At higher
+      // scales we still need the extents to select the right resource.
+      uint32_t base_bytes = 0, mip_bytes = 0;
+      auto measure = [&] {
+        const auto layout = input.Layout();
+        base_bytes = (layout.base.level_data_extent_bytes + 3u) & ~3u;
+        mip_bytes = max_level ? (layout.mips_total_extent_bytes + 3u) & ~3u : 0;
+        Require(uint64_t(input.base) + base_bytes <= 0x20000000 &&
+            uint64_t(input.mip) + mip_bytes <= 0x20000000, "texture source extent overflow");
+      };
+      if (scaled_.enabled()) measure();
       // The guest swizzle is applied by this per-bind view, not stored bytes.
       D3D12_SHADER_RESOURCE_VIEW_DESC view{}; view.Format = format;
       if (host_volume) {
@@ -160,10 +167,9 @@ D3D12Render::TextureTables D3D12Render::BindTextures(const RegisterFile& r, rex:
         textures_resolution_scaled_ |= uint32_t(1) << binding.fetch_constant; }
       // Content identity: every field that selects or converts guest bytes.
       // Sampler-only fetch fields (filters, clamps, LOD, swizzle) share it.
-      const uint32_t key_fields[]{input.scale_x, input.scale_y, base, mip, wm, hm, dm, levels, f.pitch, uint32_t(f.format),
+      const TextureKey cache_key{input.scale_x, input.scale_y, base, mip, wm, hm, dm, levels, f.pitch, uint32_t(f.format),
           uint32_t(f.tiled) | uint32_t(f.packed_mips) << 1 | uint32_t(f.endianness) << 2 | uint32_t(f.dimension) << 4 |
           uint32_t(f.stacked) << 6 | uint32_t(binding.is_signed) << 7 | uint32_t(host_volume) << 8 | uint32_t(f.num_format) << 9};
-      std::string cache_key(reinterpret_cast<const char*>(key_fields), sizeof(key_fields));
       CachedTexture* entry = nullptr;
       if (texture_cache_enabled_) {
         auto found = textures_.find(cache_key);
@@ -179,6 +185,7 @@ D3D12Render::TextureTables D3D12Render::BindTextures(const RegisterFile& r, rex:
           }
         }
       }
+      if (!scaled_.enabled()) measure();
       D3D12_RESOURCE_DESC d{}; d.Dimension = host_volume ? D3D12_RESOURCE_DIMENSION_TEXTURE3D : D3D12_RESOURCE_DIMENSION_TEXTURE2D; d.Width = uint64_t(wm + 1)*input.scale_x; d.Height = (hm + 1)*input.scale_y;
       d.DepthOrArraySize = UINT16(host_volume ? dm + 1 : array_size); d.MipLevels = UINT16(levels); d.Format = format; d.SampleDesc.Count = 1;
       Require(d.Width <= D3D12_REQ_TEXTURE2D_U_OR_V_DIMENSION && d.Height <= D3D12_REQ_TEXTURE2D_U_OR_V_DIMENSION, "scaled texture exceeds device dimensions");
@@ -205,7 +212,7 @@ D3D12Render::TextureTables D3D12Render::BindTextures(const RegisterFile& r, rex:
               Unwatch(oldest->second);
               textures_.erase(oldest);
             }
-            entry = &textures_.emplace(std::move(cache_key), CachedTexture{texture, cost, ++texture_use_}).first->second;
+            entry = &textures_.emplace(cache_key, CachedTexture{texture, cost, ++texture_use_}).first->second;
             texture_cache_bytes_ += cost;
           }
         }
@@ -276,7 +283,7 @@ D3D12Render::TextureTables D3D12Render::BindTextures(const RegisterFile& r, rex:
       ClampMode cx, cy, cz;
       rex::xenos::GetClampModesForDimension(f, cx, cy, cz);
       s.AddressU = Clamp(cx); s.AddressV = Clamp(cy); s.AddressW = Clamp(cz);
-      auto aniso = NativeAnisotropy(std::min(b.aniso_filter == AnisoFilter::kUseFetchConst ? f.aniso_filter : b.aniso_filter, AnisoFilter::kMax161));
+      auto aniso = quality_.Anisotropy(std::min(b.aniso_filter == AnisoFilter::kUseFetchConst ? f.aniso_filter : b.aniso_filter, AnisoFilter::kMax161));
       s.MaxAnisotropy = 1;
       if (aniso != AnisoFilter::kDisabled) { s.Filter = D3D12_FILTER_ANISOTROPIC; s.MaxAnisotropy = 1u << (uint32_t(aniso) - 1); }
       s.ComparisonFunc = D3D12_COMPARISON_FUNC_NEVER;

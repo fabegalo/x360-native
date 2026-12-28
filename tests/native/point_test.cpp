@@ -152,6 +152,17 @@ TEST_CASE("Native bulk index expansion preserves byte addressing and rejects tru
   CHECK(ExpandIndices(source.first(2), 1, xenos::IndexFormat::kInt16, xenos::Endian::k8in16).size() == 1);
   CHECK(ExpandIndices({}, 0, xenos::IndexFormat::kInt32, xenos::Endian::kNone).empty());
 }
+TEST_CASE("Native hardware strip restart requires a position-preserving 16-bit marker") {
+  using F = xenos::IndexFormat;
+  using E = xenos::Endian;
+  CHECK(FixedStripCut(F::kInt16, E::kNone, 0xFFFF));
+  CHECK(FixedStripCut(F::kInt16, E::k8in16, 0xFFFF));
+  CHECK_FALSE(FixedStripCut(F::kInt16, E::k16in32, 0xFFFF));
+  CHECK_FALSE(FixedStripCut(F::kInt16, E::k8in32, 0xFFFF));
+  CHECK_FALSE(FixedStripCut(F::kInt16, E::kNone, 0xFFFFFF));
+  CHECK_FALSE(FixedStripCut(F::kInt16, E::kNone, 42));
+  CHECK_FALSE(FixedStripCut(F::kInt32, E::kNone, 0xFFFF));
+}
 TEST_CASE("Native primitive restart splits strips and fans without bridging segments") {
   using P = xenos::PrimitiveType;
   const uint32_t indices[]{0,1,2,0xFFFFFFFFu,3,4,5};
