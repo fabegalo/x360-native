@@ -105,6 +105,13 @@ TEST_CASE("launcher fullscreen and crash capture controls do not start a session
 TEST_CASE("launcher offers only the graphics APIs of this system and never swaps a choice silently", "[launcher-ui]") {
   Frontend f;
   const auto initial = f.app.renderer_settings;
+  for (bool en : {false, true}) {
+    english = en;
+    CHECK(Label(f.app, kRenderer) == (en ? "Xenos · Fidelity" : "Xenos · Fidelidade"));
+    CHECK(Label(f.app, kRendererNative) == (en ? "Native · Enhanced" : "Native · Aprimorado"));
+    CHECK(OptionCaption(f.app, kRenderer).find("Xbox 360") != std::string::npos);
+  }
+  english = false;
 #ifdef _WIN32
   CHECK(initial.api == GraphicsApi::D3D12);
   CHECK(Enabled(f.app, kApiD3D12));
@@ -263,6 +270,62 @@ TEST_CASE("launcher completes consecutive sessions without scanning unrelated co
     CHECK(Enabled(f.app, kPrimary));  // Runtime failure needs no rebuild.
   }
 }
+TEST_CASE("launcher refreshes game failures on session exit without replacing the library snapshot", "[launcher-ui][runtime-status]") {
+  Frontend f;
+  const auto dashboard = f.TargetFixture();
+  f.Seed(dashboard);
+  auto& a = f.app;
+  const auto markers = f.paths.local() / "preparation";
+  fs::create_directories(markers);
+  std::ofstream(markers / "other.runtime-error") << "Previous failure";
+  std::ofstream(markers / "broken.incomplete") << "Preparation still pending";
+  for (const auto* id : {"first", "other", "broken"}) {
+    auto game = dashboard;
+    game.kind = "game"; game.session = false; game.catalogued = game.generic_aot = true;
+    game.id = game.catalog_id = id;
+    a.targets.push_back(game);
+    auto& item = a.checked.emplace_back();
+    item.added = true;
+    item.state = Inspect(f.paths, game, InspectionMode::Preview);
+    if (item.state.launch_candidate) ApplyReceiptHint(item.state, ReceiptHint::Current);
+  }
+  REQUIRE(StatusOf(a, 1) == Row::Ready);
+  REQUIRE(StatusOf(a, 2) == Row::Error);
+  REQUIRE(StatusOf(a, 3) == Row::Error);
+  // Stand in for the supervisor's marker writes. The session's selected
+  // target is the dashboard, not the game that failed and later recovered.
+  std::ofstream(markers / "first.runtime-error") << "Report: failed-run/report.json";
+  std::ofstream(f.root / "child-mode.txt") << "fail";
+  Start(a, kLaunch);
+  REQUIRE(f.Until([&] { return !a.busy; }));
+  REQUIRE(a.failed.load());
+  REQUIRE(StatusOf(a, 1) == Row::Error);
+  Command(a, kGames);
+  REQUIRE(a.selected == 1);
+  CHECK(a.details.find("failed-run/report.json") != std::string::npos);
+  REQUIRE(a.next_action == kStartConsole);
+  fs::remove(markers / "first.runtime-error");
+  std::ofstream(f.root / "child-mode.txt") << "ok";
+  Command(a, kPrimary);
+  REQUIRE(a.busy);
+  Command(a, kGames);
+  Command(a, kFilter3);
+  REQUIRE(a.selected == 1);
+  REQUIRE(f.Until([&] { return !a.busy; }));
+  REQUIRE_FALSE(a.failed.load());
+  CHECK((a.rows == std::vector<size_t>{2, 3}));
+  CHECK(a.selected == 2);
+  Command(a, kFilter0);
+  Command(a, kGames);
+  REQUIRE(a.selected == 1);
+  CHECK(StatusOf(a, 1) == Row::Ready);
+  CHECK(a.current.receipt_current);
+  CHECK_FALSE(a.current.interrupted);
+  CHECK(a.details.find("failed-run/report.json") == std::string::npos);
+  CHECK(StatusOf(a, 2) == Row::Error);
+  CHECK(StatusOf(a, 3) == Row::Error);
+  CHECK_FALSE(a.checked[3].state.launch_candidate);
+}
 TEST_CASE("launcher cancels verification before creating a session process", "[launcher-ui]") {
   Frontend f; f.Seed(f.TargetFixture());
   Start(f.app, kLaunch); f.app.cancel = true;
@@ -358,6 +421,96 @@ TEST_CASE("empty catalogs finish loading once and navigation does not restart wo
   Command(f.app, kGames);
   CHECK_FALSE(f.app.busy);
 }
+#ifdef _WIN32
+TEST_CASE("Windows preparation requests downloads only at a missing dependency", "[launcher-ui][download-consent]") {
+  Frontend f;
+  auto& app = f.app;
+  const auto target = f.TargetFixture();
+  app.home = false;
+  app.environment.toolchain = true;
+  SECTION("verified preparation completes without opening a prompt") {
+    f.Seed(target);
+    Command(app, kPrepare);
+    CHECK_FALSE(app.prompt);
+    REQUIRE(f.Until([&] { return app.prompt || !app.busy; }));
+    REQUIRE_FALSE(app.prompt);
+    CHECK(app.result == 1);
+    return;
+  }
+  fs::remove(PreparationReceipt(target.exe));
+  f.Seed(target);
+  const auto scripts = f.root / "scripts";
+  fs::create_directories(scripts);
+  // The child processes exercise the actual invocation, exit status and retry
+  // paths without installing anything or connecting to a server.
+  std::ofstream(scripts / "prepare-tools.ps1") <<
+    "param([switch]$UpdateDependencies, [switch]$AllowDownloads)\n"
+    "if ($AllowDownloads) { Add-Content approved.txt 'tools'; exit 0 }\n"
+    "if (Test-Path missing.txt) { exit 42 }\n"
+    "if (Test-Path error.txt) { exit 1 }\n"
+    "exit 0\n";
+  std::ofstream(scripts / "devshell.cmd", std::ios::binary) <<
+    "@echo off\r\n"
+    "if \"%~7\"==\"--no-downloads\" (\r\n"
+    "  if exist fidelityfx.txt exit /b 42\r\n"
+    "  echo local>local.txt\r\n"
+    ") else (\r\n"
+    "  echo native>>approved.txt\r\n"
+    ")\r\n"
+    "exit /b 1\r\n"; // Stop before a real build.
+  auto start = [&] {
+    Command(app, kPrepare);
+    CHECK_FALSE(app.prompt);
+    REQUIRE(app.busy);
+    REQUIRE(f.Until([&] { return app.prompt || !app.busy; }));
+  };
+  SECTION("cached tools and native dependencies do not ask, even when the build fails") {
+    start();
+    REQUIRE_FALSE(app.prompt);
+    CHECK(fs::exists(f.root / "local.txt"));
+    CHECK_FALSE(fs::exists(f.root / "approved.txt"));
+    CHECK(app.failed);
+  }
+  SECTION("a tool error is not a consent request") {
+    std::ofstream(f.root / "error.txt") << "1";
+    start();
+    CHECK_FALSE(app.prompt);
+    CHECK(app.failed);
+  }
+  SECTION("cancel and escape leave downloads disabled") {
+    const int choice = GENERATE(1, -1);
+    std::ofstream(f.root / "missing.txt") << "1";
+    start();
+    REQUIRE(app.prompt);
+    CHECK_FALSE(RequestClose(app));
+    Answer(app, choice);
+    REQUIRE(f.Until([&] { return !app.busy; }));
+    CHECK(app.result == 2);
+    CHECK(app.current.inputs_ok);
+    CHECK(app.next_action == kPrepare);
+    CHECK_FALSE(fs::exists(f.root / "approved.txt"));
+  }
+  SECTION("approval covers just one preparation including its native step") {
+    const bool tools = GENERATE(true, false);
+    std::ofstream(f.root / (tools ? "missing.txt" : "fidelityfx.txt")) << "1";
+    start();
+    REQUIRE(app.prompt);
+    CHECK((app.prompt->text.find("FidelityFX") == std::string::npos) == tools);
+    Answer(app, 0);
+    REQUIRE(f.Until([&] { return app.prompt || !app.busy; }));
+    REQUIRE_FALSE(app.prompt);
+    REQUIRE(fs::exists(f.root / "approved.txt"));
+    std::ifstream approved(f.root / "approved.txt");
+    std::string step;
+    if (tools) { approved >> step; CHECK(step == "tools"); }
+    approved >> step; CHECK(step == "native");
+    start();
+    REQUIRE(app.prompt);
+    Answer(app, 1);
+    REQUIRE(f.Until([&] { return !app.busy; }));
+  }
+}
+#endif
 TEST_CASE("questions wait for an answer and a declined removal changes nothing", "[launcher-ui]") {
   Frontend f; auto target = f.TargetFixture();
   target.kind = "game"; target.catalogued = true; target.catalog_id = "import-record";

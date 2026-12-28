@@ -5,6 +5,20 @@ $env:PSModulePath=Join-Path $PSHOME 'Modules'
 $scratch=Join-Path $Root ('.local/build/download-tools-test-'+[Guid]::NewGuid().ToString('N'))
 $cache=Join-Path $scratch 'cache'
 [void][IO.Directory]::CreateDirectory($cache)
+# Exercise the launcher-facing process boundary on an empty portable install.
+# Use the locked tool list with no network permission or real toolchain changes.
+$setup = Join-Path $scratch 'scripts/setup'
+[void][IO.Directory]::CreateDirectory($setup)
+foreach ($file in 'host-platform.ps1','download-tools.ps1','desktop-tools.lock.json') {
+    Copy-Item -LiteralPath (Join-Path $Root "scripts/setup/$file") -Destination $setup
+}
+$entry = Join-Path $scratch 'scripts/prepare-tools.ps1'
+Copy-Item -LiteralPath (Join-Path $Root 'scripts/prepare-tools.ps1') -Destination $entry
+& "$env:SystemRoot/System32/WindowsPowerShell/v1.0/powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $entry -ToolsOnly -UpdateDependencies
+if ($LASTEXITCODE -ne 42) { throw "Missing tools must request consent, got $LASTEXITCODE" }
+if (@(Get-ChildItem -LiteralPath (Join-Path $scratch '.local/cache/downloads') -File).Count) {
+    throw 'The offline probe started a transfer'
+}
 $tools=@()
 foreach ($index in 1..4) {
     $source=Join-Path $scratch "source-$index.bin"
@@ -13,7 +27,9 @@ foreach ($index in 1..4) {
         sha256=(Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash.ToLowerInvariant();url=([Uri]$source).AbsoluteUri}
 }
 $refused=$false
-try { $null=Get-VerifiedToolArchives $tools $cache } catch { $refused=$_.Exception.Message -like '*consent required*' }
+try { $null=Get-VerifiedToolArchives $tools $cache } catch {
+    $refused=$_.Exception.Data['X360NDownloadRequired'] -and $_.Exception.Message -like '*consent required*'
+}
 if (-not $refused -or @(Get-ChildItem -LiteralPath $cache -File).Count) { throw 'Download started without consent' }
 # Resume an interrupted prefix using the real system curl, without network I/O.
 [IO.File]::WriteAllBytes((Join-Path $cache 'tool-1.zip.part'),[Text.Encoding]::UTF8.GetBytes('payload-1;'))
@@ -52,6 +68,8 @@ try {$null=Get-VerifiedToolArchives @($wrong) $cache -AllowDownloads} catch {$re
 if(-not $rejected -or [IO.File]::Exists((Join-Path $cache 'wrong.zip')) -or -not @(Get-ChildItem $cache -Filter 'wrong.zip.rejected-*').Count){throw 'Checksum failure published or lost corrupt bytes'}
 [IO.File]::WriteAllText((Join-Path $cache 'tool-1.zip'),'corrupt cache')
 $rejected=$false
-try {$null=Get-VerifiedToolArchives $tools $cache} catch {$rejected=$_.Exception.Message -like '*checksum mismatch*'}
+try {$null=Get-VerifiedToolArchives $tools $cache} catch {
+    $rejected=-not $_.Exception.Data['X360NDownloadRequired'] -and $_.Exception.Message -like '*checksum mismatch*'
+}
 if(-not $rejected){throw 'Corrupted cache accepted'}
 Write-Output 'PASS: consent, four-tool batch, real curl resume, hash refusal, protected extraction, cached reuse and complete-part recovery'

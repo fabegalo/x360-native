@@ -90,7 +90,6 @@ struct App {
   std::atomic<bool> failed{false};
   std::atomic<int> stage{0};
   bool busy = false, session = false, finishing_session = false, show_details = false;
-  bool allow_downloads = false;
   bool installing = false;
   bool settings = false, games = false, importing = false, initializing = false;
   bool home = true, import_view = false;

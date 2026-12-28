@@ -41,7 +41,7 @@ struct Target {
   std::filesystem::path arcade_package;  // Original location, for explicit read-only package checks.
 };
 struct InspectionIssue {
-  enum Kind { Detail, MissingComponent, ChangedComponent, PrepareRequired, MissingRuntime, Interrupted, StalePreparation };
+  enum Kind { Detail, MissingComponent, ChangedComponent, PrepareRequired, MissingRuntime, Interrupted, StalePreparation, MarkerDetail };
   Kind kind = Detail;
   std::string detail;
   InspectionIssue(const char* text) : detail(text) {}
@@ -142,6 +142,8 @@ std::vector<std::string> DetectImportTargets(const std::vector<Target>& targets,
                                             const std::function<bool()>& cancelled = {});
 // Records a listing hint on a Preview inspection (stale withdraws the candidate).
 void ApplyReceiptHint(Inspection& state, ReceiptHint hint);
+// Refresh failure diagnostics without granting readiness or rechecking inputs.
+void RefreshInspectionMarkers(const ProjectPaths& paths, const Target& target, Inspection& state);
 // Preview never hashes. With `hints`, a built title's receipt is compared by
 // file times (presentation only); sharing one instance examines each file once.
 Inspection Inspect(const ProjectPaths& paths, const Target& target, InspectionMode mode = InspectionMode::Full,

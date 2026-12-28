@@ -87,15 +87,21 @@ TEST_CASE("FidelityFX checkout resumes failed fetch and checkout without replaci
   auto commit = command({"-C", PathUtf8(origin), "rev-parse", "HEAD"}, "head");
   commit.erase(commit.find_last_not_of("\r\n") + 1);
   auto prepare = [&] { detail::PrepareFidelityFxCheckout(source, PathUtf8(origin), commit, command); };
+  auto offline = [&] { detail::PrepareFidelityFxCheckout(source, PathUtf8(origin), commit, command, false); };
+  CHECK_THROWS_AS(offline(), DownloadRequired);
+  CHECK(fetches == 0);
   SECTION("fetch interrupted after init") { fail_phase = "fidelityfx-fetch"; }
   SECTION("checkout interrupted after fetch") { fail_phase = "fidelityfx-checkout"; }
   REQUIRE_THROWS(prepare());
   REQUIRE(fs::is_directory(source / ".git"));
+  const bool fetched = fail_phase == "fidelityfx-checkout";
   fail_phase.clear();
+  if (fetched) REQUIRE_NOTHROW(offline());
+  else CHECK_THROWS_AS(offline(), DownloadRequired);
   REQUIRE_NOTHROW(prepare());
   CHECK(fs::is_regular_file(source / "tracked.txt"));
   const auto completed_fetches = fetches;
-  REQUIRE_NOTHROW(prepare());  // A detached clean checkout needs no download.
+  REQUIRE_NOTHROW(offline());  // A detached clean checkout needs no download.
   CHECK(fetches == completed_fetches);
   std::ofstream(source / "tracked.txt") << "local edit";
   CHECK_THROWS(prepare());

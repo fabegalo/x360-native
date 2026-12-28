@@ -52,13 +52,14 @@ foreach ($tool in $pendingTools) {
         throw 'Ferramenta incompleta ou alterada. Confirme a atualizacao em Preparar; os arquivos anteriores serao preservados.'
     }
 }
+$preserveLlvm = $false
 if (-not $ToolsOnly) {
     $llvm = Get-LockedWindowsLlvm (Get-Content -Raw (Join-Path $root 'deps.lock.json') | ConvertFrom-Json) $hostPlatform
     $llvmDirectory = Join-Path $root $llvm.install_dir
     if (-not (Test-Path -LiteralPath (Join-Path $llvmDirectory 'bin/clang++.exe'))) {
         if (Test-Path -LiteralPath $llvmDirectory) {
             if (-not $UpdateDependencies) { throw 'LLVM incompleto. Confirme a atualizacao em Preparar; os arquivos anteriores serao preservados.' }
-            PreserveDependency $llvmDirectory
+            $preserveLlvm = $true
         }
         # Download the large compiler archive alongside independent tools. The
         # existing LLVM bootstrap still verifies SHA and atomically extracts it.
@@ -67,6 +68,7 @@ if (-not $ToolsOnly) {
 }
 $downloads = Get-VerifiedToolArchives $pendingTools $cache -AllowDownloads:$AllowDownloads
 try {
+if ($preserveLlvm) { PreserveDependency $llvmDirectory }
 foreach ($tool in $lockedTools) {
     $destination = Join-Path $tools $tool.directory
     $receipt = Join-Path $destination '.x360n-archive-sha256'
@@ -155,13 +157,13 @@ if (Test-Path -LiteralPath $sdk) {
         }
     }
     if (-not $sdkMatches) {
-        if (-not $AllowDownloads) { throw 'O SDK precisa ser atualizado. Autorize os downloads em Preparar; a versao anterior e seus dados serao preservados.' }
+        if (-not $AllowDownloads) { Stop-ForToolDownload 'Download consent required: ReXGlue SDK update.' }
         PreserveDependency $sdk
     }
 }
 if (-not (Test-Path -LiteralPath (Join-Path $sdk '.git'))) {
     if (Test-Path -LiteralPath $sdk) { throw "Unrecognized SDK directory, preserved: $sdk" }
-    if (-not $AllowDownloads) { throw "Download consent required: ReXGlue SDK and its pinned submodules." }
+    if (-not $AllowDownloads) { Stop-ForToolDownload "Download consent required: ReXGlue SDK and its pinned submodules." }
     Stage 'download SDK'
     $stageSdk = Join-Path $root ('external/.sdk-' + [guid]::NewGuid().ToString('N'))
     & $git @publicGit -c core.longpaths=true clone --no-checkout $sdkLock.url $stageSdk
@@ -176,7 +178,7 @@ $submodules = & $git -C $sdk submodule status --recursive
 if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect SDK dependencies.' }
 if ($submodules | Where-Object { $_ -match '^[+U]' }) { throw 'SDK submodule revision differs; preserve the checkout and select a clean environment.' }
 if ($submodules | Where-Object { $_ -match '^-' }) {
-    if (-not $AllowDownloads) { throw 'Download consent required for missing SDK dependencies.' }
+    if (-not $AllowDownloads) { Stop-ForToolDownload 'Download consent required for missing SDK dependencies.' }
     Stage 'download SDK dependencies'
     & $git @publicGit -c core.longpaths=true -C $sdk submodule update --init --recursive --depth 1 --jobs 8
     if ($LASTEXITCODE -ne 0) { throw 'SDK dependency download failed; retry preparation.' }
@@ -209,4 +211,10 @@ if ((Test-Path -LiteralPath $llvmArchive) -and (Test-Path -LiteralPath (Join-Pat
     Stage "released archive $($llvm.asset)"
 }
 Stage 'tools-ready'
+} catch {
+    if (-not $AllowDownloads -and $_.Exception.Data['X360NDownloadRequired']) {
+        [Console]::Error.WriteLine($_.Exception.Message)
+        exit 42 # kExitDownloadRequired
+    }
+    throw
 } finally { $lease.Dispose() }

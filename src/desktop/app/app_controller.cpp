@@ -757,7 +757,9 @@ void OnFinished(App& a, std::string text) {
   a.disc_request.reset(); a.disc_inserting = 0;
   // A launch refused after the worker verified the title (a changed preparation)
   // adopts that verified state, so intact files lead to Prepare again.
-  const bool verified = a.pending_snapshot && !a.cancel.load();
+  // Preparing verifies the originals before invoking either downloader.
+  // Declining a download must leave Prepare available without a reimport.
+  const bool verified = a.pending_snapshot && (a.last_action == kPrepare || !a.cancel.load());
   AdoptSnapshot(a);
   if ((a.last_action == kLaunch && a.failed && !a.launch_verified) || (a.cancel.load() && !PackageAction(a.last_action))) {
     const auto index = IndexOf(a, a.operation_target);
@@ -786,6 +788,7 @@ void OnFinished(App& a, std::string text) {
       }
     }
   }
+  if (a.last_action == kLaunch && a.games && a.filter != 0) { RebuildRows(a); KeepSelectionVisible(a); }
   InspectSelected(a);
   a.details = text + "\n\nLogs: " + Utf8(a.logs) + "\n\n" + a.details;
   a.operation_details = text;
@@ -904,6 +907,7 @@ void Open(App& a) {
 }
 bool RequestClose(App& a) {
   if (!a.busy) return true;
+  if (a.prompt) return false;  // Keep the pending operation's answer callback.
   a.prompt = Prompt{Tr("Operação em andamento", "Operation running"),
     a.storage_deleting ? Tr("A exclusão já foi confirmada. Aguarde a conclusão.", "Deletion has been confirmed. Wait for completion.") :
     a.installing ? Tr("Conclua ou cancele pelo instalador Microsoft e aguarde o retorno.", "Finish or cancel in the Microsoft installer and wait for it to return.") :
@@ -1036,7 +1040,7 @@ std::string Label(const App& a, int id) {
        {kFilter0, "Todos", "All"}, {kFilter1, "Prontos", "Ready"}, {kFilter2, "Preparar", "To prepare"}, {kFilter3, "Atenção", "Attention"}, {kFilter4, "Discos", "Discs"},
        {kResetFilters, "Limpar busca e filtros", "Clear search and filters"},
        {kLangPt, "Português (BR)", "Portuguese (BR)"}, {kLangEn, "English", "English"},
-       {kRenderer, "Xenos", "Xenos"}, {kRendererNative, "Native", "Native"},
+       {kRenderer, "Xenos · Fidelidade", "Xenos · Fidelity"}, {kRendererNative, "Native · Aprimorado", "Native · Enhanced"},
        {kApiD3D12, "Direct3D 12", "Direct3D 12"}, {kApiVulkan, "Vulkan", "Vulkan"},
        {kNativeDevelopment, "Habilitar opções avançadas", "Enable advanced options"},
        {kEnhanced, "Ativar no próximo início", "Enable on next launch"},
@@ -1075,8 +1079,9 @@ std::string Label(const App& a, int id) {
   return {};
 }
 std::string OptionCaption(const App& a, int id) {
+  if (id == kRenderer) return Tr("Prioriza o visual original do Xbox 360", "Prioritizes the original Xbox 360 look");
   if (id == kRendererNative) return Enabled(a, kRendererNative) || a.busy ?
-    Tr("Permite ajustes de imagem e fluidez", "Enables picture and frame rate adjustments") :
+    Tr("Ajuste resolução, filtros e fluidez", "Adjust resolution, filters and frame rate") :
 #ifdef _WIN32
     Tr("Habilite as opções avançadas abaixo", "Enable advanced options below");
 #else
@@ -1139,20 +1144,15 @@ void Prepare(App& a) {
     return;
   }
 #ifdef _WIN32
-  a.prompt = Prompt{"x360-native", Tr("Para preparar este conteúdo, o aplicativo pode precisar baixar componentes. O download inicial pode chegar a 905 MiB, além de componentes adicionais. Recomendamos 30 GiB de espaço livre para a preparação. Os arquivos ficam na pasta do aplicativo.\n\nPermitir os downloads necessários? Se escolher Não, serão usados apenas os arquivos já disponíveis.", "Preparing this content may require downloading components. The initial download can be up to 905 MiB, plus additional components. We recommend 30 GiB of free space for preparation. Files stay in the application folder.\n\nAllow required downloads? Choose No to use only files already available."),
-                    {Tr("Sim", "Yes"), Tr("Não", "No"), Tr("Cancelar", "Cancel")}, false,
-                    [](App& app, int answer) {
-                      if (answer != 0 && answer != 1) return;
-                      app.allow_downloads = answer == 0;
-                      InspectSelected(app);
-                      if (app.current.inputs_ok || app.current.verification_pending) Start(app, kPrepare);
-                    }};
+  // Start offline. The worker checks receipts, archives and SDK pins before
+  // asking for permission at the first step that actually needs the network.
+  InspectSelected(a);
+  if (a.current.inputs_ok || a.current.verification_pending) Start(a, kPrepare);
 #else
   a.prompt = Prompt{"x360-native", Tr("Este conteúdo será preparado para o seu computador. Isso pode levar alguns minutos. Recomendamos 30 GiB de espaço livre. Os arquivos ficam na pasta do aplicativo.\n\nContinuar?", "This content will be prepared for your computer. This can take a few minutes. We recommend 30 GiB of free space. Files stay in the application folder.\n\nContinue?"),
                     {Tr("Preparar", "Prepare"), Tr("Cancelar", "Cancel")}, false,
                     [](App& app, int answer) {
                       if (answer != 0) return;
-                      app.allow_downloads = false;
                       InspectSelected(app);
                       if (app.current.inputs_ok || app.current.verification_pending) Start(app, kPrepare);
                     }};

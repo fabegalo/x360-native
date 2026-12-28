@@ -444,7 +444,7 @@ std::string UtcStamp() {
 int Run(const ProjectPaths& p, const fs::path& exe_in, std::vector<std::string> args,
         std::string label, int timeout_s, bool rex_log, bool crash_stack,
         fs::path* handoff = nullptr, SessionWindow* window = nullptr,
-        std::chrono::milliseconds* child_lifetime = nullptr,
+        ProcessResult* session_child = nullptr,
         std::unique_ptr<DigestBatch> verification = {},
         ReceiptScope receipt = ReceiptScope::Full) {
   ActionTrace trace("supervisor.run");
@@ -535,9 +535,10 @@ int Run(const ProjectPaths& p, const fs::path& exe_in, std::vector<std::string> 
   if (window) spec.cancel_event = window->close_event();
   std::print("run: {} (working dir {}) -> {}\n", PathUtf8(exe), PathUtf8(spec.working_dir),
              PathUtf8(dir));
-  auto r = RunProcess(spec);
+  ProcessResult standalone;
+  auto& r = session_child ? *session_child : standalone;
+  r = RunProcess(spec);
   ActionTrace::Event("session.child.exited");
-  if (child_lifetime) *child_lifetime = r.duration;
 
   LogScan scan;
   if (r.launched) {
@@ -848,23 +849,36 @@ int Session(const ProjectPaths& paths, const fs::path& manifest, int timeout, bo
       for (auto& arg : SessionPlatformArguments(dashboard, active)) args.push_back(std::move(arg));
       if (!incoming.empty()) args.push_back("--x360n_handoff_in=" + PathUtf8(incoming));
       fs::path handoff;
-      std::chrono::milliseconds child_lifetime{};
+      ProcessResult child;
       const auto run_prefix = std::format("session-{}-", step);
       // Content-derived project IDs may already occupy the complete safe-label
       // budget. Shorten only the diagnostic label, never the routed identity.
       const auto run_label = run_prefix + active.name.substr(0, 64 - run_prefix.size());
       clear_tray();
+      const auto attachments = window ? window->attached_count() : 0;
       const auto result = Run(paths, active.exe, args,
-          run_label, timeout, true, crash_stack, &handoff, window.get(), &child_lifetime, std::move(verification),
+          run_label, timeout, true, crash_stack, &handoff, window.get(), &child, std::move(verification),
           step == 0 ? ReceiptScope::Full : ReceiptScope::Artifacts);
       clear_tray();
-      if (window && window->closed()) return kExitOk;
+      // The badge describes the last attempt at this title, independent of
+      // renderer. Keep the original reports and all preparation state.
+      const auto runtime_error = paths.local() / "preparation" / (active.name + ".runtime-error");
+      const auto clear_failure = [&] {
+        if (!IsWithin(active.manifest, paths.local() / "aot")) return;
+        std::error_code ec;
+        if (fs::is_regular_file(io::symlink_status(runtime_error, ec)) && !io::remove(runtime_error, ec) && ec)
+          std::print(stderr, "session: cannot clear {}: {}\n", PathUtf8(runtime_error), ec.message());
+      };
+      if (window && window->closed()) {
+        if (CleanTitleWindowClose(child, window->attached_count() != attachments)) clear_failure();
+        return kExitOk;
+      }
       if (result != kExitOk) {
         // A successful compilation is not a compatibility verdict. Preserve a
         // real failed run for the imported game's next desktop inspection.
         if (result != kExitTimeout && IsWithin(active.manifest, paths.local() / "aot")) {
           io::create_directories(paths.local() / "preparation");
-          io::ofstream(paths.local() / "preparation" / (active.name + ".runtime-error"))
+          io::ofstream(runtime_error)
               << "Runtime failed; supervisor result " << result << "\nReport: " << PathUtf8(handoff.parent_path() / "report.json") << '\n';
         }
         return result;  // never relaunch after timeout/crash
@@ -875,15 +889,19 @@ int Session(const ProjectPaths& paths, const fs::path& manifest, int timeout, bo
         return kExitFailed;
       }
       const auto can_continue = [&] {
-        if (progress.CanContinue(child_lifetime)) return true;
+        if (progress.CanContinue(child.duration)) return true;
         std::print(stderr, "session: repeated transitions without sustained execution; request preserved in {}\n",
                    PathUtf8(handoff));
         return false;
       };
       if (request.kind != LaunchRequest::Image) {
         // Closing a host window exits the platform, never impersonates Xbox Home.
-        if (request.kind == LaunchRequest::WindowClose) return kExitOk;
+        if (request.kind == LaunchRequest::WindowClose) {
+          clear_failure();
+          return kExitOk;
+        }
         if (request.kind == LaunchRequest::FirmwareExit) {
+          clear_failure();
           std::print("session: {} requested firmware exit (routine {}); closing platform\n", active.name, request.flags);
           return kExitOk;
         }
@@ -904,6 +922,7 @@ int Session(const ProjectPaths& paths, const fs::path& manifest, int timeout, bo
             "main thread returned (no explicit return request)",
             dashboard.name);
         if (!can_continue()) return kExitFailed;
+        clear_failure();
         active = dashboard; incoming = handoff;
         continue;
       }
@@ -916,6 +935,7 @@ int Session(const ProjectPaths& paths, const fs::path& manifest, int timeout, bo
       }
       std::print("session: original request matched {} ({})\n", target->name, target->sha256);
       if (!can_continue()) return kExitFailed;
+      clear_failure();
       incoming = handoff; active = *target;
     }
   } catch (const VerificationCancelled&) {
@@ -951,7 +971,7 @@ int main(int argc, char** argv) {
   auto* doctor = app.add_subcommand("doctor", "Verify toolchain, pinned SDK and SDK tools");
   auto* prepare = app.add_subcommand("prepare", "Prepare native AOT with verified SDK, codegen, incremental products and receipts");
   std::string prepare_title, prepare_build, prepare_sdk, prepare_cc, prepare_cxx, prepare_cmake, prepare_ninja;
-  bool keep_incomplete=false, no_shared_sdk=false;
+  bool keep_incomplete=false, no_shared_sdk=false, no_downloads=false;
   std::vector<std::string> preparation_variables;
   int prepare_timeout=1800;
   prepare->add_option("title",prepare_title)->required();
@@ -961,6 +981,7 @@ int main(int argc, char** argv) {
   prepare->add_option("--cmake",prepare_cmake); prepare->add_option("--ninja",prepare_ninja);
   prepare->add_option("--define",preparation_variables,"Additional CMake NAME=VALUE");
   prepare->add_flag("--keep-incomplete",keep_incomplete);
+  prepare->add_flag("--no-downloads",no_downloads,"Use local dependencies only; return 42 if a download is required");
   prepare->add_flag("--no-shared-sdk",no_shared_sdk);
   prepare->add_option("--timeout",prepare_timeout,"Timeout per preparation tool (seconds)")->check(CLI::PositiveNumber);
   std::string config = X360N_BUILD_CONFIG;
@@ -1060,6 +1081,7 @@ int main(int argc, char** argv) {
       options.cc=PathFromUtf8(prepare_cc); options.cxx=PathFromUtf8(prepare_cxx);
       options.cmake=PathFromUtf8(prepare_cmake); options.ninja=PathFromUtf8(prepare_ninja);
       options.keep_incomplete=keep_incomplete; options.shared_sdk=!no_shared_sdk;
+      options.allow_downloads = !no_downloads;
       options.timeout=std::chrono::seconds(prepare_timeout);
       options.cancelled=[] { return stop_requested!=0; };
       for (const auto& variable : preparation_variables) {
@@ -1070,6 +1092,9 @@ int main(int argc, char** argv) {
       const auto result=PrepareAot(std::move(options));
       std::print("{}: {}\n",result.reused ? "reused verified preparation" : "built",PathUtf8(result.executable));
       return kExitOk;
+    } catch (const DownloadRequired& error) {
+      std::print(stderr,"prepare: {}\n",error.what());
+      return kExitDownloadRequired;
     } catch (const std::exception& error) { std::print(stderr,"prepare: {}\n",error.what()); return kExitFailed; }
   }
   if (session->parsed()) return Session(*paths, PathFromUtf8(session_manifest), session_timeout, separate_windows, skip_boot_intro, session_crash_stack, PathFromUtf8(session_user_data_root), session_closed_event, catalog_target, inserted_disc, PathFromUtf8(session_disc_tray), diagnostic_xenos);

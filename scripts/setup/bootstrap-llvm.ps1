@@ -21,7 +21,10 @@ New-Item -ItemType Directory -Force $dlDir | Out-Null
 $archive = Join-Path $dlDir $lock.asset
 
 if (-not (Test-Path $archive)) {
-    if (-not $AllowDownloads) { throw "Download consent required: $($lock.url). Run with -AllowDownloads or use the preparation app." }
+    if (-not $AllowDownloads) {
+        . (Join-Path $PSScriptRoot 'download-tools.ps1')
+        Stop-ForToolDownload "Download consent required: $($lock.url). Run with -AllowDownloads or use the preparation app."
+    }
     Write-Host "Downloading $($lock.url)"
     # Resume an interrupted transfer instead of discarding hundreds of MiB.
     # Renew stalled connections; only the locked full-file hash permits use.

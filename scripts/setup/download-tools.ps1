@@ -1,3 +1,10 @@
+function Stop-ForToolDownload([string]$Message) {
+    # The launcher handles only this condition. Bad hashes, busy environments
+    # and other setup errors must remain failures, never requests for consent.
+    $problem = [InvalidOperationException]::new($Message)
+    $problem.Data['X360NDownloadRequired'] = $true
+    throw $problem
+}
 function Open-VerifiedToolArchive([string]$File, [string]$Expected) {
     $stream = [IO.File]::Open($File,'Open','Read','Read')
     $sha = [Security.Cryptography.SHA256]::Create()
@@ -43,7 +50,7 @@ function Get-VerifiedToolArchives($Tools, [string]$Cache, [switch]$AllowDownload
                     }
                 }
             }
-            if (-not $AllowDownloads) { throw "Download consent required: $($tool.url) ($($tool.size) bytes)" }
+            if (-not $AllowDownloads) { Stop-ForToolDownload "Download consent required: $($tool.url) ($($tool.size) bytes)" }
             $pending.Enqueue($tool)
         }
         while ($pending.Count -or $running.Count) {

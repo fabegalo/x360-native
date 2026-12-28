@@ -823,7 +823,7 @@ void Driver::Init() {
     detail::PrepareFidelityFxCheckout(source, ffx.at("url").get<std::string>(), commit,
         [&](std::vector<std::string> args, const std::string& phase) {
           return Command(git, std::move(args), build, phase);
-        });
+        }, options.allow_downloads);
     options.variables["REXGLUE_ENABLE_FIDELITYFX"] = "ON";
     options.variables["FETCHCONTENT_SOURCE_DIR_FIDELITYFX"] = Path(source);
   }

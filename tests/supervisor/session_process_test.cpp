@@ -2,6 +2,7 @@
 #include <catch2/catch_message.hpp>
 #include "child_process.h"
 #include "session_profile.h"
+#include "session_progress.h"
 #include "console_settings.h"
 #include "license_settings.h"
 #include "renderer_settings.h"
@@ -23,7 +24,7 @@ struct Fixture {
   fs::path root = PathFromUtf8(X360N_SOURCE_ROOT) / ".local/tmp" /
       UniqueTempPath("session-process").filename() / fs::path(u8"João 日本 🎮");
   ProjectPaths paths{root};
-  Fixture(const std::string& mode) {
+  Fixture(const std::string& mode, bool generic_game = false) {
     fs::create_directories(paths.build());
     fs::create_directories(paths.inputs());
     for (const std::string role : {"dashboard", "game"}) {
@@ -34,15 +35,18 @@ struct Fixture {
 #endif
       auto xex = paths.inputs() / (role + ".xex");
       std::ofstream(xex) << role;
-      auto manifest = root / "titles" / role / (role + "_manifest.toml");
+      const bool generated = generic_game && role == "game";
+      const auto local = generated ? "../.." : "../../.local";
+      auto manifest = (generated ? paths.local() / "aot" : root / "titles") / role / (role + "_manifest.toml");
       fs::create_directories(manifest.parent_path());
       std::ofstream out(manifest);
-      out << "[project]\nname = '" << role << "'\ngame_root = '../../.local/inputs'\n"
-          << "[entrypoint]\nfile_path = '../../.local/inputs/" << role << ".xex'\n"
-          << "[x360n]\nnative_exe = '../../.local/build/" << role << ExecutableSuffix() << "'\n"
-          << "user_data_root = '../../.local/user/" << role << "'\nxex_sha256 = '" << DigestFile(xex)->sha256 << "'\n"
+      out << "[project]\nname = '" << role << "'\ngame_root = '" << local << "/inputs'\n"
+          << "[entrypoint]\nfile_path = '" << local << "/inputs/" << role << ".xex'\n"
+          << "[x360n]\nnative_exe = '" << local << "/build/" << role << ExecutableSuffix() << "'\n"
+          << "user_data_root = '" << local << "/user/" << role << "'\nxex_sha256 = '" << DigestFile(xex)->sha256 << "'\n"
           << "args = ['--gpu_plugin=native', '--role=" << role << "', '--mode=" << mode << "']\n";
-      if (role == "dashboard") out << "launch_targets = ['../game/game_manifest.toml']\ndashboard_return_flags = [256]\n";
+      if (role == "dashboard") out << "launch_targets = ['" << (generic_game ? "../../.local/aot" : "..")
+          << "/game/game_manifest.toml']\ndashboard_return_flags = [256]\n";
       out.close();
       // A session root is an original dashboard registration.
       if (role == "dashboard")
@@ -65,6 +69,53 @@ struct Fixture {
         root, root / "out.log", root / "err.log", 90s});
   }
 };
+}
+TEST_CASE("only a clean close of the current attached child retires a runtime failure", "[session][runtime-error]") {
+  ProcessResult child;
+  child.cancelled = true;
+  child.exit_code = 1;
+  CHECK_FALSE(CleanTitleWindowClose(child, true));
+  child.launched = true;
+  CHECK_FALSE(CleanTitleWindowClose(child, false));
+  CHECK(CleanTitleWindowClose(child, true));
+  SECTION("ordinary error exit") { child.cancelled = false; }
+  SECTION("timeout") { child.timed_out = true; }
+  SECTION("unexpected process exit") { child.exit_code = 0xC0000005; }
+  SECTION("crash captured during teardown") { child.crash.captured = true; }
+  SECTION("process error") { child.launch_error = "child wait failed"; }
+  SECTION("signal") { child.termination_signal = 11; }
+  SECTION("orderly close") {
+    child.cancelled = false;
+    child.exit_code = 0;
+    CHECK(CleanTitleWindowClose(child, true));
+    return;
+  }
+  CHECK_FALSE(CleanTitleWindowClose(child, true));
+}
+TEST_CASE("session retry updates only the active generic game's last failure", "[session][runtime-error][cli]") {
+  for (const std::string mode : {"version", "window-close", "failure", "missing", "invalid-flags", "timeout", "firmware-dashboard"}) {
+    CAPTURE(mode);
+    Fixture f(mode, true);
+    const auto dir = f.paths.local() / "preparation";
+    const auto marker = dir / "game.runtime-error";
+    const auto report = f.paths.runs() / "previous" / "report.json";
+    fs::create_directories(dir);
+    fs::create_directories(report.parent_path());
+    std::ofstream(report) << "{}";
+    std::ofstream(marker) << "Report: " << PathUtf8(report);
+    std::ofstream(dir / "other.runtime-error") << "other game";
+    const auto result = f.Run(mode == "timeout" ? 1 : 10, false, {}, true);
+    INFO(Read(f.root / "err.log"));
+    INFO(Read(f.root / "out.log"));
+    REQUIRE(result.launched);
+    REQUIRE_FALSE(result.timed_out);
+    const bool recovered = mode == "version" || mode == "window-close";
+    CHECK((result.exit_code == 0) == (recovered || mode == "firmware-dashboard"));
+    CHECK(fs::exists(marker) == !recovered);
+    if (mode == "failure") CHECK(Read(marker).starts_with("Runtime failed"));
+    CHECK(Read(dir / "other.runtime-error") == "other game");
+    CHECK(Read(report) == "{}");
+  }
 }
 TEST_CASE("firmware powerdown closes the platform from either session participant", "[firmware-exit][cli]") {
   for (const std::string mode : {"firmware-dashboard", "firmware-child"}) {

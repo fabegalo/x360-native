@@ -98,6 +98,7 @@ int main(int argc, char** argv) {
   request.flags = dashboard && !self_return ? 0 : 0x100;
   if (dashboard && !self_return) request.path = PathUtf8(root / "game.xex");
   if (self_return && step == 1) request.kind = LaunchRequest::WindowClose;
+  if (!dashboard && mode == "window-close") request.kind = LaunchRequest::WindowClose;
   if (mode == "dashboard-self-invalid") request.flags = 0x200;
   if (step == 80 || ((mode == "locale" || mode == "license" || mode == "version" || mode == "avatar" || mode == "storage" || mode == "graphics" || mode == "discs") && step == 2)) { request.kind = LaunchRequest::WindowClose; request.path.clear(); }
   if (!dashboard && mode == "invalid-flags") request.flags = 0x200;

@@ -211,6 +211,28 @@ std::string InspectionIssue::Describe(bool english) const {
     default: return detail;  // Original tool output retains its original language.
   }
 }
+void RefreshInspectionMarkers(const ProjectPaths& paths, const Target& t, Inspection& state) {
+  const auto incomplete = PreparationMarker(paths, t);
+  const auto failure = paths.local() / "preparation" / (t.id + ".runtime-error");
+  std::erase_if(state.issues, [](const auto& issue) {
+    return issue.kind == InspectionIssue::Interrupted || issue.kind == InspectionIssue::MarkerDetail;
+  });
+  state.interrupted = false;
+  auto read = [&](const fs::path& marker) {
+    state.interrupted = true;
+    io::ifstream log(marker);
+    std::string line;
+    for (unsigned n = 0; n < 30 && std::getline(log, line); ++n)
+      state.issues.emplace_back(InspectionIssue::MarkerDetail, line);
+  };
+  if (io::exists(incomplete)) {
+    state.prepared = state.launch_candidate = false;
+    state.issues.emplace_back(InspectionIssue::Interrupted);
+    read(incomplete);
+  }
+  // A failed run does not invalidate the build or its receipt.
+  if (io::is_regular_file(failure)) read(failure);
+}
 Inspection Inspect(const ProjectPaths& paths, const Target& t, InspectionMode mode, ReceiptHints* hints) {
   ActionTrace trace("content.inspect." + t.id);
   Inspection r;
@@ -224,16 +246,9 @@ Inspection Inspect(const ProjectPaths& paths, const Target& t, InspectionMode mo
     const auto file = t.preparation_source.empty() ? anchor.destination :
         t.preparation_source / anchor.destination.lexically_relative(t.game_root);
     r.verification_pending = io::is_regular_file(file);
-    r.interrupted = false;
-    // Both markers are small; their first lines name the failed step and log.
-    for (const auto& marker : {PreparationMarker(paths, t), paths.local() / "preparation" / (t.id + ".runtime-error")}) {
-      if (!io::exists(marker)) continue;
-      r.interrupted = true;
-      io::ifstream log(marker); std::string line;
-      for (unsigned n = 0; n < 30 && std::getline(log, line); ++n) r.issues.push_back(line);
-    }
-    r.launch_candidate = r.verification_pending && t.aot && !io::exists(PreparationMarker(paths, t)) &&
+    r.launch_candidate = r.verification_pending && t.aot &&
         io::is_regular_file(t.exe) && io::is_regular_file(PreparationReceipt(t.exe));
+    RefreshInspectionMarkers(paths, t, r);
     for (const auto& runtime : t.runtime_files) r.launch_candidate &= io::is_regular_file(runtime);
     if (r.launch_candidate && hints) ApplyReceiptHint(r, hints->Check(t.id, t.manifest, t.exe));
     if (!r.verification_pending) r.issues.emplace_back(InspectionIssue::MissingComponent, Utf8(anchor.destination));
@@ -269,21 +284,7 @@ Inspection Inspect(const ProjectPaths& paths, const Target& t, InspectionMode mo
       r.issues.emplace_back(InspectionIssue::MissingRuntime, Utf8(file));
     }
   }
-  if (io::exists(PreparationMarker(paths, t))) {
-    r.prepared = false;
-    r.interrupted = true;
-    r.issues.emplace_back(InspectionIssue::Interrupted);
-    io::ifstream log(PreparationMarker(paths, t));
-    std::string line;
-    for (unsigned n = 0; n < 30 && std::getline(log, line); ++n) r.issues.push_back(line);
-  }
-  const auto runtime_error = paths.local() / "preparation" / (t.id + ".runtime-error");
-  if (io::is_regular_file(runtime_error)) {
-    // A crash is execution evidence, not proof that the verified build changed.
-    r.interrupted = true;
-    io::ifstream in(runtime_error); std::string line;
-    for (unsigned n = 0; n < 30 && std::getline(in, line); ++n) r.issues.push_back(line);
-  }
+  RefreshInspectionMarkers(paths, t, r);
   return r;
 }
 Target VerifyCatalogLaunch(const ProjectPaths& paths, const std::vector<Target>& catalog,

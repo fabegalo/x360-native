@@ -2,11 +2,16 @@
 #include <chrono>
 #include <functional>
 #include <map>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
 #include "paths.h"
 namespace x360n {
+// Shared with scripts/prepare-tools.ps1. Only an impending fetch returns this
+// status. Local verification and tool failures use the ordinary error path.
+inline constexpr int kExitDownloadRequired = 42;
+struct DownloadRequired : std::runtime_error { using std::runtime_error::runtime_error; };
 struct AotOptions {
   ProjectPaths paths;
   std::string title;
@@ -15,6 +20,7 @@ struct AotOptions {
   std::chrono::seconds timeout{1800};
   bool keep_incomplete = false;
   bool shared_sdk = true;
+  bool allow_downloads = true;
   std::function<bool()> cancelled;
   std::function<void(const std::string&)> progress;
 };

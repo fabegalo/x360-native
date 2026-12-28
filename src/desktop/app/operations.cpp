@@ -3,9 +3,13 @@
 #include <algorithm>
 #include <cstdlib>
 #include <fstream>
+#include <future>
+#include <memory>
 #include <sstream>
+#include <unordered_set>
 #include "action_trace.h"
 #include "app_controller.h"
+#include "aot_pipeline.h"
 #include "addons.h"
 #include "child_process.h"
 #include "digest_batch.h"
@@ -38,6 +42,31 @@ std::vector<App::CheckedTarget> CheckContents(const fs::path& root, const std::v
     checked.push_back(std::move(item));
   }
   return checked;
+}
+// The supervisor can run several games through My Games. Only its final
+// markers, not the dashboard exit code, describe each game's last run.
+static std::vector<std::pair<size_t, Inspection>> SessionUpdates(const App& a) {
+  std::vector<std::pair<size_t, Inspection>> updates;
+  if (a.last_action != kLaunch || !a.launch_verified) return updates;
+  const ProjectPaths paths{a.root};
+  std::unordered_set<std::string> failures;
+  std::error_code ec;
+  for (io::directory_iterator it(paths.local() / "preparation", ec); !ec && it != io::directory_iterator(); it.increment(ec)) {
+    if (it->path().extension() == ".runtime-error") failures.insert(Utf8(it->path().stem()));
+  }
+  for (size_t i = 0; i < a.targets.size() && i < a.checked.size(); ++i) {
+    const auto& game = a.targets[i];
+    const auto& previous = a.checked[i].state;
+    if (!InGameLibrary(game) || (!previous.interrupted && !failures.contains(game.id))) continue;
+    auto state = previous;
+    try {
+      RefreshInspectionMarkers(paths, game, state);
+      updates.emplace_back(i, std::move(state));
+    } catch (const fs::filesystem_error&) {
+      // Keep the previous warning if the marker cannot be checked.
+    }
+  }
+  return updates;
 }
 void AdoptSnapshot(App& a) {
   if (!a.pending_snapshot) return;
@@ -392,9 +421,10 @@ void Start(App& a, int action, fs::path source) {
       } }
       catch (const std::exception& error) { a.failed = true; Post(a, [text = std::string(error.what())](App& app) { OnFinished(app, text); }); return; }
       io::ofstream(a.logs / "result.txt", std::ios::binary) << message << '\n';
-      Post(a, [message, describe_import = std::move(describe_import)](App& app) mutable {
+      Post(a, [message, describe_import = std::move(describe_import), updates = SessionUpdates(a)](App& app) mutable {
         if (app.cancel.load()) describe_import = {};
         app.import_diagnostic = std::move(describe_import);
+        for (auto& [index, state] : updates) app.checked.at(index).state = std::move(state);
         OnFinished(app, message);
         if (app.import_diagnostic) app.activity_text = app.import_diagnostic(false);
       });
@@ -523,6 +553,36 @@ void Start(App& a, int action, fs::path source) {
         auto describe = [selected, source_issues](bool technical) { return ImportReport(selected, source_issues, {}, technical); };
         finish(describe(true), describe); return;
       }
+#ifdef _WIN32
+      // Consent belongs to this preparation, including its dependencies and
+      // discs. Wait only after the offline process has released its leases.
+      bool downloads_allowed = false;
+      auto request_downloads = [&](bool tools) {
+        auto response = std::make_shared<std::promise<bool>>();
+        auto answer = response->get_future();
+        Post(a, [response = std::move(response), tools](App& app) {
+          if (app.cancel) { response->set_value(false); return; }
+          const auto reason = tools ?
+            Tr("Faltam ferramentas ou componentes do SDK para esta preparação.",
+               "This preparation needs missing build tools or SDK components.") :
+            Tr("Falta baixar o AMD FidelityFX para esta preparação.",
+               "This preparation needs to download AMD FidelityFX.");
+          app.prompt = Prompt{Tr("Download necessário", "Download required"),
+            reason + Tr("\n\nPermitir que o aplicativo baixe os componentes necessários agora? Os arquivos já verificados serão reutilizados.",
+                        "\n\nAllow the app to download the required components now? Verified files will be reused."),
+            {Tr("Baixar e continuar", "Download and continue"), Tr("Cancelar", "Cancel")}, false,
+            [response](App&, int choice) { response->set_value(choice == 0); }};
+        });
+        const auto cancelled = Tr("Preparação cancelada.", "Preparation cancelled.");
+        while (answer.wait_for(std::chrono::milliseconds(100)) != std::future_status::ready)
+          if (a.cancel) throw std::runtime_error(cancelled);
+        if (a.cancel || !answer.get()) {
+          a.cancel = true;
+          throw std::runtime_error(cancelled);
+        }
+        downloads_allowed = true;
+      };
+#endif
       auto run = [&](fs::path exe, std::vector<std::string> args, const std::string& label, uintptr_t closed_event = 0) {
         ProcessSpec spec;
         spec.exe = exe; spec.args = args; spec.working_dir = a.root;
@@ -595,6 +655,13 @@ void Start(App& a, int action, fs::path source) {
         }
         if (result.cancelled) throw std::runtime_error("Preparação cancelada. Os originais e dados de usuário foram preservados; tente preparar novamente para retomar as etapas válidas.");
         if (!result.launched || result.exit_code != 0) {
+#ifdef _WIN32
+          if (action == kPrepare && !downloads_allowed && result.launched && !result.timed_out &&
+              result.exit_code == kExitDownloadRequired) {
+            request_downloads(label == "tools");
+            return false;
+          }
+#endif
           if (action == kPrepare && result.launched) {
             // Match known stages only. Git stderr can include private URLs.
             io::ifstream error(spec.stderr_file, std::ios::binary);
@@ -609,6 +676,7 @@ void Start(App& a, int action, fs::path source) {
           throw std::runtime_error(Tr("A etapa ", "Step ") + label + Tr(" não concluiu. ", " failed. ") + result.launch_error + " " + DescribeExitCode(result.exit_code) +
               (launch_detail.empty() ? "" : "\n" + launch_detail) + Tr("\nDiagnóstico local: ", "\nLocal diagnostics: ") + Utf8(a.logs));
         }
+        return true;
       };
       if (action == kLaunch) {
         SessionNotification notification({}, true);
@@ -634,9 +702,11 @@ void Start(App& a, int action, fs::path source) {
       }
       // Pinned Git/CMake/Ninja/LLVM; the shared preparation then runs natively.
       auto tool_args = std::vector<std::string>{"-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", Utf8(ToolPath(a.root / "scripts/prepare-tools.ps1")), "-UpdateDependencies"};
-      if (a.allow_downloads) tool_args.push_back("-AllowDownloads");
       progress(Tr("Verificando os componentes necessários...", "Checking required components..."));
-      run(powershell, tool_args, "tools");
+      if (!run(powershell, tool_args, "tools")) {
+        tool_args.push_back("-AllowDownloads");
+        run(powershell, tool_args, "tools");
+      }
 #else
       if (action == kInstall) throw std::runtime_error("System installers are only offered on Windows.");
       progress(Tr("Verificando os componentes necessários...", "Checking required components..."));
@@ -657,7 +727,14 @@ void Start(App& a, int action, fs::path source) {
         progress(Tr("Preparando ", "Preparing ") + label + Tr(".\nA primeira preparação pode levar vários minutos.", ".\nFirst-time preparation can take several minutes."));
         // The supervisor's shared AOT pipeline owns SDK, codegen, build, cache and receipts.
         const auto command = PreparationCommand(a.root, Supervisor(a), {"--root", Utf8(a.root), "prepare", id, "--keep-incomplete"});
-        run(command.exe, command.args, id);
+#ifdef _WIN32
+        if (!downloads_allowed) {
+          auto offline = command.args;
+          offline.push_back("--no-downloads");
+          if (!run(command.exe, std::move(offline), id)) run(command.exe, command.args, id);
+        } else
+#endif
+          run(command.exe, command.args, id);
         if (id != target.id) io::remove(marker);
       };
       for (const auto& dep : target.dependencies) prepare(dep);
