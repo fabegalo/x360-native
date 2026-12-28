@@ -28,7 +28,7 @@ No Windows x64 com Direct3D 12, já foi possível abrir um jogo pela dashboard 1
 
 Para instalar complementos, selecione a dashboard e abra **Biblioteca → jogo → DLCs e licença**. Escolha **Instalar DLC** para um pacote original do Marketplace do Xbox 360 ou **Instalar pasta de DLCs** para vários. O launcher confere o identificador do jogo e ignora os arquivos de outros títulos. Inicie o jogo por essa dashboard. Algumas DLCs exigem uma atualização específica do jogo ou uma licença.
 
-**Verificar licença XBLA** compara o pacote Arcade original com o jogo importado e informa se há dados de licença. Essa verificação não confirma uma compra nem ativa a versão completa.
+**Máscara de licença** define o `license_mask` do runtime para o jogo selecionado: os bits de licença informados quando o jogo consulta suas licenças. Use somente para licenças que você possui. O padrão do runtime é `0`; **Usar padrão** remove o valor escolhido. O pacote do jogo nunca é alterado, e a mudança vale a partir da próxima sessão.
 
 Use somente arquivos que você tem autorização para usar. O projeto não inclui jogos, firmware do console ou chaves.
 

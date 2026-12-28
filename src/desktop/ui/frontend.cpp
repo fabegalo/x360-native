@@ -3,6 +3,7 @@
 #include "app_text.h"
 #include <SDL3/SDL.h>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 
 namespace x360n::ui {
@@ -198,10 +199,31 @@ void PromptModal(Ui& ui) {
     const float text_h = WrappedHeight(Font::Body, a.prompt->text, inner);
     Wrapped(dl, Font::Body, a.prompt->text, Rect(at.x, at.y + s(44), inner, text_h), P.muted);
     ImGui::Dummy(ImVec2(inner, s(44) + text_h + s(20)));
+    int answered = -2;
+    if (auto* input = a.prompt->input) {
+      const ImRect r = Rect(at.x, ImGui::GetCursorScreenPos().y, inner, s(40));
+      Round(dl, r, s(8), P.surface2, P.accent_text, 2.0f);
+      const float eh = FontSize(Font::Body) + s(4);
+      ImGui::SetCursorScreenPos(ImVec2(r.Min.x + s(10), r.Min.y + (r.GetHeight() - eh) / 2));
+      ImGui::SetNextItemWidth(inner - s(20));
+      ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0, 0, 0, 0));
+      ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(P.text));
+      ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0, s(2)));
+      Push(Font::Body);
+      char buffer[16]{};
+      std::snprintf(buffer, sizeof(buffer), "%s", input->c_str());
+      if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
+      if (ImGui::InputText("##prompt-input", buffer, sizeof(buffer), ImGuiInputTextFlags_CharsNoBlank | ImGuiInputTextFlags_EnterReturnsTrue)) answered = 0;
+      *input = buffer;
+      Pop();
+      ImGui::PopStyleVar(); ImGui::PopStyleColor(2);
+      if (ui.record) ui.placed.push_back({0, r, {}, "edit", *input});
+      ImGui::SetCursorScreenPos(ImVec2(at.x, r.Max.y));
+      ImGui::Dummy(ImVec2(inner, s(20)));
+    }
     // Buttons right-aligned; the first answer is the default and takes focus.
     float bx = at.x + inner;
     const float by = ImGui::GetCursorScreenPos().y;
-    int answered = -2;
     for (int i = int(a.prompt->buttons.size()) - 1; i >= 0; --i) {
       const auto& text = a.prompt->buttons[size_t(i)];
       const float bw = std::max(s(110), TextWidth(Font::Bold, text) + s(32));
@@ -210,7 +232,7 @@ void PromptModal(Ui& ui) {
       ImGui::SetCursorScreenPos(r.Min);
       ImGui::PushID(i);
       const bool first = i == 0;
-      if (first && ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
+      if (first && !a.prompt->input && ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
       ImGui::PushStyleColor(ImGuiCol_Button, ImGui::ColorConvertU32ToFloat4(first ? P.accent : P.surface2));
       ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImGui::ColorConvertU32ToFloat4(first ? P.accent_hover : Mix(P.surface2, Rgb(255, 255, 255), 9)));
       ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImGui::ColorConvertU32ToFloat4(first ? P.accent_press : Mix(P.surface2, Rgb(255, 255, 255), 14)));

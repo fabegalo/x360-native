@@ -302,14 +302,6 @@ static std::string PackageMessage(PackageResult result) {
       return Tr("O pacote pertence a outro jogo.", "The package belongs to another game.");
     case PackageResult::WrongGame:
       return Tr("O executável difere da versão importada.", "The executable differs from the imported version.");
-    case PackageResult::NotArcade:
-      return Tr("Escolha o pacote do jogo Xbox Live Arcade, não uma DLC.", "Choose the Xbox Live Arcade game package, not an add-on.");
-    case PackageResult::NoLicense:
-      return Tr("Pacote do jogo confirmado. Nenhuma licença ativa detectada. O jogo completo não foi ativado.",
-                "Game package matched. No active license detected. The full game was not activated.");
-    case PackageResult::LicensePresent:
-      return Tr("O pacote corresponde ao jogo e contém dados de licença. Não foi possível confirmar a titularidade para ativar o jogo completo.",
-                "The package matches the game and contains license data. Ownership could not be verified to activate the full game.");
     case PackageResult::Conflict:
       return Tr("Já existe um pacote diferente com o mesmo identificador. O arquivo foi preservado.",
                 "A different package already uses this identifier. The file was preserved.");
@@ -336,7 +328,7 @@ void Start(App& a, int action, fs::path source) {
   a.preparing_id = action == kPrepare ? target.id : std::string();
   a.stage = 0;
   if (PackageAction(action))
-    SetActivity(a, Activity::Check, action == kCheckLicense ? Tr("Verificando licença", "Checking license") : Tr("Instalando DLCs", "Installing DLCs"),
+    SetActivity(a, Activity::Check, Tr("Instalando DLCs", "Installing DLCs"),
                 Tr("Conferindo os pacotes do jogo selecionado...", "Checking packages for the selected game..."));
   else if (action == kImport)
     SetActivity(a, Activity::Import, Tr("Importando conteúdo", "Importing content"), Tr("Verificando o conjunto selecionado antes de copiar...", "Verifying the selected set before copying..."),
@@ -417,12 +409,6 @@ void Start(App& a, int action, fs::path source) {
       }
       if (PackageAction(action)) {
         const auto cancel = [&] { return a.cancel.load(); };
-        if (action == kCheckLicense) {
-          const auto state = CheckArcadePackage(target, source, Extractor(a), a.logs, cancel);
-          a.failed = state != PackageResult::NoLicense && state != PackageResult::LicensePresent;
-          finish(PackageMessage(state));
-          return;
-        }
         if (console >= a.targets.size()) throw std::runtime_error(Tr("Escolha uma dashboard.", "Choose a dashboard."));
         const auto report = InstallAddons(ProjectPaths{a.root}, a.targets[console], target, source, Extractor(a), a.logs, cancel);
         a.failed = !report.installed && !report.existing;

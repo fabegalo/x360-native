@@ -174,7 +174,7 @@ void ListPage(Ui& ui, const Frame& f, bool dashboard) {
   const bool opened = extras && a.extras_game == a.targets[a.selected].id;
   if (extras) actions.push_back(kGameExtras);
   if (removable) actions.push_back(kRemove);
-  if (opened) actions = {kDlcFile, kDlcFolder, kCheckLicense, kExtrasBack};
+  if (opened) actions = {kDlcFile, kDlcFolder, kLicenseMask, kExtrasBack};
   const bool compact = actions.size() > 5;
   const float step = s(compact ? 38 : 44);
   const float dh = std::max(s(dashboard ? 204 : 178), s(compact ? 32 : 44) + actions.size() * step);
@@ -226,8 +226,8 @@ void ListPage(Ui& ui, const Frame& f, bool dashboard) {
     description = index < a.targets.size() ?
         Tr("Destino das DLCs — ", "DLC destination — ") + DisplayName(a.targets[index]) :
         Tr("Escolha uma dashboard antes de instalar DLCs.", "Choose a dashboard before installing DLCs.");
-    description += Tr("\nUse pacotes originais. A verificação da licença XBLA não ativa o jogo completo.",
-                      "\nUse original packages. Checking the XBLA license does not activate the full game.");
+    description += Tr("\nUse pacotes originais. A máscara de licença vale só para este jogo e não altera o pacote.",
+                      "\nUse original packages. The license mask applies to this game only and does not change its package.");
   }
   ImGui::TextUnformatted(description.c_str());
   ImGui::PopTextWrapPos(); Pop();
@@ -238,7 +238,7 @@ void ListPage(Ui& ui, const Frame& f, bool dashboard) {
     Button(ui, id, i == 0 ? Kind::Primary : Kind::Secondary,
       Rect(cx + cw - s(24) - aw, detail.Min.y + s(compact ? 16 : 20) + i * step, aw, step - s(6)),
       id == kDashboards ? "dashboard" : id == kViewIssue ? "info" : id == kRemove ? "remove" : id == kAddContent || id == kImportDisc ? "add" :
-      id == kGameExtras || id == kDlcFile ? "add" : id == kDlcFolder ? "folder" : id == kCheckLicense ? "info" :
+      id == kGameExtras || id == kDlcFile ? "add" : id == kDlcFolder ? "folder" : id == kLicenseMask ? "settings" :
       id == kInsertDisc || id == kEjectDisc ? "disc" : nullptr, 2);
   }
   if (dashboard) DashboardNeeds(ui, detail);

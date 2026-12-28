@@ -56,6 +56,10 @@ int main(int argc, char** argv) {
         << arg("--kernel.user_language=") << ' ' << arg("--kernel.user_country=") << '\n';
     if (!step) SaveConsoleSettings(ProjectPaths{root.parent_path().parent_path()}, {1, 103});
   }
+  if (mode == "license") {
+    std::ofstream(root / "license-observed.txt", std::ios::app | std::ios::binary)
+        << dashboard << ' ' << arg("--kernel.license_mask=") << '|' << arg("--license_mask=") << '\n';
+  }
   if (mode == "graphics") {
     std::ofstream(root / "graphics-observed.txt", std::ios::app | std::ios::binary)
         << driver << '\n';
@@ -95,7 +99,7 @@ int main(int argc, char** argv) {
   if (dashboard && !self_return) request.path = PathUtf8(root / "game.xex");
   if (self_return && step == 1) request.kind = LaunchRequest::WindowClose;
   if (mode == "dashboard-self-invalid") request.flags = 0x200;
-  if (step == 80 || ((mode == "locale" || mode == "version" || mode == "avatar" || mode == "storage" || mode == "graphics" || mode == "discs") && step == 2)) { request.kind = LaunchRequest::WindowClose; request.path.clear(); }
+  if (step == 80 || ((mode == "locale" || mode == "license" || mode == "version" || mode == "avatar" || mode == "storage" || mode == "graphics" || mode == "discs") && step == 2)) { request.kind = LaunchRequest::WindowClose; request.path.clear(); }
   if (!dashboard && mode == "invalid-flags") request.flags = 0x200;
   if ((mode == "firmware-dashboard" && dashboard) || (mode == "firmware-child" && !dashboard)) {
     request.kind = LaunchRequest::FirmwareExit; request.flags = 5;

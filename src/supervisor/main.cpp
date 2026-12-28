@@ -33,6 +33,7 @@
 #include "session_profile.h"
 #include "renderer_settings.h"
 #include "console_settings.h"
+#include "license_settings.h"
 #include "session_progress.h"
 #include "session_window.h"
 #include "action_trace.h"
@@ -725,6 +726,7 @@ int Session(const ProjectPaths& paths, const fs::path& manifest, int timeout, bo
     // Immutable for this session, including Guide and all title transitions.
     const auto renderer_settings = diagnostic_xenos ? RendererSettings{} : LoadRendererSettings(paths);
     const auto console_settings = LoadConsoleSettings(paths);
+    const auto license_settings = LoadLicenseSettings(paths);
     SessionNotification notification(closed_event);
 #ifndef _WIN32
     // Native SDL title windows own presentation/focus on X11, Wayland and
@@ -815,6 +817,18 @@ int Session(const ProjectPaths& paths, const fs::path& manifest, int timeout, bo
       auto args = SessionConsoleArguments(SessionRendererArguments(
           SessionProfileArguments(active, skip_boot_intro && active.manifest == dashboard.manifest),
           renderer_settings), console_settings);
+      // The user's license_mask belongs to one game title, never to the dashboard.
+      const auto licensed = license_settings.titles.empty() ? catalog.end() :
+          std::find_if(catalog.begin(), catalog.end(), [&](const auto& item) {
+        return item.kind != "dashboard" && io::weakly_canonical(item.manifest) == active.manifest;
+      });
+      if (licensed != catalog.end()) {
+        const auto& title_id = licensed->title_id.empty() ? licensed->library.title_id : licensed->title_id;
+        if (const auto mask = license_settings.For(title_id)) {
+          args = SessionLicenseArguments(args, mask);
+          std::print("session: license_mask={} for title {} (user setting)\n", FormatLicenseMask(*mask), title_id);
+        }
+      }
       args.push_back("--title.game_root=" + PathUtf8(active.game_root));
       args.push_back("--app.user_root=" + PathUtf8(active.user_root));
       if (const auto discs = desktop::OpticalDiscArgument(catalog, active.game_root, tray); !discs.empty())

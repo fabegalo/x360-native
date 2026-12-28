@@ -14,6 +14,7 @@
 #include "disc_tray.h"
 #include "catalog.h"
 #include "console_settings.h"
+#include "license_settings.h"
 #include "environment.h"
 #include "renderer_settings.h"
 #include "update.h"
@@ -36,8 +37,8 @@ enum : int {
   kInsertDisc, kEjectDisc, kStartConsole, kImportDisc, kDiscGames,
   // kSwapDisc + n answers a running game that asks for disc n.
   kSwapDisc, kSwapDiscLast = kSwapDisc + 15,
-  kGameExtras, kDlcFile, kDlcFolder, kCheckLicense, kExtrasBack };
-inline bool PackageAction(int id) { return id == kDlcFile || id == kDlcFolder || id == kCheckLicense; }
+  kGameExtras, kDlcFile, kDlcFolder, kLicenseMask, kExtrasBack };
+inline bool PackageAction(int id) { return id == kDlcFile || id == kDlcFolder; }
 enum class Page { Home, Library, Import, Dashboard, Settings, Diagnostics, Storage };
 enum class Row { Ready, Preparing, Imported, Unsupported, Error, Pending, Unchecked };
 enum class Tone { Neutral, Ok, Warn, Err, Info };
@@ -50,6 +51,7 @@ struct Prompt {
   std::vector<std::string> buttons;  // first: the default/confirming answer
   bool warning = false;
   std::function<void(struct App&, int)> answer;  // button index, -1 dismissed
+  std::string* input = nullptr;  // App text edited in the question; Enter gives the first answer
 };
 // A file or folder the frontend asks the system to pick for a command.
 struct PickRequest { int command = 0; bool folder = true; std::string title; };
@@ -62,6 +64,7 @@ struct App {
   RendererSettings renderer_settings;
   bool capture_crash = false;
   ConsoleSettings console_settings;
+  LicenseSettings license_settings;
   std::vector<Target> targets;
   struct CheckedTarget { Inspection state; std::vector<std::string> library; bool added = false; };
   std::vector<CheckedTarget> checked;
@@ -71,6 +74,7 @@ struct App {
   Environment pending_environment;
   RendererSettings pending_renderer;
   ConsoleSettings pending_console;
+  LicenseSettings pending_license;
   bool pending_snapshot = false;
   PayloadStatus pending_payload;
   std::filesystem::path pending_root;
@@ -127,6 +131,7 @@ struct App {
   std::function<std::string(bool)> import_diagnostic;  // localized summary or technical import snapshot
   // Native Enhanced custom limits as typed; applied by kTimingApply.
   std::string fps_text, present_text, sharpness_text;
+  std::string license_text;  // license_mask as typed in its question
   std::optional<Prompt> prompt;
   std::optional<PickRequest> pick;
   // Frontend services; tests leave them empty.

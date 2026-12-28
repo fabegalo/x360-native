@@ -92,7 +92,7 @@ if(TARGET Catch2::Catch2WithMain)
     add_test(NAME desktop.version-from-commits COMMAND powershell -NoProfile -ExecutionPolicy Bypass
       -File ${PROJECT_SOURCE_DIR}/tests/packaging/compute_version_test.ps1)
     set_tests_properties(desktop.version-from-commits PROPERTIES LABELS project TIMEOUT 60)
-    add_test(NAME desktop.launcher-contracts COMMAND x360n_launcher_tests "[sha256],[preparation],[process],[session],[session-storage],[session-crash],[console-settings],[games-played],[avatar]")
+    add_test(NAME desktop.launcher-contracts COMMAND x360n_launcher_tests "[sha256],[preparation],[process],[session],[session-storage],[session-crash],[console-settings],[license-settings],[games-played],[avatar]")
     set_tests_properties(desktop.launcher-contracts PROPERTIES LABELS project TIMEOUT 120)
   endif()
   add_executable(x360n_desktop_tests ../../tests/desktop/catalog_test.cpp ../../tests/desktop/imported_games_test.cpp
@@ -119,7 +119,7 @@ if(TARGET Catch2::Catch2WithMain)
     add_dependencies(x360n_desktop_tests x360n-extract)
   endif()
   if(X360_DESKTOP_ONLY)
-    target_sources(x360n_desktop_tests PRIVATE ../../tests/supervisor/console_settings_test.cpp)
+    target_sources(x360n_desktop_tests PRIVATE ../../tests/supervisor/console_settings_test.cpp ../../tests/supervisor/license_settings_test.cpp)
     target_sources(x360n_desktop_tests PRIVATE ../../tests/supervisor/session_test.cpp ../../tests/supervisor/xex_identity_test.cpp ../../tests/supervisor/renderer_settings_test.cpp)
     # Path lengths, Unicode, links, UNC and deep working folders on every packaged system.
     add_executable(x360n_test_child ../../tests/supervisor/test_child.cpp)

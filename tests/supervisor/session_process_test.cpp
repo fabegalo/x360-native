@@ -3,6 +3,7 @@
 #include "child_process.h"
 #include "session_profile.h"
 #include "console_settings.h"
+#include "license_settings.h"
 #include "renderer_settings.h"
 #include "preparation_fixture.h"
 #include "scratch.h"
@@ -206,6 +207,28 @@ TEST_CASE("console preferences survive title handoffs and reload on session rest
   INFO(Read(f.root / "out.log"));
   REQUIRE(result.exit_code == 0);
   CHECK(Read(f.paths.inputs() / "console-observed.txt") == "9 13\n9 13\n9 13\n1 103\n1 103\n1 103\n");
+}
+TEST_CASE("a title's license mask reaches only that game and default passes nothing", "[license-settings][cli]") {
+  Fixture f("license");
+  const auto manifest = f.root / "titles/game/game_manifest.toml";
+  const auto hash = DigestFile(f.paths.inputs() / "game.xex")->sha256;
+  std::ofstream(manifest.parent_path() / "preparation.toml")
+      << "label='Game fixture'\nlimitations='Synthetic session test'\nkind='game'\n"
+      << "[[files]]\npath='game.xex'\nsource_name='game.xex'\nsha256='" << hash << "'\n"
+      << "[library]\ntitle_id='584108B7'\ncontent_type='000D0000'\nfile_name='fixture'\n"
+      << "display_name='Game fixture'\nsource_sha256='" << hash << "'\n";
+  WriteTestReceipt(f.paths, "game", manifest, f.paths.build() / ("game" + ExecutableSuffix()), {f.paths.inputs() / "game.xex"});
+  const auto observed = [&](LicenseSettings settings) {
+    fs::remove(f.paths.inputs() / "license-observed.txt");
+    SaveLicenseSettings(f.paths, settings);
+    const auto result = f.Run();
+    INFO(Read(f.root / "err.log"));
+    REQUIRE(result.exit_code == 0);
+    return Read(f.paths.inputs() / "license-observed.txt");
+  };
+  CHECK(observed({{{"584108B7", 0x80000001}}}) == "1 |\n0 2147483649|\n1 |\n");
+  CHECK(observed({{{"12345678", 1}}}) == "1 |\n0 |\n1 |\n");
+  CHECK(observed({}) == "1 |\n0 |\n1 |\n");
 }
 TEST_CASE("session dashboard version reaches the game and dashboard return", "[games-played][cli]") {
   for (const auto* version : {"2.0.6717.0", "2.0.17559.0"}) {

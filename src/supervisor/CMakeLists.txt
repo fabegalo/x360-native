@@ -12,6 +12,7 @@ add_library(x360n_core STATIC
     session_profile.cpp
     renderer_settings.cpp
     console_settings.cpp
+    license_settings.cpp
     session_window.cpp
     workspace_lease.cpp
 )

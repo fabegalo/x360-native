@@ -981,7 +981,7 @@ TEST_CASE("library package actions keep the selected game and preparation", "[la
   REQUIRE(Enabled(a, kGameExtras));
   Command(a, kGameExtras);
   CHECK(a.extras_game == game.id);
-  for (int action : {kDlcFile, kDlcFolder, kCheckLicense}) {
+  for (int action : {kDlcFile, kDlcFolder}) {
     Command(a, action);
     REQUIRE(a.pick);
     CHECK(a.pick->folder == (action == kDlcFolder));
@@ -993,31 +993,94 @@ TEST_CASE("library package actions keep the selected game and preparation", "[la
   Command(a, kExtrasBack);
   CHECK(a.extras_game.empty());
 }
-TEST_CASE("check the local Arcade game through the original package prompt", "[.local-arcade-package]") {
-  const auto* root = std::getenv("X360N_LIBRARY_ROOT");
-  const auto* title = std::getenv("X360N_ARCADE_ID");
-  REQUIRE(root); REQUIRE(title);
-  const auto targets = ReadCatalog(ProjectPaths{PathFromUtf8(root)});
-  auto game = std::find_if(targets.begin(), targets.end(), [&](const Target& t) {
-    return InGameLibrary(t) && t.title_id == title && !t.arcade_package.empty();
-  });
-  REQUIRE(game != targets.end());
-  Frontend f;
-  f.Seed(f.TargetFixture());
+TEST_CASE("the license mask is edited, kept and restored for one game", "[launcher-ui][license-settings]") {
+  Frontend f; f.Seed(f.TargetFixture());
   auto& a = f.app;
-  a.self = CurrentExecutablePath();
-  a.targets.push_back(*game); a.checked.resize(2); a.checked[1].added = true;
+  for (const char* id : {"584108B7", "12345678"}) {
+    Target game;
+    game.id = game.catalog_id = id; game.catalogued = true; game.title_id = id;
+    game.label = game.label_en = "Arcade"; game.library.content_type = "000D0000";
+    a.targets.push_back(game);
+  }
+  a.checked.resize(3); a.checked[1].added = a.checked[2].added = true;
   a.games = true; a.home = false; a.selected = 1;
   InspectSelected(a);
   Command(a, kGameExtras);
-  Command(a, kCheckLicense);
+  const auto edit = [&](const char* text, int button) {
+    Command(a, kLicenseMask);
+    REQUIRE(a.prompt);
+    REQUIRE(a.prompt->input == &a.license_text);
+    if (text) a.license_text = text;
+    Answer(a, button);
+  };
+  CHECK(Label(a, kLicenseMask) == "Máscara de licença: padrão");
+  edit("1", 1);   // cancelled
+  edit("1", -1);  // dismissed
+  CHECK_FALSE(fs::exists(f.paths.local() / "licenses.toml"));
+  edit("0x80000001", 0);
+  CHECK_FALSE(a.prompt);
+  CHECK(LoadLicenseSettings(f.paths).For("584108B7") == 0x80000001u);
+  CHECK(Label(a, kLicenseMask) == "Máscara de licença: 0x80000001");
+  // Another game keeps the default; its own value does not disturb the first.
+  a.selected = 2;
+  CHECK(Label(a, kLicenseMask) == "Máscara de licença: padrão");
+  edit("0", 0);  // an explicit zero is a choice, not the default
+  CHECK(LoadLicenseSettings(f.paths) == LicenseSettings{{{"12345678", 0}, {"584108B7", 0x80000001}}});
+  a.selected = 1;
+  // A refused value saves nothing and asks again with the typed text.
+  edit("4294967296", 0);
   REQUIRE(a.prompt);
-  Answer(a, 0);
-  REQUIRE(f.Until([&]{ return !a.busy; }, 45000));
-  std::cout << a.activity_text << '\n';
-  REQUIRE_FALSE(a.failed);
-  CHECK(a.last_action == kCheckLicense);
+  CHECK(a.license_text == "4294967296");
+  CHECK(a.prompt->text.starts_with("Valor inválido"));
+  Answer(a, 1);
+  CHECK(LoadLicenseSettings(f.paths).For("584108B7") == 0x80000001u);
+  Command(a, kLicenseMask);
+  CHECK(a.license_text == "0x80000001");
+  Answer(a, 2);  // restore the default
+  CHECK(LoadLicenseSettings(f.paths) == LicenseSettings{{{"12345678", 0}}});
+  CHECK(Label(a, kLicenseMask) == "Máscara de licença: padrão");
   CHECK(a.selected == 1);
+  CHECK_FALSE(a.busy);
+  CHECK_FALSE(a.pick);
+}
+TEST_CASE("the license mask question shows its field and answers", "[launcher-layout][license-settings]") {
+  for (const bool en : {false, true}) for (const float scale : {1.0f, 1.5f}) {
+    Frontend f; f.Seed(f.TargetFixture());
+    Headless headless;
+    ui::Ui view(f.app);
+    view.upload = ui::UpdateSoftTexture;
+    view.record = true;
+    english = en;
+    ui::ApplyStyle(scale);
+    Command(f.app, kGames);
+    ApplyPreview(f.app, 8);
+    Command(f.app, kGameExtras);
+    REQUIRE(Enabled(f.app, kLicenseMask));
+    Command(f.app, kLicenseMask);
+    REQUIRE(f.app.prompt);
+    f.app.license_text = "0x80000001";
+    for (int frame = 0; frame != 4; ++frame) headless.Frame(view, 1000 * scale, 700 * scale);
+    CHECK(f.app.license_text == "0x80000001");
+    std::vector<ui::Placed> shown;
+    bool field = false;
+    for (const auto& c : view.placed) {
+      field = field || (c.kind == "edit" && c.text == "0x80000001");
+      if ((c.kind == "edit" && c.text == "0x80000001") ||
+          (c.kind == "button" && std::ranges::find(f.app.prompt->buttons, c.text) != f.app.prompt->buttons.end())) shown.push_back(c);
+    }
+    CHECK(field);
+    CHECK(shown.size() == 4);
+    for (size_t i = 0; i < shown.size(); ++i) {
+      CHECK(shown[i].rect.Min.y >= 0); CHECK(shown[i].rect.Max.y <= 700 * scale);
+      CHECK(shown[i].need <= shown[i].rect.GetWidth() + 0.5f);
+      for (size_t j = i + 1; j < shown.size(); ++j) CHECK_FALSE(Overlap(shown[i].rect, shown[j].rect));
+    }
+    if (const auto* capture = std::getenv("X360N_LAYOUT_CAPTURE")) {
+      fs::create_directories(capture);
+      headless.Capture(fs::path(capture) / ("license-mask-" + std::to_string(int(scale * 100)) + (en ? "-en.png" : "-pt.png")));
+    }
+  }
+  english = false;
 }
 TEST_CASE("launcher installs a package into the chosen dashboard through both pickers", "[.local-dlc-picker]") {
   Frontend f;

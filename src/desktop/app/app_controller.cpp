@@ -634,6 +634,7 @@ void Load(App& a, const fs::path& root, InspectionMode mode) {
         a.pending_environment = CheckEnvironment(root);
         a.pending_renderer = root.empty() ? RendererSettings{} : LoadRendererSettings(ProjectPaths{root});
         a.pending_console = root.empty() ? ConsoleSettings{} : LoadConsoleSettings(ProjectPaths{root});
+        a.pending_license = root.empty() ? LicenseSettings{} : LoadLicenseSettings(ProjectPaths{root});
         a.pending_supervisor_available = io::is_regular_file(Supervisor(a));
         a.pending_targets = root.empty() ? std::vector<Target>{} : ReadCatalog(ProjectPaths{root});
         a.pending_checked = CheckContents(root, a.pending_targets, mode);
@@ -684,6 +685,7 @@ void OnInspected(App& a, const std::string& error) {
     a.environment = std::move(a.pending_environment);
     a.renderer_settings = a.pending_renderer;
     a.console_settings = a.pending_console;
+    a.license_settings = a.pending_license;
     a.supervisor_available = a.pending_supervisor_available;
     Load(a, a.root);
     StartHints(a);
@@ -791,9 +793,6 @@ void OnFinished(App& a, std::string text) {
   if (a.failed) {
     a.result = cancelled ? 2 : 3;
     a.result_title = cancelled ? Tr("Operação cancelada", "Operation cancelled") : Tr("Não foi possível concluir", "Could not finish");
-  } else if (a.last_action == kCheckLicense) {
-    a.result = 2;
-    a.result_title = Tr("Licença do jogo", "Game license");
   } else if (a.importing && !a.import_recognized) {
     a.result = 2; a.result_title = Tr("Nenhum conteúdo importado", "Nothing was imported");
   } else if (a.importing && a.import_incomplete) {
@@ -948,7 +947,7 @@ bool Enabled(const App& a, int id) {
     case kApiVulkan: return configured && (!windows || native);
     case kRemove: return !a.busy && !a.initializing && Removable(a);
     case kExtrasBack: return !a.busy;
-    case kGameExtras: case kDlcFile: case kDlcFolder: case kCheckLicense:
+    case kGameExtras: case kDlcFile: case kDlcFolder: case kLicenseMask:
       return configured && !a.initializing && has && InGameLibrary(a.targets[a.selected]) &&
           a.targets[a.selected].import_error.empty() && !a.targets[a.selected].title_id.empty();
     case kInsertDisc: return !a.busy && !a.initializing && has && InsertableDisc(a.targets[a.selected]) &&
@@ -1032,7 +1031,6 @@ std::string Label(const App& a, int id) {
        {kSettings, "Configurações", "Settings"}, {kImportFolder, "Escolher pasta", "Choose folder"},
        {kGameExtras, "DLCs e licença", "DLCs & license"}, {kExtrasBack, "Voltar ao jogo", "Back to game"},
        {kDlcFile, "Instalar DLC", "Install DLC"}, {kDlcFolder, "Instalar pasta de DLCs", "Install DLC folder"},
-       {kCheckLicense, "Verificar licença XBLA", "Check XBLA license"},
        {kDashboards, "Dashboard", "Dashboard"}, {kGames, "Biblioteca", "Library"}, {kHome, "Início", "Home"},
        {kImportPage, "Importar", "Import"}, {kAddContent, "Adicionar conteúdo", "Add content"}, {kLibrary, "Ver biblioteca", "View library"},
        {kFilter0, "Todos", "All"}, {kFilter1, "Prontos", "Ready"}, {kFilter2, "Preparar", "To prepare"}, {kFilter3, "Atenção", "Attention"}, {kFilter4, "Discos", "Discs"},
@@ -1067,6 +1065,10 @@ std::string Label(const App& a, int id) {
     return Tr("Importar disco", "Import disc") + (missing.empty() ? std::string() : " " + std::to_string(missing.front()));
   }
   if (id == kViewIssue) return a.chip_tone == Tone::Err ? Tr("Ver erro", "View error") : Tr("Ver detalhes", "View details");
+  if (id == kLicenseMask) {
+    const auto mask = a.selected < a.targets.size() ? a.license_settings.For(a.targets[a.selected].title_id) : std::nullopt;
+    return Tr("Máscara de licença: ", "License mask: ") + (mask ? FormatLicenseMask(*mask) : Tr("padrão", "default"));
+  }
   if (id == kLanguage) return english ? "Language: English" : "Idioma: Português";
   if (id == kUpdate) return a.update ? Tr("Instalar ", "Install ") + a.update->version : std::string();
   for (const auto& t : texts) if (t.id == id) return Tr(t.pt, t.en);
@@ -1099,6 +1101,29 @@ void ChangeRenderer(App& a, const RendererSettings& settings) {
 uint32_t Number(const std::string& text) {
   if (text.empty() || text.size() > 3 || text.find_first_not_of("0123456789") != std::string::npos) return UINT32_MAX;
   return uint32_t(std::stoul(text));
+}
+// Edits kernel.license_mask of one title. Only the runtime interprets the value.
+void AskLicenseMask(App& a, const std::string& title_id, const std::string& name, const std::string& error = {}) {
+  a.prompt = Prompt{Tr("Máscara de licença", "License mask"),
+    (error.empty() ? std::string() : error + "\n\n") + name + " (" + title_id + ")\n\n" +
+    Tr("Valor de license_mask que o runtime informa ao jogo quando ele consulta suas licenças. Use um número decimal ou hexadecimal, de 0 a 0xFFFFFFFF, só com as licenças que você possui.\n\n"
+       "O pacote do jogo e a licença gravada nele não são alterados. A mudança vale para este título a partir da próxima sessão.",
+       "The license_mask value the runtime reports when the game asks for its licenses. Enter a decimal or hexadecimal number from 0 to 0xFFFFFFFF, only for licenses you own.\n\n"
+       "The game package and the license stored in it are not changed. The change applies to this title from the next session."),
+    {Tr("Salvar", "Save"), Tr("Cancelar", "Cancel"), Tr("Usar padrão", "Use default")}, false,
+    [title_id, name](App& app, int choice) {
+      if ((choice != 0 && choice != 2) || app.busy || app.root.empty()) return;
+      auto settings = app.license_settings;
+      if (choice == 2) settings.titles.erase(title_id);
+      else if (const auto mask = ParseLicenseMask(app.license_text)) settings.titles[title_id] = *mask;
+      else {
+        AskLicenseMask(app, title_id, name, Tr("Valor inválido. Exemplos: 0, 1 ou 0x1.", "Invalid value. Examples: 0, 1 or 0x1."));
+        return;
+      }
+      WorkspaceLease lease(ProjectPaths{app.root});
+      SaveLicenseSettings(ProjectPaths{app.root}, settings);
+      app.license_settings = std::move(settings);
+    }, &a.license_text};
 }
 void Prepare(App& a) {
   if (!a.environment.toolchain) {
@@ -1246,30 +1271,23 @@ void Command(App& a, int id) {
       if (Enabled(a, id)) a.extras_game = id == kExtrasBack ? std::string{} : a.targets[a.selected].id;
       return;
     }
+    if (id == kLicenseMask) {
+      if (!Enabled(a, id)) return;
+      const auto& game = a.targets[a.selected];
+      const auto mask = a.license_settings.For(game.title_id);
+      a.license_text = mask ? FormatLicenseMask(*mask) : std::string();
+      AskLicenseMask(a, game.title_id, DisplayName(game));
+      return;
+    }
     if (PackageAction(id)) {
       if (!Enabled(a, id)) return;
-      if (id == kCheckLicense && !a.targets[a.selected].arcade_package.empty()) {
-        const auto& game = a.targets[a.selected];
-        a.prompt = Prompt{Tr("Verificar licença XBLA", "Check XBLA license"),
-          Tr("Conferir os dados de licença do pacote original de ", "Check the original package license data for ") +
-          DisplayName(game) + Tr("? A verificação não ativa o jogo.", "? This check does not activate the game."),
-          {Tr("Verificar", "Check"), Tr("Outro arquivo", "Other file"), Tr("Cancelar", "Cancel")}, false,
-          [target = game.id](App& app, int choice) {
-            if (!Enabled(app, kCheckLicense) || app.targets[app.selected].id != target) return;
-            if (!choice) Start(app, kCheckLicense, app.targets[app.selected].arcade_package);
-            if (choice == 1) app.pick = PickRequest{kCheckLicense, false,
-                Tr("Selecione o pacote original do jogo Arcade", "Select the original Arcade game package")};
-          }};
-        return;
-      }
-      if (id != kCheckLicense && ConsoleDashboard(a, a.targets.size()) >= a.targets.size()) {
+      if (ConsoleDashboard(a, a.targets.size()) >= a.targets.size()) {
         a.prompt = Prompt{"x360-native", Tr("Selecione uma dashboard para definir onde instalar as DLCs.", "Select a dashboard to choose where to install DLCs."),
           {Tr("Escolher dashboard", "Choose dashboard"), Tr("Cancelar", "Cancel")}, false,
           [](App& app, int choice) { if (!choice) Command(app, kDashboards); }};
         return;
       }
       a.pick = PickRequest{id, id == kDlcFolder,
-        id == kCheckLicense ? Tr("Selecione o pacote original do jogo Arcade", "Select the original Arcade game package") :
         id == kDlcFolder ? Tr("Escolha a pasta com pacotes de DLC", "Choose the folder with DLC packages") :
                            Tr("Escolha o pacote original da DLC", "Choose the original DLC package")};
       return;
