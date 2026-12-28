@@ -258,6 +258,7 @@ TEST_CASE("a folder reimport before AOT preserves package routing only for ident
   const auto games = ReadCatalog(f.paths);
   REQUIRE(games.size() == 1);
   REQUIRE(games.front().library.content_type == "000D0000");
+  CHECK(games.front().arcade_package == package);
   auto source = f.source;
   std::string expected = "000D0000";
   SECTION("folder without container metadata") {}
@@ -278,6 +279,7 @@ TEST_CASE("a folder reimport before AOT preserves package routing only for ident
   const auto entry = std::find_if(catalog.begin(), catalog.end(), [&](const auto& t) { return t.id == current; });
   REQUIRE(entry != catalog.end());
   CHECK(entry->library.content_type == expected);
+  CHECK(entry->arcade_package == (expected == "000D0000" ? package : fs::path{}));
   GenerateAotProject(f.paths, *entry);
   const auto session = LoadSessionProfile(f.paths, entry->manifest, false);
   CHECK(session.library_relative_xex.parent_path().parent_path().filename() == expected);

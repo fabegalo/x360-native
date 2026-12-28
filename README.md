@@ -26,6 +26,10 @@ Windows x64 with Direct3D 12 has demonstrated the full route from Dashboard 1755
 2. Launch `x360-native.exe` on Windows or `./x360-native` from a terminal on Linux or macOS. Keep `data/` beside the launcher.
 3. Import Dashboard 17559, both console fonts and your game. Prepare the dashboard and the title locally, then launch the dashboard. The first preparation may download build tools with your consent.
 
+For add-ons, select your dashboard, then open **Library → game → DLCs & license**. Choose **Install DLC** for an original Xbox 360 marketplace package or **Install DLC folder** for a collection. The launcher checks the game ID and skips unrelated files. Start the game from that dashboard. Some add-ons require a particular game update or license.
+
+**Check XBLA license** compares the original Arcade package with the imported game and reports license data. It cannot verify a purchase or activate a trial.
+
 Use only files you have permission to use. Games, console firmware and keys are not included.
 
 [Compatibility](docs/compatibility.md) · [Dashboard](docs/dashboard.md) · [Saves](docs/save-storage.md) · [Performance](docs/performance.md) · [Documentation](docs/README.md) · [Contributing](CONTRIBUTING.md)

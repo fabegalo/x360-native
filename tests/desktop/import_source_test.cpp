@@ -1,6 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include "../../src/content/import_source.h"
 #include "../../src/content/catalog.h"
+#include "../../src/content/addons.h"
 #include "sha256.h"
 #include "../supervisor/scratch.h"
 #include <rex/filesystem/stfs.h>
@@ -45,6 +46,67 @@ fs::path LocalExtractor() {
   const auto* path=std::getenv("X360N_TEST_EXTRACTOR");
   return path ? PathFromUtf8(path) : fs::path(X360N_CONTENT_EXE);
 }
+}
+TEST_CASE("library installs only complete matching add-ons and checks the original Arcade executable", "[desktop][addons]") {
+  Scratch s;
+  ProjectPaths paths{s.root};
+  Target dashboard, game;
+  dashboard.session = true; dashboard.kind = "dashboard"; dashboard.user_root = s.root / "user";
+  game.catalogued = true; game.catalog_id = "catalog"; game.title_id = "12345678"; game.game_root = s.root / "base";
+  game.inputs = {{game.game_root / "default.xex", "default.xex", Sha256Hex({reinterpret_cast<const uint8_t*>("game"),4}), {}}};
+  const auto source = s.root / "folder", file = source / "nested" / "original";
+  const auto store = dashboard.user_root / "Packages";
+  const auto installed = store / "0000000000000000/12345678/00000002" / ("AB" + std::string(38, '0'));
+  auto package = Stfs(rex::filesystem::XContentPackageType::kLive);
+  package[0x32C] = char(0xAB);
+  package[0x347] = 2;
+  package[0x352] = 0x30;
+  package[0x379] = 0x24;
+  package.replace(0x360, 4, "\x12\x34\x56\x78", 4);
+  auto install = [&] { return InstallAddons(paths, dashboard, game, source, LocalExtractor(), s.root); };
+  SECTION("folder, repeat, conflict and unrelated title") {
+    Write(file, package);
+    auto wrong = package; wrong[0x360] = 1;
+    Write(source / "other", wrong);
+    Write(source / "short", package.substr(0, package.size()-1));
+    auto result = install();
+    REQUIRE(result.installed == 1);
+    CHECK(result.skipped == 2);
+    REQUIRE(fs::is_regular_file(installed));
+    const auto hash = DigestFile(file)->sha256;
+    CHECK(DigestFile(installed)->sha256 == hash);
+    fs::rename(file, source / "renamed");
+    CHECK(install().existing == 1);
+    package.back() ^= 1;
+    Write(source / "renamed", package);
+    CHECK(InstallAddons(paths, dashboard, game, source / "renamed", LocalExtractor(), s.root).result == PackageResult::Conflict);
+    CHECK(DigestFile(installed)->sha256 == hash);
+  }
+  SECTION("reject unreadable STFS and cancelled copy") {
+    package.replace(0xB000, 0x1000, 0x1000, '\0');
+    Write(file, package);
+    CHECK(install().installed == 0);
+    CHECK_FALSE(fs::exists(installed));
+    int checks = 0;
+    CHECK_THROWS(InstallAddons(paths, dashboard, game, file, LocalExtractor(), s.root, [&]{ return ++checks >= 2; }));
+    CHECK_FALSE(fs::exists(installed));
+    CHECK_FALSE(fs::exists(store / (installed.filename().string() + ".incoming")));
+  }
+  SECTION("metadata and even matching title id never substitute for an entitlement") {
+    auto check = [&] { Write(file, package); return CheckArcadePackage(game, file, LocalExtractor(), s.root); };
+    CHECK(check() == PackageResult::NotArcade);
+    package[0x345] = 0x0D; package[0x347] = 0;
+    CHECK(check() == PackageResult::NoLicense);
+    package[0x237] = 1;
+    CHECK(check() == PackageResult::NoLicense);
+    package[0x23B] = 1;
+    CHECK(check() == PackageResult::LicensePresent);
+    package[0xC000] ^= 1;
+    CHECK(check() == PackageResult::WrongGame);
+    package[0x360] = 1;
+    CHECK(check() == PackageResult::WrongTitle);
+    CHECK_FALSE(fs::exists(store));
+  }
 }
 TEST_CASE("desktop extracts ISO and extensionless CON LIVE PIRS before verified import", "[desktop][extraction]") {
   Scratch s; std::string bytes; std::string name="original";

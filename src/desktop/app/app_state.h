@@ -35,7 +35,9 @@ enum : int {
   kCleanLogs, kCleanPreparation, kDeleteUserData, kApplyCleanup, kResetFilters,
   kInsertDisc, kEjectDisc, kStartConsole, kImportDisc, kDiscGames,
   // kSwapDisc + n answers a running game that asks for disc n.
-  kSwapDisc, kSwapDiscLast = kSwapDisc + 15 };
+  kSwapDisc, kSwapDiscLast = kSwapDisc + 15,
+  kGameExtras, kDlcFile, kDlcFolder, kCheckLicense, kExtrasBack };
+inline bool PackageAction(int id) { return id == kDlcFile || id == kDlcFolder || id == kCheckLicense; }
 enum class Page { Home, Library, Import, Dashboard, Settings, Diagnostics, Storage };
 enum class Row { Ready, Preparing, Imported, Unsupported, Error, Pending, Unchecked };
 enum class Tone { Neutral, Ok, Warn, Err, Info };
@@ -99,6 +101,7 @@ struct App {
   bool import_recognized = false;
   bool import_incomplete = false;
   std::string imported_id;
+  std::string extras_game;
   // The game disc left in the console drive for the next sessions (target id).
   std::string tray_disc;
   // The running game stopped to have its disc changed; disc_inserting was sent and not answered yet.

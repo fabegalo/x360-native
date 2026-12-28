@@ -169,8 +169,15 @@ void ListPage(Ui& ui, const Frame& f, bool dashboard) {
     actions.push_back(DiscInTray(a, a.targets[a.selected]) ? kEjectDisc : kInsertDisc);
   const auto discs = !dashboard && a.selected < a.targets.size() ? DiscsOf(a, a.targets[a.selected]) : GameDiscs{};
   if (!discs.missing.empty()) actions.insert(actions.begin() + 1, kImportDisc);
+  const bool extras = !dashboard && a.selected < a.targets.size() &&
+      InGameLibrary(a.targets[a.selected]) && !a.targets[a.selected].title_id.empty();
+  const bool opened = extras && a.extras_game == a.targets[a.selected].id;
+  if (extras) actions.push_back(kGameExtras);
   if (removable) actions.push_back(kRemove);
-  const float dh = std::max(s(dashboard ? 204 : 178), s(44) + actions.size() * s(44));
+  if (opened) actions = {kDlcFile, kDlcFolder, kCheckLicense, kExtrasBack};
+  const bool compact = actions.size() > 5;
+  const float step = s(compact ? 38 : 44);
+  const float dh = std::max(s(dashboard ? 204 : 178), s(compact ? 32 : 44) + actions.size() * step);
   const float row_h = s(76), content_h = float(a.rows.size()) * row_h;
   const float list_h = std::min(content_h + s(8), std::max(row_h, f.bottom - dh - s(12) - top));
   const ImRect list = Rect(cx, top, cw, list_h);
@@ -213,15 +220,25 @@ void ListPage(Ui& ui, const Frame& f, bool dashboard) {
   ImGui::BeginChild("selection-status", message.GetSize(), ImGuiChildFlags_None, ImGuiWindowFlags_NoBackground);
   Push(Font::Body);
   ImGui::PushTextWrapPos(0);
-  ImGui::TextUnformatted(a.status.c_str());
+  auto description = a.status;
+  if (opened) {
+    const auto index = ConsoleDashboard(a, a.targets.size());
+    description = index < a.targets.size() ?
+        Tr("Destino das DLCs — ", "DLC destination — ") + DisplayName(a.targets[index]) :
+        Tr("Escolha uma dashboard antes de instalar DLCs.", "Choose a dashboard before installing DLCs.");
+    description += Tr("\nUse pacotes originais. A verificação da licença XBLA não ativa o jogo completo.",
+                      "\nUse original packages. Checking the XBLA license does not activate the full game.");
+  }
+  ImGui::TextUnformatted(description.c_str());
   ImGui::PopTextWrapPos(); Pop();
   ImGui::EndChild();
-  ui.Place(0, message, "scroll-text", a.status);
+  ui.Place(0, message, "scroll-text", description);
   for (size_t i = 0; i < actions.size(); ++i) {
     const int id = actions[i];
     Button(ui, id, i == 0 ? Kind::Primary : Kind::Secondary,
-      Rect(cx + cw - s(24) - aw, detail.Min.y + s(20) + i * s(44), aw, s(38)),
+      Rect(cx + cw - s(24) - aw, detail.Min.y + s(compact ? 16 : 20) + i * step, aw, step - s(6)),
       id == kDashboards ? "dashboard" : id == kViewIssue ? "info" : id == kRemove ? "remove" : id == kAddContent || id == kImportDisc ? "add" :
+      id == kGameExtras || id == kDlcFile ? "add" : id == kDlcFolder ? "folder" : id == kCheckLicense ? "info" :
       id == kInsertDisc || id == kEjectDisc ? "disc" : nullptr, 2);
   }
   if (dashboard) DashboardNeeds(ui, detail);

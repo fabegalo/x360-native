@@ -6,6 +6,7 @@
 #include <sstream>
 #include "action_trace.h"
 #include "app_controller.h"
+#include "addons.h"
 #include "child_process.h"
 #include "digest_batch.h"
 #include "host_platform.h"
@@ -295,6 +296,30 @@ int PreparationStage(const std::string& line) {
   return -1;
 }
 
+static std::string PackageMessage(PackageResult result) {
+  switch (result) {
+    case PackageResult::WrongTitle:
+      return Tr("O pacote pertence a outro jogo.", "The package belongs to another game.");
+    case PackageResult::WrongGame:
+      return Tr("O executável difere da versão importada.", "The executable differs from the imported version.");
+    case PackageResult::NotArcade:
+      return Tr("Escolha o pacote do jogo Xbox Live Arcade, não uma DLC.", "Choose the Xbox Live Arcade game package, not an add-on.");
+    case PackageResult::NoLicense:
+      return Tr("Pacote do jogo confirmado. Nenhuma licença ativa detectada. O jogo completo não foi ativado.",
+                "Game package matched. No active license detected. The full game was not activated.");
+    case PackageResult::LicensePresent:
+      return Tr("O pacote corresponde ao jogo e contém dados de licença. Não foi possível confirmar a titularidade para ativar o jogo completo.",
+                "The package matches the game and contains license data. Ownership could not be verified to activate the full game.");
+    case PackageResult::Conflict:
+      return Tr("Já existe um pacote diferente com o mesmo identificador. O arquivo foi preservado.",
+                "A different package already uses this identifier. The file was preserved.");
+    case PackageResult::Limit:
+      return Tr("Selecione uma pasta menor com as DLCs deste jogo.", "Choose a smaller folder with DLCs for this game.");
+    case PackageResult::Unavailable:
+      return Tr("Confira o espaço livre, as permissões e o extrator do launcher.", "Check free space, permissions and the launcher extractor.");
+    default: return Tr("Escolha um pacote Xbox 360 original e completo.", "Choose a complete original Xbox 360 package.");
+  }
+}
 void Start(App& a, int action, fs::path source) {
   ActionTrace trace("ui.start");
   if (a.busy || (action != kImport && a.selected >= a.targets.size())) return;
@@ -310,7 +335,10 @@ void Start(App& a, int action, fs::path source) {
   a.pending_snapshot = false;
   a.preparing_id = action == kPrepare ? target.id : std::string();
   a.stage = 0;
-  if (action == kImport)
+  if (PackageAction(action))
+    SetActivity(a, Activity::Check, action == kCheckLicense ? Tr("Verificando licença", "Checking license") : Tr("Instalando DLCs", "Installing DLCs"),
+                Tr("Conferindo os pacotes do jogo selecionado...", "Checking packages for the selected game..."));
+  else if (action == kImport)
     SetActivity(a, Activity::Import, Tr("Importando conteúdo", "Importing content"), Tr("Verificando o conjunto selecionado antes de copiar...", "Verifying the selected set before copying..."),
       {Tr("Extração", "Extraction"), Tr("Verificação", "Verification"), Tr("Importação", "Import")});
   else if (action == kLaunch)
@@ -332,7 +360,8 @@ void Start(App& a, int action, fs::path source) {
   // A removed or changed import leaves the drive empty rather than failing the session.
   const auto tray = std::find_if(a.targets.begin(), a.targets.end(), [&](const auto& t) { return t.id == a.tray_disc; });
   const std::string tray_disc = tray != a.targets.end() && InsertableDisc(*tray) ? a.tray_disc : std::string();
-  a.worker = std::thread([&a, target, action, source, capture_crash, tray_disc] {
+  const auto console = ConsoleDashboard(a, a.targets.size());
+  a.worker = std::thread([&a, target, action, source, capture_crash, tray_disc, console] {
     auto progress = [&a](std::string text) { Post(a, [text = std::move(text)](App& app) { OnProgress(app, text); }); };
     auto verify_target = [&] {
       if (!a.pending_snapshot) { a.pending_targets = a.targets; a.pending_checked = a.checked; }
@@ -362,7 +391,7 @@ void Start(App& a, int action, fs::path source) {
     auto finish = [&](const std::string& message, std::function<std::string(bool)> describe_import = {}) {
       ActionTrace trace("operation.finish");
       // Session completion must never wait for an unrelated catalog/hash scan.
-      try { if (action != kLaunch && action != kVerifyTarget && !a.cancel.load()) {
+      try { if (action != kLaunch && action != kVerifyTarget && !PackageAction(action) && !a.cancel.load()) {
         DigestBatch batch([&a] { return a.cancel.load(); });
         a.pending_targets = action == kImport || action == kRemove ? ReadCatalog(ProjectPaths{a.root}) : a.targets;
         a.pending_checked = CheckContents(a.root, a.pending_targets, InspectionMode::Preview);
@@ -385,6 +414,29 @@ void Start(App& a, int action, fs::path source) {
         VerifyDistribution(a.self.parent_path());
         if (!InspectEnvironment(Payload(a), a.root).current)
           throw std::runtime_error("Esta instalação precisa ser atualizada. Selecione novamente o ambiente em Configurações. Seus jogos e dados serão preservados.");
+      }
+      if (PackageAction(action)) {
+        const auto cancel = [&] { return a.cancel.load(); };
+        if (action == kCheckLicense) {
+          const auto state = CheckArcadePackage(target, source, Extractor(a), a.logs, cancel);
+          a.failed = state != PackageResult::NoLicense && state != PackageResult::LicensePresent;
+          finish(PackageMessage(state));
+          return;
+        }
+        if (console >= a.targets.size()) throw std::runtime_error(Tr("Escolha uma dashboard.", "Choose a dashboard."));
+        const auto report = InstallAddons(ProjectPaths{a.root}, a.targets[console], target, source, Extractor(a), a.logs, cancel);
+        a.failed = !report.installed && !report.existing;
+        std::string message = Tr("Instaladas: ", "Installed: ") + std::to_string(report.installed) +
+            Tr(" · Já instaladas: ", " · Already installed: ") + std::to_string(report.existing) +
+            Tr(" · Ignoradas: ", " · Skipped: ") + std::to_string(report.skipped);
+        if (report.skipped || a.failed) message += "\n" + PackageMessage(report.result);
+        else message += Tr("\nAbra o jogo pela dashboard selecionada.", "\nOpen the game from the selected dashboard.");
+        if (!report.names.empty()) {
+          io::ofstream names(a.logs / "installed-packages.txt", std::ios::binary);
+          for (const auto& name : report.names) names << name << '\n';
+        }
+        finish(message);
+        return;
       }
       if (action == kRemove) {
         // A multi-disc game goes whole: its later discs first, so a failure keeps it listed.

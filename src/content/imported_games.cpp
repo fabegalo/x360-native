@@ -317,6 +317,8 @@ std::string ImportGame(const ProjectPaths& paths, const std::vector<Target>& tar
       if (type.size() == 8 && type.find_first_not_of("0123456789ABCDEF") == std::string::npos) {
         record["package_title_id"] = identity.title_id;
         record["content_type"] = type;
+        if (type == "000D0000" && old.contains("source") && old["source"].is_string())
+          record["arcade_package"] = old.value("arcade_package", old["source"].get<std::string>());
       }
     }
     if (record["name"] == "") record["name"] = old.value("name", "");
@@ -375,6 +377,9 @@ void ReadImportedGames(const ProjectPaths& paths, std::vector<Target>& targets) 
         t.inputs.push_back({t.game_root / rel, Utf8(rel.filename()), hash, rel});
       }
       t.title_id = r.at("title_id"); t.version = r.at("version"); t.media_id = r.at("media_id");
+      if (r.value("content_type", "") == "000D0000" && r.value("package_title_id", "") == t.title_id &&
+          r.contains("source") && r["source"].is_string())
+        t.arcade_package = PathFromUtf8(r.value("arcade_package", r["source"].get<std::string>()));
       t.base_version = r.value("base_version", std::string{}); t.region = r.value("region", std::string{});
       t.disc_number = r.value("disc_number", 0u); t.disc_count = r.value("disc_count", 0u);
       t.original_name = r.at("original_name");
@@ -401,6 +406,7 @@ void ReadImportedGames(const ProjectPaths& paths, std::vector<Target>& targets) 
         existing.disc_number = t.disc_number; existing.disc_count = t.disc_count;
         existing.thumbnail = t.thumbnail; existing.thumbnail_sha256 = t.thumbnail_sha256;
         existing.catalog_id = t.catalog_id;
+        existing.arcade_package = t.arcade_package;
         existing.label = existing.label_en = t.label;
         continue;
       }

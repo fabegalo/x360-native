@@ -38,6 +38,7 @@ struct Target {
   // Package icon recorded at import (content-addressed in .local/catalog/thumbnails).
   std::filesystem::path thumbnail;
   std::string thumbnail_sha256;
+  std::filesystem::path arcade_package;  // Original location, for explicit read-only package checks.
 };
 struct InspectionIssue {
   enum Kind { Detail, MissingComponent, ChangedComponent, PrepareRequired, MissingRuntime, Interrupted, StalePreparation };

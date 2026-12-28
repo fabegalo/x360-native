@@ -26,6 +26,10 @@ No Windows x64 com Direct3D 12, já foi possível abrir um jogo pela dashboard 1
 2. Abra `x360-native.exe` no Windows ou execute `./x360-native` pelo terminal no Linux ou macOS. Mantenha `data/` ao lado do aplicativo.
 3. Importe a dashboard 17559, as duas fontes do console e seu jogo. Prepare a dashboard e o título no PC e inicie a dashboard. A primeira preparação pode baixar ferramentas de compilação com sua autorização.
 
+Para instalar complementos, selecione a dashboard e abra **Biblioteca → jogo → DLCs e licença**. Escolha **Instalar DLC** para um pacote original do Marketplace do Xbox 360 ou **Instalar pasta de DLCs** para vários. O launcher confere o identificador do jogo e ignora os arquivos de outros títulos. Inicie o jogo por essa dashboard. Algumas DLCs exigem uma atualização específica do jogo ou uma licença.
+
+**Verificar licença XBLA** compara o pacote Arcade original com o jogo importado e informa se há dados de licença. Essa verificação não confirma uma compra nem ativa a versão completa.
+
 Use somente arquivos que você tem autorização para usar. O projeto não inclui jogos, firmware do console ou chaves.
 
 [Compatibilidade](docs/compatibility.md) · [Dashboard](docs/dashboard.md) · [Saves](docs/save-storage.md) · [Desempenho](docs/performance.md) · [Documentação](docs/README.md) · [Contribuir](CONTRIBUTING.md)

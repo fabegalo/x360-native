@@ -666,6 +666,7 @@ void SavePreferences(const App& a) {
   out << (english ? "en" : "pt") << '\n' << (portable ? "." : Utf8(a.root)) << '\n' << a.tray_disc << '\n';
 }
 void Navigate(App& a, int id) {
+  a.extras_game.clear();
   a.result = 0;
   a.home = id == kHome; a.games = id == kGames || id == kLibrary;
   a.import_view = id == kImportPage || id == kAddContent;
@@ -756,7 +757,7 @@ void OnFinished(App& a, std::string text) {
   // adopts that verified state, so intact files lead to Prepare again.
   const bool verified = a.pending_snapshot && !a.cancel.load();
   AdoptSnapshot(a);
-  if ((a.last_action == kLaunch && a.failed && !a.launch_verified) || a.cancel.load()) {
+  if ((a.last_action == kLaunch && a.failed && !a.launch_verified) || (a.cancel.load() && !PackageAction(a.last_action))) {
     const auto index = IndexOf(a, a.operation_target);
     if (index < a.targets.size()) {
       auto& state = a.checked.at(index).state;
@@ -790,6 +791,9 @@ void OnFinished(App& a, std::string text) {
   if (a.failed) {
     a.result = cancelled ? 2 : 3;
     a.result_title = cancelled ? Tr("Operação cancelada", "Operation cancelled") : Tr("Não foi possível concluir", "Could not finish");
+  } else if (a.last_action == kCheckLicense) {
+    a.result = 2;
+    a.result_title = Tr("Licença do jogo", "Game license");
   } else if (a.importing && !a.import_recognized) {
     a.result = 2; a.result_title = Tr("Nenhum conteúdo importado", "Nothing was imported");
   } else if (a.importing && a.import_incomplete) {
@@ -798,12 +802,13 @@ void OnFinished(App& a, std::string text) {
     a.result = 1;
     a.result_title = a.importing ? Tr("Importação concluída", "Import finished") :
       a.last_action == kLaunch ? Tr("Sessão encerrada", "Session ended") :
+      PackageAction(a.last_action) ? Tr("DLCs do jogo", "Game add-ons") :
       a.last_action == kVerifyTarget ? Tr("Verificação concluída", "Verification finished") :
       a.last_action == kRemove ? Tr("Jogo removido", "Game removed") :
       a.last_action == kInstall ? Tr("Instalador encerrado", "Installer closed") : Tr("Preparação concluída", "Preparation finished");
   }
   a.activity_text = cancelled ? Tr("A operação foi cancelada. Você pode tentar novamente.", "The operation was cancelled. You can try again.") :
-    a.failed ? Tr("Consulte o Diagnóstico para ver o motivo e tente novamente.", "Check Diagnostics for the cause and try again.") : text;
+    a.failed && !PackageAction(a.last_action) ? Tr("Consulte o Diagnóstico para ver o motivo e tente novamente.", "Check Diagnostics for the cause and try again.") : text;
   if (const auto* title = a.failed && !cancelled && a.last_action == kLaunch ? UnpreparedTitle(a, text) : nullptr) {
     a.result_title = Tr("Falta preparar o jogo", "The game is not prepared");
     a.activity_text = DisplayName(*title) +
@@ -942,6 +947,10 @@ bool Enabled(const App& a, int id) {
     // Windows: Vulkan is an experimental API (Xenos or Native); Linux/macOS: the default.
     case kApiVulkan: return configured && (!windows || native);
     case kRemove: return !a.busy && !a.initializing && Removable(a);
+    case kExtrasBack: return !a.busy;
+    case kGameExtras: case kDlcFile: case kDlcFolder: case kCheckLicense:
+      return configured && !a.initializing && has && InGameLibrary(a.targets[a.selected]) &&
+          a.targets[a.selected].import_error.empty() && !a.targets[a.selected].title_id.empty();
     case kInsertDisc: return !a.busy && !a.initializing && has && InsertableDisc(a.targets[a.selected]) &&
                              a.targets[a.selected].id != a.tray_disc;
     case kEjectDisc: return !a.busy && !a.tray_disc.empty();
@@ -1021,6 +1030,9 @@ std::string Label(const App& a, int id) {
        {kCleanLogs, "Limpar logs", "Clear logs"}, {kCleanPreparation, "Excluir preparação", "Delete preparation"},
        {kDeleteUserData, "Excluir perfis e saves", "Delete profiles and saves"}, {kApplyCleanup, "Excluindo arquivos", "Deleting files"},
        {kSettings, "Configurações", "Settings"}, {kImportFolder, "Escolher pasta", "Choose folder"},
+       {kGameExtras, "DLCs e licença", "DLCs & license"}, {kExtrasBack, "Voltar ao jogo", "Back to game"},
+       {kDlcFile, "Instalar DLC", "Install DLC"}, {kDlcFolder, "Instalar pasta de DLCs", "Install DLC folder"},
+       {kCheckLicense, "Verificar licença XBLA", "Check XBLA license"},
        {kDashboards, "Dashboard", "Dashboard"}, {kGames, "Biblioteca", "Library"}, {kHome, "Início", "Home"},
        {kImportPage, "Importar", "Import"}, {kAddContent, "Adicionar conteúdo", "Add content"}, {kLibrary, "Ver biblioteca", "View library"},
        {kFilter0, "Todos", "All"}, {kFilter1, "Prontos", "Ready"}, {kFilter2, "Preparar", "To prepare"}, {kFilter3, "Atenção", "Attention"}, {kFilter4, "Discos", "Discs"},
@@ -1230,6 +1242,38 @@ void Command(App& a, int id) {
     }
     if (id == kResetFilters) { a.filter = 0; SetQuery(a, {}); return; }
     if (id == kDiscGames) { Navigate(a, kLibrary); a.query.clear(); a.filter = kFilter4 - kFilter0; Load(a, a.root); return; }
+    if (id == kExtrasBack || id == kGameExtras) {
+      if (Enabled(a, id)) a.extras_game = id == kExtrasBack ? std::string{} : a.targets[a.selected].id;
+      return;
+    }
+    if (PackageAction(id)) {
+      if (!Enabled(a, id)) return;
+      if (id == kCheckLicense && !a.targets[a.selected].arcade_package.empty()) {
+        const auto& game = a.targets[a.selected];
+        a.prompt = Prompt{Tr("Verificar licença XBLA", "Check XBLA license"),
+          Tr("Conferir os dados de licença do pacote original de ", "Check the original package license data for ") +
+          DisplayName(game) + Tr("? A verificação não ativa o jogo.", "? This check does not activate the game."),
+          {Tr("Verificar", "Check"), Tr("Outro arquivo", "Other file"), Tr("Cancelar", "Cancel")}, false,
+          [target = game.id](App& app, int choice) {
+            if (!Enabled(app, kCheckLicense) || app.targets[app.selected].id != target) return;
+            if (!choice) Start(app, kCheckLicense, app.targets[app.selected].arcade_package);
+            if (choice == 1) app.pick = PickRequest{kCheckLicense, false,
+                Tr("Selecione o pacote original do jogo Arcade", "Select the original Arcade game package")};
+          }};
+        return;
+      }
+      if (id != kCheckLicense && ConsoleDashboard(a, a.targets.size()) >= a.targets.size()) {
+        a.prompt = Prompt{"x360-native", Tr("Selecione uma dashboard para definir onde instalar as DLCs.", "Select a dashboard to choose where to install DLCs."),
+          {Tr("Escolher dashboard", "Choose dashboard"), Tr("Cancelar", "Cancel")}, false,
+          [](App& app, int choice) { if (!choice) Command(app, kDashboards); }};
+        return;
+      }
+      a.pick = PickRequest{id, id == kDlcFolder,
+        id == kCheckLicense ? Tr("Selecione o pacote original do jogo Arcade", "Select the original Arcade game package") :
+        id == kDlcFolder ? Tr("Escolha a pasta com pacotes de DLC", "Choose the folder with DLC packages") :
+                           Tr("Escolha o pacote original da DLC", "Choose the original DLC package")};
+      return;
+    }
     if (id == kImportDisc) {
       if (!Enabled(a, id)) return;
       const auto& t = a.targets[a.selected];
@@ -1290,6 +1334,15 @@ void Command(App& a, int id) {
         StartStorageOperation(a, a.last_action, a.last_source);
       else if (a.last_action == kRestoreBackup) Command(a, kRestoreBackup);
       else if (a.last_action == kUpdate) StartUpdate(a);
+      else if (PackageAction(a.last_action)) {
+        const auto index = IndexOf(a, a.operation_target);
+        if (index >= a.targets.size()) return;
+        Navigate(a, kGames);
+        a.selected = index;
+        a.extras_game = a.operation_target;
+        InspectSelected(a);
+        Command(a, a.last_action);
+      }
       else if (a.last_action == kImport && !a.last_source.empty()) Start(a, kImport, a.last_source);
       else if (a.last_action == kPrepare || a.last_action == kLaunch || a.last_action == kVerifyTarget) {
         const auto index = IndexOf(a, a.operation_target);
@@ -1320,6 +1373,7 @@ void Command(App& a, int id) {
 }
 void SelectRow(App& a, size_t row) {
   if (row < a.rows.size()) {
+    if (a.selected != a.rows[row]) a.extras_game.clear();
     a.selected = a.rows[row];
     if (!a.games && a.targets[a.selected].session) a.console_dashboard = a.targets[a.selected].id;
     Guard(a, [&] { InspectSelected(a); });
@@ -1344,6 +1398,10 @@ void Picked(App& a, int command, const fs::path& path) {
   a.pick.reset();
   if (path.empty()) return;
   Guard(a, [&] {
+    if (PackageAction(command)) {
+      if (Enabled(a, command) && a.extras_game == a.targets[a.selected].id) Start(a, command, path);
+      return;
+    }
     if (command == kImport) { Start(a, kImport, path); return; }
     if (command == kBackupUserData || command == kSelectBackup) { if (Enabled(a, command)) StartStorageOperation(a, command, path); return; }
     if (command == kStorage) {

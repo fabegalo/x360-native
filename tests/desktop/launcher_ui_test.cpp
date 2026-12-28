@@ -968,6 +968,98 @@ TEST_CASE("opening a disc that is not prepared names it and says what to do", "[
   CHECK(f.app.result_title == "Falta preparar o jogo");
   CHECK(f.app.activity_text.find("Forza Motorsport 3, disco 2 de 2, precisa ser preparado") != std::string::npos);
 }
+TEST_CASE("library package actions keep the selected game and preparation", "[launcher-ui][addons]") {
+  Frontend f; f.Seed(f.TargetFixture());
+  auto& a = f.app;
+  Target game;
+  game.id = game.catalog_id = "arcade"; game.catalogued = true; game.title_id = "12345678";
+  game.label = game.label_en = "Arcade"; game.library.content_type = "000D0000";
+  a.targets.push_back(game); a.checked.resize(2); a.checked[1].added = true;
+  a.games = true; a.home = false; a.selected = 1;
+  a.console_dashboard = a.targets.front().id;
+  InspectSelected(a);
+  REQUIRE(Enabled(a, kGameExtras));
+  Command(a, kGameExtras);
+  CHECK(a.extras_game == game.id);
+  for (int action : {kDlcFile, kDlcFolder, kCheckLicense}) {
+    Command(a, action);
+    REQUIRE(a.pick);
+    CHECK(a.pick->folder == (action == kDlcFolder));
+    CHECK(a.pick->command == action);
+    Picked(a, action, {});
+    CHECK_FALSE(a.busy);
+    CHECK(a.selected == 1);
+  }
+  Command(a, kExtrasBack);
+  CHECK(a.extras_game.empty());
+}
+TEST_CASE("check the local Arcade game through the original package prompt", "[.local-arcade-package]") {
+  const auto* root = std::getenv("X360N_LIBRARY_ROOT");
+  const auto* title = std::getenv("X360N_ARCADE_ID");
+  REQUIRE(root); REQUIRE(title);
+  const auto targets = ReadCatalog(ProjectPaths{PathFromUtf8(root)});
+  auto game = std::find_if(targets.begin(), targets.end(), [&](const Target& t) {
+    return InGameLibrary(t) && t.title_id == title && !t.arcade_package.empty();
+  });
+  REQUIRE(game != targets.end());
+  Frontend f;
+  f.Seed(f.TargetFixture());
+  auto& a = f.app;
+  a.self = CurrentExecutablePath();
+  a.targets.push_back(*game); a.checked.resize(2); a.checked[1].added = true;
+  a.games = true; a.home = false; a.selected = 1;
+  InspectSelected(a);
+  Command(a, kGameExtras);
+  Command(a, kCheckLicense);
+  REQUIRE(a.prompt);
+  Answer(a, 0);
+  REQUIRE(f.Until([&]{ return !a.busy; }, 45000));
+  std::cout << a.activity_text << '\n';
+  REQUIRE_FALSE(a.failed);
+  CHECK(a.last_action == kCheckLicense);
+  CHECK(a.selected == 1);
+}
+TEST_CASE("launcher installs a package into the chosen dashboard through both pickers", "[.local-dlc-picker]") {
+  Frontend f;
+  f.Seed(f.TargetFixture());
+  auto& a = f.app;
+  a.self = CurrentExecutablePath();
+  REQUIRE(fs::is_regular_file(Extractor(a)));
+  auto& console = a.targets.front();
+  console.user_root = f.root / "selected";
+  a.console_dashboard = console.id;
+  Target game;
+  game.id = game.catalog_id = "sample"; game.catalogued = true; game.title_id = "12345678";
+  game.label = game.label_en = "Example";
+  a.targets.push_back(game); a.checked.resize(2); a.checked[1].added = true;
+  a.games = true; a.home = false; a.selected = 1;
+  InspectSelected(a);
+  const auto fixture = fs::path(X360N_SOURCE_ROOT) / "external/rexglue-sdk/tests/fixtures/filesystem/stfs_con.bin";
+  std::ifstream input(fixture, std::ios::binary);
+  std::string bytes{std::istreambuf_iterator<char>(input), {}};
+  REQUIRE(bytes.size() > 0xA000);
+  const auto be = [&](size_t offset, size_t value) {
+    for (int i = 0; i < 4; ++i) bytes[offset+i] = char(value >> (24-i*8));
+  };
+  be(0x344, 2); be(0x350, bytes.size()-0xA000); be(0x360, 0x12345678);
+  bytes[0x32C] = char(0xAB);
+  const auto source = f.root / "originals" / "package";
+  fs::create_directories(source.parent_path());
+  std::ofstream(source, std::ios::binary) << bytes;
+  const auto installed = f.root / "selected/Packages/0000000000000000/12345678/00000002" / ("AB" + std::string(38, '0'));
+  Command(a, kGameExtras);
+  for (int action : {kDlcFile, kDlcFolder}) {
+    Command(a, action);
+    REQUIRE(a.pick);
+    Picked(a, action, action == kDlcFile ? source : source.parent_path());
+    REQUIRE(f.Until([&]{ return !a.busy; }));
+    INFO(a.activity_text);
+    REQUIRE_FALSE(a.failed);
+    REQUIRE(fs::is_regular_file(installed));
+    CHECK(DigestFile(installed)->sha256 == DigestFile(source)->sha256);
+    CHECK(a.selected == 1);
+  }
+}
 TEST_CASE("the library guides the missing disc and the tray survives a restart", "[launcher-ui][launcher-discs]") {
   Frontend f; f.Seed(f.TargetFixture());
   ApplyPreview(f.app, 8);
@@ -1018,7 +1110,7 @@ TEST_CASE("launcher layout keeps controls inside the window, their cards and the
   view.record = true;
   struct PageCase { const char* name; int command; int preview; int diagnostic_tab = 0; };  // preview 6: game list, 7: empty library
   const PageCase pages[] = {{"home", kHome, 0}, {"home-setup", kHome, 7}, {"library", kGames, 7}, {"library-list", kGames, 6}, {"library-discs", kGames, 8}, {"import", kImportPage, 0},
-                            {"dashboard", kDashboards, 0}, {"settings", kSettings, 0}, {"diagnostics", kDetails, 0}, {"storage", kStoragePage, 0},
+                            {"library-addons", kGames, 8}, {"dashboard", kDashboards, 0}, {"settings", kSettings, 0}, {"diagnostics", kDetails, 0}, {"storage", kStoragePage, 0},
                             {"diagnostics-content", kDetails, 0, 1}, {"diagnostics-operation", kDetails, 0, 2}};
   struct BannerCase { const char* name; int preview; };
   const BannerCase banners[] = {{"idle", 5}, {"busy", 2}, {"error", 3}, {"imported", 4}, {"disc", 9}, {"disc-missing", 10}};
@@ -1043,6 +1135,7 @@ TEST_CASE("launcher layout keeps controls inside the window, their cards and the
       Command(f.app, kHome);
     } else if (page.preview) ApplyPreview(f.app, page.preview);
     if (page.command == kSettings || page.command == kDetails) Command(f.app, page.command);
+    if (std::string_view(page.name) == "library-addons") Command(f.app, kGameExtras);
     if (banner.preview != 5) ApplyPreview(f.app, banner.preview);
     f.app.tray_disc = expanded ? "preview_4" : "";
     view.settings_scroll = 0;
