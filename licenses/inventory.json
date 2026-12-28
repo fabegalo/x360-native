@@ -12,7 +12,9 @@
     "simde",
     "libmspack",
     "excrypt",
-    "xxHash"
+    "xxHash",
+    "zstd",
+    "smol-v"
   ],
   "attributions_sha256": "2a49e877e71288c611840d24066205a34b8aa3d16dc96035eb7ca1582bdd0742",
   "components": [
