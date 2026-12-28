@@ -94,7 +94,7 @@ class VulkanRender {
   void Unwatch(TextureEntry&);
   VkDescriptorSetLayout TextureLayout(rex::gpu::SPIRVShader*);
   VkDescriptorSet BindTextures(const rex::xenos::RegisterFile&, rex::IPhysicalMemory&,
-                               rex::gpu::SPIRVShader*);
+                               rex::gpu::SPIRVShader*, uint64_t uses_before_draw);
   void SyncTextureReads(const rex::xenos::RegisterFile&, rex::gpu::SPIRVShader*);
   void DestroyTextures();
   void InitializeDraw();

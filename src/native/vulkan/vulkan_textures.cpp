@@ -359,7 +359,8 @@ void VulkanRender::SyncTextureReads(const RegisterFile& regs, SPIRVShader* shade
     if (mip && high) SyncGuestRead(mip << 12, (layout.mips_total_extent_bytes + 3) & ~3u, 0xFF);
   }
 }
-VkDescriptorSet VulkanRender::BindTextures(const RegisterFile& regs, rex::IPhysicalMemory& memory, SPIRVShader* shader) {
+VkDescriptorSet VulkanRender::BindTextures(const RegisterFile& regs, rex::IPhysicalMemory& memory,
+                                          SPIRVShader* shader, uint64_t uses_before_draw) {
   const auto layout_handle = TextureLayout(shader);
   auto& arena = arenas_[submissions_.current_slot()];
   auto& cached = arena.texture_sets[layout_handle];
@@ -371,18 +372,21 @@ VkDescriptorSet VulkanRender::BindTextures(const RegisterFile& regs, rex::IPhysi
   const auto& bindings = shader->GetTextureBindingsAfterTranslation();
   const auto& sampler_bindings = shader->GetSamplerBindingsAfterTranslation();
   std::vector<VkDescriptorImageInfo> infos(bindings.size() + sampler_bindings.size());
-  auto transition = [&](VkImage image, uint32_t levels, uint32_t layers, bool ready) {
+  auto transition = [&](VkImage image, uint32_t levels, uint32_t layers, bool ready, bool refresh = false) {
     EndRendering();
+    constexpr VkPipelineStageFlags readers = VK_PIPELINE_STAGE_VERTEX_SHADER_BIT |
+        VK_PIPELINE_STAGE_TESSELLATION_EVALUATION_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
     VkImageMemoryBarrier barrier{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
-    barrier.srcAccessMask = ready ? VK_ACCESS_TRANSFER_WRITE_BIT : 0;
+    barrier.srcAccessMask = ready ? VK_ACCESS_TRANSFER_WRITE_BIT : refresh ? VK_ACCESS_SHADER_READ_BIT : 0;
     barrier.dstAccessMask = ready ? VK_ACCESS_SHADER_READ_BIT : VK_ACCESS_TRANSFER_WRITE_BIT;
-    barrier.oldLayout = ready ? VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL : VK_IMAGE_LAYOUT_UNDEFINED;
+    barrier.oldLayout = ready ? VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL :
+        refresh ? VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL : VK_IMAGE_LAYOUT_UNDEFINED;
     barrier.newLayout = ready ? VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL : VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
     barrier.srcQueueFamilyIndex = barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
     barrier.image = image;
     barrier.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, levels, 0, layers};
-    cmd_.PipelineBarrier(ready ? VK_PIPELINE_STAGE_TRANSFER_BIT : VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
-        ready ? VK_PIPELINE_STAGE_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_TESSELLATION_EVALUATION_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT : VK_PIPELINE_STAGE_TRANSFER_BIT,
+    cmd_.PipelineBarrier(ready ? VK_PIPELINE_STAGE_TRANSFER_BIT : refresh ? readers : VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+        ready ? readers : VK_PIPELINE_STAGE_TRANSFER_BIT,
         0, 0, nullptr, 0, nullptr, 1, &barrier);
   };
   for (size_t i = 0; i < bindings.size(); ++i) {
@@ -473,9 +477,14 @@ VkDescriptorSet VulkanRender::BindTextures(const RegisterFile& regs, rex::IPhysi
         found->second.last_use = ++texture_use_;
       } else {
         if (!scaled_.enabled()) measure();
+        // Same key means the same immutable image and view description. A
+        // barrier orders prior draws on this queue, but cannot protect a
+        // binding already selected for the draw we haven't recorded yet.
+        const bool refresh = found != textures_.end() && found->second.last_use <= uses_before_draw;
         if (found != textures_.end()) {
           Unwatch(found->second);
-          submissions_.Retain(found->second.resource);
+          if (refresh) resource = found->second.resource;
+          else submissions_.Retain(found->second.resource);
           texture_bytes_ -= found->second.resource->bytes;
           textures_.erase(found);
         }
@@ -495,8 +504,10 @@ VkDescriptorSet VulkanRender::BindTextures(const RegisterFile& regs, rex::IPhysi
           return value == 4 ? VK_COMPONENT_SWIZZLE_ZERO : value == 5 ? VK_COMPONENT_SWIZZLE_ONE :
               VkComponentSwizzle(uint32_t(VK_COMPONENT_SWIZZLE_R) + std::min(value, format.components - 1));
         };
-        resource = std::make_shared<TextureResource>(device_, image,
-            VkComponentMapping{component(0), component(1), component(2), component(3)});
+        if (!refresh) {
+          resource = std::make_shared<TextureResource>(device_, image,
+              VkComponentMapping{component(0), component(1), component(2), component(3)});
+        }
         constexpr uint64_t kBudget = 1ull << 30;
         while (!textures_.empty() && (textures_.size() >= 4096 || texture_bytes_ + resource->bytes > kBudget)) {
           auto oldest = std::min_element(textures_.begin(), textures_.end(),
@@ -524,19 +535,19 @@ VkDescriptorSet VulkanRender::BindTextures(const RegisterFile& regs, rex::IPhysi
             format.block != guest_format->block_width ? LoadShader::kUnknown : GpuLoadShader(input);
         if (!base_bytes && !mip_bytes) {
           // Only ZERO/ONE view components are sampled; no guest bytes are read.
-          transition(resource->image, levels, layers, false);
+          transition(resource->image, levels, layers, false, refresh);
           transition(resource->image, levels, layers, true);
         } else if (scaled_texture) {
           const unsigned pixel_log2 = std::countr_zero(guest_format->GetBytesPerBlock());
           if (base_bytes) ReplicateScaled(input.base, base_bytes, pixel_log2, true);
           if (mip_bytes) ReplicateScaled(input.mip, mip_bytes, pixel_log2, true);
           const ScaledSource source{input.base, base_bytes, input.mip, mip_bytes};
-          transition(resource->image, levels, layers, false);
+          transition(resource->image, levels, layers, false, refresh);
           LoadTextureGpu(PlanGpuTextureLoad(input, shader_index), resource->image, levels, format.bytes,
                          format.block, image.extent, &source);
           transition(resource->image, levels, layers, true);
         } else if (shader_index != LoadShader::kUnknown) {
-          transition(resource->image, levels, layers, false);
+          transition(resource->image, levels, layers, false, refresh);
           LoadTextureGpu(PlanGpuTextureLoad(input, shader_index), resource->image, levels, format.bytes,
                          format.block, image.extent);
           transition(resource->image, levels, layers, true);
@@ -571,7 +582,7 @@ VkDescriptorSet VulkanRender::BindTextures(const RegisterFile& regs, rex::IPhysi
           ConvertTextureCpu(input, base_source, mip_source, footprints, linear.data());
           const auto upload = Upload(linear.data(), bytes, 512);
           for (auto& copy : copies) copy.bufferOffset += upload.offset;
-          transition(resource->image, levels, layers, false);
+          transition(resource->image, levels, layers, false, refresh);
           cmd_.CopyBufferToImage(upload.buffer, resource->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
                                     uint32_t(copies.size()), copies.data());
           transition(resource->image, levels, layers, true);

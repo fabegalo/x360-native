@@ -448,8 +448,9 @@ void VulkanRender::Draw(const RegisterFile& regs, rex::IPhysicalMemory& memory, 
   if (!normalized.empty()) index_buffer = Upload(normalized.data(), normalized.size() * sizeof(uint32_t), 4);
   }
   textures_resolution_scaled_ = 0;
-  const auto vertex_textures = BindTextures(regs, memory, &vs);
-  const auto pixel_textures = BindTextures(regs, memory, ps);
+  const auto uses_before_draw = texture_use_;
+  const auto vertex_textures = BindTextures(regs, memory, &vs, uses_before_draw);
+  const auto pixel_textures = BindTextures(regs, memory, ps, uses_before_draw);
   const auto depth = draw_util::GetNormalizedDepthControl(regs);
   draw_util::HostViewport viewport;
   draw_util::GetHostViewport(settings_, regs, scale_x_, scale_y_, false, device_.GetProperties().maxViewportDimensions[0],

@@ -641,6 +641,16 @@ caiu de 126,6 para 95,6 ms em Vulkan e ficou próximo de 50 ms em D3D12.
 Essas medições não comprovam desempenho em corrida. A publicação de
 escritas da GPU continua síncrona nos pontos de observação do convidado.
 
+Contra `3baf1af`, reutilizar a imagem Vulkan após invalidar os texels
+reduziu a mediana do replay do mesmo menu de 18,87 para 9,89 ms e o P95
+de 33,21 para 23,90 ms (324 quadros aquecidos por versão, oito execuções
+alternadas). Imagem e memória coincidiram. Na janela, o tempo mediano
+dentro do renderizador passou de 17,44 para 7,79–8,32 ms. O quadro
+completo passou de 20,24 para 17,68–19,16 ms, com P95 de 30,24–30,57 ms
+contra 30,89 ms. A espera de sincronização subiu de 2,98 para 5,99–6,40 ms.
+No replay antigo de FH2, a mediana caiu de 105,91 para 55,20 ms com o
+mesmo resultado entre versões e a divergência anterior frente à captura.
+
 ## Roadmap priorizado
 
 1. Base implementada: referências, coleta opcional e patch 0072 contra false

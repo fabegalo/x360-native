@@ -159,8 +159,11 @@ void Run(rex::gpu::IXenosGraphicsDriver& gpu, rex::kernel::GuestAddressSpace& me
   auto issue = [&](const char* name, ColorFormat format, SurfaceNumberFormat numeric, const std::array<float, 4>& value,
                    uint32_t count, unsigned element_bytes, const std::vector<uint8_t>& bytes,
                    bool vertex = true, bool dynamic = false, bool fetch = false, Endian128 endian = Endian128::kNone,
-                   ucode::AluScalarOpcode scalar = ucode::AluScalarOpcode::kRetainPrev, float mulsc_operand = 0.0f) {
-    Result result{name, memory.GetPhysicalAddress(outputs) + uint32_t(expected.size()) * 4096, {}};
+                   ucode::AluScalarOpcode scalar = ucode::AluScalarOpcode::kRetainPrev, float mulsc_operand = 0.0f,
+                   size_t output = SIZE_MAX) {
+    if (output == SIZE_MAX) output = expected.size();
+    Require(output <= expected.size() && output < allocation / 4096, "probe output slot");
+    Result result{name, memory.GetPhysicalAddress(outputs) + uint32_t(output) * 4096, {}};
     result.scalar = scalar; result.input = value[3];
     result.bytes.fill(0xCD); Require(bytes.size() == count * element_bytes && bytes.size() <= result.bytes.size(), "probe expectation extent");
     std::copy(bytes.begin(), bytes.end(), result.bytes.begin());
@@ -179,7 +182,8 @@ void Run(rex::gpu::IXenosGraphicsDriver& gpu, rex::kernel::GuestAddressSpace& me
     reg::VGT_DRAW_INITIATOR draw{}; draw.prim_type = PrimitiveType::kTriangleList;
     draw.source_select = SourceSelect::kAutoIndex; draw.num_indices = vertex ? count : 3;
     words.insert(words.end(), {Packet(PM4_DRAW_INDX_2, 1), draw.value});
-    expected.push_back(result);
+    if (output == expected.size()) expected.push_back(result);
+    else expected[output] = result;
     return result.address;
   };
   auto raw = [](const std::array<float, 4>& value, unsigned repeats = 1, bool swapped = false) {
@@ -545,6 +549,22 @@ void Run(rex::gpu::IXenosGraphicsDriver& gpu, rex::kernel::GuestAddressSpace& me
          0x688, false, gpu_texel);
     issue("GPU-written integer texel is sampled", ColorFormat::k_32_32_32_32_FLOAT,
           SurfaceNumberFormat::kFloat, {.25f,.25f,0,0}, 1, 16, raw({1234,1234,1234,1234}), false);
+    // Overwrite one backing page between draws without an intervening CPU
+    // wait. Keep every sample in its own output to detect both stale data
+    // and a later upload overtaking a previous read of the same image.
+    const auto backing = expected.size();
+    for (float value : {1.f, 4.f, 2.f}) {
+      const std::array<float, 4> pixel{value, 0.5f, 0.25f, 1.f};
+      texture_sample = false;
+      const auto address = issue("rewrite sampled texture", ColorFormat::k_32_32_32_32_FLOAT,
+          SurfaceNumberFormat::kFloat, pixel, 1, 16, raw(pixel), false, false, false,
+          Endian128::kNone, ucode::AluScalarOpcode::kRetainPrev, 0.f, backing);
+      texture_sample = true;
+      bind(TextureFormat::k_32_32_32_32_FLOAT, 1, 1, false, TextureSign::kUnsigned,
+           DataDimension::k2DOrStacked, 0x688, false, address);
+      issue("sample after texture rewrite", ColorFormat::k_32_32_32_32_FLOAT, SurfaceNumberFormat::kFloat,
+            {.25f,.25f,0,0}, 1, 16, raw(pixel), false);
+    }
   } else {
   issue("pixel MEMEXPORT without color", ColorFormat::k_32_32_32_32_FLOAT, SurfaceNumberFormat::kFloat, data, 1, 16, raw(data), false);
   set(uint32_t(Register::RB_MODECONTROL), uint32_t(EDRAMMode::kNoOperation));
