@@ -16,7 +16,7 @@
     "zstd",
     "smol-v"
   ],
-  "attributions_sha256": "2a49e877e71288c611840d24066205a34b8aa3d16dc96035eb7ca1582bdd0742",
+  "attributions_sha256": "bd3a2741ada25fd959ed6eb3f367ab6f0b431d38145fbd2453d6eaaabd9dc06d",
   "components": [
     {
       "id": "xenia-canary-gpu",
