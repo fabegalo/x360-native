@@ -1,0 +1,28 @@
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="rim" x2="0" y2="1">
+      <stop stop-color="#79817c"/><stop offset=".4" stop-color="#242926"/><stop offset="1" stop-color="#101510"/>
+    </linearGradient>
+    <radialGradient id="led" cx=".45" cy=".22" r=".8">
+      <stop stop-color="#fbffb2"/><stop offset=".46" stop-color="#c3ff23"/><stop offset="1" stop-color="#79da00"/>
+    </radialGradient>
+    <radialGradient id="pearl" cx=".36" cy=".22" r=".81">
+      <stop stop-color="#fff"/><stop offset=".45" stop-color="#f6f7f8"/><stop offset=".7" stop-color="#dadddf"/>
+      <stop offset=".91" stop-color="#9ba2a6"/><stop offset=".97" stop-color="#737e83"/><stop offset="1" stop-color="#bdc5c5"/>
+    </radialGradient>
+    <radialGradient id="groove" cx=".5" cy=".3" r=".65">
+      <stop stop-color="#a9ef00"/><stop offset=".49" stop-color="#6bc000"/><stop offset=".82" stop-color="#378900"/><stop offset="1" stop-color="#174700"/>
+    </radialGradient>
+    <path id="shell" d="M62 52Q86 33 128 62Q170 33 194 52A100 100 0 0 0 62 52Z
+      M56 58C66 52 86 66 106 87C73 124 45 167 52 192A100 100 0 0 1 56 58Z
+      M200 58C190 52 170 66 150 87C183 124 211 167 204 192A100 100 0 0 0 200 58Z
+      M59 200C60 180 98 137 128 114C158 137 196 180 197 200A100 100 0 0 1 59 200Z"/>
+  </defs>
+  <circle cx="128" cy="128" r="125" fill="url(#rim)"/>
+  <circle cx="128" cy="128" r="121" fill="#17200f"/>
+  <circle cx="128" cy="128" r="114" fill="none" stroke="url(#led)" stroke-width="11"
+          stroke-dasharray="165.07 14" stroke-dashoffset="-7"/>
+  <circle cx="128" cy="128" r="100" fill="url(#groove)"/>
+  <use xlink:href="#shell" fill="url(#pearl)" stroke="#364722" stroke-opacity=".45" stroke-width="1.5"/>
+  <path d="M71 49Q94 44 128 68Q162 44 185 49Q163 48 128 76Q93 48 71 49" fill="#427e00" opacity=".65"/>
+</svg>
