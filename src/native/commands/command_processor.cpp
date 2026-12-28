@@ -66,6 +66,7 @@ void CommandProcessor::CompleteGuestWrites(GuestSync source, uint32_t opcode) {
 bool CommandProcessor::SetupContext() {
   try {
     active_processor = this;
+    zpd_counting_ = false;
     const auto quality = GetNativeQualitySettings();
     // Fetch offsets of resolution-scaled textures stay in guest texels, as on
     // the console. Host-texel offsets (the SDK default) give GPU-side texture
@@ -251,7 +252,7 @@ namespace xenos = rex::xenos;
       scanout_->Draw(*query_regs, physical_memory_, GetActiveVertexShader(), nullptr, primitive, count,
           indices ? &native_indices : nullptr,
           query_only ? DrawPurpose::kVisibilityWithVertexExports : DrawPurpose::kVisibility);
-      const auto visible = scanout_->ReadSampleCounts(occlusion_queries_.active() != 0);
+      const auto visible = scanout_->ReadSampleCounts(zpd_counting_);
       scanout_->SetSampleCounts(saved, false);
       visibility_queries_.Accumulate(viz.viz_query_id, (visible[4] | visible[5]) != 0);
       if (query_only) return true;
@@ -298,21 +299,16 @@ namespace xenos = rex::xenos;
       throw std::runtime_error("Native ZPD: unsupported event initiator");
     WriteRegister(static_cast<uint32_t>(rex::xenos::Register::VGT_EVENT_INITIATOR), initiator & 0x3F);
     const auto address = register_file_->values[static_cast<uint32_t>(rex::xenos::Register::RB_SAMPLE_COUNT_ADDR)];
-    if ((address & 3) || uint64_t(address) + sizeof(SampleCounts) > 0x20000000)
-      throw std::runtime_error("Native ZPD: report outside aligned guest physical memory");
-    // Earlier resolves may alias the report. Publish those first, then observe
-    // the driver's pending token and retire real GPU counters before writing.
+    if (!ZpdReportEnabled(address)) return true;
+    // Match Xenos QueueZPDReport: each event snapshots cumulative counters
+    // and starts the next interval. A pending token only means the guest is
+    // waiting. Native always retires real GPU work before publishing.
     CompleteGuestWrites(kGuestSyncEvent, xenos::PM4_EVENT_WRITE_ZPD);
-    SampleCounts report;
-    auto read = physical_memory_.CopyFromPhysical(address, std::as_writable_bytes(std::span(report)));
-    if (!read) throw std::runtime_error(read.error().GetDescription());
-    const bool end = OcclusionQueries::IsEnd(report);
-    const bool counting_after = occlusion_queries_.CountingAfter(end);
-    report = scanout_->ReadSampleCounts(counting_after);
+    const auto report = scanout_->ReadSampleCounts(true);
     // The canonical physical writer publishes the report to every watched alias.
     auto written = physical_memory_.CopyToPhysical(address, std::as_bytes(std::span(report)));
     if (!written) throw std::runtime_error(written.error().GetDescription());
-    occlusion_queries_.Commit(end);
+    zpd_counting_ = true;
     return true;
   } catch (const std::exception& e) { Unsupported(e.what()); }
 }

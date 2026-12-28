@@ -40,7 +40,7 @@ class CommandProcessor final : public rex::gpu::CommandProcessor {
  private:
   ScanoutFactory factory_;
   std::unique_ptr<ScanoutBackend> scanout_;
-  OcclusionQueries occlusion_queries_;
+  bool zpd_counting_ = false;
   VisibilityQueries visibility_queries_;
   mutable bool draw_visibility_failed_ = false;
   // Generic Native Enhanced frame rate (no title timing profile).

@@ -25,7 +25,7 @@ struct BackendCounters {
   uint64_t submissions = 0, fence_waits = 0, fence_wait_ns = 0, gpu_busy_ns = 0;
 };
 // EDRAM bytes then the 32-byte sample counter tail, and whether sample
-// counting (an open ZPD query) is active for the following draws.
+// counting has started for the following draws.
 struct EdramSnapshot {
   std::vector<uint8_t> bytes;
   bool sample_counting = false;
@@ -56,7 +56,7 @@ class ScanoutBackend {
       rex::xenos::PrimitiveType, uint32_t, const DrawIndices*, DrawPurpose = DrawPurpose::kGuest) = 0;
   virtual void Resolve(const rex::xenos::RegisterFile&, rex::IPhysicalMemory&) = 0;
   // Snapshot cumulative guest sample counters, waiting for counted work only.
-  // No shader instrumentation is used when no query remains active.
+  // The first ZPD snapshot enables counting for subsequent draws.
   virtual SampleCounts ReadSampleCounts(bool counting_after) = 0;
   // Query probes use a private counter interval and restore the preceding ZPD
   // snapshot. Visibility accumulation is boolean OR, so heavy overdraw cannot

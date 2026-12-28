@@ -90,11 +90,15 @@ void Run(rex::gpu::IXenosGraphicsDriver& gpu, rex::kernel::GuestAddressSpace& me
   draw.source_select = SourceSelect::kAutoIndex; draw.num_indices = 3;
   uint32_t draw_condition = 0;
   auto issue_draw = [&] { words.insert(words.end(), {Packet(PM4_DRAW_INDX, 2), draw_condition, draw.value}); };
-  struct Case { const char* name; std::array<uint32_t, 8> expected; };
+  struct Case {
+    const char* name;
+    std::array<uint32_t, 8> expected;
+    uint32_t gap_samples = 0;
+  };
   std::vector<Case> cases;
   auto query = [&](const char* name, uint32_t pass, uint32_t zfail, uint32_t stencilfail, unsigned draws = 1) {
     const uint32_t address = memory.GetPhysicalAddress(reports) + uint32_t(cases.size()) * 64;
-    // END sentinel is big endian, while the eight GPU counters are little endian.
+    // Pending sentinel is big endian, while the eight GPU counters are little endian.
     auto* end = memory.TranslatePhysical<uint32_t*>(address + 32); end[4] = 0xEDFEFFFF;
     set(uint32_t(Register::RB_SAMPLE_COUNT_ADDR), address);
     words.insert(words.end(), {Packet(PM4_EVENT_WRITE_ZPD, 1), ZPASS_DONE});
@@ -107,8 +111,9 @@ void Run(rex::gpu::IXenosGraphicsDriver& gpu, rex::kernel::GuestAddressSpace& me
     reg::RB_SURFACE_INFO surface{}; surface.surface_pitch = 80; surface.msaa_samples = MSAASamples(samples);
     set(uint32_t(Register::RB_SURFACE_INFO), surface.value);
     set(uint32_t(Register::RB_DEPTHCONTROL), 0);
-    issue_draw(); // OFF variant must not contribute to the next query.
+    issue_draw(); // Included in the next baseline, excluded from its delta.
     query(samples == 0 ? "1x visible" : samples == 1 ? "2x visible" : "4x visible", pixels << samples, 0, 0);
+    cases.back().gap_samples = pixels << samples;
     reg::RB_DEPTHCONTROL depth{}; depth.z_enable = 1; depth.zfunc = CompareFunction::kNever;
     set(uint32_t(Register::RB_DEPTHCONTROL), depth.value);
     query("early depth rejects", 0, pixels << samples, 0);
@@ -176,6 +181,13 @@ void Run(rex::gpu::IXenosGraphicsDriver& gpu, rex::kernel::GuestAddressSpace& me
   edge(outer, true); issue_draw(); edge(inner, true);
   cases.push_back({"overlapping outer", {pixels * 8, 0, 0, 0, pixels * 8, 0, 0, 0}});
   cases.push_back({"overlapping inner", {pixels * 8, 0, 0, 0, pixels * 8, 0, 0, 0}});
+  // A driver can await both snapshots. The token in the destination
+  // doesn't encode an END packet. Also exercise a run with no intervening draws.
+  for (unsigned draws : {1u, 0u}) {
+    const auto address = memory.GetPhysicalAddress(reports) + uint32_t(cases.size()) * 64;
+    memory.TranslatePhysical<uint32_t*>(address)[4] = 0xEDFEFFFF;
+    query(draws ? "consecutive pending snapshots" : "empty pending interval", pixels * 4 * draws, 0, 0, draws);
+  }
   words.insert(words.end(), {Packet(PM4_MEM_WRITE, 2), memory.GetPhysicalAddress(done), 1});
   Require(words.size() * 4 < 65536, "probe command capacity");
   for (size_t i = 0; i < words.size(); ++i)
@@ -217,10 +229,15 @@ void Run(rex::gpu::IXenosGraphicsDriver& gpu, rex::kernel::GuestAddressSpace& me
       if constexpr (kXenos) {
         if (!(c & 1)) passed &= delta + (end[c + 1] - begin[c + 1]) == cases[i].expected[c];
       } else passed &= delta == cases[i].expected[c];
-      // Draws outside a query must neither instrument shaders nor advance the
-      // counters. Counter snapshots remain cumulative between query intervals.
-      // Canary snapshots free-running counters, including draws between queries.
-      if (!kXenos && i && i < consecutive_cases) passed &= begin[c] == (begin - 8)[c];
+      // Between two reports the counters must advance by precisely the
+      // extra visible draw at each MSAA change, including across pending reports.
+      if (i && i < consecutive_cases) {
+        const auto* previous = begin - 8;
+        const uint32_t gap = (c == 0 || c == 4) ? cases[i].gap_samples : 0;
+        if constexpr (kXenos) {
+          if (!(c & 1)) passed &= begin[c] + begin[c + 1] - previous[c] - previous[c + 1] == gap;
+        } else passed &= begin[c] - previous[c] == gap;
+      }
     }
     std::cout << '\n';
   }
