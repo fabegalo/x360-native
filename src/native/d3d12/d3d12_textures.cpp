@@ -104,10 +104,9 @@ D3D12Render::TextureTables D3D12Render::BindTextures(const RegisterFile& r, rex:
         unused.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
         if (binding.dimension == FetchOpDimension::k3DOrStacked) {
           unused.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE3D; unused.Texture3D.MipLevels = 1;
-        } else if (binding.dimension == FetchOpDimension::kCube) {
-          unused.ViewDimension = D3D12_SRV_DIMENSION_TEXTURECUBE; unused.TextureCube.MipLevels = 1;
         } else {
-          unused.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DARRAY; unused.Texture2DArray.MipLevels = 1; unused.Texture2DArray.ArraySize = 1;
+          unused.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DARRAY; unused.Texture2DArray.MipLevels = 1;
+          unused.Texture2DArray.ArraySize = binding.dimension == FetchOpDimension::kCube ? 6 : 1;
         }
         indices.at(binding.bindless_descriptor_index) = TextureView(nullptr, unused);
         continue;
@@ -135,9 +134,8 @@ D3D12Render::TextureTables D3D12Render::BindTextures(const RegisterFile& r, rex:
       D3D12_SHADER_RESOURCE_VIEW_DESC view{}; view.Format = format;
       if (host_volume) {
         view.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE3D; view.Texture3D.MipLevels = levels;
-      } else if (cube) {
-        view.ViewDimension = D3D12_SRV_DIMENSION_TEXTURECUBE; view.TextureCube.MipLevels = levels;
       } else {
+        // DXBC selects cube faces explicitly from a Texture2DArray.
         view.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DARRAY; view.Texture2DArray.MipLevels = levels; view.Texture2DArray.ArraySize = array_size;
       }
       unsigned components = 4;

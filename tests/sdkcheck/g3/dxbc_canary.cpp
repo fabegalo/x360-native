@@ -52,6 +52,7 @@ struct Op {
   bool scalar_min = false, scalar_max = false;
   bool physical_mask = false;
   bool clear_bit_one = false, clear_low_pair = false, insert_high_bits = false;
+  dxbc::ResourceDimension resource_dimension = dxbc::ResourceDimension::kUnknown;
 };
 
 std::vector<Op> ProgramOps(const std::vector<uint8_t>& blob) {
@@ -70,6 +71,8 @@ std::vector<Op> ProgramOps(const std::vector<uint8_t>& blob) {
       if (opcode == 0x35) length = words[at + 1];  // customdata
       if (!length) break;
       Op op{opcode, false, false};
+      if (opcode == static_cast<uint32_t>(dxbc::Opcode::kDclResource))
+        op.resource_dimension = static_cast<dxbc::ResourceDimension>((words[at] >> 11) & 0x1F);
       for (uint32_t w = at + 1; w < at + length && w < end; ++w) {
         op.half |= words[w] == std::bit_cast<uint32_t>(0.5f);
         op.minus_half |= words[w] == std::bit_cast<uint32_t>(-0.5f);
@@ -322,6 +325,15 @@ int main(int argc, char** argv) {
                                                   : "normalized Z clamped");
       check(translated && CountLayerClamps(translation.GetTranslatedBinary()) >= 1, name);
     }
+  }
+  {
+    const auto ops = ProgramOps(Translate(Microcode(false, false, xenos::FetchOpDimension::kCube)));
+    bool array = false, cube = false;
+    for (const auto& op : ops) {
+      array |= op.resource_dimension == dxbc::ResourceDimension::kTexture2DArray;
+      cube |= op.resource_dimension == dxbc::ResourceDimension::kTextureCube;
+    }
+    check(array && !cube, "DXBC cube faces use the Native D3D12 2D array view");
   }
   {
     const auto blob = Translate(Microcode(true, false, xenos::FetchOpDimension::k2D));

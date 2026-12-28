@@ -116,7 +116,7 @@ struct VulkanRender::TextureResource {
   VkDeviceMemory memory = VK_NULL_HANDLE;
   VkImageView view = VK_NULL_HANDLE;
   VkDeviceSize bytes = 0;
-  TextureResource(const Device& d, VkImageCreateInfo info, VkImageViewType type, VkComponentMapping swizzle)
+  TextureResource(const Device& d, VkImageCreateInfo info, VkComponentMapping swizzle)
       : device(d) {
     const auto& fn = device.GetFunctions();
     CheckVulkan(fn.vkCreateImage(device.GetDevice(), &info, nullptr, &image), "create Native texture");
@@ -133,7 +133,10 @@ struct VulkanRender::TextureResource {
       CheckVulkan(fn.vkBindImageMemory(device.GetDevice(), image, memory, 0), "bind Native texture");
       VkImageViewCreateInfo view_info{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
       view_info.image = image;
-      view_info.viewType = type;
+      // The SPIR-V translator selects the cube face as an array layer.
+      // Both live and null textures must match the shader's OpTypeImage.
+      view_info.viewType = info.imageType == VK_IMAGE_TYPE_3D ? VK_IMAGE_VIEW_TYPE_3D
+                                                             : VK_IMAGE_VIEW_TYPE_2D_ARRAY;
       view_info.format = info.format;
       view_info.components = swizzle;
       view_info.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, info.mipLevels, 0, info.arrayLayers};
@@ -403,7 +406,6 @@ VkDescriptorSet VulkanRender::BindTextures(const RegisterFile& regs, rex::IPhysi
       auto& null = null_textures_[kind];
       if (!null) {
         VkImageCreateInfo image{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
-        image.flags = kind == 2 ? VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT : 0;
         image.imageType = kind == 1 ? VK_IMAGE_TYPE_3D : VK_IMAGE_TYPE_2D;
         image.format = VK_FORMAT_R8G8B8A8_UNORM;
         image.extent = {1, 1, 1};
@@ -411,8 +413,7 @@ VkDescriptorSet VulkanRender::BindTextures(const RegisterFile& regs, rex::IPhysi
         image.arrayLayers = kind == 2 ? 6 : 1;
         image.samples = VK_SAMPLE_COUNT_1_BIT;
         image.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
-        null = std::make_shared<TextureResource>(device_, image, kind == 2 ? VK_IMAGE_VIEW_TYPE_CUBE :
-            kind == 1 ? VK_IMAGE_VIEW_TYPE_3D : VK_IMAGE_VIEW_TYPE_2D_ARRAY, VkComponentMapping{});
+        null = std::make_shared<TextureResource>(device_, image, VkComponentMapping{});
         transition(null->image, 1, image.arrayLayers, false);
         const VkClearColorValue zero{};
         const VkImageSubresourceRange range{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, image.arrayLayers};
@@ -472,7 +473,6 @@ VkDescriptorSet VulkanRender::BindTextures(const RegisterFile& regs, rex::IPhysi
           textures_.erase(found);
         }
         VkImageCreateInfo image{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
-        image.flags = cube ? VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT : 0;
         image.imageType = volume ? VK_IMAGE_TYPE_3D : VK_IMAGE_TYPE_2D;
         image.format = format.vk;
         image.extent = {(w + 1)*input.scale_x, (h + 1)*input.scale_y, volume ? d + 1 : 1};
@@ -488,8 +488,7 @@ VkDescriptorSet VulkanRender::BindTextures(const RegisterFile& regs, rex::IPhysi
           return value == 4 ? VK_COMPONENT_SWIZZLE_ZERO : value == 5 ? VK_COMPONENT_SWIZZLE_ONE :
               VkComponentSwizzle(uint32_t(VK_COMPONENT_SWIZZLE_R) + std::min(value, format.components - 1));
         };
-        resource = std::make_shared<TextureResource>(device_, image, cube ? VK_IMAGE_VIEW_TYPE_CUBE :
-            volume ? VK_IMAGE_VIEW_TYPE_3D : VK_IMAGE_VIEW_TYPE_2D_ARRAY,
+        resource = std::make_shared<TextureResource>(device_, image,
             VkComponentMapping{component(0), component(1), component(2), component(3)});
         constexpr uint64_t kBudget = 1ull << 30;
         while (!textures_.empty() && (textures_.size() >= 4096 || texture_bytes_ + resource->bytes > kBudget)) {

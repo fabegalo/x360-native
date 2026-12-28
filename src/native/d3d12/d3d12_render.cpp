@@ -177,7 +177,8 @@ D3D12Render::D3D12Render(rex::gpu::d3d12::D3D12Provider& provider, const rex::gp
   for (unsigned i = 0; i < 5; ++i) { p[i].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV; p[i].Descriptor = {cb[i], 0}; }
   p[1].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX; p[2].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
   // Match the translator's bindless ABI: b4 contains per-stage descriptor
-  // indices, and spaces 1/2/3 alias the same heap for 2D/3D/cube views.
+  // indices. Space 1 holds 2D arrays (including cube faces), space 2 holds
+  // volumes. Keep the unused space 3 alias in the existing root signature.
   // Descriptors retain their existing lifetime (until the submission fence).
   D3D12_DESCRIPTOR_RANGE ranges[] = {
     {D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 1, 0, 0, 0},

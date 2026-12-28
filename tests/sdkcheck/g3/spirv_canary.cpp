@@ -190,13 +190,19 @@ int main(int argc, char** argv) {
                       mode == 1 ? spv::ImageOperandsMask::Grad : spv::ImageOperandsMask::Lod;
     const auto opcode = mode == 0 ? spv::Op::OpImageSampleImplicitLod : spv::Op::OpImageSampleExplicitLod;
     unsigned samples = 0;
+    unsigned images = 0;
     for (const auto& op : Module(binary).instructions) {
+      if (op.op == spv::Op::OpTypeImage && op.args.size() >= 8 && op.args[6] == 1) {
+        check(op.args[2] == static_cast<uint32_t>(spv::Dim::Dim2D) && op.args[4] == 1,
+              "cube faces use the Native Vulkan 2D array view");
+        ++images;
+      }
       if (op.op != spv::Op::OpImageSampleImplicitLod && op.op != spv::Op::OpImageSampleExplicitLod) continue;
       check(op.op == opcode && op.args.size() == (mode == 1 ? 7u : 6u) &&
             op.args[4] == static_cast<uint32_t>(mask), "cube sample mask matches emitted operands");
       ++samples;
     }
-    check(samples >= 2, "signed and unsigned cube samples");
+    check(images != 0 && samples >= 2, "signed and unsigned cube samples");
   }
   for (auto msaa : {xenos::MSAASamples::k2X, xenos::MSAASamples::k4X}) {
     EDRAMDumpShaderKey key;
