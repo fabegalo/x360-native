@@ -7,9 +7,14 @@
 #include <filesystem>
 #include <cstdint>
 #include <string_view>
+#include <string>
 #include <vector>
 
 namespace x360n::content {
+
+// Verify a game update using the runtime's built-in loader keys. Never persist
+// the decoded image. Return the target version or an empty string on failure.
+std::string VerifyTitleUpdate(const std::filesystem::path& base, const std::filesystem::path& patch);
 
 // Writes <out_dir>/<name>.header.bin (the target XEX header, as the patch produces
 // it), <name>.image.bin (the patched image, decrypted and decompressed, before any

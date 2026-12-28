@@ -258,7 +258,7 @@ struct BaseImage {
 };
 
 // Decrypt (trying each master key), de-block with SHA-1 per block, LZX-decompress.
-BaseImage DecodeBase(const Bytes& x, const std::vector<MasterKey>& keys) {
+BaseImage DecodeNormal(const Bytes& x, const std::vector<MasterKey>& keys) {
   const Header hd = ParseHeader(x);
   const size_t image_size = ImageSize(hd);
   const auto ffi = OptHeader(x, hd, 0x000003FF);
@@ -329,7 +329,7 @@ BaseImage DecodeBase(const Bytes& x, const std::vector<MasterKey>& keys) {
 // The loaded image of an XEX2 as the SDK loader reads it (no, basic or normal
 // compression), accepted only when its page digest chain verifies. Basic and
 // uncompressed images carry no block hash, so the chain also selects the key.
-Bytes DecodeImage(const Bytes& x, const std::vector<MasterKey>& keys) {
+BaseImage DecodeImage(const Bytes& x, const std::vector<MasterKey>& keys, std::string& report) {
   const Header hd = ParseHeader(x);
   const size_t image_size = ImageSize(hd);
   const auto ffi = OptHeader(x, hd, 0x000003FF);
@@ -337,22 +337,19 @@ Bytes DecodeImage(const Bytes& x, const std::vector<MasterKey>& keys) {
   HeaderRange(hd, *ffi, 8);
   const uint32_t info_size = Be32(x, *ffi);
   const uint16_t enc = Be16(x, *ffi + 4), comp = Be16(x, *ffi + 6);
-  std::string report;
   if (comp == 2) {
-    auto base = DecodeBase(x, keys);
-    if (!VerifyPages(x, base.image, &report)) throw Error{"image: " + report};
-    return std::move(base.image);
+    auto base = DecodeNormal(x, keys);
+    if (!VerifyPages(x, base.image, &report)) throw Error{"base image does not match its page digests"};
+    return base;
   }
   if (enc > 1 || comp > 1) throw Error{std::format("encryption {} compression {} not handled", enc, comp)};
   HeaderRange(hd, *ffi, info_size);
   if (comp == 1 && (info_size < 8 || (info_size - 8) % 8)) throw Error{"invalid basic compression info"};
   const uint8_t* body = x.data() + hd.header_size;
   const size_t body_len = x.size() - hd.header_size;
-  std::vector<std::optional<Key>> sessions;
-  if (enc == 0) sessions.emplace_back();
-  else for (const auto& mk : keys) sessions.emplace_back(DecryptKey(mk.key, At(x, hd.sec + 0x150, 16)));
-  for (const auto& session : sessions) {
-    const Bytes plain = session ? AesCbcDecrypt(*session, body, body_len) : Bytes(body, body + body_len);
+  for (size_t i = 0; i < (enc ? keys.size() : 1); ++i) {
+    const Key session = enc ? DecryptKey(keys[i].key, At(x, hd.sec + 0x150, 16)) : Key{};
+    const Bytes plain = enc ? AesCbcDecrypt(session, body, body_len) : Bytes(body, body + body_len);
     Bytes image(image_size);
     if (comp == 0) std::copy_n(plain.begin(), std::min(plain.size(), image.size()), image.begin());
     else {
@@ -365,7 +362,8 @@ Bytes DecodeImage(const Bytes& x, const std::vector<MasterKey>& keys) {
         src += data; dst += data + zero;
       }
     }
-    if (VerifyPages(x, image, &report)) return image;
+    if (VerifyPages(x, image, &report))
+      return {std::move(image), session, enc ? keys[i].name : "unencrypted", 0};
   }
   throw Error{"no key decodes an image that matches its page digests"};
 }
@@ -387,7 +385,8 @@ Bytes ReadResource(const fs::path& path, std::string_view name, const std::vecto
   const auto size = Be32(bytes, *table);
   if (size < 4 || (size - 4) % 16) throw Error{"invalid XEX resource table"};
   HeaderRange(hd, *table, size);
-  const auto image = DecodeImage(bytes, keys);
+  std::string report;
+  const auto image = DecodeImage(bytes, keys, report).image;
   const auto base = Be32(bytes, hd.sec + 0x110);
   for (size_t p = *table + 4; p < size_t(*table) + size; p += 16) {
     std::string_view resource(reinterpret_cast<const char*>(At(bytes, p, 8)), 8);
@@ -489,30 +488,28 @@ fs::path DefaultXexKeyFile() {
   return fs::path(".local") / "keys" / "xex-keys.txt";
 }
 
-int ApplyXexPatch(const fs::path& base_path, const fs::path& patch_path, const fs::path& out_dir,
-                  const fs::path& key_file) {
+static int ProcessPatch(const fs::path& base_path, const fs::path& patch_path, const fs::path& out_dir,
+                        const fs::path& key_file, std::string* version) {
   std::string log;
   auto say = [&](const std::string& s) {
     std::print("{}\n", s);
     log += s + "\n";
   };
   try {
-    const std::vector<MasterKey> keys = LoadKeys(key_file);
+    const auto keys = version ? SdkKeys() : LoadKeys(key_file);
     const Bytes base = ReadFile(base_path);
     const Bytes patch = ReadFile(patch_path);
-    say(std::format("base  {} {} bytes sha256 {}", base_path.string(), base.size(),
+    say(std::format("base  {} {} bytes sha256 {}", version ? "default.xex" : base_path.string(), base.size(),
                     x360n::Sha256Hex({base.data(), base.size()})));
-    say(std::format("patch {} {} bytes sha256 {}", patch_path.string(), patch.size(),
+    say(std::format("patch {} {} bytes sha256 {}", version ? "default.xexp" : patch_path.string(), patch.size(),
                     x360n::Sha256Hex({patch.data(), patch.size()})));
 
     // Base: decode and check against its own header.
-    BaseImage b = DecodeBase(base, keys);
+    std::string rep;
+    BaseImage b = DecodeImage(base, keys, rep);
     const Header bh = ParseHeader(base);
     Bytes base_header(base.begin(), base.begin() + bh.header_size);
-    std::string rep;
-    const bool base_ok = VerifyPages(base_header, b.image, &rep);
     say(std::format("base: key {}, image 0x{:X} bytes, {}", b.key_name, b.image.size(), rep));
-    if (!base_ok) throw Error{"base image does not match its page digests"};
 
     // Patch descriptor and correspondence.
     const Header ph = ParseHeader(patch);
@@ -572,6 +569,18 @@ int ApplyXexPatch(const fs::path& base_path, const fs::path& patch_path, const f
       throw Error{"header patch failed"};
     header.resize(target_header_size);
     const Header th = ParseHeader(header);
+    if (version) {
+      const auto before = OptHeader(base, bh, 0x00040006);
+      const auto after = OptHeader(header, th, 0x00040006);
+      if (!before || !after) throw Error{"missing game execution identity"};
+      HeaderRange(bh, *before, 16);
+      HeaderRange(th, *after, 16);
+      if (Be32(base, *before) != Be32(header, *after) ||
+          Be32(base, *before + 12) != Be32(header, *after + 12) ||
+          Be32(base, *before + 4) != source_ver || Be32(header, *after + 4) != target_ver ||
+          target_ver <= source_ver)
+        throw Error{"title update execution identity mismatch"};
+    }
 
     // Keys: the master key is accepted only if image_key_source decrypts to the base session key.
     std::string key_name;
@@ -631,6 +640,10 @@ int ApplyXexPatch(const fs::path& base_path, const fs::path& patch_path, const f
                     x360n::Sha256Hex({header.data(), header.size()}),
                     x360n::Sha256Hex({image.data(), image.size()})));
     if (!target_ok) throw Error{"result does not match the page digests of the patched header"};
+    if (version) {
+      *version = Version(target_ver);
+      return 0;
+    }
 
     io::create_directories(out_dir);
     const std::string stem = base_path.stem().string() + "." + Version(target_ver);
@@ -648,4 +661,14 @@ int ApplyXexPatch(const fs::path& base_path, const fs::path& patch_path, const f
   }
 }
 
+int ApplyXexPatch(const fs::path& base, const fs::path& patch, const fs::path& output,
+                  const fs::path& keys) {
+  return ProcessPatch(base, patch, output, keys, nullptr);
+}
+
+std::string VerifyTitleUpdate(const fs::path& base, const fs::path& patch) {
+  std::string version;
+  ProcessPatch(base, patch, {}, {}, &version);
+  return version;
+}
 }  // namespace x360n::content

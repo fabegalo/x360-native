@@ -1,4 +1,6 @@
 #include "session_profile.h"
+#include "toml_file.h"
+#include <regex>
 #include "host_platform.h"
 #include "sha256.h"
 #include "preparation.h"
@@ -9,6 +11,38 @@
 #include <toml++/toml.hpp>
 
 namespace x360n {
+TitleUpdate ReadTitleUpdate(const std::filesystem::path& project, const std::string& base_hash,
+                            const std::filesystem::path& game_root, bool verify) {
+  const auto dir = project / "title-update";
+  const auto overlay = dir / "game" / game_root.filename();
+  const auto metadata = dir / "update.toml";
+  if (io::is_redirect(dir)) throw std::runtime_error("Redirected title update");
+  if (!io::exists(dir)) return {};
+  if (io::is_redirect(metadata) || io::is_redirect(dir / "game") || io::is_redirect(overlay) ||
+      io::file_size(metadata) > 1024)
+    throw std::runtime_error("Invalid title update metadata");
+  auto data = ParseTomlFile(metadata);
+  TitleUpdate result{data["version"].value_or(std::string{}), data["sha256"].value_or(std::string{})};
+  if (data["base"].value_or(std::string{}) != base_hash ||
+      !std::regex_match(result.version, std::regex(R"([0-9]{1,2}\.[0-9]{1,2}\.[0-9]{1,5}\.[0-9]{1,3})")) ||
+      result.patch_sha256.size() != 64 || result.patch_sha256.find_first_not_of("0123456789abcdef") != std::string::npos)
+    throw std::runtime_error("Title update identity mismatch");
+  if (verify) {
+    unsigned count = 0;
+    for (const auto& item : io::directory_iterator(overlay)) {
+      const auto name = item.path().filename();
+      if (item.is_redirect() || !item.is_regular_file() || (name != "default.xex" && name != "default.xexp"))
+        throw std::runtime_error("Unexpected file in title update");
+      const auto digest = DigestFile(item.path());
+      if (!digest || digest->sha256 != (name == "default.xex" ? base_hash : result.patch_sha256))
+        throw std::runtime_error("Title update hash mismatch");
+      ++count;
+    }
+    if (count != 2) throw std::runtime_error("Incomplete title update");
+  }
+  return result;
+}
+
 std::vector<std::string> SessionProfileArguments(const SessionProfile& profile, bool skip_boot_intro) {
   auto args = profile.args;
   if (skip_boot_intro) for (const auto& override : profile.skip_boot_intro_args) {
@@ -43,6 +77,16 @@ SessionProfile LoadSessionProfile(const ProjectPaths& paths, const std::filesyst
   p.exe = ResolveNativeExecutable(paths, p.name, resolve(text(table["x360n"]["native_exe"])));
   p.user_root = UserDataRoot(paths, resolve(text(table["x360n"]["user_data_root"])));
   p.sha256 = text(table["x360n"]["xex_sha256"]);
+  const auto update = ReadTitleUpdate(manifest.parent_path(), p.sha256, p.game_root, validate_execution);
+  if (table["x360n"]["title_update_sha256"].value_or(std::string{}) != update.patch_sha256)
+    throw std::runtime_error("Title update changed. Prepare this game again.");
+  if (!update.version.empty()) {
+    const auto overlay = manifest.parent_path() / "title-update" / "game" / p.game_root.filename();
+    if (p.xex != overlay / "default.xex" || !table["x360n"]["game_data_root"])
+      throw std::runtime_error("Title update entrypoint mismatch");
+    p.xex = p.game_root / "default.xex";
+    p.args.push_back("--title.game_vfs_overlay=" + PathUtf8(overlay));
+  }
   if (auto host = table["x360n"]["system_ui_host"].value<std::string>()) {
     const auto relative_host = PathFromUtf8(*host);
     if (relative_host.empty() || relative_host.has_parent_path() || relative_host.is_absolute())
@@ -134,6 +178,7 @@ SessionProfile LoadSessionProfile(const ProjectPaths& paths, const std::filesyst
       auto arg = text(value);
       if (arg.starts_with("--game_data_root") || arg.starts_with("--user_data_root") ||
           arg.starts_with("--title.game_root") || arg.starts_with("--app.user_root") ||
+          arg.starts_with("--title.game_vfs_overlay") || arg.starts_with("--game_vfs_overlay") ||
           arg.starts_with("--title.content_root") || arg.starts_with("--log.file_name") ||
           arg.starts_with("--x360n.handoff") || arg.starts_with("--x360n.profile_root") ||
           arg.starts_with("--x360n.dashboard_version") || arg.starts_with("--x360n.system_ui_") ||

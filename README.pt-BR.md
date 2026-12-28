@@ -26,7 +26,9 @@ No Windows x64 com Direct3D 12, já foi possível abrir um jogo pela dashboard 1
 2. Abra `x360-native.exe` no Windows ou execute `./x360-native` pelo terminal no Linux ou macOS. Mantenha `data/` ao lado do aplicativo.
 3. Importe a dashboard 17559, as duas fontes do console e seu jogo. Prepare a dashboard e o título no PC e inicie a dashboard. A primeira preparação pode baixar ferramentas de compilação com sua autorização.
 
-Para instalar complementos, selecione a dashboard e abra **Biblioteca → jogo → DLCs e licença**. Escolha **Instalar DLC** para um pacote original do Marketplace do Xbox 360 ou **Instalar pasta de DLCs** para vários. O launcher confere o identificador do jogo e ignora os arquivos de outros títulos. Inicie o jogo por essa dashboard. Algumas DLCs exigem uma atualização específica do jogo ou uma licença.
+Para instalar complementos, selecione a dashboard e abra **Biblioteca → jogo → DLCs e atualizações**. Escolha **Instalar DLC** para um pacote original do Marketplace do Xbox 360 ou **Instalar pasta de DLCs** para vários. O launcher confere o identificador do jogo e ignora os arquivos de outros títulos. Inicie o jogo por essa dashboard. Algumas DLCs exigem uma atualização específica do jogo ou uma licença.
+
+Para atualizar o jogo, escolha **Instalar Title Update**, selecione o pacote original correspondente à sua edição e clique em **Preparar** novamente. O launcher mantém o jogo original e os saves. O suporte inicial cobre jogos de preparação automática com um único executável e pacotes que contêm apenas `default.xexp`.
 
 **Máscara de licença** define o `license_mask` do runtime para o jogo selecionado: os bits de licença informados quando o jogo consulta suas licenças. Use somente para licenças que você possui. O padrão do runtime é `0`; **Usar padrão** remove o valor escolhido. O pacote do jogo nunca é alterado, e a mudança vale a partir da próxima sessão.
 

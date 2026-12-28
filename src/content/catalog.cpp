@@ -227,8 +227,17 @@ void RefreshInspectionMarkers(const ProjectPaths& paths, const Target& t, Inspec
   };
   if (io::exists(incomplete)) {
     state.prepared = state.launch_candidate = false;
-    state.issues.emplace_back(InspectionIssue::Interrupted);
-    read(incomplete);
+    std::string reason;
+    if (!t.update_version.empty()) {
+      io::ifstream pending(incomplete);
+      std::getline(pending, reason);
+    }
+    if (!t.update_version.empty() && reason == "Title Update " + t.update_version) {
+      ApplyReceiptHint(state, ReceiptHint::Stale);
+    } else {
+      state.issues.emplace_back(InspectionIssue::Interrupted);
+      read(incomplete);
+    }
   }
   // A failed run does not invalidate the build or its receipt.
   if (io::is_regular_file(failure)) read(failure);

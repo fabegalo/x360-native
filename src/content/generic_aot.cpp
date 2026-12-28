@@ -1,4 +1,5 @@
 #include "catalog.h"
+#include "session_profile.h"
 #include "action_trace.h"
 #include "sha256.h"
 #include "digest_batch.h"
@@ -54,14 +55,7 @@ void Write(const fs::path& file, const std::string& text, const fs::path& root,
 std::string Toml(const toml::table& t) { std::ostringstream out; out << t; return out.str() + "\n"; }
 }
 
-void GenerateAotProject(const ProjectPaths& paths, const Target& t) {
-  ActionTrace trace("preparation.project");
-  if (!t.generic_aot || !IsSafeLabel(t.id) || t.inputs.empty()) throw std::runtime_error("Not an imported generic AOT title");
-  auto validation = std::make_unique<DigestBatch>();
-  if (!Inspect(paths, t).inputs_ok) throw std::runtime_error("Imported content changed; cannot prepare this identity");
-  const auto identities = IdentifyContent({}, t.game_root / "default.xex");
-  if (identities.size() != 1 || !identities[0].valid || identities[0].title_id != t.title_id || identities[0].version != t.version)
-    throw std::runtime_error("XEX identity changed before project generation");
+std::vector<ContentIdentity> DiscoverAotModules(const Target& t) {
   // Inspect the verified inventory, including XEX images disguised as .dll.
   // Never search sibling content roots or trust the catalog's older module list.
   std::vector<ContentIdentity> modules;
@@ -105,6 +99,18 @@ void GenerateAotProject(const ProjectPaths& paths, const Target& t) {
     if (!target_names.insert(folded).second) throw std::runtime_error("Ambiguous AOT module target: " + guest);
     modules.push_back(std::move(module));
   }
+  return modules;
+}
+
+void GenerateAotProject(const ProjectPaths& paths, const Target& t) {
+  ActionTrace trace("preparation.project");
+  if (!t.generic_aot || !IsSafeLabel(t.id) || t.inputs.empty()) throw std::runtime_error("Not an imported generic AOT title");
+  auto validation = std::make_unique<DigestBatch>();
+  if (!Inspect(paths, t).inputs_ok) throw std::runtime_error("Imported content changed; cannot prepare this identity");
+  const auto identities = IdentifyContent({}, t.game_root / "default.xex");
+  if (identities.size() != 1 || !identities[0].valid || identities[0].title_id != t.title_id || identities[0].version != t.version)
+    throw std::runtime_error("XEX identity changed before project generation");
+  const auto modules = DiscoverAotModules(t);
   // The original inventory and XEX identities were authenticated in one protected
   // transaction. Release it before changing any generated project files.
   validation.reset();
@@ -132,13 +138,22 @@ void GenerateAotProject(const ProjectPaths& paths, const Target& t) {
   };
   publish(owner_file, owner);
   const auto xex_hash = identities[0].sha256;
+  const auto update = ReadTitleUpdate(dir, xex_hash, t.game_root, true);
+  if (!update.version.empty() && !modules.empty())
+    throw std::runtime_error("Title updates for multi-module games are not supported yet.");
+  const auto code_root = update.version.empty() ? t.game_root : dir / "title-update" / "game" / t.game_root.filename();
   const auto sdk_version = std::string{X360N_SDK_TAG_LOCKED}.substr(1);
   toml::table manifest{
-    {"project", toml::table{{"name", t.id}, {"sdk_version", sdk_version}, {"game_root", Path(t.game_root)}}},
-    {"entrypoint", toml::table{{"file_path", Path(t.game_root / "default.xex")}, {"out_directory_path", Path(generated)}}},
+    {"project", toml::table{{"name", t.id}, {"sdk_version", sdk_version}, {"game_root", Path(code_root)}}},
+    {"entrypoint", toml::table{{"file_path", Path(code_root / "default.xex")}, {"out_directory_path", Path(generated)}}},
     {"x360n", toml::table{{"xex_sha256", xex_hash}, {"native_exe", Path(t.exe)},
       {"user_data_root", Path(paths.local() / "user" / t.id)}, {"args", toml::array{"--hid.mnk_mode=true"}}}}
   };
+  if (!update.version.empty()) {
+    auto& runtime = *manifest["x360n"].as_table();
+    runtime.insert("game_data_root", Path(t.game_root));
+    runtime.insert("title_update_sha256", update.patch_sha256);
+  }
   toml::table setup{{"label", t.label}, {"label_en", t.label_en}, {"limitations", t.limitations},
     {"limitations_en", t.limitations_en}, {"kind", "game"}, {"session", false}, {"importable", false},
     {"inventory", "assets.sha256"},
@@ -147,7 +162,10 @@ void GenerateAotProject(const ProjectPaths& paths, const Target& t) {
   // Make original code inputs visible to the pre-codegen snapshot, including
   // the very first preparation before a codegen depfile exists.
   std::string module_cmake = "set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS " +
-      CMakeLiteral(t.game_root / "default.xex") + ")\n";
+      CMakeLiteral(code_root / "default.xex") + ")\n";
+  if (!update.version.empty())
+    module_cmake += "set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS " +
+        CMakeLiteral(code_root / "default.xexp") + ")\n";
   const auto analysis_file = paths.root / "titles/common/module_analysis.toml";
   const auto analysis = io::is_regular_file(analysis_file) ? ParseTomlFile(analysis_file) : toml::table{};
   for (size_t i = 0; i < modules.size(); ++i) {

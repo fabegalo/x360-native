@@ -631,6 +631,49 @@ TEST_CASE("universal library imports available real content into a persistent en
   }
 }
 
+TEST_CASE("a title update binds codegen and gameplay to the same pair and keeps the base library",
+          "[universal][generic-aot][title-update]") {
+  Fixture f;
+  f.Infrastructure();
+  ImportGame(f.paths, {}, f.source, f.source);
+  const auto t = ReadCatalog(f.paths).front();
+  GenerateAotProject(f.paths, t);
+  const auto original = LoadSessionProfile(f.paths, t.manifest, false);
+  const auto project = t.manifest.parent_path();
+  const auto update = project / "title-update";
+  const auto overlay = update / "game" / t.game_root.filename();
+  const auto patch = overlay / "default.xexp";
+  // Simulate a published, verified pair. Delta decoding has its own fixtures.
+  Write(patch, "test delta");
+  fs::copy_file(original.xex, overlay / "default.xex");
+  const auto hash = DigestFile(patch)->sha256;
+  Write(update / "update.toml", "version = '0.0.2.1'\nbase = '" + original.sha256 + "'\nsha256 = '" + hash + "'\n");
+  const auto installed = ReadCatalog(f.paths).front();
+  REQUIRE(installed.update_version == "0.0.2.1");
+  Write(PreparationMarker(f.paths, t), "Title Update 0.0.2.1\n");
+  const auto pending = Inspect(f.paths, installed, InspectionMode::Preview);
+  CHECK_FALSE(pending.interrupted);
+  CHECK_FALSE(pending.launch_candidate);
+  CHECK(pending.receipt_stale);
+  CHECK_THROWS(LoadSessionProfile(f.paths, t.manifest, false));
+  GenerateAotProject(f.paths, t);
+  const auto profile = LoadSessionProfile(f.paths, t.manifest, false);
+  CHECK(profile.game_root == original.game_root);
+  CHECK(profile.xex == original.xex);
+  CHECK(profile.user_root == original.user_root);
+  CHECK(profile.library_relative_xex == original.library_relative_xex);
+  CHECK(profile.args.front() == "--title.game_vfs_overlay=" + PathUtf8(fs::canonical(overlay)));
+  CHECK_FALSE(fs::exists(t.game_root / "default.xexp"));
+  Write(overlay / "unexpected", "extra");
+  CHECK_THROWS(GenerateAotProject(f.paths, t));
+  fs::remove(overlay / "unexpected");
+  Write(patch, "changed");
+  CHECK_THROWS(GenerateAotProject(f.paths, t));
+  fs::remove(patch);
+  CHECK_THROWS(GenerateAotProject(f.paths, t));
+  CHECK(DigestFile(original.xex)->sha256 == original.sha256);
+}
+
 TEST_CASE("automatic AOT generates a stable project without a manual recipe", "[universal][generic-aot]") {
   Fixture f;
   f.Infrastructure();

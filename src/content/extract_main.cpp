@@ -61,12 +61,19 @@ int TitleArt(const std::filesystem::path& xex, const std::filesystem::path& dest
 }
 int Run(std::string_view command, const std::filesystem::path& source, const std::filesystem::path& destination) {
   if (command == "verify-package") return VerifyPackage(source, destination.string());
+  if (command == "verify-update") {
+    const auto version = x360n::content::VerifyTitleUpdate(source, destination);
+    if (version.empty()) return 2;
+    std::cout << "X360N_UPDATE " << version << '\n';
+    return 0;
+  }
   if (command == "title-art") return TitleArt(source, destination);
   if (command == "extract-system-update") return x360n::content::ExtractSystemUpdate(source, destination);
   if (command == "extract") return x360n::content::Extract(source, destination);
   if (command == "extract-disc") return x360n::content::ExtractDisc(source, destination);
   std::cerr << "usage: x360n-extract <extract|extract-disc|extract-system-update|title-art> <source> <destination>\n"
-               "       x360n-extract verify-package <source> <dlc|default.xex-sha256>\n";
+               "       x360n-extract verify-package <source> <dlc|default.xex-sha256>\n"
+               "       x360n-extract verify-update <default.xex> <default.xexp>\n";
   return 3;
 }
 }  // namespace

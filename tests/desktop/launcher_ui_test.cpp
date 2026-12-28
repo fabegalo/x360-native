@@ -1134,6 +1134,15 @@ TEST_CASE("library package actions keep the selected game and preparation", "[la
   REQUIRE(Enabled(a, kGameExtras));
   Command(a, kGameExtras);
   CHECK(a.extras_game == game.id);
+  CHECK_FALSE(Enabled(a, kTitleUpdate));
+  a.targets[1].generic_aot = true;
+  a.console_dashboard.clear();
+  Command(a, kTitleUpdate);
+  REQUIRE(a.pick);
+  CHECK_FALSE(a.pick->folder);
+  CHECK(a.pick->command == kTitleUpdate);
+  Picked(a, kTitleUpdate, {});
+  a.console_dashboard = a.targets.front().id;
   for (int action : {kDlcFile, kDlcFolder}) {
     Command(a, action);
     REQUIRE(a.pick);
@@ -1326,7 +1335,7 @@ TEST_CASE("launcher layout keeps controls inside the window, their cards and the
   view.record = true;
   struct PageCase { const char* name; int command; int preview; int diagnostic_tab = 0; };  // preview 6: game list, 7: empty library
   const PageCase pages[] = {{"home", kHome, 0}, {"home-setup", kHome, 7}, {"library", kGames, 7}, {"library-list", kGames, 6}, {"library-discs", kGames, 8}, {"import", kImportPage, 0},
-                            {"library-addons", kGames, 8}, {"dashboard", kDashboards, 0}, {"settings", kSettings, 0}, {"diagnostics", kDetails, 0}, {"storage", kStoragePage, 0},
+                            {"library-addons", kGames, 8}, {"library-update", kGames, 6}, {"dashboard", kDashboards, 0}, {"settings", kSettings, 0}, {"diagnostics", kDetails, 0}, {"storage", kStoragePage, 0},
                             {"diagnostics-content", kDetails, 0, 1}, {"diagnostics-operation", kDetails, 0, 2}};
   struct BannerCase { const char* name; int preview; };
   const BannerCase banners[] = {{"idle", 5}, {"busy", 2}, {"error", 3}, {"imported", 4}, {"disc", 9}, {"disc-missing", 10}};
@@ -1352,6 +1361,17 @@ TEST_CASE("launcher layout keeps controls inside the window, their cards and the
     } else if (page.preview) ApplyPreview(f.app, page.preview);
     if (page.command == kSettings || page.command == kDetails) Command(f.app, page.command);
     if (std::string_view(page.name) == "library-addons") Command(f.app, kGameExtras);
+    if (std::string_view(page.name) == "library-update") {
+      for (size_t i = 0; i < f.app.targets.size(); ++i) if (f.app.targets[i].id == "preview_0") {
+        f.app.selected = i;
+        f.app.targets[i].catalog_id = f.app.targets[i].id;
+        f.app.targets[i].generic_aot = true;
+        f.app.targets[i].update_version = "0.0.2.1";
+        InspectSelected(f.app);
+      }
+      Command(f.app, kGameExtras);
+      REQUIRE(f.app.extras_game == "preview_0");
+    }
     if (banner.preview != 5) ApplyPreview(f.app, banner.preview);
     f.app.tray_disc = expanded ? "preview_4" : "";
     view.settings_scroll = 0;
@@ -1363,6 +1383,8 @@ TEST_CASE("launcher layout keeps controls inside the window, their cards and the
     const ImRect window(0, 0, W, H);
     const auto& placed = view.placed;
     REQUIRE_FALSE(placed.empty());
+    if (std::string_view(page.name) == "library-update" && banner.preview == 5)
+      CHECK(std::any_of(placed.begin(), placed.end(), [](const auto& item) { return item.id == kTitleUpdate; }));
     for (size_t i = 0; i < placed.size(); ++i) {
       const auto& c = placed[i];
       INFO(Describe(c));

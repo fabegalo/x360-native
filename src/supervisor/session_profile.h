@@ -5,6 +5,11 @@
 #include <optional>
 #include <vector>
 namespace x360n {
+struct TitleUpdate {
+  std::string version, patch_sha256;
+};
+TitleUpdate ReadTitleUpdate(const std::filesystem::path& project, const std::string& base_hash,
+                            const std::filesystem::path& game_root, bool verify);
 // Original files of a dashboard's avatar service (preparation.toml [avatar]).
 // Hashes come from that receipt's [[files]]; nothing is shared across versions.
 struct AvatarServiceFiles {

@@ -37,8 +37,8 @@ enum : int {
   kInsertDisc, kEjectDisc, kStartConsole, kImportDisc, kDiscGames,
   // kSwapDisc + n answers a running game that asks for disc n.
   kSwapDisc, kSwapDiscLast = kSwapDisc + 15,
-  kGameExtras, kDlcFile, kDlcFolder, kLicenseMask, kExtrasBack };
-inline bool PackageAction(int id) { return id == kDlcFile || id == kDlcFolder; }
+  kGameExtras, kDlcFile, kDlcFolder, kLicenseMask, kExtrasBack, kTitleUpdate };
+inline bool PackageAction(int id) { return id == kDlcFile || id == kDlcFolder || id == kTitleUpdate; }
 enum class Page { Home, Library, Import, Dashboard, Settings, Diagnostics, Storage };
 enum class Row { Ready, Preparing, Imported, Unsupported, Error, Pending, Unchecked };
 enum class Tone { Neutral, Ok, Warn, Err, Info };

@@ -73,7 +73,9 @@ void DrawRow(Ui& ui, size_t row, size_t index, const ImRect& item) {
   const float tx = badge.Max.x + s(16);
   Text(dl, Font::Bold, DisplayName(t), ImRect(tx, card.Min.y + s(10), text_right, card.Min.y + s(32)), P.text);
   const std::string line = dashboard ? Tr("Dashboard Xbox 360", "Xbox 360 dashboard") :
-    (DiscInTray(a, t) ? Tr("Na bandeja  ·  ", "In the tray  ·  ") : std::string()) + Tr("Versão: ", "Version: ") + (t.version.empty() ? std::string("—") : t.version);
+    (DiscInTray(a, t) ? Tr("Na bandeja  ·  ", "In the tray  ·  ") : std::string()) +
+    (t.update_version.empty() ? Tr("Versão: ", "Version: ") + (t.version.empty() ? std::string("—") : t.version)
+                              : "Title Update " + t.update_version);
   Text(dl, Font::Caption, line, ImRect(tx, card.Min.y + s(34), text_right, card.Min.y + s(56)), DiscInTray(a, t) ? P.accent_text : P.muted);
 }
 }  // namespace
@@ -174,7 +176,11 @@ void ListPage(Ui& ui, const Frame& f, bool dashboard) {
   const bool opened = extras && a.extras_game == a.targets[a.selected].id;
   if (extras) actions.push_back(kGameExtras);
   if (removable) actions.push_back(kRemove);
-  if (opened) actions = {kDlcFile, kDlcFolder, kLicenseMask, kExtrasBack};
+  if (opened) {
+    actions = {kDlcFile, kDlcFolder, kLicenseMask, kExtrasBack};
+    if (a.targets[a.selected].generic_aot && a.targets[a.selected].disc_count <= 1)
+      actions.insert(actions.begin() + 2, kTitleUpdate);
+  }
   const bool compact = actions.size() > 5;
   const float step = s(compact ? 38 : 44);
   const float dh = std::max(s(dashboard ? 204 : 178), s(compact ? 32 : 44) + actions.size() * step);
@@ -226,6 +232,9 @@ void ListPage(Ui& ui, const Frame& f, bool dashboard) {
     description = index < a.targets.size() ?
         Tr("Destino das DLCs — ", "DLC destination — ") + DisplayName(a.targets[index]) :
         Tr("Escolha uma dashboard antes de instalar DLCs.", "Choose a dashboard before installing DLCs.");
+    if (Enabled(a, kTitleUpdate))
+      description += Tr("\nApós instalar um Title Update, prepare o jogo novamente.",
+                        "\nPrepare the game again after installing a Title Update.");
     description += Tr("\nUse pacotes originais. A máscara de licença vale só para este jogo e não altera o pacote.",
                       "\nUse original packages. The license mask applies to this game only and does not change its package.");
   }
@@ -238,7 +247,7 @@ void ListPage(Ui& ui, const Frame& f, bool dashboard) {
     Button(ui, id, i == 0 ? Kind::Primary : Kind::Secondary,
       Rect(cx + cw - s(24) - aw, detail.Min.y + s(compact ? 16 : 20) + i * step, aw, step - s(6)),
       id == kDashboards ? "dashboard" : id == kViewIssue ? "info" : id == kRemove ? "remove" : id == kAddContent || id == kImportDisc ? "add" :
-      id == kGameExtras || id == kDlcFile ? "add" : id == kDlcFolder ? "folder" : id == kLicenseMask ? "settings" :
+      id == kGameExtras || id == kDlcFile || id == kTitleUpdate ? "add" : id == kDlcFolder ? "folder" : id == kLicenseMask ? "settings" :
       id == kInsertDisc || id == kEjectDisc ? "disc" : nullptr, 2);
   }
   if (dashboard) DashboardNeeds(ui, detail);

@@ -1,4 +1,5 @@
 #include "catalog.h"
+#include "session_profile.h"
 #include "catalog_paths.h"
 #include "action_trace.h"
 #include "digest_batch.h"
@@ -414,6 +415,8 @@ void ReadImportedGames(const ProjectPaths& paths, std::vector<Target>& targets) 
       t.id = "g" + content_id.substr(0, 63);
       t.aot = true; t.generic_aot = true;
       t.manifest = paths.local() / "aot" / t.id / (t.id + "_manifest.toml");
+      t.update_version = ReadTitleUpdate(t.manifest.parent_path(), r.value("xex_sha256", std::string{}),
+                                         t.game_root, false).version;
       // Keep the full catalog/title identity, but leave room for SDK try_compile
       // directories in an extracted package with a long installation path.
 #ifdef _WIN32

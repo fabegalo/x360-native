@@ -804,6 +804,7 @@ void OnFinished(App& a, std::string text) {
     a.result = 1;
     a.result_title = a.importing ? Tr("Importação concluída", "Import finished") :
       a.last_action == kLaunch ? Tr("Sessão encerrada", "Session ended") :
+      a.last_action == kTitleUpdate ? Tr("Atualização do jogo", "Title Update") :
       PackageAction(a.last_action) ? Tr("DLCs do jogo", "Game add-ons") :
       a.last_action == kVerifyTarget ? Tr("Verificação concluída", "Verification finished") :
       a.last_action == kRemove ? Tr("Jogo removido", "Game removed") :
@@ -951,6 +952,8 @@ bool Enabled(const App& a, int id) {
     case kApiVulkan: return configured && (!windows || native);
     case kRemove: return !a.busy && !a.initializing && Removable(a);
     case kExtrasBack: return !a.busy;
+    case kTitleUpdate:
+      return has && a.targets[a.selected].generic_aot && a.targets[a.selected].disc_count <= 1 && Enabled(a, kGameExtras);
     case kGameExtras: case kDlcFile: case kDlcFolder: case kLicenseMask:
       return configured && !a.initializing && has && InGameLibrary(a.targets[a.selected]) &&
           a.targets[a.selected].import_error.empty() && !a.targets[a.selected].title_id.empty();
@@ -1033,7 +1036,8 @@ std::string Label(const App& a, int id) {
        {kCleanLogs, "Limpar logs", "Clear logs"}, {kCleanPreparation, "Excluir preparação", "Delete preparation"},
        {kDeleteUserData, "Excluir perfis e saves", "Delete profiles and saves"}, {kApplyCleanup, "Excluindo arquivos", "Deleting files"},
        {kSettings, "Configurações", "Settings"}, {kImportFolder, "Escolher pasta", "Choose folder"},
-       {kGameExtras, "DLCs e licença", "DLCs & license"}, {kExtrasBack, "Voltar ao jogo", "Back to game"},
+       {kGameExtras, "DLCs e atualizações", "DLCs & updates"}, {kExtrasBack, "Voltar ao jogo", "Back to game"},
+       {kTitleUpdate, "Instalar Title Update", "Install Title Update"},
        {kDlcFile, "Instalar DLC", "Install DLC"}, {kDlcFolder, "Instalar pasta de DLCs", "Install DLC folder"},
        {kDashboards, "Dashboard", "Dashboard"}, {kGames, "Biblioteca", "Library"}, {kHome, "Início", "Home"},
        {kImportPage, "Importar", "Import"}, {kAddContent, "Adicionar conteúdo", "Add content"}, {kLibrary, "Ver biblioteca", "View library"},
@@ -1281,13 +1285,14 @@ void Command(App& a, int id) {
     }
     if (PackageAction(id)) {
       if (!Enabled(a, id)) return;
-      if (ConsoleDashboard(a, a.targets.size()) >= a.targets.size()) {
+      if (id != kTitleUpdate && ConsoleDashboard(a, a.targets.size()) >= a.targets.size()) {
         a.prompt = Prompt{"x360-native", Tr("Selecione uma dashboard para definir onde instalar as DLCs.", "Select a dashboard to choose where to install DLCs."),
           {Tr("Escolher dashboard", "Choose dashboard"), Tr("Cancelar", "Cancel")}, false,
           [](App& app, int choice) { if (!choice) Command(app, kDashboards); }};
         return;
       }
       a.pick = PickRequest{id, id == kDlcFolder,
+        id == kTitleUpdate ? Tr("Escolha o Title Update original deste jogo", "Choose the original Title Update for this game") :
         id == kDlcFolder ? Tr("Escolha a pasta com pacotes de DLC", "Choose the folder with DLC packages") :
                            Tr("Escolha o pacote original da DLC", "Choose the original DLC package")};
       return;

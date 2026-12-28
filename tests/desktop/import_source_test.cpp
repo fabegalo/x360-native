@@ -64,6 +64,29 @@ TEST_CASE("library installs only complete matching add-ons and checks the origin
   package[0x379] = 0x24;
   package.replace(0x360, 4, "\x12\x34\x56\x78", 4);
   auto install = [&] { return InstallAddons(paths, dashboard, game, source, LocalExtractor(), s.root); };
+  SECTION("a title update checks package type, title, media and payload before invalidating a game") {
+    game.generic_aot = true;
+    game.id = "gtest";
+    game.media_id = "00000000";
+    Write(game.game_root / "default.xex", "game");
+    auto update = [&] {
+      Write(file, package);
+      return InstallTitleUpdate(paths, game, file, LocalExtractor(), s.root);
+    };
+    CHECK(update() == PackageResult::Invalid);
+    package[0x345] = 0x0B;
+    package[0x347] = 0;
+    package[0x360] = 1;
+    CHECK(update() == PackageResult::WrongTitle);
+    package[0x360] = 0x12;
+    package[0x354] = 1;
+    CHECK(update() == PackageResult::WrongGame);
+    package[0x354] = 0;
+    CHECK(update() == PackageResult::UnsupportedUpdate);
+    CHECK_FALSE(fs::exists(PreparationMarker(paths, game)));
+    CHECK_FALSE(fs::exists(paths.local() / "aot" / game.id / "title-update"));
+    CHECK(DigestFile(game.game_root / "default.xex")->sha256 == game.inputs.front().sha256);
+  }
   SECTION("folder, repeat, conflict and unrelated title") {
     Write(file, package);
     auto wrong = package; wrong[0x360] = 1;

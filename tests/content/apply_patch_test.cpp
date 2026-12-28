@@ -224,6 +224,43 @@ TEST_CASE("apply-patch reconstructs a synthetic image and verifies both page lin
   CHECK(Read(f.dir / "out/base.2.0.2.0.image.bin") == f.target_image);
 }
 
+TEST_CASE("apply-patch verifies encrypted basic and uncompressed base images", "[content][xex-patch]") {
+  Fixture f;
+  f.base_body = f.base_image;
+  Put32(f.base_header, kFfi, 16);
+  Put16(f.base_header, kFfi + 6, 1);
+  Put32(f.base_header, kFfi + 8, uint32_t(f.base_body.size()));
+  Put32(f.base_header, kFfi + 12, 0);
+  bool valid = true;
+  SECTION("basic") {}
+  SECTION("basic with a zero run between encrypted data blocks") {
+    std::fill(f.base_image.begin() + 16, f.base_image.begin() + 24, 0);
+    Fixture::Pages(f.base_header, f.base_image);
+    f.base_body.erase(f.base_body.begin() + 16, f.base_body.begin() + 24);
+    Put32(f.base_header, kFfi, 24);
+    Put32(f.base_header, kFfi + 8, 16);
+    Put32(f.base_header, kFfi + 12, 8);
+    Put32(f.base_header, kFfi + 16, uint32_t(f.base_image.size() - 24));
+    Put32(f.base_header, kFfi + 20, 0);
+  }
+  SECTION("uncompressed") {
+    Put32(f.base_header, kFfi, 8);
+    Put16(f.base_header, kFfi + 6, 0);
+  }
+  SECTION("bad base page") { f.base_body[0] ^= 1; valid = false; }
+  SECTION("basic block overruns image") { Put32(f.base_header, kFfi + 12, 1); valid = false; }
+  const auto result = f.Run();
+  INFO(f.Err());
+  REQUIRE(result.launched);
+  REQUIRE(result.exit_code == (valid ? 0 : 1));
+  if (valid) {
+    CHECK(Read(f.dir / "out/base.2.0.2.0.header.bin") == f.target_header);
+    CHECK(Read(f.dir / "out/base.2.0.2.0.image.bin") == f.target_image);
+  } else {
+    CHECK_FALSE(fs::exists(f.dir / "out"));
+  }
+}
+
 TEST_CASE("apply-patch follows chained blocks and rejects a later bad hash", "[content][xex-patch]") {
   Fixture f(true);
   bool valid = true;

@@ -39,6 +39,7 @@ struct Target {
   std::filesystem::path thumbnail;
   std::string thumbnail_sha256;
   std::filesystem::path arcade_package;  // Original location, for explicit read-only package checks.
+  std::string update_version;  // Installed delta, separate from the imported base identity.
 };
 struct InspectionIssue {
   enum Kind { Detail, MissingComponent, ChangedComponent, PrepareRequired, MissingRuntime, Interrupted, StalePreparation, MarkerDetail };
@@ -131,6 +132,7 @@ std::string OpticalDiscArgument(const std::vector<Target>& catalog,
                                 const OpticalDiscSet& tray = {});
 // Generate a deterministic local project from verified content and the pinned SDK.
 void GenerateAotProject(const ProjectPaths& paths, const Target& target);
+std::vector<ContentIdentity> DiscoverAotModules(const Target& target);
 std::string ImportGame(const ProjectPaths& paths, const std::vector<Target>& targets,
     const std::filesystem::path& source, const std::filesystem::path& original,
     const std::function<bool()>& cancelled = {}, bool consume_source = false,

@@ -356,7 +356,10 @@ void Start(App& a, int action, fs::path source) {
   a.pending_snapshot = false;
   a.preparing_id = action == kPrepare ? target.id : std::string();
   a.stage = 0;
-  if (PackageAction(action))
+  if (action == kTitleUpdate)
+    SetActivity(a, Activity::Check, Tr("Instalando Title Update", "Installing Title Update"),
+                Tr("Conferindo a versão e os arquivos do jogo...", "Checking the game version and files..."));
+  else if (PackageAction(action))
     SetActivity(a, Activity::Check, Tr("Instalando DLCs", "Installing DLCs"),
                 Tr("Conferindo os pacotes do jogo selecionado...", "Checking packages for the selected game..."));
   else if (action == kImport)
@@ -412,9 +415,9 @@ void Start(App& a, int action, fs::path source) {
     auto finish = [&](const std::string& message, std::function<std::string(bool)> describe_import = {}) {
       ActionTrace trace("operation.finish");
       // Session completion must never wait for an unrelated catalog/hash scan.
-      try { if (action != kLaunch && action != kVerifyTarget && !PackageAction(action) && !a.cancel.load()) {
+      try { if (action != kLaunch && action != kVerifyTarget && (!PackageAction(action) || action == kTitleUpdate) && !a.cancel.load()) {
         DigestBatch batch([&a] { return a.cancel.load(); });
-        a.pending_targets = action == kImport || action == kRemove ? ReadCatalog(ProjectPaths{a.root}) : a.targets;
+        a.pending_targets = action == kImport || action == kRemove || action == kTitleUpdate ? ReadCatalog(ProjectPaths{a.root}) : a.targets;
         a.pending_checked = CheckContents(a.root, a.pending_targets, InspectionMode::Preview);
         a.pending_snapshot = true;
         if (action == kPrepare && !a.failed) verify_target();
@@ -436,6 +439,21 @@ void Start(App& a, int action, fs::path source) {
         VerifyDistribution(a.self.parent_path());
         if (!InspectEnvironment(Payload(a), a.root).current)
           throw std::runtime_error("Esta instalação precisa ser atualizada. Selecione novamente o ambiente em Configurações. Seus jogos e dados serão preservados.");
+      }
+      if (action == kTitleUpdate) {
+        const auto status = InstallTitleUpdate(ProjectPaths{a.root}, target, source, Extractor(a), a.logs,
+                                               [&] { return a.cancel.load(); });
+        a.failed = status != PackageResult::Installed && status != PackageResult::AlreadyInstalled;
+        if (status == PackageResult::Installed)
+          finish(Tr("Title Update instalado. Selecione Preparar no jogo antes de abri-lo pela My Games.",
+                    "Title Update installed. Select Prepare for this game before opening it in My Games."));
+        else if (status == PackageResult::AlreadyInstalled)
+          finish(Tr("Este Title Update já está instalado.", "This Title Update is already installed."));
+        else if (status == PackageResult::UnsupportedUpdate)
+          finish(Tr("Use um jogo de um único módulo e disco, com um pacote que contenha apenas default.xexp (até 256 MiB).",
+                    "Use a single-module, single-disc game and a package containing only default.xexp (up to 256 MiB)."));
+        else finish(PackageMessage(status));
+        return;
       }
       if (PackageAction(action)) {
         const auto cancel = [&] { return a.cancel.load(); };
