@@ -28,6 +28,17 @@ P1/P2/P3 preservados.
 
 ## Renderizadores — PERF-GPU-01 (31/10)
 
+Native D3D12 e Vulkan reservam o espelho de 512 MiB e alocam blocos de
+4 MiB no primeiro uso em adaptadores compatíveis. Os blocos permanecem
+mapeados até o fim da sessão. Sem suporte ou com `--native_sparse_memory=false`,
+a alocação continua integral. O contador `guest_backing_bytes` mede apenas
+esse recurso. No menu do Motocross (Windows x64, RTX 4070), caiu de 512
+para 44 MiB nas duas APIs. No replay com quatro processadores lógicos,
+372 quadros quentes por configuração no mesmo binário, mediana e p95 em
+ms passaram de 9,97 / 19,38 para 8,88 / 20,55 no D3D12 e de 9,84 / 22,49
+para 9,55 / 22,65 no Vulkan. Outras rodadas variaram. Imagem e escritas
+conferiram. Ganho de FPS e desempenho em GPU de entrada seguem sem comprovação.
+
 06/12 — revisão Native, SDK 0.13.1/Windows x64/RTX 4070: o host diagnóstico
 recusa opções inválidas ou desconhecidas em vez de medir o valor padrão que o
 SDK conservou. O memo de tabelas de textura D3D12 não entrou: dashboard 17559

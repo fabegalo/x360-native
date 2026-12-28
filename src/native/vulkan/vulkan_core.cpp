@@ -1,5 +1,6 @@
 #include "../quality/settings.h"
 #include "vulkan_core.h"
+#include "../memory/guest_buffer_blocks.h"
 #include <rex/logging/log_category.h>
 #include <rex/settings_registry.h>
 
@@ -33,6 +34,12 @@ void CheckVulkan(VkResult result, const char* operation) {
                              " VkResult=" + std::to_string(int(result)));
 }
 
+struct VulkanBuffer::Sparse {
+  GuestBufferBlocks<VkDeviceMemory> memory;
+  std::array<VkSparseMemoryBind, decltype(memory)::kCount> pending;
+  uint32_t count = 0, type = 0;
+};
+
 VulkanBuffer::VulkanBuffer(const rex::gpu::vulkan::VulkanDevice& device,
                            VkDeviceSize size, VkBufferUsageFlags usage, Access access)
     : device_(device), size_(size) {
@@ -43,6 +50,41 @@ VulkanBuffer::VulkanBuffer(const rex::gpu::vulkan::VulkanDevice& device,
   info.size = size;
   info.usage = usage;
   info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+  if (access == Access::kGuest) {
+    if (size != GuestMemoryMirror::kSize) throw std::invalid_argument("Native: invalid guest buffer size");
+    const auto& features = device_.GetProperties();
+    if (GetNativeSettings().sparse_memory.Get() && features.sparseBinding &&
+        features.sparseResidencyBuffer && device_.GetQueueFamilySparseBinding() != UINT32_MAX) {
+      VkPhysicalDeviceProperties props{};
+      device_.GetVulkanInstance()->GetFunctions().vkGetPhysicalDeviceProperties(device_.GetPhysicalDevice(), &props);
+      if (props.sparseProperties.residencyNonResidentStrict && props.limits.sparseAddressSpaceSize >= size) {
+        auto sparse = std::make_unique<Sparse>();
+        info.flags = VK_BUFFER_CREATE_SPARSE_BINDING_BIT | VK_BUFFER_CREATE_SPARSE_RESIDENCY_BIT;
+        VkBuffer candidate;
+        const auto result = fn.vkCreateBuffer(vk, &info, nullptr, &candidate);
+        if (result == VK_SUCCESS) {
+          VkMemoryRequirements req{};
+          fn.vkGetBufferMemoryRequirements(vk, candidate, &req);
+          const auto local = req.memoryTypeBits & device_.GetMemoryTypes().device_local;
+          if (local && GuestBufferBlocks<VkDeviceMemory>::kBytes % req.alignment == 0) {
+            sparse->type = std::countr_zero(local);
+            sparse_ = std::move(sparse);
+            buffer_ = candidate;
+            measured_ = NativeVulkanPerformance().enabled;
+            if (measured_) ++NativeVulkanPerformance().buffers;
+            REXLOG_INFO("Native Vulkan guest memory: on demand");
+            return;
+          }
+          fn.vkDestroyBuffer(vk, candidate, nullptr);
+        } else {
+          REXLOG_WARN("Native Vulkan: guest buffer reservation failed VkResult={}", int(result));
+        }
+        info.flags = 0;
+      }
+    }
+    access = Access::kDevice;
+    REXLOG_INFO("Native Vulkan guest memory: committed");
+  }
   CheckVulkan(fn.vkCreateBuffer(vk, &info, nullptr, &buffer_), "create buffer");
   try {
     VkMemoryRequirements requirements{};
@@ -91,7 +133,53 @@ VulkanBuffer::~VulkanBuffer() {
   const auto vk = device_.GetDevice();
   if (mapped_) fn.vkUnmapMemory(vk, memory_);
   fn.vkDestroyBuffer(vk, buffer_, nullptr);
-  fn.vkFreeMemory(vk, memory_, nullptr);
+  if (memory_) fn.vkFreeMemory(vk, memory_, nullptr);
+  if (sparse_) {
+    for (auto block : sparse_->memory.blocks)
+      if (block) fn.vkFreeMemory(vk, block, nullptr);
+  }
+}
+
+void VulkanBuffer::EnsureGuestBacking(uint32_t address, uint32_t length) {
+  if (!sparse_) return;
+  sparse_->memory.Ensure(address, length, [this](uint32_t offset, uint32_t bytes) {
+    VkMemoryAllocateInfo info{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+    info.allocationSize = bytes;
+    info.memoryTypeIndex = sparse_->type;
+    VkDeviceMemory block;
+    CheckVulkan(device_.GetFunctions().vkAllocateMemory(device_.GetDevice(), &info, nullptr, &block),
+                "allocate guest block");
+    sparse_->pending[sparse_->count++] = {offset, bytes, block, 0, 0};
+    allocation_size_ += bytes;
+    if (measured_) {
+      auto& perf = NativeVulkanPerformance();
+      perf.allocated_bytes += bytes;
+      perf.live_bytes += bytes;
+      perf.peak_bytes = std::max(perf.peak_bytes, perf.live_bytes);
+    }
+    return block;
+  });
+}
+
+bool VulkanBuffer::BindPending(VkSemaphore& ready) {
+  if (!sparse_ || !sparse_->count) return false;
+  const auto& fn = device_.GetFunctions();
+  if (!ready) {
+    VkSemaphoreCreateInfo info{VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
+    CheckVulkan(fn.vkCreateSemaphore(device_.GetDevice(), &info, nullptr, &ready), "create guest binding semaphore");
+  }
+  // Bind only previously untouched ranges. A sparse bind is not implicitly
+  // ordered with command execution, even on the same queue.
+  VkSparseBufferMemoryBindInfo ranges{buffer_, sparse_->count, sparse_->pending.data()};
+  VkBindSparseInfo bind{VK_STRUCTURE_TYPE_BIND_SPARSE_INFO};
+  bind.bufferBindCount = 1;
+  bind.pBufferBinds = &ranges;
+  bind.signalSemaphoreCount = 1;
+  bind.pSignalSemaphores = &ready;
+  auto queue = device_.AcquireQueue(device_.GetQueueFamilySparseBinding(), 0);
+  CheckVulkan(fn.vkQueueBindSparse(queue.GetQueue(), 1, &bind, VK_NULL_HANDLE), "bind guest blocks");
+  sparse_->count = 0;
+  return true;
 }
 
 void VulkanBuffer::SynchronizeMapping(VkDeviceSize offset, VkDeviceSize size, bool invalidate) {
@@ -171,6 +259,8 @@ void VulkanSubmissionRing::Destroy() {
     slot.retained.clear();
     if (slot.pool) fn.vkDestroyCommandPool(device_.GetDevice(), slot.pool, nullptr);
     if (slot.fence) fn.vkDestroyFence(device_.GetDevice(), slot.fence, nullptr);
+    if (slot.backing_ready) fn.vkDestroySemaphore(device_.GetDevice(), slot.backing_ready, nullptr);
+    slot.backing_ready = VK_NULL_HANDLE;
     slot.pool = VK_NULL_HANDLE;
     slot.fence = VK_NULL_HANDLE;
   }
@@ -198,7 +288,7 @@ void VulkanSubmissionRing::RetainResource(std::shared_ptr<void> resource) {
   if (!recording_) throw std::logic_error("Native Vulkan: retaining resource without recording");
   slots_[current_slot()].retained.push_back(std::move(resource));
 }
-uint64_t VulkanSubmissionRing::Submit() {
+uint64_t VulkanSubmissionRing::Submit(VulkanBuffer* guest) {
   auto& perf = NativeVulkanPerformance();
   VulkanPerformanceTimer timer(perf.submit_ns);
   if (!recording_) throw std::logic_error("Native Vulkan: no command buffer to submit");
@@ -213,12 +303,26 @@ uint64_t VulkanSubmissionRing::Submit() {
   VkSubmitInfo submit{VK_STRUCTURE_TYPE_SUBMIT_INFO};
   submit.commandBufferCount = 1;
   submit.pCommandBuffers = &slot.commands;
+  // Begin waited for this slot's previous submission to consume its semaphore.
+  const VkPipelineStageFlags stages = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
+  if (guest && guest->BindPending(slot.backing_ready)) {
+    submit.waitSemaphoreCount = 1;
+    submit.pWaitSemaphores = &slot.backing_ready;
+    submit.pWaitDstStageMask = &stages;
+  }
+  VkResult result;
   {
     // Presenter uses queue 0 too. The provider owns its external-synchronization
     // lock so Native submissions cannot race window painting or capture.
     auto queue = device_.AcquireQueue(device_.GetQueueFamilyGraphicsCompute(), 0);
-    CheckVulkan(fn.vkQueueSubmit(queue.GetQueue(), 1, &submit, slot.fence), "submit queue");
+    result = fn.vkQueueSubmit(queue.GetQueue(), 1, &submit, slot.fence);
   }
+  if (result != VK_SUCCESS && submit.waitSemaphoreCount) {
+    // No graphics fence will cover the already queued bind during teardown.
+    auto queue = device_.AcquireQueue(device_.GetQueueFamilySparseBinding(), 0);
+    CheckVulkan(fn.vkQueueWaitIdle(queue.GetQueue()), "drain guest bindings after failed submission");
+  }
+  CheckVulkan(result, "submit queue");
   recording_ = false;
   slot.serial = ++serial_;
   slot.timed = timestamps_ != VK_NULL_HANDLE;

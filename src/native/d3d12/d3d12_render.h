@@ -8,6 +8,7 @@
 #include "d3d12_commands.h"
 #include "../commands/draw_types.h"
 #include "../commands/memexport.h"
+#include "../memory/guest_buffer_blocks.h"
 #include "../memory/guest_memory_mirror.h"
 #include "../textures/texture_load.h"
 #include "../textures/texture_key.h"
@@ -203,6 +204,7 @@ class D3D12Render {
   Ptr<ID3D12Fence> fence_;
   HANDLE event_{};
   uint64_t serial_ = 0;
+  std::unique_ptr<GuestBufferBlocks<Ptr<ID3D12Heap>>> memory_blocks_;
   Ptr<ID3D12Resource> memory_, edram_, readback_;
   uint64_t readback_size_ = 0;
   size_t pending_readback_batches_ = 0;
