@@ -1,4 +1,3 @@
-#include "gpu/xenos/texture_fixed_conversion.h"
 #include "vulkan_render.h"
 #include "../textures/texture_load.h"
 #include "vulkan_tessellation.h"
@@ -499,13 +498,8 @@ void VulkanRender::Draw(const RegisterFile& regs, rex::IPhysicalMemory& memory, 
     constants.point_screen_diameter_to_ndc_radius[0] = float(scale_x_) / std::max(1u, viewport.xy_extent[0]);
     constants.point_screen_diameter_to_ndc_radius[1] = float(scale_y_) / std::max(1u, viewport.xy_extent[1]);
   }
-  for (unsigned i = 0; i < 32; ++i) {
-    const auto fetch = regs.GetTextureFetch(i);
-    const auto sample = SampleSigns(fetch, (forced_filtering_mask_ >> i) & 1u);
-    constants.texture_swizzled_signs[i / 4] |= uint32_t(sample.signs) << ((i % 4) * 8);
-    constants.texture_conversion_bits[i] = TextureFetchSampled(fetch, settings_.allow_invalid_fetch_constants.Get()) ?
-        rex::gpu::GetTextureConversionBits(fetch, rex::xenos::SwizzleSigns(fetch), sample.unsigned_mask) : 0;
-  }
+  texture_fetch_constants_.Update(regs, forced_filtering_mask_, settings_.allow_invalid_fetch_constants.Get(),
+                                  constants.texture_swizzled_signs, constants.texture_conversion_bits);
   constants.edram_32bpp_tile_pitch_dwords_scaled =
       ((regs.Get<reg::RB_SURFACE_INFO>().surface_pitch * (msaa >= MSAASamples::k4X ? 2 : 1) + 79) / 80) * 1280 * scale_x_ * scale_y_;
   const auto color_mask = draw_util::GetNormalizedColorMask(regs, ps ? ps->GetWritesColorTargets() : 0);

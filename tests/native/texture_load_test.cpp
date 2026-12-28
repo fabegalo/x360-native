@@ -1,6 +1,7 @@
 #include "../../src/native/textures/texture_load.h"
 #include "../../src/native/d3d12/d3d12_commands.h"
 #include <rex/xenos/texture.h>
+#include <gpu/xenos/texture_fixed_conversion.h>
 #include <catch2/catch_test_macros.hpp>
 #include <d3d12.h>
 #include <wrl/client.h>
@@ -11,6 +12,50 @@
 using Microsoft::WRL::ComPtr;
 using namespace x360n::native;
 using namespace rex::xenos;
+TEST_CASE("Native cached fetch constants match full decoding across register and policy changes") {
+  RegisterFile regs;
+  auto* words = &regs[Register::SHADER_CONSTANT_FETCH_00_0];
+  std::memset(words, 0, 32 * sizeof(TextureFetch));
+  TextureFetchConstants cache;
+  auto compare = [&](uint32_t forced, bool allow_invalid) {
+    uint32_t signs[8], conversions[32], expected_signs[8]{};
+    std::memset(signs, 0xFF, sizeof(signs));
+    std::memset(conversions, 0xFF, sizeof(conversions));
+    cache.Update(regs, forced, allow_invalid, signs, conversions);
+    for (unsigned i = 0; i < 32; ++i) {
+      const auto fetch = regs.GetTextureFetch(i);
+      const auto sample = SampleSigns(fetch, (forced >> i) & 1u);
+      expected_signs[i / 4] |= uint32_t(sample.signs) << ((i % 4) * 8);
+      const uint32_t bits = TextureFetchSampled(fetch, allow_invalid) ?
+          rex::gpu::GetTextureConversionBits(fetch, SwizzleSigns(fetch), sample.unsigned_mask) : 0;
+      REQUIRE(conversions[i] == bits);
+    }
+    REQUIRE(std::memcmp(signs, expected_signs, sizeof(signs)) == 0);
+  };
+  compare(0, false);
+  for (unsigned i = 0; i < 32; ++i) {
+    CAPTURE(i);
+    TextureFetch f{};
+    f.type = FetchConstantType::kTexture;
+    f.format = TextureFormat::k_8_8_8_8;
+    f.swizzle = 0x688;
+    f.sign_x = TextureSign::kSigned;
+    f.num_format = 1;
+    auto write = [&] { std::memcpy(words + i * 6, &f, sizeof(f)); };
+    write();
+    compare(0, false);
+    compare(0, false);
+    compare(1u << i, false);
+    f.type = FetchConstantType::kInvalidTexture;
+    write();
+    compare(1u << i, false);
+    compare(1u << i, true);
+    f.type = FetchConstantType::kVertex;
+    write();
+    compare(1u << i, true);
+    compare(0, false);
+  }
+}
 TEST_CASE("Native samples backed type-0 resolve surfaces without a compatibility option") {
   TextureFetch f{}; f.type = FetchConstantType::kInvalidTexture;
   f.dimension = DataDimension::k2DOrStacked; f.format = TextureFormat::k_8_8_8_8; f.swizzle = 0x688;

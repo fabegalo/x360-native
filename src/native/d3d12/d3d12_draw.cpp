@@ -1,4 +1,3 @@
-#include "gpu/xenos/texture_fixed_conversion.h"
 #include "../quality/settings.h"
 #include "d3d12_render.h"
 #include "d3d12_hybrid.h"
@@ -472,13 +471,8 @@ void D3D12Render::Draw(const RegisterFile& r, rex::IPhysicalMemory& memory, Shad
   for (unsigned i = 0, packed = 0; i < 6; ++i) if (planes & (1u << i)) {
     std::memcpy(c.user_clip_planes[packed++], &r[static_cast<uint32_t>(rex::xenos::Register::PA_CL_UCP_0_X) + i * 4], 16);
   }
-  for (unsigned i = 0; i < 32; ++i) {
-    const auto fetch = r.GetTextureFetch(i);
-    const auto sample = SampleSigns(fetch, (forced_filtering_mask_ >> i) & 1u);
-    c.texture_swizzled_signs[i / 4] |= uint32_t(sample.signs) << ((i % 4) * 8);
-    c.texture_conversion_bits[i] = TextureFetchSampled(fetch, settings_.allow_invalid_fetch_constants.Get()) ?
-        rex::gpu::GetTextureConversionBits(fetch, rex::xenos::SwizzleSigns(fetch), sample.unsigned_mask) : 0;
-  }
+  texture_fetch_constants_.Update(r, forced_filtering_mask_, settings_.allow_invalid_fetch_constants.Get(),
+                                  c.texture_swizzled_signs, c.texture_conversion_bits);
   auto vte = r.Get<reg::PA_CL_VTE_CNTL>(); auto color = r.Get<reg::RB_COLORCONTROL>();
   c.flags = (vte.vtx_xy_fmt ? T::kSysFlagXYDividedByW : 0) | (vte.vtx_z_fmt ? T::kSysFlagZDividedByW : 0) |
       (vte.vtx_w0_fmt ? T::kSysFlagWNotReciprocal : 0) | (polygon ? T::kSysFlagPrimitivePolygonal : 0) |

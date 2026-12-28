@@ -729,6 +729,10 @@ int main(int argc, char** argv) {
         "--app.config_file=",
         "--log.file_name="+rex::string::PathToUTF8(std::filesystem::absolute(out/"runtime.log")),
         "--gpu.native.stats="+(measured?std::string("true"):std::string("false"))};
+    // CheckTextureViews requires one recording arena for all 6000 draws.
+    // Isolate capacity flushes from the hardware backend's voluntary submits.
+    if(argc>6 && std::string(argv[6])=="texture-contracts")
+      options.emplace_back("--gpu.native.eager_submit=0");
     if(argc>7)options.emplace_back("--gpu.native.pipeline_threads="+std::string(argv[7]));
     if(argc>8)options.emplace_back("--gpu.native.d3d12_striped_sample_counts="+std::string(argv[8]));
     if(scale>1) {

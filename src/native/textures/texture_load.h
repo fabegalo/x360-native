@@ -1,4 +1,5 @@
 #pragma once
+#include <rex/xenos/register.h>
 #include <rex/xenos/texture.h>
 #include "host_layout.h"
 #if defined(_WIN32)
@@ -50,6 +51,18 @@ struct TextureSampleSigns {
   uint32_t unsigned_mask;
 };
 TextureSampleSigns SampleSigns(const rex::xenos::TextureFetch&, bool forced_filtering);
+// Only the shader constants derived from register bits are reusable. Texture
+// contents, bindings and guest memory synchronization are still per draw.
+class TextureFetchConstants {
+ public:
+  void Update(const rex::xenos::RegisterFile& regs, uint32_t forced_filtering,
+              bool allow_invalid, uint32_t (&signs)[8], uint32_t (&conversions)[32]);
+ private:
+  std::array<rex::xenos::TextureFetch, 32> fetches_{};
+  uint32_t signs_[8]{}, conversions_[32]{};
+  uint32_t forced_filtering_ = 0;
+  bool allow_invalid_ = false, valid_ = false;
+};
 bool TextureViewActive(const rex::xenos::TextureFetch&,
     rex::xenos::FetchOpDimension, bool is_signed, bool allow_invalid, bool forced_filtering = false);
 // Pinned SDK load shader whose output equals Native's CPU conversion for this

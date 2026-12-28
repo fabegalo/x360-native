@@ -7,6 +7,7 @@
 #include <gpu/xenos/texture_fixed_conversion.h>
 #include <algorithm>
 #include <bit>
+#include <cstring>
 #include <stdexcept>
 #include <string>
 #if defined(_WIN32)
@@ -82,6 +83,34 @@ TextureSampleSigns SampleSigns(const TextureFetch& f, bool forced_filtering) {
   for (unsigned i = 0; i < 4; ++i)
     if (mask & (1u << i)) signs &= uint8_t(~(3u << (2 * i)));
   return {signs, mask};
+}
+void TextureFetchConstants::Update(const RegisterFile& regs, uint32_t forced_filtering,
+                                   bool allow_invalid, uint32_t (&signs)[8],
+                                   uint32_t (&conversions)[32]) {
+  const auto* words = &regs[Register::SHADER_CONSTANT_FETCH_00_0];
+  static_assert(sizeof(TextureFetch) == 6 * sizeof(uint32_t));
+  const uint32_t changed = valid_ && allow_invalid_ == allow_invalid
+      ? forced_filtering_ ^ forced_filtering : UINT32_MAX;
+  // Four fetches share one packed sign word. Compare every register bit,
+  // including writes made via the overlapping vertex fetch registers.
+  for (unsigned i = 0; i < 32; i += 4) {
+    if (!(changed & (0xFu << i)) &&
+        !std::memcmp(&fetches_[i], words + 6 * i, 4 * sizeof(TextureFetch))) continue;
+    uint32_t packed = 0;
+    for (unsigned j = i; j < i + 4; ++j) {
+      const auto& fetch = fetches_[j] = regs.GetTextureFetch(j);
+      const auto sample = SampleSigns(fetch, (forced_filtering >> j) & 1u);
+      packed |= uint32_t(sample.signs) << ((j - i) * 8);
+      conversions_[j] = TextureFetchSampled(fetch, allow_invalid) ?
+          rex::gpu::GetTextureConversionBits(fetch, rex::xenos::SwizzleSigns(fetch), sample.unsigned_mask) : 0;
+    }
+    signs_[i / 4] = packed;
+  }
+  valid_ = true;
+  forced_filtering_ = forced_filtering;
+  allow_invalid_ = allow_invalid;
+  std::memcpy(signs, signs_, sizeof(signs_));
+  std::memcpy(conversions, conversions_, sizeof(conversions_));
 }
 bool TextureViewActive(const TextureFetch& f, FetchOpDimension dimension, bool is_signed, bool allow_invalid, bool forced_filtering) {
   if (!TextureFetchSampled(f, allow_invalid)) return false;
