@@ -6,6 +6,7 @@
 #include <SPIRV/GLSL.std.450.h>
 #include <rex/xenos/ucode.h>
 #include <gpu/xenos/pipeline/shader/spirv_translator.h>
+#include <gpu/xenos/pipeline/render_target/edram_dump_shader.h>
 #include <rex/string/text.h>
 
 #include <bit>
@@ -43,6 +44,7 @@ struct Module {
       // have a second word, which is not a result ID.
       switch (instruction.op) {
         case spv::Op::OpConstant:
+        case spv::Op::OpUMod:
         case spv::Op::OpFAdd:
         case spv::Op::OpFSub:
         case spv::Op::OpFMul:
@@ -168,6 +170,39 @@ int main() {
       std::cerr << "FAIL " << name << '\n';
     }
   };
+  for (auto msaa : {xenos::MSAASamples::k2X, xenos::MSAASamples::k4X}) {
+    EDRAMDumpShaderKey key;
+    key.msaa_samples = msaa;
+    key.resource_format = uint32_t(xenos::ColorRenderTargetFormat::k_8_8_8_8);
+    for (uint32_t scale : {1u, 3u}) {
+      EDRAMDumpShaderOptions options;
+      options.resolution_scale_x = scale;
+      const auto words = BuildEDRAMDumpShaderSPIRV(key, options);
+      check(!words.empty(), "build SPIR-V EDRAM dump");
+      if (words.empty()) continue;
+      std::vector<uint8_t> bytes(words.size() * sizeof(uint32_t));
+      std::memcpy(bytes.data(), words.data(), bytes.size());
+      const Module module(bytes);
+      bool clear_x = false, clear_y = false;
+      int inserts = 0, restored = 0;
+      for (const auto& inst : module.instructions) {
+        const auto& a = inst.args;
+        if (inst.op == spv::Op::OpBitwiseAnd) {
+          clear_x |= module.IsConstant(a[3], ~2u);
+          clear_y |= module.IsConstant(a[3], ~3u);
+        }
+        if (inst.op == spv::Op::OpBitFieldInsert && module.IsConstant(a[4], 1) &&
+            module.IsConstant(a[5], 31)) ++inserts;
+        if (inst.op == spv::Op::OpIAdd) {
+          const auto* remainder = module.Def(a[3], spv::Op::OpUMod);
+          if (remainder && module.IsConstant(remainder->args[3], scale)) ++restored;
+        }
+      }
+      check(msaa == xenos::MSAASamples::k2X ? clear_x && clear_y : inserts == 2,
+            "SPIR-V dump preserves pixel parity on both axes");
+      check(restored == (scale > 1 ? 1 : 0), "SPIR-V dump restores scaled X subpixel");
+    }
+  }
   using DepthStencilMode = SPIRVShaderTranslator::Modification::DepthStencilMode;
   for (auto mode : {DepthStencilMode::kNoModifiers, DepthStencilMode::kEarlyHint,
                     DepthStencilMode::kPolygonOffset, DepthStencilMode::kFloat24TruncatingPolygonOffset,

@@ -167,6 +167,7 @@ endif()
 if(REXGLUE_USE_VULKAN)
   set(_canary_gpu ${X360_REXGLUE_DIR}/src/gpu/xenos)
   add_executable(x360n_spirv_canary_checks spirv_canary.cpp
+      ${_canary_gpu}/pipeline/render_target/edram_dump_shader.cpp
       ${_canary_gpu}/draw_state.cpp ${X360_REXGLUE_DIR}/src/xenos/register.cpp
       ${_canary_gpu}/xenos_settings.h ${X360_REXGLUE_DIR}/src/xenos/ucode.cpp
       ${X360_REXGLUE_DIR}/src/xenos/shader/shader.cpp
@@ -192,6 +193,7 @@ endif()
 if(WIN32)
   set(_dxbc_gpu ${X360_REXGLUE_DIR}/src/gpu/xenos)
   add_executable(x360n_dxbc_canary_checks dxbc_canary.cpp unorm8_gpu.cpp
+      ${_dxbc_gpu}/pipeline/render_target/edram_dump_shader_dxbc.cpp
       ${_dxbc_gpu}/draw_state.cpp ${X360_REXGLUE_DIR}/src/xenos/register_file.cpp ${X360_REXGLUE_DIR}/src/xenos/register.cpp
       ${_dxbc_gpu}/xenos_settings.h ${X360_REXGLUE_DIR}/src/xenos/ucode.cpp
       ${_dxbc_gpu}/pipeline/render_target/cache.cpp ${_dxbc_gpu}/draw_extent_estimator.cpp

@@ -6,6 +6,7 @@
 // max(z, 0.5) / add(size, -0.5) / min sequence in the shader program.
 #include <rex/xenos/ucode.h>
 #include <gpu/xenos/pipeline/shader/dxbc_translator.h>
+#include <gpu/xenos/pipeline/render_target/edram_dump_shader_dxbc.h>
 #include <rex/string/text.h>
 
 #include <algorithm>
@@ -50,6 +51,7 @@ struct Op {
   bool half, minus_half;
   bool scalar_min = false, scalar_max = false;
   bool physical_mask = false;
+  bool clear_bit_one = false, clear_low_pair = false, insert_high_bits = false;
 };
 
 std::vector<Op> ProgramOps(const std::vector<uint8_t>& blob) {
@@ -73,6 +75,9 @@ std::vector<Op> ProgramOps(const std::vector<uint8_t>& blob) {
         op.minus_half |= words[w] == std::bit_cast<uint32_t>(-0.5f);
         op.physical_mask |= words[w] == 0x1FFFFFFC;
         if (words[w] == 0x4001 && w + 1 < at + length) {
+          op.clear_bit_one |= words[w + 1] == ~2u;
+          op.clear_low_pair |= words[w + 1] == ~3u;
+          op.insert_high_bits |= words[w + 1] == 31u;
           op.scalar_min |= words[w + 1] == std::bit_cast<uint32_t>(-256.0f);
           op.scalar_max |= words[w + 1] == std::bit_cast<uint32_t>(256.0f);
         }
@@ -195,6 +200,39 @@ int main(int argc, char** argv) {
       std::cerr << "FAIL " << name << '\n';
     }
   };
+  // EDRAM sample bits are interleaved above the low pixel bit, not below it.
+  for (auto msaa : {xenos::MSAASamples::k2X, xenos::MSAASamples::k4X}) {
+    EDRAMDumpShaderKey key;
+    key.msaa_samples = msaa;
+    key.resource_format = uint32_t(xenos::ColorRenderTargetFormat::k_8_8_8_8);
+    for (uint32_t scale : {1u, 3u}) {
+      EDRAMDumpShaderDXBCOptions options;
+      options.resolution_scale_x = scale;
+      std::vector<uint32_t> words;
+      check(BuildEDRAMDumpShaderDXBC(key, options, words), "build DXBC EDRAM dump");
+      if (words.empty()) continue;
+      std::vector<uint8_t> bytes(words.size() * sizeof(uint32_t));
+      std::memcpy(bytes.data(), words.data(), bytes.size());
+      using O = dxbc::Opcode;
+      bool clear_x = false, clear_y = false, restored = false;
+      int inserts = 0;
+      O previous{};
+      for (const Op& op : ProgramOps(bytes)) {
+        const auto code = O(op.opcode);
+        if (code == O::kLdMS) {
+          restored = previous == O::kUMAd;
+          break;
+        }
+        clear_x |= code == O::kAnd && op.clear_bit_one;
+        clear_y |= code == O::kAnd && op.clear_low_pair;
+        inserts += code == O::kBFI && op.insert_high_bits;
+        previous = code;
+      }
+      check(msaa == xenos::MSAASamples::k2X ? clear_x && clear_y : inserts == 2,
+            "DXBC dump preserves pixel parity on both axes");
+      check(restored == (scale > 1), "DXBC dump restores scaled subpixel before sample load");
+    }
+  }
   {
     using M = DXBCShaderTranslator::Modification;
     M m;

@@ -12501,7 +12501,7 @@
       },
       {
         "file": "patches/rexglue-sdk/0372-stable-v016-integration.patch",
-        "sha256": "b56aff24c62d72fa53027ca23fa58f6ccc13ed129cb899cc82f989df1b80af9a",
+        "sha256": "9140eede0bdaf5e05e0b539f05c9e29bdc4c906cdc7efaf46548079c5f24bcf2",
         "base_files": {
           "src/app/title_app.cpp": "a76211014e5a1428bef505f81d8304527eadef3ba9f2c388f43d571e01c5242b",
           "src/base/log_file.cpp": "0358c717b22799e616dd89c8f55383bbd443d49b8f1e92ad996020ebcca04549",
@@ -12569,6 +12569,8 @@
           "tests/unit/kernel/xam_test.cpp": "ee1bac116eb43e7ca349c772071b4447fe4d386c038c9b41bb2f669a5349ee82",
           "tests/unit/ui/ui_harness.h": "8f7fbdfab74413f5e05aa62f83815eec8b8006fe2ad941fe1a62475863d36919",
           "tests/unit/ui/ui_system_test.cpp": "0d0101a0610650ed8ffd1c4d62720be5577039b04005246981c22e504550e883",
+          "src/gpu/xenos/pipeline/render_target/edram_dump_shader_dxbc.cpp": "be6df8b042f3b5c7defc47adcf98b90d4769a66bc50bf74c314f6cf9a4a34223",
+          "src/gpu/xenos/pipeline/render_target/edram_dump_shader.cpp": "49f26689c3e8c16db39f4661b01d57c47915e7020fe2ae4976d01572227629fb",
           "src/gpu/xenos/texture_fixed_conversion.h": "3ac8f7ebfee6b216e8ff4141cb8b97a3db1e665724b53734b32c58bd1824b17a",
           "cmake/rexglue_shaders.cmake": "ceb8838b224b45c143f1abc409461f9f0db9509c942daf687cc49bc2de3669a4",
           "src/gpu/shader_compiler/main.cpp": "ebe66f49296fa3920bbab178e8389c8c61f802a707963d579dcd2e9af547df08",
@@ -12643,6 +12645,8 @@
           "tests/unit/kernel/xam_test.cpp": "b1711f74ad8b71cd8dd7bf3ecdda9253c8a16c65ac4a592e4bc51744ce6790f0",
           "tests/unit/ui/ui_harness.h": "edd39e53274331361937bf37c156f2a7a257716adef663efb739baba4b7b70a2",
           "tests/unit/ui/ui_system_test.cpp": "8cc068dda428e2e99400254a58a6e6b91d95bfb53aa8936d8c4c8bc370d07e12",
+          "src/gpu/xenos/pipeline/render_target/edram_dump_shader_dxbc.cpp": "634bf311138d7ef30b45168c31f311cb0e456fe6acb748fbb1727aa86e0fb506",
+          "src/gpu/xenos/pipeline/render_target/edram_dump_shader.cpp": "12c0b93d458c2d76108aa631a72707415527846baf09477c0b5592cc797f3144",
           "src/gpu/xenos/texture_fixed_conversion.h": "c3da92debb5e04ce25cae3af1227248c079d565788ea357f305eb988911aa33e",
           "cmake/rexglue_shaders.cmake": "fda9740bd0df3a20e9105e8669977e61bbab3f496f579e5d71c1cebd59adbb7e",
           "src/gpu/shader_compiler/main.cpp": "01d241069fe4bca8eac2581dfbbfac403cdcb292b5469a7357342a9b955be8e9",
