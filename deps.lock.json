@@ -1870,7 +1870,7 @@
         },
         "files": {
           "src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp": "9f49cb4cacedf5f29c7caaa8d8beafd6eb850c5c61c290487d6bdbb6de3da2a7",
-          "src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp": "9b85c61fad15eeed5040afac8c54a6a5ef27a14af8de3bf972640a70499fd7ec"
+          "src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp": "fcd7151422c62a8e74cfe503f0f4ce28e985ff321aef24779a64ef9470d52bca"
         },
         "test": "tests/sdkcheck/tiled_address_test.cpp",
         "original_patches": {
@@ -2648,7 +2648,7 @@
           "src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp": "8217bdb2ae686839c2634a5f14058d5c87fbbab5acf7e6a226d74b8065b01e86"
         },
         "files": {
-          "src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp": "9b85c61fad15eeed5040afac8c54a6a5ef27a14af8de3bf972640a70499fd7ec"
+          "src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp": "fcd7151422c62a8e74cfe503f0f4ce28e985ff321aef24779a64ef9470d52bca"
         },
         "test": "tests/sdkcheck/tiled_address_test.cpp",
         "original_patches": {
@@ -2931,7 +2931,7 @@
         },
         "files": {
           "src/gpu/xenos/d3d12/command_processor.cpp": "77f20148afd855ea22bd2d011cca00cce8558a8d2b5ef2a5ecb0b1bee89976d2",
-          "src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp": "9b85c61fad15eeed5040afac8c54a6a5ef27a14af8de3bf972640a70499fd7ec"
+          "src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp": "fcd7151422c62a8e74cfe503f0f4ce28e985ff321aef24779a64ef9470d52bca"
         },
         "test": "tests/sdkcheck/tiled_address_test.cpp",
         "original_patches": {
@@ -4944,7 +4944,7 @@
           "src/xenos/shader/shader.h": "06b218027fc25308a2224548eb00ab81b3891d348fd0404a122ec19cb3d02ead",
           "src/gpu/xenos/pipeline/shader/spirv_translator.cpp": "f9a1c80eccc38e19fb743b215475b7f6dc84d79166d158e798bc907b529bbc92",
           "src/gpu/xenos/pipeline/shader/spirv_translator.h": "408b48d3ac47d7988c41d688f48570b34b4f1eba9bc95b06ef5a45afdb7f3221",
-          "src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp": "9b85c61fad15eeed5040afac8c54a6a5ef27a14af8de3bf972640a70499fd7ec",
+          "src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp": "fcd7151422c62a8e74cfe503f0f4ce28e985ff321aef24779a64ef9470d52bca",
           "src/xenos/shader/translator.cpp": "84be1fd26bfe4bf83f7ee37afe0edaca057efa3d9c9bb5862a9c8a4c662bba29",
           "src/gpu/xenos/pipeline/texture/cache.cpp": "312ffa34d603e25ee3e8104c12fbbff003459441dbde1ae454d42fa86f01401b",
           "src/gpu/xenos/vulkan/command_processor.cpp": "0768e347a09dcb4892fe1c8e53a278e21b2574f448e16a5711b8abead76ba885",
@@ -12616,7 +12616,7 @@
           "src/gpu/xenos/pipeline/shader/spirv_translator.cpp": "f9a1c80eccc38e19fb743b215475b7f6dc84d79166d158e798bc907b529bbc92",
           "src/gpu/xenos/pipeline/shader/spirv_translator.h": "408b48d3ac47d7988c41d688f48570b34b4f1eba9bc95b06ef5a45afdb7f3221",
           "src/gpu/xenos/pipeline/shader/spirv_translator_alu.cpp": "289ee403eb0d12daf0eb7e2e7b5fc68487bedb140decdbb5e8af419c6f931fd0",
-          "src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp": "9b85c61fad15eeed5040afac8c54a6a5ef27a14af8de3bf972640a70499fd7ec",
+          "src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp": "fcd7151422c62a8e74cfe503f0f4ce28e985ff321aef24779a64ef9470d52bca",
           "src/gpu/xenos/pipeline/shader/spirv_translator_memexport.cpp": "18d4da5142d1a3d9e1a6f43f50682e4746a67f19bd84d56151d58544b59cfe3a",
           "src/gpu/xenos/pipeline/shader/spirv_translator_rb.cpp": "79dbfe1b5a57799243c53620ab207e118cc96102b4b256f45177c8c036feafe0",
           "src/gpu/xenos/pipeline/texture/cache.cpp": "312ffa34d603e25ee3e8104c12fbbff003459441dbde1ae454d42fa86f01401b",
@@ -12673,6 +12673,18 @@
         "file": "patches/rexglue-sdk/0373-resolve-codegen-list-paths.patch",
         "files": {
           "cmake/rexglue_project.cmake": "d5a08d8bf1a59ec4e4ebb0d7b87d9c3619d249a41290370cfe39f585073e6a84"
+        }
+      },
+      {
+        "sha256": "feb784d1db4cea17cc5241cddbf390c9eb936e64974d173170ba490b05ca399c",
+        "base_files": {
+          "src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp": "9b85c61fad15eeed5040afac8c54a6a5ef27a14af8de3bf972640a70499fd7ec"
+        },
+        "note": "Match SPIR-V cube sampling operands to the actual implicit bias while retaining explicit gradients and explicit LOD.",
+        "test": "tests/sdkcheck/g3/spirv_canary.cpp",
+        "file": "patches/rexglue-sdk/0374-spirv-cube-bias-operands.patch",
+        "files": {
+          "src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp": "fcd7151422c62a8e74cfe503f0f4ce28e985ff321aef24779a64ef9470d52bca"
         }
       }
     ],

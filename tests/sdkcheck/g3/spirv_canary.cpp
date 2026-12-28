@@ -11,6 +11,7 @@
 
 #include <bit>
 #include <cstring>
+#include <fstream>
 #include <functional>
 #include <iostream>
 #include <unordered_map>
@@ -161,7 +162,7 @@ std::vector<uint32_t> ScalarMicrocode(ucode::AluScalarOpcode opcode) {
 
 }  // namespace
 
-int main() {
+int main(int argc, char** argv) {
   int failures = 0, checks = 0;
   auto check = [&](bool ok, const char* name) {
     ++checks;
@@ -170,6 +171,33 @@ int main() {
       std::cerr << "FAIL " << name << '\n';
     }
   };
+  // A cube with automatic derivatives uses implicit LOD plus one bias.
+  // Explicit gradients and explicit LOD have different operand counts.
+  for (unsigned mode = 0; mode < 3; ++mode) {
+    SPIRVShaderTranslator translator(SPIRVShaderTranslator::Features(true), true, true, false);
+    auto code = Microcode(true, xenos::FetchOpDimension::kCube);
+    if (mode != 2) code[4] |= 1u << 28;  // use_comp_lod
+    if (mode == 1) code[5] |= 1u;        // use_reg_gradients
+    const auto binary = Translate(translator, code);
+    check(!binary.empty(), "cube texture sample translated");
+    if (binary.empty()) continue;
+    if (!mode && argc == 3 && std::string_view(argv[1]) == "--write-cube") {
+      std::ofstream out(argv[2], std::ios::binary);
+      out.write(reinterpret_cast<const char*>(binary.data()), binary.size());
+      check(bool(out), "write cube module for spirv-val");
+    }
+    const auto mask = mode == 0 ? spv::ImageOperandsMask::Bias :
+                      mode == 1 ? spv::ImageOperandsMask::Grad : spv::ImageOperandsMask::Lod;
+    const auto opcode = mode == 0 ? spv::Op::OpImageSampleImplicitLod : spv::Op::OpImageSampleExplicitLod;
+    unsigned samples = 0;
+    for (const auto& op : Module(binary).instructions) {
+      if (op.op != spv::Op::OpImageSampleImplicitLod && op.op != spv::Op::OpImageSampleExplicitLod) continue;
+      check(op.op == opcode && op.args.size() == (mode == 1 ? 7u : 6u) &&
+            op.args[4] == static_cast<uint32_t>(mask), "cube sample mask matches emitted operands");
+      ++samples;
+    }
+    check(samples >= 2, "signed and unsigned cube samples");
+  }
   for (auto msaa : {xenos::MSAASamples::k2X, xenos::MSAASamples::k4X}) {
     EDRAMDumpShaderKey key;
     key.msaa_samples = msaa;
