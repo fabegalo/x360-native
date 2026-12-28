@@ -98,7 +98,8 @@ D3D12Render::TextureTables D3D12Render::BindTextures(const RegisterFile& r, rex:
       // its first slice), 3D-or-stacked views only 3D, cube views only cubes.
       // The translated shader selects the view by the fetch dimension at run
       // time, and per component between signed and unsigned results.
-      if (!valid || !TextureViewActive(f, binding.dimension, binding.is_signed, settings_.allow_invalid_fetch_constants.Get())) {
+      if (!valid || !TextureViewActive(f, binding.dimension, binding.is_signed, settings_.allow_invalid_fetch_constants.Get(),
+            (forced_filtering_mask_ >> binding.fetch_constant) & 1u)) {
         D3D12_SHADER_RESOURCE_VIEW_DESC unused{}; unused.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
         unused.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
         if (binding.dimension == FetchOpDimension::k3DOrStacked) {

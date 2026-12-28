@@ -338,7 +338,8 @@ void VulkanRender::SyncTextureReads(const RegisterFile& regs, SPIRVShader* shade
   if (!shader || (!HasGuestWrites() && !lazy_writes_)) return;
   for (const auto& binding : shader->GetTextureBindingsAfterTranslation()) {
     const auto fetch = regs.GetTextureFetch(binding.fetch_constant);
-    if (!TextureViewActive(fetch, binding.dimension, binding.is_signed, settings_.allow_invalid_fetch_constants.Get())) continue;
+    if (!TextureViewActive(fetch, binding.dimension, binding.is_signed, settings_.allow_invalid_fetch_constants.Get(),
+            (forced_filtering_mask_ >> binding.fetch_constant) & 1u)) continue;
     // GPU loads consume the resident guest buffer directly, with UseBuffer
     // ordering the preceding resolve before the load dispatch. Publishing that
     // resolve to CPU memory here would submit and wait in the middle of an
@@ -384,7 +385,8 @@ VkDescriptorSet VulkanRender::BindTextures(const RegisterFile& regs, rex::IPhysi
     const auto& binding = bindings[i];
     const auto fetch = regs.GetTextureFetch(binding.fetch_constant);
     uint32_t w = 0, h = 0, d = 0, base = 0, mip = 0, low = 0, high = 0;
-    bool active = TextureViewActive(fetch, binding.dimension, binding.is_signed, settings_.allow_invalid_fetch_constants.Get());
+    bool active = TextureViewActive(fetch, binding.dimension, binding.is_signed, settings_.allow_invalid_fetch_constants.Get(),
+            (forced_filtering_mask_ >> binding.fetch_constant) & 1u);
     if (active) rex::xenos::GetSubresourcesFromFetchConstant(fetch, &w, &h, &d, &base, &mip, &low, &high);
     active &= base || mip || (fetch.swizzle & 0b110110110110) == 0b100100100100;
     uint32_t guest_pitch = fetch.pitch;

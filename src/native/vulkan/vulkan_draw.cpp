@@ -363,6 +363,8 @@ void VulkanRender::Draw(const RegisterFile& regs, rex::IPhysicalMemory& memory, 
 
   // Only CPU-normalized indices need publication of earlier GPU results.
   if (indices && !expand && !gpu_indices) SyncGuestRead(indices->guest_base, indices->length, 0xFF);
+  forced_filtering_mask_ = vs.GetForcedFilteringTextureMaskAfterTranslation() |
+      (ps ? ps->GetForcedFilteringTextureMaskAfterTranslation() : 0);
   SyncTextureReads(regs, &vs);
   SyncTextureReads(regs, ps);
   Begin();
@@ -499,10 +501,10 @@ void VulkanRender::Draw(const RegisterFile& regs, rex::IPhysicalMemory& memory, 
   }
   for (unsigned i = 0; i < 32; ++i) {
     const auto fetch = regs.GetTextureFetch(i);
-    const auto signs = rex::xenos::SwizzleSigns(fetch);
-    constants.texture_swizzled_signs[i / 4] |= uint32_t(signs) << ((i % 4) * 8);
+    const auto sample = SampleSigns(fetch, (forced_filtering_mask_ >> i) & 1u);
+    constants.texture_swizzled_signs[i / 4] |= uint32_t(sample.signs) << ((i % 4) * 8);
     constants.texture_conversion_bits[i] = TextureFetchSampled(fetch, settings_.allow_invalid_fetch_constants.Get()) ?
-        rex::gpu::GetTextureConversionBits(fetch, signs) : 0;
+        rex::gpu::GetTextureConversionBits(fetch, rex::xenos::SwizzleSigns(fetch), sample.unsigned_mask) : 0;
   }
   constants.edram_32bpp_tile_pitch_dwords_scaled =
       ((regs.Get<reg::RB_SURFACE_INFO>().surface_pitch * (msaa >= MSAASamples::k4X ? 2 : 1) + 79) / 80) * 1280 * scale_x_ * scale_y_;

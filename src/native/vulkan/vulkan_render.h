@@ -28,6 +28,7 @@ struct TextureLoadPlan;
 // below describe guest registers and shader semantics, never execute Xenos.
 class VulkanRender {
   const rex::gpu::XenosSettings& settings_;
+  uint32_t forced_filtering_mask_ = 0;
   rex::IPhysicalWriteWatch& watch_;
   const NativeQualitySettings quality_ = GetNativeQualitySettings();
   const uint32_t scale_x_ = quality_.scale_x, scale_y_ = quality_.scale_y;

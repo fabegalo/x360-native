@@ -4,6 +4,7 @@
 #include <rex/xenos/texture.h>
 #include <rex/xenos/resolve_surface.h>
 #include <gpu/xenos/xenos_settings.h>
+#include <gpu/xenos/texture_fixed_conversion.h>
 #include <algorithm>
 #include <bit>
 #include <stdexcept>
@@ -73,11 +74,20 @@ bool TextureFetchSampled(const TextureFetch& f, bool allow_invalid) {
       (f.type == FetchConstantType::kInvalidTexture &&
        (allow_invalid || rex::xenos::IsUntypedResolveSurface(f)));
 }
-bool TextureViewActive(const TextureFetch& f, FetchOpDimension dimension, bool is_signed, bool allow_invalid) {
+// SNORM aliases the two most negative codes. For unfiltered integer
+// fetches, use the same unsigned view and shader sign recovery as Xenos.
+TextureSampleSigns SampleSigns(const TextureFetch& f, bool forced_filtering) {
+  const uint32_t mask = forced_filtering ? 0 : rex::gpu::GetTwosComplementComponents(f, f.format);
+  uint8_t signs = rex::xenos::SwizzleSigns(f);
+  for (unsigned i = 0; i < 4; ++i)
+    if (mask & (1u << i)) signs &= uint8_t(~(3u << (2 * i)));
+  return {signs, mask};
+}
+bool TextureViewActive(const TextureFetch& f, FetchOpDimension dimension, bool is_signed, bool allow_invalid, bool forced_filtering) {
   if (!TextureFetchSampled(f, allow_invalid)) return false;
   const bool compatible = dimension == FetchOpDimension::kCube ? f.dimension == DataDimension::kCube :
       dimension == FetchOpDimension::k3DOrStacked ? f.dimension == DataDimension::k3D : f.dimension != DataDimension::kCube;
-  const uint8_t signs = rex::xenos::SwizzleSigns(f);
+  const uint8_t signs = SampleSigns(f, forced_filtering).signs;
   return compatible && (is_signed ? rex::xenos::HasSignedComponent(signs) : rex::xenos::HasNonSignedComponent(signs));
 }
 LoadShader GpuLoadShader(const TextureLoadInput& t) {

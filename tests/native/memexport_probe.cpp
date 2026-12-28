@@ -351,14 +351,14 @@ void Run(rex::gpu::IXenosGraphicsDriver& gpu, rex::kernel::GuestAddressSpace& me
       issue(name.c_str(), ColorFormat::k_32_32_32_32_FLOAT, SurfaceNumberFormat::kFloat,
             input, 1, 16, raw(output), false, false, false, Endian128::kNone, AluScalarOpcode::kMulsc0, b);
     }
-    // Fixed guest encodings, independent of the translator's host FP16 intrinsics.
+    // ReXGlue float16_code.h: halfway rounds away from zero and NaN saturates.
     const std::pair<float, uint16_t> halves[]{
         {0.0f, 0}, {-0.0f, 0x8000}, {1.0f, 0x3C00}, {-2.0f, 0xC000},
         {65504.0f, 0x7BFF}, {65519.0f, 0x7BFF}, {65520.0f, 0x7C00},
         {65536.0f, 0x7C00}, {70000.0f, 0x7C46}, {-65520.0f, 0xFC00},
         {-70000.0f, 0xFC46}, {131008.0f, 0x7FFF},
         {-131008.0f, 0xFFFF}, {200000.0f, 0x7FFF}, {INFINITY, 0x7FFF},
-        {-INFINITY, 0xFFFF}, {NAN, 0}, {0x1p-24f, 1}, {0x1p-25f, 0},
+        {-INFINITY, 0xFFFF}, {NAN, 0x7FFF}, {-NAN, 0xFFFF}, {0x1p-24f, 1}, {0x1p-25f, 1},
         {0x3p-25f, 2}, {0x1p-14f, 0x0400}};
     for (unsigned components : {1u, 2u, 4u}) {
       const auto format = components == 1 ? ColorFormat::k_16_FLOAT : components == 2 ?
@@ -423,8 +423,8 @@ void Run(rex::gpu::IXenosGraphicsDriver& gpu, rex::kernel::GuestAddressSpace& me
         }
         float result = float(value);
         if (!integer) {
-          const float sample = f.bits == 4 ? float(value * 17) / 256.0f : float(value) / float(maximum);
-          result = float(f.bits == 8 && legacy_unorm8 ? std::ceil(sample * 65536.0f) :
+          const float sample = float(value) / float(maximum);
+          result = f.bits > 8 ? sample : float(f.bits == 8 && legacy_unorm8 ? std::ceil(sample * 65536.0f) :
                          std::nearbyint(sample * 65536.0f)) / 65536.0f;
         }
         const auto name = "tfetch fixed format=" + std::to_string(unsigned(f.format)) +
@@ -456,7 +456,7 @@ void Run(rex::gpu::IXenosGraphicsDriver& gpu, rex::kernel::GuestAddressSpace& me
           const unsigned maximum = (1u << widths[c]) - 1;
           const unsigned value = pattern == 0 ? 0 : pattern == 1 ? 1 : pattern == 2 ? maximum / 4 : maximum;
           result[c] = integer ? float(value) : widths[c] == 1 ? float(value) :
-              float(value * ((1u << widths[c]) + 1)) / float(1u << (2 * widths[c]));
+              float(std::round(double(value) * (1u << (2 * widths[c])) / maximum) / (1u << (2 * widths[c])));
           if (c < (alpha ? 4u : 3u)) { packed |= uint16_t(value << shift); shift += widths[c]; }
         }
         std::memcpy(bytes, &packed, 2);
@@ -474,7 +474,7 @@ void Run(rex::gpu::IXenosGraphicsDriver& gpu, rex::kernel::GuestAddressSpace& me
         const uint16_t packed = uint16_t(value); std::memcpy(bytes, &packed, bits / 8);
         const unsigned stored = unsigned(value) & ((1u << bits) - 1);
         // Unsigned-biased is offset binary, including its negative endpoint.
-        const float result = sign == TextureSign::kSigned ? float(std::max(value, -((1 << (bits - 1)) - 1))) :
+        const float result = sign == TextureSign::kSigned ? float(value) :
             float(int(stored) - (1 << (bits - 1)));
         const auto name = "tfetch integer sign=" + std::to_string(unsigned(sign)) +
             " bits=" + std::to_string(bits) + " value=" + std::to_string(value);

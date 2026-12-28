@@ -1932,7 +1932,7 @@ index 54e0cb3..7ee7598 100644
    if (edram_tile_count_ == xenos::kEDRAMTileCountMax)
      shader_modification.value |= Modification::kExtendedEDRAM;
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator.h b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
-index fd42d28..5541a24 100644
+index fd42d28..f222214 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator.h
 @@ -61,6 +61,8 @@ struct DXBCOptions {
@@ -2025,6 +2025,15 @@ index fd42d28..5541a24 100644
        REX_STATIC_ASSERT_SIZE(*this, sizeof(value));
      }
  
+@@ -946,7 +951,7 @@ class DXBCShaderTranslator : public ShaderTranslator {
+   void ConvertTextureGammaComponent(u32 tfetch_index, u32 component, bool point_sampling_possible);
+   /**
+    * Converts the fetch result in place, after the signs, as ConvertTextureFraction and
+-   * ConvertTextureInteger. With a fast texture_fetch a fraction is clamped to -1 and not rounded.
++   * ConvertTextureInteger.
+    */
+   void ConvertTextureFixedPoint(u32 tfetch_index, bool point_sampling_possible,
+                                 u32 result_components);
 @@ -1057,7 +1062,11 @@ class DXBCShaderTranslator : public ShaderTranslator {
      if (edram_rov_used_) {
        return false;
@@ -2136,7 +2145,7 @@ index 4479570..2ef4a1b 100644
          // Shader Model 3 gives +-0 or denormal * anything = +0.
          u32 is_zero_temp = PushSystemTemp();
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp
-index 54707ad..1cc3c9b 100644
+index 54707ad..9d9db4c 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp
 +++ b/src/gpu/xenos/pipeline/shader/dxbc_translator_fetch.cpp
 @@ -690,14 +690,11 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
@@ -2192,6 +2201,46 @@ index 54707ad..1cc3c9b 100644
        for (u32 i = 0; i < 4; ++i) {
          if (!(used_result_nonzero_components & (1 << i))) {
            continue;
+@@ -2056,6 +2048,12 @@ void DXBCShaderTranslator::ProcessTextureFetchInstruction(
+       }
+       ConvertTextureFixedPoint(tfetch_index, instr.IsPointSamplingPossible(use_computed_lod),
+                                used_result_nonzero_components);
++      if (legacy_unorm8_temp != UINT32_MAX) {
++        a_.OpMovC(dxbc::Dest::R(system_temp_result_, used_result_nonzero_components),
++                  dxbc::Src::R(legacy_unorm8_temp + 1), dxbc::Src::R(legacy_unorm8_temp + 2),
++                  dxbc::Src::R(system_temp_result_));
++        PopSystemTemp(3);
++      }
+     }
+     if (signs_temp != UINT32_MAX) {
+       PopSystemTemp();
+@@ -2321,7 +2319,9 @@ void DXBCShaderTranslator::ConvertTextureFixedPoint(u32 tfetch_index, bool point
+   };
+ 
+   // Uniform, so branching.
+-  if (options_.texture_fetch == MathAccuracy::kExact) {
++  // Both sampler paths must preserve guest fixed-point result precision.
++  // Coordinate placement and compressed decoding still honor texture_fetch.
++  {
+     if_any_bits(kTextureConversionPointSampledBit - 1);
+     load_fields();
+     if_any_bits(kTextureConversionFractionBit);
+@@ -2393,15 +2393,6 @@ void DXBCShaderTranslator::ConvertTextureFixedPoint(u32 tfetch_index, bool point
+     convert_integer();
+     a_.OpEndIf();
+     a_.OpEndIf();
+-  } else {
+-    if_any_bits(kTextureConversionFractionBit);
+-    clamp_fraction();
+-    a_.OpElse();
+-    if_any_bits(kTextureConversionPointSampledBit - 1);
+-    load_fields();
+-    convert_integer();
+-    a_.OpEndIf();
+-    a_.OpEndIf();
+   }
+   PopSystemTemp(2);
+ }
 diff --git a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp b/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
 index c9f9053..339c095 100644
 --- a/src/gpu/xenos/pipeline/shader/dxbc_translator_om.cpp
@@ -2511,7 +2560,7 @@ index fee51c6..781769d 100644
        if_in_physical_memory.MakeEndIf();
      } else {
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator.h b/src/gpu/xenos/pipeline/shader/spirv_translator.h
-index 4b0562c..1e0c3cc 100644
+index 4b0562c..a8ebb84 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator.h
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator.h
 @@ -38,7 +38,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
@@ -2601,6 +2650,15 @@ index 4b0562c..1e0c3cc 100644
    /** Emits draw_state::GetAlpha2Bit. */
    spv::Id EmitAlpha2Bit(bool is_cut, spv::Id alpha);
    /** Emits draw_state::GetAlphaSquare2Bit. */
+@@ -1250,7 +1264,7 @@ class SPIRVShaderTranslator : public ShaderTranslator {
+   spv::Id ConvertTextureGamma(spv::Id value, spv::Id is_point_sampled);
+   /**
+    * Converts the result components of a fetch after the signs, as ConvertTextureFraction and
+-   * ConvertTextureInteger. With a fast texture_fetch a fraction is clamped to -1 and not rounded.
++   * ConvertTextureInteger.
+    *
+    * @param conversion_bits The fetch constant's GetTextureConversionBits.
+    * @param result_components The components of result to replace.
 @@ -1371,6 +1385,8 @@ class SPIRVShaderTranslator : public ShaderTranslator {
     * @param format The known format, to emit only its code, or empty to switch on the flags.
     * @param is_blended Whether the color is the result of a blend.
@@ -2714,7 +2772,7 @@ index 3f1501f..1ed9e71 100644
          result =
              ZeroIfAnyOperandIsZero(result, GetAbsoluteOperand(operand_0, instr.scalar_operands[0]),
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp
-index a5651f2..7217bc2 100644
+index a5651f2..b9bf39e 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp
 +++ b/src/gpu/xenos/pipeline/shader/spirv_translator_fetch.cpp
 @@ -590,12 +590,18 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
@@ -2736,18 +2794,29 @@ index a5651f2..7217bc2 100644
      if (instr.opcode == xenos::ucode::FetchOpcode::kTextureFetch &&
          instr.IsFilteringForced(use_computed_lod)) {
        forced_filtering_texture_mask_ |= UINT32_C(1) << fetch_constant_index;
-@@ -662,7 +668,7 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -662,9 +668,9 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
      if (instr.opcode == xenos::ucode::FetchOpcode::kTextureFetch) {
        // Without the truncation the coordinates take the rounding offset. The face of a cube map
        // takes none.
 -      const f32 rounding_offset = coordinate_snap ? 0.0f : kTextureCoordinateRoundingOffset;
 +      const f32 rounding_offset = (coordinate_snap || point_snap) ? 0.0f : kTextureCoordinateRoundingOffset;
        offset_values[0] = instr.attributes.offset_x + rounding_offset;
-       if (instr.dimension != xenos::FetchOpDimension::k1D) {
+-      if (instr.dimension != xenos::FetchOpDimension::k1D) {
++      if (coordinate_dimension != xenos::FetchOpDimension::k1D) {
          offset_values[1] = instr.attributes.offset_y + rounding_offset;
-@@ -684,12 +690,12 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+       }
+       if (instr.dimension == xenos::FetchOpDimension::k3DOrStacked) {
+@@ -681,15 +687,19 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+     }
+ 
+     u32 size_needed_components = offsets_not_zero;
++    if (instr.dimension == xenos::FetchOpDimension::k1D) {
++      // A 1D instruction may refer to a wide grid or to a 2D fetch constant.
++      size_needed_components |= coordinate_dimension == xenos::FetchOpDimension::k2D ? 3u : 1u;
++    }
      bool data_is_3d_needed = false;
-     switch (instr.dimension) {
+-    switch (instr.dimension) {
++    switch (coordinate_dimension) {
        case xenos::FetchOpDimension::k1D:
 -        if (instr.attributes.unnormalized_coordinates || coordinate_snap) {
 +        if (instr.attributes.unnormalized_coordinates || coordinate_snap || point_snap) {
@@ -2760,7 +2829,7 @@ index a5651f2..7217bc2 100644
            size_needed_components |= 0b0011;
          }
          break;
-@@ -703,7 +709,7 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -703,7 +713,7 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
          }
          break;
        case xenos::FetchOpDimension::kCube:
@@ -2769,7 +2838,63 @@ index a5651f2..7217bc2 100644
            size_needed_components |= 0b0011;
          }
          if (instr.opcode == xenos::ucode::FetchOpcode::kGetTextureComputedLOD) {
-@@ -936,6 +942,7 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -764,6 +774,7 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+                                       builder_->makeUintConstant(fetch::kTextureSize1DField.offset),
+                                       builder_->makeUintConstant(fetch::kTextureSize1DField.width));
+           }
++          size_1d_width_minus_1_uint = size[0];
+           REX_ASSERT((size_needed_components & 0b110) == 0);
+         } break;
+         case xenos::FetchOpDimension::k2D:
+@@ -780,6 +791,38 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+                 builder_->makeUintConstant(fetch::kTextureSize2DFields[1].offset),
+                 builder_->makeUintConstant(fetch::kTextureSize2DFields[1].width));
+           }
++          if (instr.dimension == xenos::FetchOpDimension::k1D) {
++            REX_ASSERT((size_needed_components & 0b11) == 0b11);
++            id_vector_temp_.clear();
++            id_vector_temp_.push_back(const_int_0_);
++            id_vector_temp_.push_back(builder_->makeIntConstant(
++                static_cast<int>((fetch_constant_word_0_index + 5) >> 2)));
++            id_vector_temp_.push_back(builder_->makeIntConstant(
++                static_cast<int>((fetch_constant_word_0_index + 5) & 3)));
++            spv::Id fetch_constant_word_5 = builder_->createLoad(
++                builder_->CreateAccessChain(spv::StorageClass::Uniform,
++                                            uniform_fetch_constants_,
++                                            id_vector_temp_),
++                spv::NoPrecision);
++            spv::Id data_is_1d = builder_->createBinOp(
++                spv::Op::OpIEqual, type_bool,
++                builder_->createTriOp(spv::Op::OpBitFieldUExtract, type_uint,
++                                      fetch_constant_word_5,
++                                      builder_->makeUintConstant(9),
++                                      builder_->makeUintConstant(2)),
++                builder_->makeUintConstant(
++                    static_cast<unsigned int>(xenos::DataDimension::k1D)));
++            spv::Id width_1d_minus_1 = builder_->createTriOp(
++                spv::Op::OpBitFieldUExtract, type_uint, fetch_constant_word_2,
++                builder_->makeUintConstant(0),
++                builder_->makeUintConstant(xenos::kTexture1DMaxWidthLog2));
++            size[0] =
++                builder_->createTriOp(spv::Op::OpSelect, type_uint, data_is_1d,
++                                      width_1d_minus_1, size[0]);
++            size[1] = builder_->createTriOp(spv::Op::OpSelect, type_uint,
++                                            data_is_1d, builder_->makeUintConstant(0), size[1]);
++            size_1d_width_minus_1_uint = width_1d_minus_1;
++          }
+           REX_ASSERT((size_needed_components & 0b100) == 0);
+         } break;
+         case xenos::FetchOpDimension::k3DOrStacked: {
+@@ -879,7 +922,7 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+     }
+ 
+     const u32 coordinates_needed_components =
+-        (UINT32_C(1) << xenos::GetFetchOpDimensionComponentCount(instr.dimension)) - 1;
++        (UINT32_C(1) << xenos::GetFetchOpDimensionComponentCount(coordinate_dimension)) - 1;
+     spv::Id coordinates_operand = GetOperandComponents(
+         LoadOperandStorage(instr.operands[0]), instr.operands[0], coordinates_needed_components);
+     spv::Id coordinates[] = {const_float_0, const_float_0, const_float_0};
+@@ -936,6 +979,7 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
                                                              coordinates[i], unnormalized_scale[i]);
        }
      }
@@ -2777,7 +2902,16 @@ index a5651f2..7217bc2 100644
      spv::Id texture_resolution_scaled = spv::NoResult;
      u32 revert_resolution_scale_axes = GetTextureResolutionScaleAxes(
          scaled_texture_offsets_, draw_resolution_scale_x_, draw_resolution_scale_y_);
-@@ -974,7 +981,7 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -964,7 +1008,7 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+ 
+     {
+       CubeFace cube_face = {};
+-      for (u32 i = 0; i <= static_cast<u32>(instr.dimension != xenos::FetchOpDimension::k1D); ++i) {
++      for (u32 i = 0; i <= static_cast<u32>(coordinate_dimension != xenos::FetchOpDimension::k1D); ++i) {
+         spv::Id& coordinate_ref = coordinates[i];
+         spv::Id component_offset = offset_values[i] ? builder_->makeFloatConstant(offset_values[i])
+                              : spv::NoResult;
+@@ -974,7 +1018,7 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
            // textures, since size below is in host texels. Done before the
            // offset add so the offset stays at 1 host texel rather than being
            // multiplied with the coord.
@@ -2786,7 +2920,7 @@ index a5651f2..7217bc2 100644
                ((i == 0 && draw_resolution_scale_x_ > 1) ||
                 (i == 1 && draw_resolution_scale_y_ > 1))) {
              f32 scale = (i == 0) ? static_cast<f32>(draw_resolution_scale_x_)
-@@ -983,7 +990,7 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -983,7 +1027,7 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
                  spv::Op::OpFMul, type_float, coordinate_ref,
                  builder_->makeFloatConstant(scale));
              coordinate_ref = builder_->createTriOp(
@@ -2795,7 +2929,7 @@ index a5651f2..7217bc2 100644
                  coordinate_ref);
            }
            if (component_offset != spv::NoResult) {
-@@ -1041,7 +1048,7 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1041,7 +1085,7 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
  
          // Only apply remapping if actually 1D and wide.
          SPIRVBuilder::IfBuilder if_wide_1d(
@@ -2804,7 +2938,7 @@ index a5651f2..7217bc2 100644
          spv::Id coord_x_wide, coord_y_wide;
          {
            // original_width = width_minus_1 + 1
-@@ -1445,36 +1452,64 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1445,36 +1489,64 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
                                                     unnormalized_scale[axis]),
                  size[axis]);
            };
@@ -2898,7 +3032,7 @@ index a5651f2..7217bc2 100644
                id_vector_temp_.clear();
                id_vector_temp_.push_back(gradient_v_x);
                id_vector_temp_.push_back(gradient_v_y);
-@@ -1612,6 +1647,38 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -1612,6 +1684,38 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
                            builder_->makeUintConstant(kTextureConversionPointSampledBit)),
                        const_uint_0_)
                  : builder_->makeBoolConstant(false);
@@ -2937,7 +3071,7 @@ index a5651f2..7217bc2 100644
          if (coordinate_snap) {
            // The host texels of the axes.
            const u32 snap_axis_count = xenos::GetFetchOpDimensionComponentCount(instr.dimension);
-@@ -2181,7 +2248,15 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -2181,7 +2285,15 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
              id_vector_temp_.clear();
              id_vector_temp_.push_back(coordinates[0]);
              id_vector_temp_.push_back(coordinates[1]);
@@ -2954,7 +3088,7 @@ index a5651f2..7217bc2 100644
              texture_parameters.coords =
                  builder_->createCompositeConstruct(type_float3, id_vector_temp_);
              SampleTexture(texture_parameters, image_operands_mask, image_2d_array_unsigned,
-@@ -2213,7 +2288,7 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
+@@ -2213,7 +2325,7 @@ void SPIRVShaderTranslator::ProcessTextureFetchInstruction(
                id_vector_temp_.clear();
                id_vector_temp_.push_back(coordinates[0]);
                id_vector_temp_.push_back(coordinates[1]);
@@ -2963,6 +3097,37 @@ index a5651f2..7217bc2 100644
                texture_parameters.coords =
                    builder_->createCompositeConstruct(type_float3, id_vector_temp_);
                spv::Id layer_lerp_factor = builder_->CreateNoContractionBinOp(
+@@ -3252,7 +3364,9 @@ void SPIRVShaderTranslator::ConvertTextureFixedPoint(spv::Id conversion_bits,
+   };
+   // Uniform, so branching.
+   spv::Id converted;
+-  if (texture_fetch_ == MathAccuracy::kExact) {
++  // Both sampler paths must preserve guest fixed-point result precision.
++  // Coordinate placement and compressed decoding still honor texture_fetch.
++  {
+     SPIRVBuilder::IfBuilder if_fixed(has_bits(kTextureConversionPointSampledBit - 1),
+                                      spv::SelectionControlMask::DontFlatten, *builder_);
+     spv::Id fields = load_fields();
+@@ -3374,19 +3488,6 @@ void SPIRVShaderTranslator::ConvertTextureFixedPoint(spv::Id conversion_bits,
+     converted = if_fraction.CreateMergePhi(fraction, integer);
+     if_fixed.MakeEndIf();
+     converted = if_fixed.CreateMergePhi(converted, unconverted);
+-  } else {
+-    SPIRVBuilder::IfBuilder if_fraction(has_bits(kTextureConversionFractionBit),
+-                                        spv::SelectionControlMask::DontFlatten, *builder_);
+-    spv::Id fraction = clamp_fraction(unconverted);
+-    if_fraction.MakeBeginElse();
+-    SPIRVBuilder::IfBuilder if_fixed(has_bits(kTextureConversionPointSampledBit - 1),
+-                                     spv::SelectionControlMask::DontFlatten, *builder_);
+-    spv::Id fields = load_fields();
+-    spv::Id integer = convert_integer(fields, load_bits_1());
+-    if_fixed.MakeEndIf();
+-    integer = if_fixed.CreateMergePhi(integer, unconverted);
+-    if_fraction.MakeEndIf();
+-    converted = if_fraction.CreateMergePhi(fraction, integer);
+   }
+   u32 components_remaining = result_components;
+   u32 component_index;
 diff --git a/src/gpu/xenos/pipeline/shader/spirv_translator_memexport.cpp b/src/gpu/xenos/pipeline/shader/spirv_translator_memexport.cpp
 index 2776a22..fcc8b88 100644
 --- a/src/gpu/xenos/pipeline/shader/spirv_translator_memexport.cpp
@@ -3410,10 +3575,81 @@ index 768e341..36e4c43 100644
  spv::Id SPIRVShaderTranslator::PackFloat16x2ExtendedRange(
      spv::Id float2_value) {
 diff --git a/src/gpu/xenos/pipeline/texture/cache.cpp b/src/gpu/xenos/pipeline/texture/cache.cpp
-index 2eeb899..1c3d89d 100644
+index 2eeb899..97071ce 100644
 --- a/src/gpu/xenos/pipeline/texture/cache.cpp
 +++ b/src/gpu/xenos/pipeline/texture/cache.cpp
-@@ -1170,15 +1170,13 @@ void TextureCache::GetTextureKeyFromFetchConstant(const xenos::TextureFetch& fet
+@@ -123,70 +123,6 @@ constexpr u32 GetLoadBitConversion(bool is_reversed) {
+   return static_cast<u32>(is_reversed);
+ }
+ 
+-/** Whether the texture of the format holds the code of each channel, in the unsigned view. */
+-constexpr bool IsTwosComplementFormat(xenos::TextureFormat base_format) {
+-  switch (base_format) {
+-    case xenos::TextureFormat::k_8:
+-    case xenos::TextureFormat::k_1_5_5_5:
+-    case xenos::TextureFormat::k_5_6_5:
+-    case xenos::TextureFormat::k_6_5_5:
+-    case xenos::TextureFormat::k_8_8_8_8:
+-    case xenos::TextureFormat::k_2_10_10_10:
+-    case xenos::TextureFormat::k_8_8:
+-    case xenos::TextureFormat::k_4_4_4_4:
+-    case xenos::TextureFormat::k_10_11_11:
+-    case xenos::TextureFormat::k_11_11_10:
+-    case xenos::TextureFormat::k_16:
+-    case xenos::TextureFormat::k_16_16:
+-    case xenos::TextureFormat::k_16_16_16_16:
+-    case xenos::TextureFormat::k_32_AS_8:
+-    case xenos::TextureFormat::k_32_AS_8_8:
+-    case xenos::TextureFormat::k_8_INTERLACED:
+-    case xenos::TextureFormat::k_32_AS_8_INTERLACED:
+-    case xenos::TextureFormat::k_32_AS_8_8_INTERLACED:
+-    case xenos::TextureFormat::k_16_INTERLACED:
+-      return true;
+-    default:
+-      return false;
+-  }
+-}
+-
+-/**
+- * The result components of an integer fetch that read the two's complement code of a signed
+- * component of 1 to 16 bits through the unsigned texture, 1 bit each, 0 where the fetch constant
+- * may filter. The caller excludes the fetch constants that an instruction filters.
+- *
+- * @param base_format The format of the key of the fetch constant, which has no linear components.
+- */
+-u32 GetTwosComplementComponents(const xenos::TextureFetch& fetch,
+-                                xenos::TextureFormat base_format) {
+-  if (fetch.num_format != 1 || !IsTextureFetchPointSampled(fetch) ||
+-      !IsTwosComplementFormat(base_format)) {
+-    return 0;
+-  }
+-  if ((fetch.dimension == xenos::DataDimension::k3D ||
+-       (fetch.dimension == xenos::DataDimension::k2DOrStacked && fetch.stacked)) &&
+-      (fetch.vol_mag_filter || fetch.vol_min_filter)) {
+-    return 0;
+-  }
+-  const xenos::FormatInfo& format_info = *xenos::FormatInfo::Get(fetch.format);
+-  const u8 signs = xenos::SwizzleSigns(fetch);
+-  u32 components = 0;
+-  for (u32 i = 0; i < 4; ++i) {
+-    const u32 source_component = (fetch.swizzle >> (i * 3)) & 0b111;
+-    if (source_component >= 4 ||
+-        static_cast<xenos::TextureSign>((signs >> (i * 2)) & 0b11) != xenos::TextureSign::kSigned) {
+-      continue;
+-    }
+-    const u32 width =
+-        format_info.component_bits[GetStoredTextureComponent(fetch.format, source_component)];
+-    if (width >= 1 && width <= 16) {
+-      components |= UINT32_C(1) << i;
+-    }
+-  }
+-  return components;
+-}
+-
+ }  // namespace
+ 
+ // Order matches LoadShaderIndex.
+@@ -1170,15 +1106,13 @@ void TextureCache::GetTextureKeyFromFetchConstant(const xenos::TextureFetch& fet
          static_cast<u8>(xenos::TextureSign::kUnsigned) * static_cast<u8>(0b01010101);
    }
  
@@ -3434,7 +3670,7 @@ index 2eeb899..1c3d89d 100644
      if (fetch.tiled) {
        REXGPU_WARN_FIRST(8,
                          "1D texture has tiling enabled in the fetch constant, but this "
-@@ -1230,6 +1228,11 @@ void TextureCache::GetTextureKeyFromFetchConstant(const xenos::TextureFetch& fet
+@@ -1230,6 +1164,11 @@ void TextureCache::GetTextureKeyFromFetchConstant(const xenos::TextureFetch& fet
    xenos::GetSubresourcesFromFetchConstant(
        fetch, &width_minus_1, &height_minus_1, &depth_or_array_size_minus_1,
        &base_page, &mip_page, nullptr, &mip_max_level);
@@ -6010,6 +6246,134 @@ index 09ec0a4..b489396 100644
    const bool fullscreen = app.GetUI().GetSettings().fullscreen.Get();
    const int changes = g_ui.set_fullscreen_calls;
    rex::test_ui::DeliverKey(rex::InputEvent::Type::kKeyDown, rex::VirtualKey::kF11);
+diff --git a/src/gpu/xenos/texture_fixed_conversion.h b/src/gpu/xenos/texture_fixed_conversion.h
+index 48854ba..fb0613a 100644
+--- a/src/gpu/xenos/texture_fixed_conversion.h
++++ b/src/gpu/xenos/texture_fixed_conversion.h
+@@ -18,6 +18,7 @@
+ #include <rex/xenos/fetch.h>
+ #include <rex/xenos/texture.h>
+ 
++#include "texture_lacking_components.h"
+ #include "xenos/shader/texture_host_coordinate_code.h"
+ #include "xenos/shader/texture_host_value_code.h"
+ 
+@@ -227,6 +228,70 @@ inline u32 GetTextureConversionBits(const xenos::TextureFetch& fetch, u8 swizzle
+   return bits;
+ }
+ 
++/** Whether the texture of the format holds the code of each channel, in the unsigned view. */
++constexpr bool IsTwosComplementFormat(xenos::TextureFormat base_format) {
++  switch (base_format) {
++    case xenos::TextureFormat::k_8:
++    case xenos::TextureFormat::k_1_5_5_5:
++    case xenos::TextureFormat::k_5_6_5:
++    case xenos::TextureFormat::k_6_5_5:
++    case xenos::TextureFormat::k_8_8_8_8:
++    case xenos::TextureFormat::k_2_10_10_10:
++    case xenos::TextureFormat::k_8_8:
++    case xenos::TextureFormat::k_4_4_4_4:
++    case xenos::TextureFormat::k_10_11_11:
++    case xenos::TextureFormat::k_11_11_10:
++    case xenos::TextureFormat::k_16:
++    case xenos::TextureFormat::k_16_16:
++    case xenos::TextureFormat::k_16_16_16_16:
++    case xenos::TextureFormat::k_32_AS_8:
++    case xenos::TextureFormat::k_32_AS_8_8:
++    case xenos::TextureFormat::k_8_INTERLACED:
++    case xenos::TextureFormat::k_32_AS_8_INTERLACED:
++    case xenos::TextureFormat::k_32_AS_8_8_INTERLACED:
++    case xenos::TextureFormat::k_16_INTERLACED:
++      return true;
++    default:
++      return false;
++  }
++}
++
++/**
++ * The result components of an integer fetch that read the two's complement code of a signed
++ * component of 1 to 16 bits through the unsigned texture, 1 bit each, 0 where the fetch constant
++ * may filter. The caller excludes the fetch constants that an instruction filters.
++ *
++ * @param base_format The format of the key of the fetch constant, which has no linear components.
++ */
++inline u32 GetTwosComplementComponents(const xenos::TextureFetch& fetch,
++                                xenos::TextureFormat base_format) {
++  if (fetch.num_format != 1 || !IsTextureFetchPointSampled(fetch) ||
++      !IsTwosComplementFormat(base_format)) {
++    return 0;
++  }
++  if ((fetch.dimension == xenos::DataDimension::k3D ||
++       (fetch.dimension == xenos::DataDimension::k2DOrStacked && fetch.stacked)) &&
++      (fetch.vol_mag_filter || fetch.vol_min_filter)) {
++    return 0;
++  }
++  const xenos::FormatInfo& format_info = *xenos::FormatInfo::Get(fetch.format);
++  const u8 signs = xenos::SwizzleSigns(fetch);
++  u32 components = 0;
++  for (u32 i = 0; i < 4; ++i) {
++    const u32 source_component = (fetch.swizzle >> (i * 3)) & 0b111;
++    if (source_component >= 4 ||
++        static_cast<xenos::TextureSign>((signs >> (i * 2)) & 0b11) != xenos::TextureSign::kSigned) {
++      continue;
++    }
++    const u32 width =
++        format_info.component_bits[GetStoredTextureComponent(fetch.format, source_component)];
++    if (width >= 1 && width <= 16) {
++      components |= UINT32_C(1) << i;
++    }
++  }
++  return components;
++}
++
+ /** Round to nearest even, as GLSL roundEven. */
+ inline f32 RoundTextureConversionEven(f32 value) {
+   return std::nearbyint(value);
+diff --git a/cmake/rexglue_shaders.cmake b/cmake/rexglue_shaders.cmake
+index 666d4da..13919d6 100644
+--- a/cmake/rexglue_shaders.cmake
++++ b/cmake/rexglue_shaders.cmake
+@@ -161,6 +161,14 @@ function (rexglue_add_shaders name)
+     set(array "${CMAKE_MATCH_4}")
+     set(source_dir "${CMAKE_CURRENT_SOURCE_DIR}/${folder}")
+     set(source "${source_dir}/${file}.${stage}.hlsl")
++    set(resolve_flags "")
++    # The shared Xenos/Native EDRAM layout and format conversions live in
++    # the project's XESL sources. Generate both APIs from that same input.
++    if (file MATCHES "^resolve_(clear|fast|full)_")
++      set(source_dir "${source_dir}/resolve_sources")
++      set(source "${source_dir}/${file}.${stage}.xesl")
++      set(resolve_flags /D SHADING_LANGUAGE_HLSL_XE=1 /O3 /Gfp /Gis)
++    endif ()
+     set(header_dir "${include_dir}/${below_src}/${folder}/${header_folder}")
+     set(header "${header_dir}/${file}_${stage}.h")
+     file(MAKE_DIRECTORY "${header_dir}")
+@@ -170,6 +178,7 @@ function (rexglue_add_shaders name)
+       set(command
+           "${compiler}"
+           /nologo
++          ${resolve_flags}
+           /T
+           ${stage}_5_1
+           /E
+diff --git a/src/gpu/shader_compiler/main.cpp b/src/gpu/shader_compiler/main.cpp
+index a82165d..0f1b98e 100644
+--- a/src/gpu/shader_compiler/main.cpp
++++ b/src/gpu/shader_compiler/main.cpp
+@@ -56,7 +56,12 @@ bool Compile(EShLanguage stage, const char* path, std::vector<std::uint32_t>& wo
+     return false;
+   }
+   const std::string source{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+-  const char* const texts[] = {kPrologue, source.c_str()};
++  const std::string filename(path);
++  const std::string prologue = filename.size() >= 5 && filename.compare(filename.size() - 5, 5, ".xesl") == 0
++      ? std::string(kPrologue) + "#extension GL_EXT_control_flow_attributes : require\n"
++                                 "#define SHADING_LANGUAGE_GLSL_XE 1\n"
++      : kPrologue;
++  const char* const texts[] = {prologue.c_str(), source.c_str()};
+   const char* const names[] = {"prologue", path};
+ 
+   glslang::TShader shader(stage);
 diff --git a/src/gpu/xenos/shaders/resolve.hlsli b/src/gpu/xenos/shaders/resolve.hlsli
 index 5a30b52..7d8eac5 100644
 --- a/src/gpu/xenos/shaders/resolve.hlsli

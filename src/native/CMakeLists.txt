@@ -59,8 +59,7 @@ if(REXGLUE_USE_VULKAN)
   target_compile_definitions(rexgpu-native PRIVATE X360N_NATIVE_VULKAN=1)
   # Native owns execution/resources; share only the guest shader translator.
   # Manual backend selection is explicit; launcher availability requires title validation.
-  set(_native_vulkan_libraries rexgpu-xenos-spirv rex-vulkan-headers glslang::SPIRV glslang
-      glslang-default-resource-limits)
+  set(_native_vulkan_libraries rexgpu-xenos-spirv rex-vulkan-headers glslang::SPIRV glslang)
   target_sources(rexgpu-native PRIVATE vulkan/vulkan_core.cpp vulkan/vulkan_scanout.cpp
       vulkan/vulkan_shader_cache.cpp vulkan/vulkan_render.cpp vulkan/vulkan_draw.cpp
       vulkan/vulkan_resolve.cpp vulkan/vulkan_textures.cpp vulkan/vulkan_scaled.cpp vulkan/vulkan_backend.cpp

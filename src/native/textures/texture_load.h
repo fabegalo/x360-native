@@ -45,8 +45,13 @@ bool NeedsCpuConversion(rex::xenos::TextureFormat, bool is_signed, bool num_form
 bool TextureFetchSampled(const rex::xenos::TextureFetch&, bool allow_invalid);
 // The translator declares alternative signed and dimensional views. Null
 // alternatives do not read guest bytes and must not trigger CPU synchronization.
+struct TextureSampleSigns {
+  uint8_t signs;
+  uint32_t unsigned_mask;
+};
+TextureSampleSigns SampleSigns(const rex::xenos::TextureFetch&, bool forced_filtering);
 bool TextureViewActive(const rex::xenos::TextureFetch&,
-    rex::xenos::FetchOpDimension, bool is_signed, bool allow_invalid);
+    rex::xenos::FetchOpDimension, bool is_signed, bool allow_invalid, bool forced_filtering = false);
 // Pinned SDK load shader whose output equals Native's CPU conversion for this
 // binding; LoadShader::kUnknown keeps the CPU conversion.
 LoadShader GpuLoadShader(const TextureLoadInput&);

@@ -344,13 +344,16 @@ void D3D12Render::Draw(const RegisterFile& r, rex::IPhysicalMemory& memory, Shad
   // CPU) must hold earlier resolve results before anything is recorded (a
   // later flush would orphan state). Vertices and GPU-loaded textures read
   // the resident mirror, where resolve results already are.
+  forced_filtering_mask_ = vs.GetForcedFilteringTextureMaskAfterTranslation() |
+      (ps ? ps->GetForcedFilteringTextureMaskAfterTranslation() : 0);
   finish_phase(draw_prepare_ns_);
   if (!writeback_.empty() || pending_readback_batches_ || lazy_) {
     if (indices && !gpu_indices) SyncGuestRead(indices->guest_base, indices->length, kReadIndices);
     for (auto* shader : {&vs, ps}) if (shader)
       for (const auto& t : shader->GetTextureBindingsAfterTranslation()) {
         auto f = r.GetTextureFetch(t.fetch_constant);
-        if (!TextureViewActive(f, t.dimension, t.is_signed, settings_.allow_invalid_fetch_constants.Get()) || (!texture_cpu_ && !NeedsCpuConversion(f.format, t.is_signed, false))) continue;
+        if (!TextureViewActive(f, t.dimension, t.is_signed, settings_.allow_invalid_fetch_constants.Get(),
+                               (forced_filtering_mask_ >> t.fetch_constant) & 1u) || (!texture_cpu_ && !NeedsCpuConversion(f.format, t.is_signed, false))) continue;
         uint32_t wm, hm, dm, base, mip, lo, hi;
         rex::xenos::GetSubresourcesFromFetchConstant(f, &wm, &hm, &dm, &base, &mip, &lo, &hi);
         uint32_t guest_pitch = f.pitch;
@@ -471,10 +474,10 @@ void D3D12Render::Draw(const RegisterFile& r, rex::IPhysicalMemory& memory, Shad
   }
   for (unsigned i = 0; i < 32; ++i) {
     const auto fetch = r.GetTextureFetch(i);
-    const auto signs = rex::xenos::SwizzleSigns(fetch);
-    c.texture_swizzled_signs[i / 4] |= uint32_t(signs) << ((i % 4) * 8);
+    const auto sample = SampleSigns(fetch, (forced_filtering_mask_ >> i) & 1u);
+    c.texture_swizzled_signs[i / 4] |= uint32_t(sample.signs) << ((i % 4) * 8);
     c.texture_conversion_bits[i] = TextureFetchSampled(fetch, settings_.allow_invalid_fetch_constants.Get()) ?
-        rex::gpu::GetTextureConversionBits(fetch, signs) : 0;
+        rex::gpu::GetTextureConversionBits(fetch, rex::xenos::SwizzleSigns(fetch), sample.unsigned_mask) : 0;
   }
   auto vte = r.Get<reg::PA_CL_VTE_CNTL>(); auto color = r.Get<reg::RB_COLORCONTROL>();
   c.flags = (vte.vtx_xy_fmt ? T::kSysFlagXYDividedByW : 0) | (vte.vtx_z_fmt ? T::kSysFlagZDividedByW : 0) |

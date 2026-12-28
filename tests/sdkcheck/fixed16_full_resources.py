@@ -23,9 +23,8 @@ for filename, count in [('standard_generated.json', 44), ('generated.json', 20)]
     for name, expected in other['sources'].items():
         assert sha((sources / name).read_bytes()) == expected, name
     if filename == 'standard_generated.json':
-        # v0.16 builds ordinary resolves from HLSL, separately for each API.
-        # Keep the historical XESL source checks above and validate the bytes
-        # that the current SDK actually includes in the runtime.
+        # The v0.16 compiler builds both APIs from the shared XESL sources.
+        # Check the bytes included in the runtime as well as the source hashes.
         expected = dict(line.split() for line in
                         Path(__file__).with_name('resolve_kernels.sha256').read_text().splitlines())
         assert expected.keys() == other['resources'].keys()
