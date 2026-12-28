@@ -15,8 +15,13 @@ Darwin-x86_64) platform=macos-x64 preset=mac-amd64 ;;
 esac
 
 # Shallow and parallel: only the pinned commits are needed to build.
-git -C "$root" submodule update --init --depth 1 external/rexglue-sdk
-git -C "$root/external/rexglue-sdk" submodule update --init --recursive --depth 1 --jobs 8
+download_public_submodules() {
+    GIT_TERMINAL_PROMPT=0 GIT_ASKPASS= GCM_INTERACTIVE=Never git \
+        -c credential.helper= -c credential.interactive=false -c http.extraHeader= \
+        "$@"
+}
+download_public_submodules -C "$root" submodule update --init --depth 1 external/rexglue-sdk
+download_public_submodules -C "$root/external/rexglue-sdk" submodule update --init --recursive --depth 1 --jobs 8
 
 # LLVM (Linux), CMake (macOS) and Ninja, each verified against the lock.
 sh "$root/scripts/packaging/prepare-posix-toolchain.sh" "$platform" "$root/.local/toolchains/posix-$platform"

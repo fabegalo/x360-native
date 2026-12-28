@@ -556,9 +556,21 @@ void Start(App& a, int action, fs::path source) {
           }
         }
         if (result.cancelled) throw std::runtime_error("Preparação cancelada. Os originais e dados de usuário foram preservados; tente preparar novamente para retomar as etapas válidas.");
-        if (!result.launched || result.exit_code != 0)
-          throw std::runtime_error("A etapa " + label + " não concluiu. " + result.launch_error + " " + DescribeExitCode(result.exit_code) +
-              (launch_detail.empty() ? "" : "\n" + launch_detail) + "\nDiagnóstico local: " + Utf8(a.logs));
+        if (!result.launched || result.exit_code != 0) {
+          if (action == kPrepare && result.launched) {
+            // Match known stages only. Git stderr can include private URLs.
+            io::ifstream error(spec.stderr_file, std::ios::binary);
+            std::string detail(8192, '\0');
+            error.read(detail.data(), std::streamsize(detail.size()));
+            detail.resize(size_t(error.gcount()));
+            if (detail.find("Preparation fidelityfx-fetch failed") != std::string::npos)
+              throw std::runtime_error(Tr(
+                  "Não foi possível baixar o AMD FidelityFX. Verifique a conexão e tente preparar novamente. Não é preciso entrar no GitHub.",
+                  "Could not download AMD FidelityFX. Check your connection and retry preparation. No GitHub sign-in is required."));
+          }
+          throw std::runtime_error(Tr("A etapa ", "Step ") + label + Tr(" não concluiu. ", " failed. ") + result.launch_error + " " + DescribeExitCode(result.exit_code) +
+              (launch_detail.empty() ? "" : "\n" + launch_detail) + Tr("\nDiagnóstico local: ", "\nLocal diagnostics: ") + Utf8(a.logs));
+        }
       };
       if (action == kLaunch) {
         SessionNotification notification({}, true);

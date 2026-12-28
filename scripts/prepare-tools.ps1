@@ -101,6 +101,12 @@ $git = Join-Path $tools 'mingit-2.56.1.2/cmd/git.exe'
 # MAX_PATH; Git resolves the installation alias to that real path. The
 # environment form also reaches the git processes started for submodules.
 $env:GIT_CONFIG_COUNT = '1'; $env:GIT_CONFIG_KEY_0 = 'core.longpaths'; $env:GIT_CONFIG_VALUE_0 = 'true'
+# These public downloads must not prompt for a GitHub account, including
+# inside the recursive submodule workers. Keep the settings process-local.
+$env:GIT_TERMINAL_PROMPT = '0'
+$env:GCM_INTERACTIVE = 'Never'
+$env:GIT_ASKPASS = $null
+$publicGit = @('-c', 'credential.helper=', '-c', 'credential.interactive=false', '-c', 'http.extraHeader=', '-c', 'core.askPass=')
 # Reached through that alias (x360n ToolPath), MinGit's cmd\git.exe launcher
 # starts git from the real path, where git cannot run its script commands
 # (git submodule); git itself keeps the alias spelling.
@@ -158,7 +164,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $sdk '.git'))) {
     if (-not $AllowDownloads) { throw "Download consent required: ReXGlue SDK and its pinned submodules." }
     Stage 'download SDK'
     $stageSdk = Join-Path $root ('external/.sdk-' + [guid]::NewGuid().ToString('N'))
-    & $git -c core.longpaths=true clone --no-checkout $sdkLock.url $stageSdk
+    & $git @publicGit -c core.longpaths=true clone --no-checkout $sdkLock.url $stageSdk
     if ($LASTEXITCODE -ne 0) { throw 'SDK clone failed; retry preparation.' }
     & $git -c core.longpaths=true -C $stageSdk checkout --detach $sdkLock.commit
     if ($LASTEXITCODE -ne 0) { throw 'Pinned SDK revision unavailable.' }
@@ -172,7 +178,7 @@ if ($submodules | Where-Object { $_ -match '^[+U]' }) { throw 'SDK submodule rev
 if ($submodules | Where-Object { $_ -match '^-' }) {
     if (-not $AllowDownloads) { throw 'Download consent required for missing SDK dependencies.' }
     Stage 'download SDK dependencies'
-    & $git -c core.longpaths=true -C $sdk submodule update --init --recursive --depth 1 --jobs 8
+    & $git @publicGit -c core.longpaths=true -C $sdk submodule update --init --recursive --depth 1 --jobs 8
     if ($LASTEXITCODE -ne 0) { throw 'SDK dependency download failed; retry preparation.' }
 }
 Stage 'verify SDK patches'

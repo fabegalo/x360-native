@@ -32,7 +32,7 @@
     },
     {
       "id": "fidelityfx",
-      "origin": "https://github.com/rexglue/FidelityFX-SDK.git",
+      "origin": "https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK.git",
       "revision": "eee08db1688ac3d1275a70b728f4a8ba22914213",
       "spdx": "MIT",
       "scope": "download",
@@ -40,7 +40,7 @@
       "obligations": "Preserve AMD copyright and MIT permission notice.",
       "license_file": "licenses/fidelityfx.txt",
       "license_sha256": "82cf74fc23885107c7f69249ac3f1dac55898ff68320eb2c753984cae6b2d78a",
-      "original": "https://raw.githubusercontent.com/rexglue/FidelityFX-SDK/eee08db1688ac3d1275a70b728f4a8ba22914213/LICENSE.txt"
+      "original": "https://raw.githubusercontent.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/eee08db1688ac3d1275a70b728f4a8ba22914213/LICENSE.txt"
     },
     {
       "id": "forza-reimagined",

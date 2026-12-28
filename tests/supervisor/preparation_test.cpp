@@ -52,7 +52,19 @@ TEST_CASE("FidelityFX checkout resumes failed fetch and checkout without replaci
   unsigned fetches = 0;
   std::string fail_phase;
   auto command = [&](std::vector<std::string> args, const std::string& phase) {
-    if (phase == "fidelityfx-fetch") ++fetches;
+    if (phase == "fidelityfx-fetch") {
+      ++fetches;
+      // A public dependency must never use the machine's GitHub login.
+      const auto fetch = std::find(args.begin(), args.end(), "fetch");
+      REQUIRE(fetch != args.end());
+      for (const auto* option : {"credential.helper=", "credential.interactive=false",
+                                 "http.extraHeader="}) {
+        auto value = std::find(args.begin(), fetch, option);
+        REQUIRE(value != fetch);
+        REQUIRE(value != args.begin());
+        CHECK(*std::prev(value) == "-c");
+      }
+    }
     if (phase == fail_phase) throw std::runtime_error("simulated interruption");
     ProcessSpec spec;
     spec.exe = git; spec.args = std::move(args); spec.working_dir = f.root;

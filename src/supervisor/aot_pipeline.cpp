@@ -312,6 +312,9 @@ class Driver {
     spec.should_cancel = options.cancelled;
     spec.environment = {
         {"X360N_OWNED_BUILD", Path(directory)},
+        {"GIT_TERMINAL_PROMPT", "0"},
+        {"GIT_ASKPASS", ""},
+        {"GCM_INTERACTIVE", "Never"},
         {"CMAKE_BUILD_PARALLEL_LEVEL",
          std::to_string(std::max(
              1u, std::min(16u, std::thread::hardware_concurrency())))}};

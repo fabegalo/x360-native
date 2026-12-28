@@ -5,7 +5,7 @@
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 
-git -C $root submodule update --init --recursive --jobs 8
+git -c credential.helper= -c credential.interactive=false -c http.extraHeader= -C $root submodule update --init --recursive --jobs 8
 if ($LASTEXITCODE -ne 0) { throw "git submodule update failed ($LASTEXITCODE)" }
 
 & (Join-Path $PSScriptRoot 'setup/bootstrap-llvm.ps1') -AllowDownloads
