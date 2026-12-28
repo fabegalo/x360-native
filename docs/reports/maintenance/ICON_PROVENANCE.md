@@ -1,10 +1,22 @@
 # Procedência do ícone
 
-O ícone atual é geometria original criada para x360-native em 2026-10-18, para
+O commit `527ceb727ab97a094b05a2709b2a6fc3f529e2a4` introduziu o desenho
+`src/desktop/resources/desktop.svg` e o contêiner `desktop.ico` com dez PNGs
+de 16, 20, 24, 32, 40, 48, 64, 96, 128 e 256 pixels. O inventário fixa o SHA-256
+do ICO. O comando `scripts/packaging/generate-desktop-icon.ps1 -Check` verifica
+o SVG com finais de linha LF e o hash de cada PNG, reconstrói o diretório ICO
+e compara todos os bytes. Os PNGs originais ficam no próprio ICO. Para montar
+outro contêiner a partir dos mesmos quadros, use `-FrameDirectory` com arquivos
+`16.png` a `256.png` e indique `-OutputPath`. O commit não registra o rasterizador
+usado para produzir os quadros a partir do SVG.
+
+## Histórico
+
+O ícone anterior era geometria original criada para x360-native em 2026-10-18, para
 acompanhar a identidade visual do gerenciador redesenhado em 2026-10-15: a mesma
 marca da barra lateral, um X branco sobre o verde de destaque da paleta
 (`RGB(16,124,16)`) em um quadrado de cantos arredondados (raio de um quarto do lado).
-O gerador `scripts/packaging/generate-desktop-icon.ps1` contém toda a fonte: dois
+O gerador `scripts/packaging/generate-desktop-icon.ps1` continha toda a fonte: dois
 traços retos cortados na horizontal e o quadrado arredondado, definidos por
 coordenadas inteiras e cobertos por 4×4 amostras por pixel, desenhados diretamente
 em cada tamanho, sem reamostragem.
@@ -12,15 +24,6 @@ Não usa fonte tipográfica, imagem, logotipo, modelo generativo ou recurso exte
 Não representa o símbolo Xbox nem afiliação com a Microsoft. O identificador do
 recurso Windows permanece inalterado. Titular público confirmado pelo responsável:
 **x360-native**. Licença: BSD-3-Clause, texto integral no `LICENSE` da raiz.
-
-Gerar: `powershell -NoProfile -File scripts/packaging/generate-desktop-icon.ps1`.
-Verificar sem modificar: acrescentar `-Check`. O ICO contém imagens DIB 32 bits
-(alfa nos cantos) de 16, 20, 24, 32, 48, 64, 96, 128 e 256 pixels. Não depende de
-fontes instaladas ou relógio da máquina. O inventário registra o hash do ICO; o
-gate confere os bytes e o gerador. Medição local (2026-10-18, processo
-`powershell -NoProfile` isolado, mesma máquina): `-Check` levou 5,9 s, contra
-cerca de 1 s do gerador anterior de quatro tamanhos pixelados; o custo vem do
-tamanho de 256 px e fica restrito ao gate de empacotamento.
 
 O ícone intermediário, também geometria original x360-native (monograma XN
 pixelado em fundo petróleo, 16–64 px), foi criado em 2026-10-13

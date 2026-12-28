@@ -1,88 +1,49 @@
 # Copyright (c) 2026, x360-native. SPDX-License-Identifier: BSD-3-Clause
-# Original geometry; no fonts, external artwork, graphics libraries or timestamps.
+# Assemble the ICO directory from the ten pinned PNG frames authored in 527ceb7.
 param([string]$OutputPath = (Join-Path $PSScriptRoot '../../src/desktop/resources/desktop.ico'),
-      [switch]$Check)
+      [switch]$Check, [string]$FrameDirectory)
 $ErrorActionPreference = 'Stop'
-# Same mark as the launcher sidebar: a white X on the interface accent green in
-# a square with rounded corners. Both shapes are analytic: coverage comes from a
-# 4x4 grid of samples per pixel, in integer eighths of a pixel, so every size is
-# drawn directly (no resampling) and the bytes do not depend on the machine.
-$sizes = @(16,20,24,32,48,64,96,128,256)
-$accent = @(16,124,16)    # BGR of the palette accent RGB(16,124,16)
-$ink = @(255,255,255)     # palette on_accent
+# The checked-in container stores the original frames without separate binary
+# duplicates. A directory of <size>.png originals may also be supplied.
+$frames = @(
+    @{ size=16; length=974; sha256='b100a2c25c1ea3b71151f53298d31a02615153859741a07ff6138271e181dea1' }
+    @{ size=20; length=1411; sha256='b035d9707878468a5b9bba58305f12ebcffc1826c66c138e61dbe8951c3675fd' }
+    @{ size=24; length=1873; sha256='0fe7c850281ee4c0da5afc67c5ce68c4d510c4aad1e1777cec4c4c6116ef310a' }
+    @{ size=32; length=3024; sha256='1146f10cb3fe690c2bdc9d4b1c15902e3183f4797ad1e6e291af1c132733760f' }
+    @{ size=40; length=4507; sha256='6e4802ead24a6d94a2eff31ecf062fad312ad6a582797c3a0a91cb20bf3fcfc0' }
+    @{ size=48; length=6040; sha256='8bb39ff4f4b62c3ee93cee399e6ca61102c243d2338b12b22b2d64fd9fd0f794' }
+    @{ size=64; length=9798; sha256='5c096cc3bc94e39fb8b60aab40b082112c7d00080da015e47f705a7a39a454fb' }
+    @{ size=96; length=18946; sha256='57574c6a3c1c47272b3577477481abfe086230e5ff8ad9c6eb220063c90c46a5' }
+    @{ size=128; length=28621; sha256='b633bfa1a609f4f0cd48c26f371365e9d5927470691bbed3091dbbb24cf9eeb3' }
+    @{ size=256; length=74333; sha256='00b93d046a919a81f78a84b3b3482595c7a7d6597d56763677842c40777a0aee' }
+)
+$sizes = @($frames | ForEach-Object { $_.size })
 $images = @()
-foreach($size in $sizes) {
-    $G = [long](8 * $size)
-    $r = [long](2 * $size)                       # corner radius: a quarter of the side
-    $x0 = [long][Math]::Floor($G * 29 / 100); $x1 = $G - $x0
-    $y0 = [long][Math]::Floor($G * 27 / 100); $y1 = $G - $y0
-    $t = [long][Math]::Floor($G * 55 / 1000)     # half of the stroke width
-    $dx = $x1 - $x0; $dy = $y1 - $y0; $len2 = $dx*$dx + $dy*$dy; $limit = $t*$t*$len2; $r2 = $r*$r
-    # Pixels farther than this from a stroke edge (in eighths) are uniformly in or out;
-    # only edge pixels are sampled. X strokes are cut flat at the top and bottom.
-    $margin = [long]6; $near = ($t + $margin)*($t + $margin)*$len2; $deep = ($t - $margin)*($t - $margin)*$len2
-    $s = [IO.MemoryStream]::new(); $w = [IO.BinaryWriter]::new($s)
-    $maskStride = [int]([Math]::Ceiling($size / 32.0) * 4)
-    $mask = [byte[]]::new($maskStride*$size)
-    $w.Write([int]40); $w.Write([int]$size); $w.Write([int]($size*2))
-    $w.Write([uint16]1); $w.Write([uint16]32); $w.Write([int]0)
-    $w.Write([int]($size*$size*4)); 1..4 | ForEach-Object { $w.Write([int]0) }
-    $corner = [int]($size / 4)
-    # Every row starts as plain accent; only corner and stroke pixels are computed.
-    $stride = 4*$size
-    $plain = [byte[]]::new($stride)
-    for($x=0; $x -lt $size; ++$x) { $plain[4*$x] = $accent[0]; $plain[4*$x+1] = $accent[1]; $plain[4*$x+2] = $accent[2]; $plain[4*$x+3] = 255 }
-    $pixels = [byte[]]::new($stride*$size)
-    $gx0 = [Math]::Max(0, [int][Math]::Floor(($x0 - 2*$t - 8) / 8)); $gx1 = [Math]::Min($size - 1, [int][Math]::Ceiling(($x1 + 2*$t + 8) / 8))
-    for($y=$size-1; $y -ge 0; --$y) {             # DIB rows are bottom-up
-        $row = $size - 1 - $y
-        [Buffer]::BlockCopy($plain, 0, $pixels, $row*$stride, $stride)
-        $cy = [long](8*$y + 4)
-        $cornerRow = $y -lt $corner -or $y -ge $size - $corner
-        $columns = [Collections.Generic.List[int]]::new()
-        if($cornerRow) { for($x=0; $x -lt $corner; ++$x) { $columns.Add($x); $columns.Add($size - 1 - $x) } }
-        if($cy -ge $y0 - $margin -and $cy -le $y1 + $margin) {
-            for($x=$gx0; $x -le $gx1; ++$x) { if(-not $cornerRow -or ($x -ge $corner -and $x -lt $size - $corner)) { $columns.Add($x) } }
-        }
-        foreach($x in $columns) {
-            $cx = [long](8*$x + 4)
-            $a = ($cx - $x0)*$dy - ($cy - $y0)*$dx; $b = ($cx - $x1)*$dy + ($cy - $y0)*$dx
-            $inkSamples = 0
-            if($cy -ge $y0 + $margin -and $cy -le $y1 - $margin -and ($a*$a -le $deep -or $b*$b -le $deep)) { $inkSamples = 16 }
-            elseif($cy -ge $y0 - $margin -and $cy -le $y1 + $margin -and ($a*$a -le $near -or $b*$b -le $near)) {
-                foreach($j in 0..3) {
-                    $py = $cy - 3 + 2*$j
-                    if($py -lt $y0 -or $py -gt $y1) { continue }
-                    foreach($i in 0..3) {
-                        $px = $cx - 3 + 2*$i
-                        $a = ($px - $x0)*$dy - ($py - $y0)*$dx; $b = ($px - $x1)*$dy + ($py - $y0)*$dx
-                        if($a*$a -le $limit -or $b*$b -le $limit) { ++$inkSamples }
-                    }
-                }
-            }
-            $squareSamples = 16
-            if($cornerRow -and ($x -lt $corner -or $x -ge $size-$corner)) {
-                $squareSamples = 0
-                foreach($j in 0..3) {
-                    $py = $cy - 3 + 2*$j
-                    $ey = $py - [Math]::Min([Math]::Max($py, $r), $G - $r)
-                    foreach($i in 0..3) {
-                        $px = $cx - 3 + 2*$i
-                        $ex = $px - [Math]::Min([Math]::Max($px, $r), $G - $r)
-                        if($ex*$ex + $ey*$ey -le $r2) { ++$squareSamples }
-                    }
-                }
-            }
-            $alpha = [int][Math]::Floor($squareSamples * 255 / 16)
-            if($alpha -eq 0) { $mask[$row*$maskStride + ($x -shr 3)] = $mask[$row*$maskStride + ($x -shr 3)] -bor (0x80 -shr ($x % 8)) }
-            $at = $row*$stride + 4*$x
-            for($c=0; $c -lt 3; ++$c) { $pixels[$at + $c] = $accent[$c] + [Math]::Floor(($ink[$c] - $accent[$c]) * $inkSamples / 16) }
-            $pixels[$at + 3] = $alpha
-        }
+$source = Join-Path $PSScriptRoot '../../src/desktop/resources/desktop.ico'
+if ($Check) { $source = $OutputPath }
+$offset = 6 + 16 * $frames.Count
+$hash = [Security.Cryptography.SHA256]::Create()
+try {
+    if (!$FrameDirectory) {
+        $container = [IO.File]::ReadAllBytes([IO.Path]::GetFullPath($source))
+        $svg = [IO.File]::ReadAllText([IO.Path]::ChangeExtension([IO.Path]::GetFullPath($source), 'svg')).Replace("`r`n", "`n")
+        $digest = [BitConverter]::ToString($hash.ComputeHash([Text.Encoding]::UTF8.GetBytes($svg))).Replace('-', '')
+        if ($digest -ne '4c6aff4a983f424940b365f9d0600033c104052391a3edd30d50096eca70da2d') { throw 'Desktop icon differs from original SVG' }
     }
-    $w.Write($pixels); $w.Write($mask); $w.Flush()
-    $images += ,$s.ToArray(); $w.Dispose(); $s.Dispose()
-}
+    foreach ($frame in $frames) {
+        if ($FrameDirectory) {
+            $bytes = [IO.File]::ReadAllBytes((Join-Path $FrameDirectory "$($frame.size).png"))
+        } else {
+            if ($offset + $frame.length -gt $container.Length) { throw 'Desktop icon differs from original frame lengths' }
+            $bytes = [byte[]]::new($frame.length)
+            [Array]::Copy($container, $offset, $bytes, 0, $frame.length)
+        }
+        $digest = [BitConverter]::ToString($hash.ComputeHash($bytes)).Replace('-', '')
+        if ($digest -ne $frame.sha256) { throw "Desktop icon differs from original $($frame.size) px PNG" }
+        $images += ,$bytes
+        $offset += $frame.length
+    }
+} finally { $hash.Dispose() }
 $s=[IO.MemoryStream]::new(); $w=[IO.BinaryWriter]::new($s)
 $w.Write([uint16]0); $w.Write([uint16]1); $w.Write([uint16]$sizes.Count)
 $offset=6+16*$sizes.Count
@@ -96,7 +57,7 @@ $bytes=$s.ToArray(); $w.Dispose(); $s.Dispose()
 if($Check) {
     $existing=[IO.File]::ReadAllBytes([IO.Path]::GetFullPath($OutputPath))
     if([Convert]::ToBase64String($existing) -cne [Convert]::ToBase64String($bytes)) {
-        throw 'Desktop icon differs from original reproducible geometry'
+        throw 'Desktop icon differs from original frame directory'
     }
     Write-Output "Original desktop icon verified ($($sizes -join '/') px)."
 } else { [IO.File]::WriteAllBytes([IO.Path]::GetFullPath($OutputPath),$bytes) }
