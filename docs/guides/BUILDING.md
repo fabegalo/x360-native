@@ -13,7 +13,7 @@ própria cópia das fontes. O aceite completo para usuários leigos segue penden
 
 - Windows 10 (1903 ou posterior)/11 x64. A execução de referência foi feita no Windows 11.
 - Visual Studio 2022 Build Tools com C++, MSVC x64 e Windows SDK. Ambiente
-  de referência: MSVC 14.44.35207 e SDK 10.0.26100; ferramentas fixadas: CMake 4.5.1 e Ninja 1.13.2.
+  de referência: MSVC 14.44.35207 e SDK 10.0.26100; ferramentas fixadas: CMake 4.5.2 e Ninja 1.13.2.
 - Git e acesso à rede para preparar as dependências.
 - LLVM/Clang **23.1.7**, baixado e verificado pelo bootstrap em `.local/toolchains`.
   Não exige instalação global do LLVM, Python ou privilégios administrativos.

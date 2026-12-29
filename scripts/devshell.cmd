@@ -93,7 +93,7 @@ for %%I in ("%X360_ROOT%") do set "X360_ROOT_ATTRIBUTES=%%~aI"
 if /i "%X360_ROOT_ATTRIBUTES:~8,1%"=="l" set "X360_GIT=%X360_ROOT%\.local\toolchains\mingit-2.56.1.2\%X360_GIT_NATIVE%\bin"
 rem x360n prepare builds with this search path only; other commands also find the
 rem caller's tools after it.
-set "X360N_BUILD_PATH=%X360_LLVM%\bin;%X360_GIT%;%X360_ROOT%\.local\toolchains\cmake-4.5.1\bin;%X360_ROOT%\.local\toolchains\ninja-1.13.2;%PATH%"
+set "X360N_BUILD_PATH=%X360_LLVM%\bin;%X360_GIT%;%X360_ROOT%\.local\toolchains\cmake-4.5.2\bin;%X360_ROOT%\.local\toolchains\ninja-1.13.2;%PATH%"
 set "PATH=%X360N_BUILD_PATH%;%X360_CALLER_PATH%"
 set "X360_CALLER_PATH="
 

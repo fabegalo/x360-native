@@ -18,11 +18,11 @@ import release
 
 POSIX_LOCK = ("# synthetic\n"
               f"linux-x64 llvm 23.1.7 {'1' * 64} LLVM https://example.invalid/llvm.tar.xz\n"
-              f"linux-x64 cmake 4.5.1 {'2' * 64} cmake https://example.invalid/cmake.tar.gz\n"
-              f"macos-arm64 cmake 4.5.1 {'3' * 64} cmake https://example.invalid/cmake.tar.gz\n"
+              f"linux-x64 cmake 4.5.2 {'2' * 64} cmake https://example.invalid/cmake.tar.gz\n"
+              f"macos-arm64 cmake 4.5.2 {'3' * 64} cmake https://example.invalid/cmake.tar.gz\n"
               f"linux-arm64 llvm 23.1.7 {'6' * 64} LLVM https://example.invalid/llvm.tar.xz\n"
-              f"linux-arm64 cmake 4.5.1 {'7' * 64} cmake https://example.invalid/cmake.tar.gz\n"
-              f"macos-x64 cmake 4.5.1 {'3' * 64} cmake https://example.invalid/cmake.tar.gz\n")
+              f"linux-arm64 cmake 4.5.2 {'7' * 64} cmake https://example.invalid/cmake.tar.gz\n"
+              f"macos-x64 cmake 4.5.2 {'3' * 64} cmake https://example.invalid/cmake.tar.gz\n")
 SYSROOT_LOCK = b"# synthetic jammy lock\nlibc6 2.35 " + b"4" * 64 + b"\n"
 SYSROOT_ARM64_LOCK = b"# synthetic jammy arm64 lock\nlibc6 2.35 " + b"8" * 64 + b"\n"
 # Locked LLVM archive digest of each Windows platform in the synthetic deps.lock.json.
