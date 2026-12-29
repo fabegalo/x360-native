@@ -10,11 +10,11 @@ Run the original Xbox 360 dashboard and selected games on a PC. x360-native comp
 </p>
 
 <p align="center">
-  <img src="docs/evidence/native-n2-2026-10-14/xenos-home.png" alt="Dashboard 17559 home" width="49%" />
-  <img src="docs/evidence/native-n2-2026-10-14/native-games.png" alt="Dashboard Games tab" width="49%" />
+  <img src="docs/assets/screenshots/keflings-gameplay.png" alt="Building on the ice in A World of Keflings" width="49%" />
+  <img src="docs/assets/screenshots/most-wanted.png" alt="Green car in Need for Speed Most Wanted" width="49%" />
 </p>
 
-*Forza Horizon and Minecraft above. The original Dashboard 17559 shows Home and Games below them.*
+*Forza Horizon and Minecraft above. A World of Keflings and Need for Speed Most Wanted below, captured on December 19 and 20, 2026.*
 
 ## Current status
 

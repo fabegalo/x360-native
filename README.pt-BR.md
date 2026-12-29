@@ -10,11 +10,11 @@ Execute a dashboard original do Xbox 360 e jogos selecionados no PC. O x360-nati
 </p>
 
 <p align="center">
-  <img src="docs/evidence/native-n2-2026-10-14/xenos-home.png" alt="Tela inicial da dashboard 17559" width="49%" />
-  <img src="docs/evidence/native-n2-2026-10-14/native-games.png" alt="Aba Jogos da dashboard" width="49%" />
+  <img src="docs/assets/screenshots/keflings-gameplay.png" alt="Construção no gelo em A World of Keflings" width="49%" />
+  <img src="docs/assets/screenshots/most-wanted.png" alt="Carro verde em Need for Speed Most Wanted" width="49%" />
 </p>
 
-*Forza Horizon e Minecraft na primeira linha. Abaixo, as telas Início e Jogos da dashboard original 17559.*
+*Acima, Forza Horizon e Minecraft. Abaixo, A World of Keflings e Need for Speed Most Wanted em 19 e 20 de dezembro de 2026.*
 
 ## Estado atual
 
