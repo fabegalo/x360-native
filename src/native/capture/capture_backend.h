@@ -64,6 +64,9 @@ class CaptureBackend final : public ScanoutBackend {
   }
   void CompleteGuestWrites(GuestSync, uint32_t opcode) override;
   void SyncGuestRead(uint32_t address, uint32_t length, uint32_t opcode) override;
+  void DeliverGuestWrites(uint32_t address, uint32_t length) override {
+    inner_->DeliverGuestWrites(address, length);
+  }
   rex::gpu::Shader* LoadShader(rex::xenos::ShaderType, const uint32_t*, uint32_t) override;
   void Draw(const rex::xenos::RegisterFile&, rex::IPhysicalMemory&, rex::gpu::Shader*, rex::gpu::Shader*,
             rex::xenos::PrimitiveType, uint32_t, const DrawIndices*, DrawPurpose) override;

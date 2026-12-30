@@ -151,7 +151,7 @@ D3D12Render::D3D12Render(rex::gpu::d3d12::D3D12Provider& provider, const rex::gp
   static_assert(DXBCShaderTranslator::Modification::kNativeSampleCountBuckets==256);
   REXLOG_INFO("Native D3D12 sample counter buckets={}",striped_counts_?256:1);
   if (GetNativeSettings().lazy_resolve.Get())
-    REXLOG_INFO("Native D3D12 lazy resolve (experimental): {}", lazy_ ? "on" : "off while capturing");
+    REXLOG_INFO("Native D3D12 lazy resolve: {}", lazy_ ? "on" : "off while capturing");
   pipeline_workers_ = std::make_unique<PipelineWorkers>(NativePipelineThreads());
   device_->QueryInterface(IID_PPV_ARGS(&debug_));
   g_info_queue = debug_.Get();

@@ -1,0 +1,41 @@
+diff --git a/src/gpu/xenos/command_processor.cpp b/src/gpu/xenos/command_processor.cpp
+--- a/src/gpu/xenos/command_processor.cpp
++++ b/src/gpu/xenos/command_processor.cpp
+@@ -69,6 +69,7 @@
+ 
+ #if defined(REX_GPU_VALIDATE_PACKET)
+ // Optional backend capability gate. Absent in the original Xenos build.
++void PreparePacketForBackend(u32 base, const memory::RingBuffer& reader);
+ void ValidatePacketForBackend(u32 header, const memory::RingBuffer& payload);
+ #endif
+ 
+@@ -870,6 +871,9 @@
+   primary_reader_ = &reader;
+   do {
+     primary_packet_start_ = static_cast<u32>(reader.GetReadOffset() / sizeof(u32));
++#if defined(REX_GPU_VALIDATE_PACKET)
++    PreparePacketForBackend(primary_buffer_ptr_, reader);
++#endif
+     if (!ExecutePacket(&reader)) {
+       REXGPU_ERROR("primary ring buffer failed to execute a packet");
+       REX_ASSERT_ALWAYS();
+@@ -899,6 +903,9 @@
+   memory::RingBuffer reader(indirect_buffer, count * sizeof(u32));
+   reader.SetWriteOffset(count * sizeof(u32));
+   do {
++#if defined(REX_GPU_VALIDATE_PACKET)
++    PreparePacketForBackend(ptr, reader);
++#endif
+     if (!ExecutePacket(&reader)) {
+       REXGPU_ERROR("indirect buffer failed to execute a packet");
+       REX_ASSERT_ALWAYS();
+@@ -916,6 +923,9 @@
+   memory::RingBuffer reader(packet_buffer, count * sizeof(u32));
+   reader.SetWriteOffset(count * sizeof(u32));
+   do {
++#if defined(REX_GPU_VALIDATE_PACKET)
++    PreparePacketForBackend(ptr, reader);
++#endif
+     if (!ExecutePacket(&reader)) {
+       REXGPU_ERROR("ExecutePacket failed to execute a packet");
+       REX_ASSERT_ALWAYS();

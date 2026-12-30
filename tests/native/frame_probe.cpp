@@ -35,6 +35,7 @@
 #include <rex/kernel/heap.h>
 #include <rex/ppc/image.h>
 #include <rex/string/text.h>
+#include <rex/settings_registry.h>
 #include <rex/xenos/register.h>
 #include <rex/xenos/packet.h>
 #include <rex/xenos/ucode.h>
@@ -304,6 +305,17 @@ void Run(rex::gpu::IXenosGraphicsDriver& gpu, rex::kernel::GuestAddressSpace& me
         words.insert(words.end(), {Packet(PM4_DRAW_INDX_2, 1), draw.value});
       };
       if (clear) fill(0, kSide | (kSide << 16), {0, 0, 0, 0});
+      if (clear && lazy && !frame) {
+        // Both the stale type-2 NOP and the GPU-produced zero are harmless.
+        // A fence submits the resolve. Only the indirect command fetch should
+        // deliver its first word to the physical view before the CPU sees it.
+        rex::memory::store_and_swap<uint32_t>(memory.TranslateVirtual(targets), 0x80000000u);
+        const auto commands = memory.GetPhysicalAddress(targets);
+        resolve_to(commands);
+        words.insert(words.end(), {Packet(PM4_MEM_WRITE, 2), memory.GetPhysicalAddress(done) + 4, 1,
+                                   Packet(PM4_INDIRECT_BUFFER, 2), commands, 1});
+        vertex_fetch(memory.GetPhysicalAddress(vertices) + 24 * 4, 12);
+      }
       fill(0, 1 | (1 << 16), {first / 255, 0, (first + 1) / 255, 0});
       fill(1, 2 | (1 << 16), {(first + 2) / 255, 0, 0, 0});
       set(static_cast<uint32_t>(Register::PA_SC_WINDOW_SCISSOR_TL), 0x80000000);
@@ -411,6 +423,9 @@ void Run(rex::gpu::IXenosGraphicsDriver& gpu, rex::kernel::GuestAddressSpace& me
     while (*marker != frame + 1 && std::chrono::steady_clock::now() < deadline)
       std::this_thread::sleep_for(std::chrono::microseconds(200));
     Require(*marker == frame + 1, "frame probe completion timeout");
+    if (resolved_indices && lazy && !frame)
+      Require(*memory.TranslatePhysical<uint32_t*>(memory.GetPhysicalAddress(targets)) == 0,
+              "indirect PM4 header was fetched from stale physical memory");
     if (lazy_access) {
       join_reader.Reset();
       const uint32_t bytes = kSide * kSide * 4;
@@ -588,9 +603,13 @@ X360N_PROBE_MAIN {
       std::cout << "pipeline storage setup us=" << std::chrono::duration_cast<std::chrono::microseconds>(
           std::chrono::steady_clock::now() - storage_start).count() << '\n';
     }
-    const bool lazy = std::ranges::any_of(options, [](const std::string& o) {
-      return o == "--gpu.native.lazy_resolve=true" || o == "--native_lazy_resolve=true";
-    });
+    bool lazy = false;
+    if (!xenos) {
+      auto setting = rex::GetSettingsRegistry().Find("gpu.native.lazy_resolve");
+      auto capture = rex::GetSettingsRegistry().Find("gpu.native.capture");
+      Require(setting && capture, "Native writeback settings unavailable");
+      lazy = (*setting)->GetText() == "true" && (*capture)->GetText().empty();
+    }
     Run(*gpu, *memory, frames, extra_draws, extra_resolves, sample_counts, edram_base, clear_after_resolve, pipeline_cache, minmax_blend, vertex_aliases, depth_bias, depth_unorm, color64, depth_alias, resolved_indices, lazy_access, lazy);
     detach.Reset();
     runtime.Unload(rex::kernel::TitleUnloadReason::kAppStop);

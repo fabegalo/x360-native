@@ -50,6 +50,13 @@ void CompleteGuestWritesBeforePacket(GuestSync source, uint32_t opcode) { if (ac
 void SyncGuestReadBeforePacket(uint32_t address, uint32_t length, uint32_t opcode) {
   if (active_processor) active_processor->SyncGuestRead(address, length, opcode);
 }
+void DeliverCommandBytesBeforePacket(uint32_t address, uint32_t length) {
+  if (active_processor) active_processor->DeliverCommandBytes(address, length);
+}
+void CommandProcessor::DeliverCommandBytes(uint32_t address, uint32_t length) {
+  try { if (scanout_) scanout_->DeliverGuestWrites(address, length); }
+  catch (const std::exception& e) { Unsupported(e.what()); }
+}
 void WaitForIdleBeforePacket() { if (active_processor) active_processor->WaitForIdle(); }
 void CommandProcessor::WaitForIdle() {
   try { if (scanout_) scanout_->Drain(); }

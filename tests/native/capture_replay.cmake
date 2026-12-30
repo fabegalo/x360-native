@@ -94,7 +94,7 @@ foreach(arm "0;0" "1;0" "1;1" "-1;0")
   list(GET arm 1 depth)
   set(name "eager-${eager}-depth-${depth}")
   run(0 "replay heavy ${name}" "${REPLAY}" "${heavy}/frames.x360nfc" "${heavy}/${name}"
-      --backend ${API} --repeat 3 --stats native_eager_submit=${eager} native_eager_submit_depth=${depth} ${extra})
+      --backend ${API} --repeat 3 --stats native_lazy_resolve=false native_eager_submit=${eager} native_eager_submit_depth=${depth} ${extra})
   file(READ "${heavy}/${name}/replay.json" report)
   foreach(key equivalent repeatable visual_checked)
     string(JSON value GET "${report}" ${key})

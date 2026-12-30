@@ -58,8 +58,13 @@ bool LazyGuestWrites::Overlaps(uint32_t address, uint32_t length) const {
   if (!length || address >= GuestMemoryMirror::kSize) return false;
   const uint32_t page = mirror_.page_size();
   const uint32_t last = uint32_t(std::min<uint64_t>(uint64_t(address) + length, GuestMemoryMirror::kSize) - 1) / page;
-  for (uint32_t p = address / page; p <= last; ++p)
-    if ((pages_[p / 64].load(std::memory_order_acquire) >> (p % 64)) & 1) return true;
+  const uint32_t first = address / page;
+  for (uint32_t i = first / 64; i <= last / 64; ++i) {
+    uint64_t mask = ~uint64_t{0};
+    if (i == first / 64) mask <<= first % 64;
+    if (i == last / 64) mask &= ~uint64_t{0} >> (63 - last % 64);
+    if (pages_[i].load(std::memory_order_acquire) & mask) return true;
+  }
   return false;
 }
 rex::PhysicalRange LazyGuestWrites::DeliverLocked(uint32_t address, uint32_t length) {

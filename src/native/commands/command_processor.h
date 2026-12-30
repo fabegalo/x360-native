@@ -28,6 +28,7 @@ class CommandProcessor final : public rex::gpu::CommandProcessor {
   // Called before PM4 packets that read or write guest memory.
   void CompleteGuestWrites(GuestSync, uint32_t opcode = 0xFF);
   void SyncGuestRead(uint32_t address, uint32_t length, uint32_t opcode);
+  void DeliverCommandBytes(uint32_t address, uint32_t length);
   void WaitForIdle();
  protected:
   rex::gpu::Shader* LoadShader(rex::xenos::ShaderType type, uint32_t address,
@@ -55,5 +56,6 @@ class CommandProcessor final : public rex::gpu::CommandProcessor {
 // opcode: PM4 type-3 opcode for diagnostics, 0x80 for the packet after a sync.
 void CompleteGuestWritesBeforePacket(GuestSync, uint32_t opcode);
 void SyncGuestReadBeforePacket(uint32_t address, uint32_t length, uint32_t opcode);
+void DeliverCommandBytesBeforePacket(uint32_t address, uint32_t length);
 void WaitForIdleBeforePacket();
 }

@@ -10,6 +10,11 @@
 namespace x360n::native {
 [[noreturn]] void Unsupported(const char* message) { throw std::runtime_error(message); }
 unsigned guest_write_drains = 0, guest_range_reads = 0;
+using CommandSpan = std::pair<uint32_t, uint32_t>;
+std::vector<CommandSpan> command_reads;
+void DeliverCommandBytesBeforePacket(uint32_t address, uint32_t length) {
+  command_reads.emplace_back(address, length);
+}
 uint32_t last_read_address = 0, last_read_length = 0;
 void CompleteGuestWritesBeforePacket(GuestSync, uint32_t) { ++guest_write_drains; }
 void WaitForIdleBeforePacket() { ++guest_write_drains; }
@@ -18,7 +23,26 @@ void SyncGuestReadBeforePacket(uint32_t address, uint32_t length, uint32_t) {
 }
 }
 namespace rex::gpu {
+void PreparePacketForBackend(uint32_t, const rex::memory::RingBuffer&);
 void ValidatePacketForBackend(uint32_t, const rex::memory::RingBuffer&);
+}
+TEST_CASE("Native delivers command memory before decoding wrapped and indirect PM4", "[native-packet]") {
+  using namespace x360n::native;
+  std::vector<uint8_t> bytes(128 * 1024);
+  rex::memory::RingBuffer ring(bytes.data(), bytes.size());
+  command_reads.clear();
+  rex::gpu::PreparePacketForBackend(0x80000, ring);
+  CHECK(command_reads == std::vector<CommandSpan>{{0x80000, 65540}});
+  ring.SetReadOffset(bytes.size() - 4);
+  ring.SetWriteOffset(8);
+  command_reads.clear();
+  rex::gpu::PreparePacketForBackend(0x80000, ring);
+  CHECK(command_reads == std::vector<CommandSpan>{{0x9fffc, 4}, {0x80000, 8}});
+  CHECK(ring.GetReadOffset() == bytes.size() - 4);
+  ring.SetReadOffset(0);
+  command_reads.clear();
+  rex::gpu::PreparePacketForBackend(0x90000, ring);
+  CHECK(command_reads == std::vector<CommandSpan>{{0x90000, 8}});
 }
 namespace {
 using namespace rex::gpu;

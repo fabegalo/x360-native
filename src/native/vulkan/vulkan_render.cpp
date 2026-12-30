@@ -84,7 +84,7 @@ VulkanRender::VulkanRender(rex::gpu::vulkan::VulkanProvider& provider, const rex
         edram_buffer_->handle(), 0, VK_WHOLE_SIZE, 0);
   } catch (...) { Destroy(); throw; }
   if (GetNativeSettings().lazy_resolve.Get())
-    REXLOG_INFO("Native Vulkan lazy resolve (experimental): {}", lazy_ ? "on" : "off while capturing");
+    REXLOG_INFO("Native Vulkan lazy resolve: {}", lazy_ ? "on" : "off while capturing");
 }
 VulkanRender::~VulkanRender() {
   try {

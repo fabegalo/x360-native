@@ -249,7 +249,7 @@ class D3D12Render {
   };
   std::array<RetiredBatch, 3> batches_;
   unsigned batch_index_ = 0;
-  // Experimental native_lazy_resolve, never while capturing (LazyGuestWrites).
+  // Deferred writeback (native_lazy_resolve), never while capturing (LazyGuestWrites).
   const bool lazy_ = GetNativeSettings().lazy_resolve.Get() && GetNativeSettings().capture.Get().empty();
   // Guarded by the mirror lock: delivered or superseded lazy buffers.
   std::vector<std::pair<Ptr<ID3D12Resource>, uint64_t>> free_readbacks_;

@@ -614,7 +614,7 @@ pixel shaders distintos); no 1% pior, a espera por pipelines somou 479 ms
 contra 19,8 ms de fences. As chaves do cache persistente são estáveis (440 de
 447 acertos), então os picos são de cache frio. Mudar isso (pré-compilação ou
 outro modelo de criação) é decisão de arquitetura ainda não aprovada.
-`native_lazy_resolve` (experimental, desligado por padrão) no replay da mesma
+`native_lazy_resolve` (experimental na época) no replay da mesma
 captura, D3D12: P50 de 52–98 para 34–39 ms e espera de sincronização de 18–39
 para 1,5–2,6 ms, todas as execuções equivalentes e repetíveis. No Vulkan (10
 pares ABBA, medianas): espera de sincronização de 45,6 para 2,8 ms por quadro e
@@ -625,6 +625,22 @@ Gravada no D3D12, a captura não é bit-exata no Vulkan (30 de 30 front buffers
 diferem), mas o `result_digest` do replay é idêntico com lazy ligado e
 desligado em cada backend. É só replay, não gameplay. Leituras reais da CPU,
 aliases e escritas posteriores são cobertas por `native.lazy-access-*`.
+
+### Entrega de dados da GPU sob demanda
+
+No Windows, o Native entrega os resultados de resolve e MEMEXPORT no primeiro
+acesso por padrão. A captura continua com entrega imediata. O patch 0375 cobre
+também a leitura de comandos PM4 pela memória física. Para comparar, use
+`native_lazy_resolve=false`. Nos demais sistemas, a entrega imediata continua
+até validar os aliases de memória.
+
+No tutorial de Motocross Madness (Windows x64, RTX 4070, D3D12, 1×), o perfil
+dos 30 s após acelerar com o mesmo cache de 95 pipelines registrou 20,93 → 12,37 ms
+por quadro no renderizador e 10,08 → 0,84 ms em sincronização. Sem o perfil,
+Native e Xenos sustentaram média de 30,00 FPS com os caches aquecidos e 899
+intervalos por modo. O percurso após as quedas e a carga externa variaram.
+A média não garante vantagem nas pausas nem no primeiro uso. Uma passagem
+sem cache do Native registrou uma pausa de 693 ms na primeira queda.
 
 ### Native com cache de texturas e reinício de strips
 

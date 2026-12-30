@@ -1,10 +1,24 @@
 #include "command_processor.h"
 #include <rex/xenos/register.h>
 #include <rex/memory/stream.h>
+#include <algorithm>
 #include <cstdio>
 namespace rex::gpu {
 // Called only by SDK sources compiled for Native with REX_GPU_VALIDATE_PACKET.
 // The Xenos plugin has no extra branch, virtual call, or instrumentation.
+// The SDK decodes from a raw physical span, outside the CPU read watches.
+// Deliver already submitted writes before reading even the header. Limit the
+// lookahead to one maximum PM4 packet (14-bit count minus one) and split a
+// wrapped ring. A full indirect buffer has equal offsets on the first read.
+void PreparePacketForBackend(uint32_t base, const rex::memory::RingBuffer& reader) {
+  constexpr uint32_t max_bytes = (1 + (1u << 14)) * sizeof(uint32_t);
+  const auto available = reader.GetReadCount();
+  const auto bytes = std::min(max_bytes, available ? available : reader.GetCapacity());
+  const auto offset = reader.GetReadOffset();
+  const auto first = std::min(bytes, reader.GetCapacity() - offset);
+  if (first) x360n::native::DeliverCommandBytesBeforePacket(base + offset, first);
+  if (bytes > first) x360n::native::DeliverCommandBytesBeforePacket(base, bytes - first);
+}
 void ValidatePacketForBackend(uint32_t header, const rex::memory::RingBuffer& payload) {
   // A wait, interrupt or memory packet may let the guest CPU write memory
   // while it executes: the next packet starts a new guest epoch as well.

@@ -182,7 +182,7 @@ class VulkanRender {
   GuestWriteback writeback_;
   size_t pending_readback_batches_ = 0;
   uint64_t readback_used_ = 0;
-  // Experimental native_lazy_resolve, never while capturing (LazyGuestWrites).
+  // Deferred writeback (native_lazy_resolve), never while capturing (LazyGuestWrites).
   const bool lazy_ = GetNativeSettings().lazy_resolve.Get() && GetNativeSettings().capture.Get().empty();
   std::unique_ptr<LazyGuestWrites> lazy_writes_;
   // Guarded by the mirror lock: lazy readbacks no write needs, each with the fence queued after

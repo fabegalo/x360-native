@@ -8,13 +8,13 @@
 #include <functional>
 #include <memory>
 namespace x360n::native {
-// Experimental native_lazy_resolve, shared by Native D3D12 and Vulkan and never used while
+// Deferred writeback (native_lazy_resolve), shared by Native D3D12 and Vulkan and never used while
 // capturing: a submitted batch's resolve/MEMEXPORT results stay in its readback buffer, and
 // guest syncs do not wait for them. The first CPU access to their pages (SDK read watches, any
 // view), a Native read of guest memory, replay checks or teardown copy them to guest memory,
 // oldest first over the transitive page closure. A page the CPU wrote after a result keeps the
 // CPU bytes (epochs), and an older pending write inside a newer one is dropped.
-// shortcut: command buffers a GPU write produced are read without delivery; no title is known to do it.
+// PM4 reads use the raw physical span and request delivery before the SDK fetches each packet.
 class LazyGuestWrites final : private rex::IPhysicalReadListener {
  public:
   // Freed readback buffers a backend keeps for reuse: a new 16 MB readback heap costs milliseconds.
