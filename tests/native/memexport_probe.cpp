@@ -582,7 +582,8 @@ void Run(rex::gpu::IXenosGraphicsDriver& gpu, rex::kernel::GuestAddressSpace& me
   bool passed = true;
   for (const auto& result : expected) {
     bool equal = true;
-    const auto* actual = memory.TranslatePhysical<const uint8_t*>(result.address);
+    // Read as the title does: the guest view delivers results still on the GPU.
+    const auto* actual = memory.TranslateVirtual<const uint8_t*>(outputs + (result.address - memory.GetPhysicalAddress(outputs)));
     if (precision && result.scalar != ucode::AluScalarOpcode::kRetainPrev) {
       for (unsigned i = 0; i < 4; ++i) {
         float want, got;

@@ -69,6 +69,12 @@ inline ConvertedIndices ConvertIndices(std::span<const uint32_t> input,
   restart &= type == P::kTriangleStrip || type == P::kTriangleFan || type == P::kLineStrip ||
              type == P::kLineLoop || type == P::kQuadStrip || type == P::kPolygon ||
              type == P::k2DLineStrip || type == P::k2DTriStrip;
+  // Upper bound of the converted size: reallocating while appending costs more
+  // than the conversion itself.
+  const bool triples = type == P::kTriangleFan || type == P::kPolygon || type == P::kQuadStrip;
+  const bool lines = type == P::kLineStrip || type == P::k2DLineStrip || type == P::kLineLoop;
+  out.values.reserve(triples ? input.size() * 3 : lines ? input.size() * 2
+      : type == P::kQuadList ? input.size() / 4 * 6 : input.size());
   auto emit = [&](size_t first, size_t last) {
     const auto start = uint32_t(out.values.size());
     if (type == P::kTriangleFan || type == P::kPolygon) {

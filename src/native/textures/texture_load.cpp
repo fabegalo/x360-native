@@ -96,10 +96,13 @@ void TextureFetchConstants::Update(const RegisterFile& regs, uint32_t forced_fil
   for (unsigned i = 0; i < 32; i += 4) {
     if (!(changed & (0xFu << i)) &&
         !std::memcmp(&fetches_[i], words + 6 * i, 4 * sizeof(TextureFetch))) continue;
-    uint32_t packed = 0;
+    uint32_t packed = signs_[i / 4];
     for (unsigned j = i; j < i + 4; ++j) {
+      // Vertex fetches overlap these registers: usually one of the four changed.
+      if (!(changed & (1u << j)) && !std::memcmp(&fetches_[j], words + 6 * j, sizeof(TextureFetch))) continue;
       const auto& fetch = fetches_[j] = regs.GetTextureFetch(j);
       const auto sample = SampleSigns(fetch, (forced_filtering >> j) & 1u);
+      packed &= ~(0xFFu << ((j - i) * 8));
       packed |= uint32_t(sample.signs) << ((j - i) * 8);
       conversions_[j] = TextureFetchSampled(fetch, allow_invalid) ?
           rex::gpu::GetTextureConversionBits(fetch, rex::xenos::SwizzleSigns(fetch), sample.unsigned_mask) : 0;

@@ -351,8 +351,10 @@ void D3D12Render::Draw(const RegisterFile& r, rex::IPhysicalMemory& memory, Shad
     for (auto* shader : {&vs, ps}) if (shader)
       for (const auto& t : shader->GetTextureBindingsAfterTranslation()) {
         auto f = r.GetTextureFetch(t.fetch_constant);
-        if (!TextureViewActive(f, t.dimension, t.is_signed, settings_.allow_invalid_fetch_constants.Get(),
-                               (forced_filtering_mask_ >> t.fetch_constant) & 1u) || (!texture_cpu_ && !NeedsCpuConversion(f.format, t.is_signed, false))) continue;
+        // Few formats are converted on the CPU: check that before the view.
+        if ((!texture_cpu_ && !NeedsCpuConversion(f.format, t.is_signed, false)) ||
+            !TextureViewActive(f, t.dimension, t.is_signed, settings_.allow_invalid_fetch_constants.Get(),
+                               (forced_filtering_mask_ >> t.fetch_constant) & 1u)) continue;
         uint32_t wm, hm, dm, base, mip, lo, hi;
         rex::xenos::GetSubresourcesFromFetchConstant(f, &wm, &hm, &dm, &base, &mip, &lo, &hi);
         uint32_t guest_pitch = f.pitch;
@@ -373,10 +375,10 @@ void D3D12Render::Draw(const RegisterFile& r, rex::IPhysicalMemory& memory, Shad
   if (gpu_indices) mirror.RequestRange(indices->guest_base, count * index_bytes);
   for (const auto& range : memexport_ranges) mirror.RequestRange(range.address, range.length);
   // Pixel shaders can vfetch too (Canary fc87e02).
-  for (uint32_t fetch_constant = 0; fetch_constant < 96; ++fetch_constant) {
-    if (!((vs.GetConstantRegisterMap().vertex_fetch_bitmap[fetch_constant / 32] |
-          (ps ? ps->GetConstantRegisterMap().vertex_fetch_bitmap[fetch_constant / 32] : 0u)) &
-          (uint32_t(1) << (fetch_constant % 32)))) continue;
+  for (uint32_t word = 0; word < 3; ++word)
+  for (uint32_t used = vs.GetConstantRegisterMap().vertex_fetch_bitmap[word] |
+           (ps ? ps->GetConstantRegisterMap().vertex_fetch_bitmap[word] : 0u); used; used &= used - 1) {
+    const uint32_t fetch_constant = word * 32 + uint32_t(std::countr_zero(used));
     auto f = r.GetVertexFetch(fetch_constant);
     f.address &= 0x07FFFFFF;
     if (f.type == FetchConstantType::kInvalidVertex) {

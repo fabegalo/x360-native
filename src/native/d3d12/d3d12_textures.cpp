@@ -59,6 +59,12 @@ D3D12_TEXTURE_ADDRESS_MODE Clamp(ClampMode c) {
     default: throw std::runtime_error("Native texture clamp mode not implemented"); }
 }
 }
+size_t D3D12Render::BindingMemoSlot(const FetchKey& key) {
+  auto pair = [&](unsigned i) { return uint64_t(key[i]) | uint64_t(key[i + 1]) << 32; };
+  const uint64_t mixed = (pair(0) * 0x9E3779B97F4A7C15u) ^ (pair(2) * 0xC2B2AE3D27D4EB4Fu) ^
+      ((pair(4) + key[6] * 0x100000001B3u) * 0x165667B19E3779F9u);
+  return size_t((mixed ^ mixed >> 29) * 0x9E3779B97F4A7C15u >> 55);
+}
 D3D12Render::TextureTables D3D12Render::BindTextures(const RegisterFile& r, rex::IPhysicalMemory& memory, DXBCShader& shader) {
   Timer timer(stats_enabled_, texture_ns_);
   TextureTables tables;
@@ -69,10 +75,45 @@ D3D12Render::TextureTables D3D12Render::BindTextures(const RegisterFile& r, rex:
   // greatest assigned index, including sampler and signed-view aliases.
   for (const auto& b : textures) index_count = std::max(index_count, size_t(b.bindless_descriptor_index) + 1);
   for (const auto& b : samplers) index_count = std::max(index_count, size_t(b.bindless_descriptor_index) + 1);
-  std::vector<uint32_t> indices(index_count);
+  auto& indices = texture_indices_;
+  indices.assign(index_count, 0);
+  static_assert(sizeof(rex::xenos::TextureFetch) == 6 * sizeof(uint32_t) && kBindingMemos == 512);
+  auto fetch_key = [](const rex::xenos::TextureFetch& f, uint32_t binding) {
+    FetchKey key;
+    std::memcpy(key.data(), &f, sizeof(f));
+    key[6] = binding;
+    return key;
+  };
   if (!textures.empty()) {
     for (unsigned i = 0; i < textures.size(); ++i) {
       const auto& binding = textures[i]; auto f = r.GetTextureFetch(binding.fetch_constant);
+      TextureBindingMemo* memo = nullptr;
+      if (texture_cache_enabled_ && !scaled_.enabled()) {
+        const auto key = fetch_key(f, uint32_t(binding.dimension) | uint32_t(binding.is_signed) << 8 |
+            ((forced_filtering_mask_ >> binding.fetch_constant) & 1u) << 9 |
+            uint32_t(settings_.allow_invalid_fetch_constants.Get()) << 10);
+        memo = &texture_memos_[BindingMemoSlot(key)];
+        if (memo->set && memo->key == key && (!memo->entry || (memo->evictions == texture_evictions_ &&
+              !std::atomic_ref(memo->entry->outdated).load(std::memory_order_relaxed)))) {
+          if (memo->entry) {
+            memo->entry->last_use = ++texture_use_;
+            if (stats_enabled_) ++texture_cache_hits_;
+          }
+          if (memo->arena != arena_serial_) {
+            memo->index = TextureView(memo->entry ? memo->entry->resource.Get() : nullptr, memo->view);
+            memo->arena = arena_serial_;
+          } else if (stats_enabled_) ++texture_view_reuses_;
+          indices.at(binding.bindless_descriptor_index) = memo->index;
+          continue;
+        }
+        memo->set = false;
+        memo->key = key;
+      }
+      auto remember = [&](CachedTexture* entry, const D3D12_SHADER_RESOURCE_VIEW_DESC& view, uint32_t index) {
+        if (!memo) return;
+        memo->index = index; memo->arena = arena_serial_; memo->evictions = texture_evictions_;
+        memo->entry = entry; memo->view = view; memo->set = true;
+      };
       // Use the same type and backing rules as the Xenos texture cache.
       // Invalid views read zeros and the draw still runs.
       bool valid = TextureFetchSampled(f, settings_.allow_invalid_fetch_constants.Get());
@@ -108,7 +149,9 @@ D3D12Render::TextureTables D3D12Render::BindTextures(const RegisterFile& r, rex:
           unused.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DARRAY; unused.Texture2DArray.MipLevels = 1;
           unused.Texture2DArray.ArraySize = binding.dimension == FetchOpDimension::kCube ? 6 : 1;
         }
-        indices.at(binding.bindless_descriptor_index) = TextureView(nullptr, unused);
+        const auto index = TextureView(nullptr, unused);
+        indices.at(binding.bindless_descriptor_index) = index;
+        remember(nullptr, unused, index);
         continue;
       }
       const bool volume = f.dimension == DataDimension::k3D;
@@ -179,7 +222,9 @@ D3D12Render::TextureTables D3D12Render::BindTextures(const RegisterFile& r, rex:
           const bool current = !std::atomic_ref(entry->outdated).load(std::memory_order_relaxed);
           // Unchanged since loaded: no CPU or GPU write touched its pages.
           if (current) {
-            indices.at(binding.bindless_descriptor_index) = TextureView(entry->resource.Get(), view);
+            const auto index = TextureView(entry->resource.Get(), view);
+            indices.at(binding.bindless_descriptor_index) = index;
+            remember(entry, view, index);
             if (stats_enabled_) ++texture_cache_hits_;
             continue;
           }
@@ -211,6 +256,7 @@ D3D12Render::TextureTables D3D12Render::BindTextures(const RegisterFile& r, rex:
               texture_cache_bytes_ -= oldest->second.bytes;
               Unwatch(oldest->second);
               textures_.erase(oldest);
+              ++texture_evictions_;
             }
             entry = &textures_.emplace(cache_key, CachedTexture{texture, cost, ++texture_use_}).first->second;
             texture_cache_bytes_ += cost;
@@ -272,6 +318,17 @@ D3D12Render::TextureTables D3D12Render::BindTextures(const RegisterFile& r, rex:
   if (!samplers.empty()) {
     for (unsigned i = 0; i < samplers.size(); ++i) {
       const auto& b = samplers[i]; auto f = r.GetTextureFetch(b.fetch_constant);
+      const auto key = fetch_key(f, uint32_t(b.mag_filter) | uint32_t(b.min_filter) << 8 |
+          uint32_t(b.mip_filter) << 16 | uint32_t(b.aniso_filter) << 24);
+      auto& memo = sampler_memos_[BindingMemoSlot(key)];
+      if (memo.set && memo.key == key) {
+        if (memo.arena != arena_serial_) {
+          memo.index = Sampler(memo.sampler);
+          memo.arena = arena_serial_;
+        } else if (stats_enabled_) ++sampler_reuses_;
+        indices.at(b.bindless_descriptor_index) = memo.index;
+        continue;
+      }
       auto mag = b.mag_filter == TextureFilter::kUseFetchConst ? f.mag_filter : b.mag_filter;
       auto min = b.min_filter == TextureFilter::kUseFetchConst ? f.min_filter : b.min_filter;
       auto mip = b.mip_filter == TextureFilter::kUseFetchConst ? f.mip_filter : b.mip_filter;
@@ -300,10 +357,19 @@ D3D12Render::TextureTables D3D12Render::BindTextures(const RegisterFile& r, rex:
         default: break;
       }
       if (border && f.force_bc_w_to_max) s.BorderColor[3] = 1.0f;
-      indices.at(b.bindless_descriptor_index) = Sampler(s);
+      const auto index = Sampler(s);
+      indices.at(b.bindless_descriptor_index) = index;
+      memo = {key, index, arena_serial_, true, s};
     }
   }
-  tables.indices = Constants(indices.data(), indices.size() * sizeof(uint32_t));
+  auto& table = texture_tables_[shader.GetType() == rex::xenos::ShaderType::kPixel];
+  const size_t bytes = indices.size() * sizeof(uint32_t);
+  if (!table.address || table.bytes.size() != bytes || std::memcmp(table.bytes.data(), indices.data(), bytes)) {
+    table.address = Constants(indices.data(), bytes);
+    const auto* source = reinterpret_cast<const uint8_t*>(indices.data());
+    table.bytes.assign(source, source + bytes);
+  }
+  tables.indices = table.address;
   return tables;
 }
 static_assert(sizeof(D3D12_SAMPLER_DESC) == 13 * 4, "sampler key covers every byte of the description");

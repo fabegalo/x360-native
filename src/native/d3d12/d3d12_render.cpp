@@ -564,6 +564,8 @@ void D3D12Render::RecycleBatch() {
   // Addresses refer to the retired arena, even if another arena happens to
   // contain equal bytes. Never retain them after changing the upload pages.
   for (auto& constants : draw_constants_) constants.address = 0;
+  for (auto& table : texture_tables_) table.address = 0;
+  ++arena_serial_;
   arena_memory_tables_.fill(UINT32_MAX);
   for (auto& s : scratch_) s.used = 0;
   uint64_t retained = 0;

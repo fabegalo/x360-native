@@ -667,6 +667,22 @@ contra 30,89 ms. A espera de sincronização subiu de 2,98 para 5,99–6,40 ms.
 No replay antigo de FH2, a mediana caiu de 105,91 para 55,20 ms com o
 mesmo resultado entre versões e a divergência anterior frente à captura.
 
+Contra `3ebd611`, o Native D3D12 passou a reutilizar a decodificação de texturas
+e samplers por draw, a tabela de índices de descritores e as constantes de
+textura inalteradas, e a reservar a conversão de índices. No replay de gameplay
+do FH2 (Windows x64, RTX 4070, 5 pares alternados, 120 quadros aquecidos por
+versão): P50/P95/P99 31,93/37,00/39,08 → 28,74/32,62/33,71 ms; quadro pareado
+0,893 (IC 95% 0,837–0,929) e gravação de draws 0,809. O resultado é idêntico
+entre versões, mas a captura já divergia da gravação. O Minecraft não mudou de
+forma conclusiva. A GPU ocupa ~23 dos 29 ms e passa a ser o limite dessa cena.
+
+Motocross Madness na janela, sem entrada, 1×, ordem Xenos/Native/Native/Xenos
+com caches aquecidos: ambos seguram os 30 FPS do título, P50 33,3 e P95 34,1–34,3
+ms; o pior quadro da troca de cena foi 139–147 ms no Xenos e 156–183 no Native, e
+o da abertura 1290–1529 e 1225–1380 ms. **Empate com cache quente.** No primeiro
+uso, uma execução cada, o Native é pior: 6107 contra 2304 ms na abertura e 874
+contra 297 ms na troca de cena, coerente com a criação de PSOs ROV.
+
 ## Roadmap priorizado
 
 1. Base implementada: referências, coleta opcional e patch 0072 contra false

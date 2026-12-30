@@ -124,6 +124,10 @@ class D3D12Render {
   std::array<DrawConstant, 5> draw_constants_;
   std::array<uint64_t, 5> constant_uploads_{}, constant_reuses_{}, constant_bytes_{};
   D3D12_GPU_VIRTUAL_ADDRESS DrawConstants(unsigned root, const void*, size_t);
+  // Last descriptor-index table of each stage (vertex, pixel), reused under the
+  // same rule as DrawConstants: equal bytes within the same arena.
+  std::array<DrawConstant, 2> texture_tables_;
+  std::vector<uint32_t> texture_indices_;  // BindTextures scratch.
   void Transition(ID3D12Resource*, D3D12_RESOURCE_STATES&, D3D12_RESOURCE_STATES);
   void Barrier();
   std::unique_ptr<D3D12HybridColor> hybrid_color_;
@@ -231,6 +235,35 @@ class D3D12Render {
   std::unordered_map<TextureViewKey, uint32_t, TextureViewKeyHash> arena_texture_views_;
   uint64_t texture_views_ = 0, texture_view_reuses_ = 0;
   uint32_t TextureView(ID3D12Resource*, const D3D12_SHADER_RESOURCE_VIEW_DESC&);
+  // Decoded binding of one fetch constant, by its exact register bits and the
+  // binding fields that select a view or sampler. It only skips decoding: a
+  // texture is reused while its cache entry exists (texture_evictions_) and no
+  // write touched its pages (outdated), as in the content cache lookup.
+  // Descriptor indices are valid in the arena that wrote them (arena_serial_).
+  // Direct mapped; never used with resolution scale, whose views depend on
+  // which pages hold scaled data.
+  struct CachedTexture;
+  using FetchKey = std::array<uint32_t, 7>;
+  struct TextureBindingMemo {
+    FetchKey key{};
+    uint32_t index = 0;
+    uint64_t arena = 0, evictions = 0;
+    CachedTexture* entry = nullptr;  // Null for an inactive (null) view.
+    bool set = false;
+    D3D12_SHADER_RESOURCE_VIEW_DESC view{};
+  };
+  struct SamplerBindingMemo {
+    FetchKey key{};
+    uint32_t index = 0;
+    uint64_t arena = 0;
+    bool set = false;
+    D3D12_SAMPLER_DESC sampler{};
+  };
+  static constexpr size_t kBindingMemos = 512;
+  static size_t BindingMemoSlot(const FetchKey&);
+  std::vector<TextureBindingMemo> texture_memos_{kBindingMemos};
+  std::vector<SamplerBindingMemo> sampler_memos_{kBindingMemos};
+  uint64_t arena_serial_ = 1, texture_evictions_ = 0;
   Ptr<ID3D12RootSignature> root_, root_tess_, copy_root_, clear_root_;
   std::vector<Ptr<ID3D12Resource>> transient_;
   // Three independent recording arenas. Queue ordering protects persistent

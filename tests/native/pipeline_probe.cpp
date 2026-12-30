@@ -88,7 +88,8 @@ void Run(rex::gpu::IXenosGraphicsDriver& gpu, rex::kernel::GuestAddressSpace& me
   for (uint32_t i = 0; i < draws; ++i) {
     std::array<float, 4> expected{}, actual{};
     for (unsigned c = 0; c < 4; ++c) expected[c] = float(i * 4 + c);
-    std::memcpy(actual.data(), memory.TranslatePhysical(memory.GetPhysicalAddress(outputs) + i * 256), sizeof(actual));
+    // Read as the title does: the guest view delivers results still on the GPU.
+    std::memcpy(actual.data(), memory.TranslateVirtual(outputs + i * 256), sizeof(actual));
     Require(actual == expected, "pipeline probe export differs");
   }
   std::cout << "PASS draws=" << draws << " elapsed_ms=" << elapsed << '\n';
