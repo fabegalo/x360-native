@@ -348,6 +348,7 @@ class D3D12Render {
   std::unordered_map<TextureKey, CachedTexture, TextureKeyHash> textures_;
   uint64_t texture_cache_bytes_ = 0, texture_cache_hits_ = 0, gpu_texture_loads_ = 0, cpu_texture_loads_ = 0;
   bool texture_cache_enabled_ = true;
+  bool rov_specialization_ = false;
   bool texture_cpu_ = false;
   std::array<std::vector<uint8_t>, 3> depth_shaders_;
   // Tail of the Native-owned EDRAM allocation; never part of guest EDRAM

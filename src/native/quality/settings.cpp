@@ -32,6 +32,7 @@ void AddNativeSettingAliases(rex::ISettingsRegistry& registry) {
   registry.AddAlias("native_pipeline_threads", "gpu.native.pipeline_threads");
   registry.AddAlias("native_pso_dump", "gpu.native.pso_dump");
   registry.AddAlias("native_redundant_state_filter", "gpu.native.redundant_state_filter");
+  registry.AddAlias("native_rov_specialization", "gpu.native.rov_specialization");
   registry.AddAlias("native_scale_x", "gpu.native.scale_x");
   registry.AddAlias("native_scale_y", "gpu.native.scale_y");
   registry.AddAlias("native_stats", "gpu.native.stats");

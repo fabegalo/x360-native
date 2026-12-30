@@ -147,6 +147,7 @@ D3D12Render::D3D12Render(rex::gpu::d3d12::D3D12Provider& provider, const rex::gp
   stats_enabled_ = GetNativeSettings().stats.Get();
   texture_cache_enabled_ = GetNativeSettings().texture_cache.Get();
   texture_cpu_ = GetNativeSettings().texture_cpu.Get();
+  rov_specialization_ = GetNativeSettings().rov_specialization.Get();
   striped_counts_ = GetNativeSettings().d3d12_striped_sample_counts.Get();
   static_assert(DXBCShaderTranslator::Modification::kNativeSampleCountBuckets==256);
   REXLOG_INFO("Native D3D12 sample counter buckets={}",striped_counts_?256:1);

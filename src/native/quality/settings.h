@@ -34,6 +34,7 @@ class NativeSettings final : public rex::SettingOwner {
   REX_SETTING(rex::i32, pipeline_threads, -1, "Graphics pipeline creation threads: -1 automatic, 0 creates each pipeline at its first draw (previous behavior)");
   REX_SETTING(std::string, pso_dump, "", "diagnostic directory for the latest graphics PSO inputs");
   REX_SETTING(bool, redundant_state_filter, true, "skip recording graphics state equal to what the command list already holds (false records every call: A/b and diagnosis)");
+  REX_SETTING(bool, rov_specialization, false, "Experimental Native D3D12: translate ROV pixel shaders for the draw's render target formats, sample count, blending and depth use instead of testing them in the shader");
   REX_SETTING(rex::u32, scale_x, 1, "Enhanced internal horizontal resolution scale (1 to 4)");
   REX_SETTING(rex::u32, scale_y, 1, "Enhanced internal vertical resolution scale (1 to 4)");
   REX_SETTING(bool, stats, false, "Log cumulative Native CPU submission costs for bounded diagnostics");

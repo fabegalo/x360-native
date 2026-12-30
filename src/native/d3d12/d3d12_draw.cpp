@@ -239,6 +239,17 @@ void D3D12Render::Draw(const RegisterFile& r, rex::IPhysicalMemory& memory, Shad
   pm.pixel.rov_sample_counts = sample_counting_;
   if(striped_counts_ && sample_counting_ && !visibility_only_) pm.value |= T::Modification::kNativeStripedSampleCounts;
   if (hybrid_key) pm.value |= T::Modification::kNativeHardwareColor;
+  else if (rov_specialization_ && ps) {
+    // Drop the run-time tests of state fixed by the draw. alpha_2bit stays off:
+    // it selects another blend result, not a smaller shader for the same one.
+    const auto state = draw_util::GetInterlockPixelShaderSpecialization(r, draw_util::GetNormalizedDepthControl(r),
+        draw_util::GetNormalizedColorMask(r, ps->GetWritesColorTargets()));
+    pm.pixel.rov_depth_stencil_disabled = state.depth_stencil_disabled;
+    pm.SetROVMSAASamples(msaa);
+    for (unsigned i = 0; i < T::Modification::kROVColorFormatRenderTargets; ++i)
+      if (state.color_formats[i]) pm.SetROVColorFormat(i, *state.color_formats[i]);
+    pm.pixel.rov_no_blend = state.no_blend;
+  }
   if (r.Get<reg::PA_SU_SC_MODE_CNTL>().persp_corr_dis) pm.value |= T::Modification::kInterpolatorNoPerspective;
   vm.vertex.interpolator_mask = pm.pixel.interpolator_mask = mask;
   pm.pixel.interpolators_centroid = mask & ~GetInterpolatorSamplingPattern(msaa, r.Get<reg::SQ_CONTEXT_MISC>().sc_sample_cntl, r.Get<reg::SQ_INTERPOLATOR_CNTL>().sampling_pattern);

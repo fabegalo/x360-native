@@ -679,9 +679,25 @@ forma conclusiva. A GPU ocupa ~23 dos 29 ms e passa a ser o limite dessa cena.
 Motocross Madness na janela, sem entrada, 1×, ordem Xenos/Native/Native/Xenos
 com caches aquecidos: ambos seguram os 30 FPS do título, P50 33,3 e P95 34,1–34,3
 ms; o pior quadro da troca de cena foi 139–147 ms no Xenos e 156–183 no Native, e
-o da abertura 1290–1529 e 1225–1380 ms. **Empate com cache quente.** No primeiro
-uso, uma execução cada, o Native é pior: 6107 contra 2304 ms na abertura e 874
-contra 297 ms na troca de cena, coerente com a criação de PSOs ROV.
+o da abertura 1290–1529 e 1225–1380 ms. **Empate com cache quente.**
+
+No primeiro uso o Native é pior, e 76–93% da pausa é espera por PSOs ROV. A opção
+experimental D3D12 `native_rov_specialization`, desligada por padrão, traduz o shader
+para formatos, amostras, blend e profundidade fixos no draw. O experimento de buffer,
+encerrado e fora do código, deixava um envio encher até 48 MB a mais de resultados em
+vez de enviar por falta de espaço (~2 envios por quadro, nenhum por sobreposição).
+Duas execuções por coluna, cache frio:
+
+| ms | Xenos | Native | ROV | buffer | ambos |
+|---|---|---|---|---|---|
+| pior quadro da abertura | 2246–2394 | 4111–4599 | 2611–2642 | 3260–3388 | 2055–2087 |
+| pior quadro da troca de cena | 205–206 | 625–655 | 403–405 | 684–755 | 388–398 |
+| espera por PSOs | – | 4402–4859 | 2409–2415 | 3277–3765 | 1817–1841 |
+
+O buffer sozinho piorou a troca de cena e subiu o pico de 128 para 160 MB. Com ROV as
+variantes de pixel shader sobem de 23 para 33 e o Native segue pior que o Xenos a frio;
+com cache quente não há diferença clara. Imagem e memória iguais em seis capturas; o
+custo por quadro nos replays ficou inconclusivo. Sem medição em outros títulos.
 
 ## Roadmap priorizado
 
