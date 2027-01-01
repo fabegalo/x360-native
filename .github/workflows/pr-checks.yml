@@ -25,7 +25,7 @@ jobs:
           submodules: false
           lfs: false
       - name: Install small YAML parser
-        run: python3 -m pip install --disable-pip-version-check --retries 0 --timeout 15 PyYAML==6.0.2
+        run: python3 -m pip install --disable-pip-version-check --retries 0 --timeout 15 PyYAML==6.0.5
       - name: Validate title, changed files and contribution metadata
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}

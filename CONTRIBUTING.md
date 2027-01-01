@@ -69,7 +69,7 @@ authorization. Bound execution time and supervise any background process.
 The PR check runs without native builds. To reproduce it with Python 3.11+ and Git:
 
 ```sh
-python -m pip install PyYAML==6.0.2
+python -m pip install PyYAML==6.0.5
 git fetch upstream main
 python .github/scripts/check_contributions.py --base upstream/main --title "docs(contributing): clarify setup"
 ```
