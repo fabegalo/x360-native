@@ -571,7 +571,6 @@ void Start(App& a, int action, fs::path source) {
         auto describe = [selected, source_issues](bool technical) { return ImportReport(selected, source_issues, {}, technical); };
         finish(describe(true), describe); return;
       }
-#ifdef _WIN32
       // Consent belongs to this preparation, including its dependencies and
       // discs. Wait only after the offline process has released its leases.
       bool downloads_allowed = false;
@@ -583,8 +582,8 @@ void Start(App& a, int action, fs::path source) {
           const auto reason = tools ?
             Tr("Faltam ferramentas ou componentes do SDK para esta preparação.",
                "This preparation needs missing build tools or SDK components.") :
-            Tr("Falta baixar o AMD FidelityFX para esta preparação.",
-               "This preparation needs to download AMD FidelityFX.");
+            Tr("Esta preparação precisa baixar componentes de compilação.",
+               "This preparation needs to download build dependencies.");
           app.prompt = Prompt{Tr("Download necessário", "Download required"),
             reason + Tr("\n\nPermitir que o aplicativo baixe os componentes necessários agora? Os arquivos já verificados serão reutilizados.",
                         "\n\nAllow the app to download the required components now? Verified files will be reused."),
@@ -600,7 +599,6 @@ void Start(App& a, int action, fs::path source) {
         }
         downloads_allowed = true;
       };
-#endif
       auto run = [&](fs::path exe, std::vector<std::string> args, const std::string& label, uintptr_t closed_event = 0) {
         ProcessSpec spec;
         spec.exe = exe; spec.args = args; spec.working_dir = a.root;
@@ -673,13 +671,11 @@ void Start(App& a, int action, fs::path source) {
         }
         if (result.cancelled) throw std::runtime_error("Preparação cancelada. Os originais e dados de usuário foram preservados; tente preparar novamente para retomar as etapas válidas.");
         if (!result.launched || result.exit_code != 0) {
-#ifdef _WIN32
           if (action == kPrepare && !downloads_allowed && result.launched && !result.timed_out &&
               result.exit_code == kExitDownloadRequired) {
             request_downloads(label == "tools");
             return false;
           }
-#endif
           if (action == kPrepare && result.launched) {
             // Match known stages only. Git stderr can include private URLs.
             io::ifstream error(spec.stderr_file, std::ios::binary);
@@ -729,7 +725,7 @@ void Start(App& a, int action, fs::path source) {
       if (action == kInstall) throw std::runtime_error("System installers are only offered on Windows.");
       progress(Tr("Verificando os componentes necessários...", "Checking required components..."));
       std::string missing;
-      for (const char* tool : {"clang", "clang++", "cmake", "ninja", "git"}) {
+      for (const char* tool : {"clang", "clang++", "ninja", "git"}) {
         try { (void)FindHostTool(tool); } catch (const std::exception&) { missing += std::string(missing.empty() ? "" : ", ") + tool; }
       }
       if (!missing.empty()) throw std::runtime_error(Tr("Ferramentas de compilação ausentes no PATH: ", "Build tools missing from PATH: ") + missing);
@@ -745,13 +741,11 @@ void Start(App& a, int action, fs::path source) {
         progress(Tr("Preparando ", "Preparing ") + label + Tr(".\nA primeira preparação pode levar vários minutos.", ".\nFirst-time preparation can take several minutes."));
         // The supervisor's shared AOT pipeline owns SDK, codegen, build, cache and receipts.
         const auto command = PreparationCommand(a.root, Supervisor(a), {"--root", Utf8(a.root), "prepare", id, "--keep-incomplete"});
-#ifdef _WIN32
         if (!downloads_allowed) {
           auto offline = command.args;
           offline.push_back("--no-downloads");
           if (!run(command.exe, std::move(offline), id)) run(command.exe, command.args, id);
         } else
-#endif
           run(command.exe, command.args, id);
         if (id != target.id) io::remove(marker);
       };

@@ -87,14 +87,14 @@ Environment CheckEnvironment(const fs::path& root) {
   if (root.empty()) return r;
   DescribeStorage(r, root);
   // The supervisor's native preparation resolves exactly these tools from PATH.
-  for (const char* tool : {"clang", "clang++", "cmake", "ninja", "git"}) {
+  for (const char* tool : {"clang", "clang++", "ninja", "git"}) {
     try { (void)FindHostTool(tool); }
     catch (const std::exception&) { r.missing_tools.push_back(tool); }
   }
   r.toolchain = r.missing_tools.empty();
   std::string missing;
   for (const auto& tool : r.missing_tools) missing += (missing.empty() ? "" : ", ") + tool;
-  r.description += r.toolchain ? "Toolchain (clang, cmake, ninja, git): OK\r\n" :
+  r.description += r.toolchain ? "Toolchain (clang, ninja, git): OK\r\n" :
       "Toolchain missing / ausente: " + missing + "\r\n";
   return r;
 }

@@ -322,6 +322,9 @@ class Driver {
       spec.environment.emplace_back("X360N_XEX_KEYS", Path(xex_keys));
     const auto executed = RunProcess(spec);
     ++result.commands;
+    if (phase == "cmake-tool" && executed.launched && !executed.timed_out &&
+        !executed.cancelled && executed.exit_code == kExitDownloadRequired)
+      throw DownloadRequired("Download consent required: Kitware CMake");
     if (!executed.launched || executed.timed_out || executed.cancelled ||
         executed.exit_code || !executed.launch_error.empty())
       throw std::runtime_error("Preparation " + phase + " failed: " +
@@ -742,7 +745,32 @@ void Driver::Init() {
     options.shared_sdk = false;
   if (options.sdk.empty()) options.sdk = options.paths.sdk();
   options.sdk = ToolPath(io::canonical(options.sdk));
-  if (options.cmake.empty()) options.cmake = FindHostTool("cmake");
+  // Explicit CLI overrides stay available. The default must match the package
+  // toolchain, even when another CMake is installed on the host.
+  if (options.cmake.empty()) {
+#ifdef _WIN32
+    const auto tools = Json(options.paths.root / "scripts/setup/desktop-tools.lock.json");
+    for (const auto& tool : tools.at("tools")) {
+      if (tool.at("id") != "cmake" || tool.value("platform", "windows-x64") != HostPlatform()) continue;
+      const auto dir = options.paths.local() / "toolchains" / PathFromUtf8(tool.at("directory"));
+      options.cmake = dir / PathFromUtf8(tool.at("entry"));
+      if (!Read(dir / ".x360n-archive-sha256").starts_with(tool.at("sha256").get<std::string>()) ||
+          !Command(options.cmake, {"--version"}, build, "cmake-version")
+               .starts_with("cmake version " + tool.at("version").get<std::string>() + "\n"))
+        throw std::runtime_error("CMake differs from desktop-tools.lock.json");
+      break;
+    }
+    if (options.cmake.empty()) throw std::runtime_error("CMake missing from desktop-tools.lock.json");
+#else
+    const auto tools = options.paths.local() / "toolchains" / ("posix-" + HostPlatform());
+    FileLease installer(options.paths.local() / "cmake-install.lock", true);
+    Command("/bin/sh", {Path(options.paths.root / "scripts/packaging/prepare-posix-toolchain.sh"),
+                        HostPlatform(), Path(tools),
+                        options.allow_downloads ? "--cmake-only" : "--cmake-offline"},
+            build, "cmake-tool");
+    options.cmake = tools / "cmake/bin/cmake";
+#endif
+  }
   if (options.ninja.empty()) options.ninja = FindHostTool("ninja");
   if (options.cc.empty()) options.cc = FindHostTool("clang");
   if (options.cxx.empty()) options.cxx = FindHostTool("clang++");

@@ -14,7 +14,7 @@ struct Environment {
   bool graphics = false, d3d12 = false, vulkan = false;
   bool writable = false, architecture = false;
   // Native preparation toolchain. Windows: MSVC 2022 + Windows SDK beside the
-  // pinned LLVM; Linux/macOS: clang, clang++, cmake, ninja and git on PATH.
+  // pinned LLVM; Linux/macOS: clang, clang++, ninja and git on PATH. CMake is private.
   bool toolchain = false;
   std::vector<std::string> missing_tools;
   uintmax_t available = 0;

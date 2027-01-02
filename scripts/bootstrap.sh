@@ -23,18 +23,17 @@ download_public_submodules() {
 download_public_submodules -C "$root" submodule update --init --depth 1 external/rexglue-sdk
 download_public_submodules -C "$root/external/rexglue-sdk" submodule update --init --recursive --depth 1 --jobs 8
 
-# LLVM (Linux), CMake (macOS) and Ninja, each verified against the lock.
+# LLVM (Linux), CMake and Ninja, each verified against the lock.
 sh "$root/scripts/packaging/prepare-posix-toolchain.sh" "$platform" "$root/.local/toolchains/posix-$platform"
 
 python3 "$root/scripts/setup/apply-sdk-patches.py"
 
 tools="$root/.local/toolchains/posix-$platform"
-cmake=cmake
-[ -x "$tools/cmake/bin/cmake" ] && cmake="$tools/cmake/bin/cmake"
+cmake="$tools/cmake/bin/cmake"
 cat <<EOF
 
 Next (from $root):
-  $cmake --preset $preset
-  $cmake --build --preset $preset-release
-  ctest --preset $preset-release -L project
+  "$cmake" --preset $preset
+  "$cmake" --build --preset $preset-release
+  "$tools/cmake/bin/ctest" --preset $preset-release -L project
 EOF

@@ -29,6 +29,51 @@ SYSROOT_ARM64_LOCK = b"# synthetic jammy arm64 lock\nlibc6 2.35 " + b"8" * 64 + 
 WINDOWS_LLVM_SHA256 = {"windows-x64": "e" * 64, "windows-arm64": "f" * 64}
 
 
+@unittest.skipUnless(os.name == "posix", "POSIX AOT provisioning")
+class PosixCMakeTests(unittest.TestCase):
+    def test_offline_install_reuse_and_rejection(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            base = Path(scratch)
+            tool = base / "prepare-posix-toolchain.sh"
+            shutil.copyfile(Path(__file__).resolve().parents[2] / "scripts/packaging" / tool.name, tool)
+            dest = base / "private tools"
+            command = ["sh", str(tool), "linux-x64", str(dest), "--cmake-offline"]
+            def expect(code):
+                result = subprocess.run(command, capture_output=True, text=True, timeout=15)
+                self.assertEqual(result.returncode, code, result.stdout + result.stderr)
+
+            source = base / "kitware"
+            (source / "bin").mkdir(parents=True)
+            for name in ("cmake", "ctest"):
+                binary = source / "bin" / name
+                binary.write_text(f"#!/bin/sh\necho '{name} version 4.5.2'\n", encoding="ascii")
+                binary.chmod(0o755)
+            module = Path("share/cmake-4.5/Modules/CMake.cmake")
+            (source / module).parent.mkdir(parents=True)
+            (source / module).touch()
+            bundle = base / "cmake.tar.gz"
+            with tarfile.open(bundle, "w:gz") as archive:
+                archive.add(source, arcname="kitware")
+            (base / "posix-toolchain.lock").write_text(
+                f"linux-x64 cmake 4.5.2 {release.digest(bundle.read_bytes())} kitware https://example.invalid/cmake.tar.gz\n"
+                f"linux-x64 llvm 23.1.7 {'1' * 64} LLVM https://example.invalid/llvm.tar.xz\n", encoding="ascii")
+            expect(42)
+            cached = dest / bundle.name
+            cached.write_bytes(b"broken")
+            expect(4)
+            shutil.copyfile(bundle, cached)
+            expect(0)
+            cached.unlink()
+            expect(0)
+            self.assertEqual([p.name for p in dest.iterdir()], ["cmake"])
+            exe = dest / "cmake/bin/cmake"
+            exe.write_text("#!/bin/sh\nexit 0\n", encoding="ascii")
+            expect(42)
+            shutil.copyfile(source / "bin/cmake", exe)
+            (dest / "cmake" / module).unlink()
+            expect(42)
+
+
 def native_image(platform, machine=None):
     machine = release.PLATFORMS[platform]["machine"] if machine is None else machine
     if platform.startswith("windows-"):

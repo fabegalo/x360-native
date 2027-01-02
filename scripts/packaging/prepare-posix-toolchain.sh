@@ -5,7 +5,7 @@
 # target sysroot (prepare-linux-sysroot.sh) under <dest>/sysroot-jammy.
 # A component whose receipt already names the locked digest is reused, so a
 # restored CI cache costs nothing. Installs nothing outside <dest>.
-#   prepare-posix-toolchain.sh <platform> <dest>
+#   prepare-posix-toolchain.sh <platform> <dest> [--cmake-only|--cmake-offline]
 set -eu
 platform=$1 dest=$2
 here=$(cd "$(dirname "$0")" && pwd)
@@ -14,8 +14,53 @@ case "$platform" in linux-x64 | linux-arm64 | macos-arm64 | macos-x64) ;; *) ech
 mkdir -p "$dest"
 dest=$(cd "$dest" && pwd)
 sha256() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi; }
+# The installed AOT supervisor needs only CMake, never the packaging sysroot.
+# Its first pass may use a preseeded archive but cannot access the network.
+mode=${3:-all}
+case "$mode" in all|--cmake-only|--cmake-offline) ;; *) exit 2 ;; esac
+verify_cmake() {
+  tree=$1
+  [ -f "$tree/share/cmake-${version%.*}/Modules/CMake.cmake" ] &&
+    [ -x "$tree/bin/cmake" ] && [ -x "$tree/bin/ctest" ] &&
+    [ "$(sha256 "$tree/bin/cmake")" = "$(cat "$tree/.x360n-cmake-sha256")" ] &&
+    [ "$(sha256 "$tree/bin/ctest")" = "$(cat "$tree/.x360n-ctest-sha256")" ] &&
+    [ "$("$tree/bin/cmake" --version | head -n 1)" = "cmake version $version" ] &&
+    [ "$("$tree/bin/ctest" --version | head -n 1)" = "ctest version $version" ]
+}
+prepare_cmake() (
+  if [ -f "$receipt" ] && [ "$(cat "$receipt")" = "$sha" ] && verify_cmake "$dest/cmake"; then
+    echo "cmake $version: cached"; exit 0
+  fi
+  archive="$dest/$(basename "$url")"
+  if [ ! -f "$archive" ] && [ "$mode" = --cmake-offline ]; then
+    echo "CMake $version download required" >&2; exit 42
+  fi
+  stage=$(mktemp -d "$dest/.cmake.XXXXXXXX")
+  trap 'rm -rf "$stage"' EXIT
+  if [ ! -f "$archive" ]; then
+    archive="$stage/archive.tar.gz"
+    curl -fsSL --retry 3 --retry-delay 5 -o "$archive" "$url"
+  fi
+  [ "$(sha256 "$archive")" = "$sha" ] || { echo "SHA-256 mismatch: $url" >&2; exit 4; }
+  tar -xzf "$archive" -C "$stage"
+  tree="$stage/$root"
+  sha256 "$tree/bin/cmake" > "$tree/.x360n-cmake-sha256"
+  sha256 "$tree/bin/ctest" > "$tree/.x360n-ctest-sha256"
+  verify_cmake "$tree" || { echo "CMake installation differs from lock" >&2; exit 4; }
+  printf '%s\n' "$sha" > "$tree/.x360n-sha256"
+  if [ -e "$dest/cmake" ]; then
+    backup=$(mktemp -d "$dest/.previous-cmake.XXXXXXXX")
+    mv "$dest/cmake" "$backup/cmake"
+  fi
+  mv "$tree" "$dest/cmake"
+  echo "cmake $version: ready"
+)
+[ "$(awk -v p="$platform" '$1==p && $2=="cmake" && NF==6 {n++} END {print n+0}' "$lock")" = 1 ] ||
+  { echo "Missing or duplicate CMake pin: $platform" >&2; exit 4; }
 tr -d '\r' < "$lock" | grep -v '^#' | awk -v p="$platform" '$1 == p && NF == 6' | while read -r _ id version sha root url; do
   receipt="$dest/$id/.x360n-sha256"
+  if [ "$id" = cmake ]; then prepare_cmake; continue; fi
+  [ "$mode" = all ] || continue
   if [ -f "$receipt" ] && [ "$(cat "$receipt")" = "$sha" ]; then
     if [ "$id" != llvm ] || { [ -f "$dest/llvm/include/c++/v1/format" ] &&
          [ -f "$dest/llvm/include/c++/v1/print" ] &&
@@ -55,12 +100,12 @@ tr -d '\r' < "$lock" | grep -v '^#' | awk -v p="$platform" '$1 == p && NF == 6' 
           [ -f "$builtins" ] || { echo 'Pinned compiler-rt builtins missing' >&2; exit 4; }
           "$dest/llvm/bin/clang++" --version | head -n 1 | grep -q " $version" || { echo "LLVM version differs from the lock" >&2; exit 4; } ;;
     vulkan-headers) [ -f "$dest/vulkan-headers/include/vulkan/vulkan_core.h" ] || { echo 'Pinned Vulkan headers missing' >&2; exit 4; } ;;
-    cmake) "$dest/cmake/bin/cmake" --version | head -n 1 | grep -q " $version$" || { echo "CMake version differs from the lock" >&2; exit 4; } ;;
     ninja) [ "$("$dest/ninja/ninja" --version)" = "$version" ] || { echo "Ninja version differs from the lock" >&2; exit 4; } ;;
   esac
   printf '%s\n' "$sha" > "$receipt"
   echo "$id $version: ready"
 done
+[ "$mode" = all ] || exit 0
 case "$platform" in
 linux-x64) sysroot_lock="$here/linux-sysroot-jammy.lock" sysroot_arch=amd64 ;;
 linux-arm64) sysroot_lock="$here/linux-sysroot-jammy-arm64.lock" sysroot_arch=arm64 ;;
