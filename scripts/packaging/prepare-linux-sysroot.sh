@@ -10,7 +10,7 @@ dest=$1 lock=$2 arch=${3:-amd64}
 case "$arch" in
 amd64|arm64)
   # Keep superseded package versions available without changing the locked bytes.
-  archive=https://snapshot.ubuntu.com/ubuntu/20261115T000000Z
+  archive=https://snapshot.ubuntu.com/ubuntu/20270101T000000Z
   security=$archive ;;
 *) echo "unsupported sysroot architecture: $arch" >&2; exit 2 ;;
 esac
